@@ -529,40 +529,49 @@ export component PlayerBar inherits Rectangle {
                 accessible-action-default => { Nav.go(Page.now-playing); }
                 TouchArea { mouse-cursor: pointer; clicked => { Nav.go(Page.now-playing); } }
             }
-            if Radio.on-air: VerticalLayout {
-                alignment: center;
-                spacing: 2px;
-                Text { text: Radio.title != "" ? Radio.title : Radio.name; font-size: Theme.font-body; font-weight: 600; color: Theme.text; overflow: elide; }
-                Text {
-                    text: Radio.title != "" ? (Radio.artist != "" ? Radio.artist + " · " + Radio.name : Radio.name) : Radio.state != "" ? Radio.state : "Live radio";
-                    font-size: Theme.font-body;
-                    color: Radio.failed && Radio.title == "" ? Theme.accent : Theme.text-dim;
-                    overflow: elide;
-                }
-            }
-            if !Radio.on-air: VerticalLayout {
-                alignment: center;
-                spacing: 2px;
-                HorizontalLayout {
-                    alignment: start;
-                    LinkText {
-                        text: Player.title;
-                        font-size: Theme.font-body;
-                        font-weight: 600;
-                        base-color: Theme.text;
-                        tabbable: Player.has-track;
-                        zone: "bar";
-                        clicked => { Actions.open-album(Player.album-id); }
+            // The title and artist: the track's, or a station's in the same place.
+            Rectangle {
+                horizontal-stretch: 1;
+                VerticalLayout {
+                    width: parent.width;
+                    height: parent.height;
+                    visible: !Radio.on-air;
+                    alignment: center;
+                    spacing: 2px;
+                    HorizontalLayout {
+                        alignment: start;
+                        LinkText {
+                            text: Player.title;
+                            font-size: Theme.font-body;
+                            font-weight: 600;
+                            base-color: Theme.text;
+                            tabbable: Player.has-track;
+                            zone: "bar";
+                            clicked => { Actions.open-album(Player.album-id); }
+                        }
+                    }
+                    ArtistLinks { text: Player.artist; ref-id: Player.track-id; tabbable: Player.has-track; zone: "bar"; }
+                    // Technical details (Settings > Window): short, quiet, under the artist.
+                    if Player.show-details && Player.has-track && Player.details-short != "": Text {
+                        text: Player.details-short;
+                        font-size: Theme.font-small;
+                        color: Theme.text-faint;
+                        overflow: elide;
+                        accessible-label: Player.details-spoken;
                     }
                 }
-                ArtistLinks { text: Player.artist; ref-id: Player.track-id; tabbable: Player.has-track; zone: "bar"; }
-                // Technical details (Settings > Window): short, quiet, under the artist.
-                if Player.show-details && Player.has-track && Player.details-short != "": Text {
-                    text: Player.details-short;
-                    font-size: Theme.font-small;
-                    color: Theme.text-faint;
-                    overflow: elide;
-                    accessible-label: Player.details-spoken;
+                if Radio.on-air: VerticalLayout {
+                    width: parent.width;
+                    height: parent.height;
+                    alignment: center;
+                    spacing: 2px;
+                    Text { text: Radio.title != "" ? Radio.title : Radio.name; font-size: Theme.font-body; font-weight: 600; color: Theme.text; overflow: elide; }
+                    Text {
+                        text: Radio.title != "" ? (Radio.artist != "" ? Radio.artist + " · " + Radio.name : Radio.name) : Radio.state != "" ? Radio.state : "Live radio";
+                        font-size: Theme.font-body;
+                        color: Radio.failed && Radio.title == "" ? Theme.accent : Theme.text-dim;
+                        overflow: elide;
+                    }
                 }
             }
             IconButton {

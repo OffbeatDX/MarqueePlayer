@@ -105,6 +105,7 @@ mod output_devices; // phase5: output devices, Last.fm, formats, playlist files,
 pub(crate) mod perf; // perf: the scenes `cargo xtask perf` compares two builds on
 mod player_bar; // cleanup: the auto-hiding player bar, the queue, sorting, the pill, Settings > Keys
 mod playlist; // playlist (second part): Shuffle and playlist name clashes
+mod radio; // radio: internet radio against a stand-in directory and stations
 mod row_hover; // row-hover: a track row's hover under its play button
 mod selection; // playlist (last part): the selection of track lists
 mod server; // server: a Navidrome server against a stand-in
@@ -384,6 +385,7 @@ pub fn install(app: &AppWindow) {
             "row-hover" => crate::bench::row_hover::run(),
             "listenbrainz" => crate::bench::listenbrainz::run(),
             "stats" => crate::bench::stats::run(),
+            "radio" => crate::bench::radio::run(),
             "perf" => crate::bench::perf::run(frames.clone()),
             _ => tour(),
         }

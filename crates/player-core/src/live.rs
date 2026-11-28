@@ -245,6 +245,16 @@ impl Live {
     }
 }
 
+impl Live {
+    /// A reader of segment `id` again, from where its bytes are now (a decoder that failed in
+    /// it goes on with a fresh one), while more of it can come or is buffered.
+    pub(crate) fn segment_again(&self, id: u64) -> Option<LiveReader> {
+        let s = self.0.lock();
+        let seg = s.segments.iter().find(|g| g.id == id)?;
+        (!(seg.ended && seg.bytes.is_empty()) && s.closed.is_none()).then(|| LiveReader { live: self.clone(), id, mime: seg.mime.clone() })
+    }
+}
+
 /// A `MediaSource` over one segment of a live stream: not seekable, no length. A read waits for
 /// its bytes (see the module doc), returns end of file where the segment ends, and fails once
 /// the stream failed or the reader was cancelled.

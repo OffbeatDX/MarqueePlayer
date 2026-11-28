@@ -23,5 +23,6 @@ Features:
 - [features/visualizer.md](features/visualizer.md): the visualizer's styles, colours, beat tracking, placements, presets and cost.
 - [features/navigation.md](features/navigation.md): the sidebars and queue, browsing, search operators, playlists, selecting several tracks, smart playlists, the keys, middle-click scrolling, the tray icon and files opened from outside.
 - [features/playlists.md](features/playlists.md): M3U import and export.
+- [features/radio.md](features/radio.md): internet radio: the radio-browser.info directory, streams added by URL, a station playing beside the queue, logos, and what is sent where.
 - [features/settings.md](features/settings.md): the Settings page, the interface size, the accent colour, the glass panels and Settings > About.
 - [features/metadata.md](features/metadata.md): technical details, View metadata and tag editing.

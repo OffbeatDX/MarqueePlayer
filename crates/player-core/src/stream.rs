@@ -492,12 +492,18 @@ fn run_live(live: Live, pipe: Arc<Pipe>, wake: Sender<()>) {
         }
     };
     let mut info: Option<Info> = None;
-    // Frames of the segments before this one.
-    let mut base = 0u64;
+    // Frames decoded so far, over every segment (each starts its timestamps again).
+    let mut frames = 0u64;
     let mut after = 0u64;
     let mut failed_opens = 0;
+    // A decoder that failed within a segment still coming: a fresh one goes on in it.
+    let mut again = None;
     loop {
-        let Some(reader) = live.next_segment(after) else {
+        let next = match again.take() {
+            Some(r) => Some(r),
+            None => live.next_segment(after),
+        };
+        let Some(reader) = next else {
             // Closed (stopped) or failed, with nothing left to read; or cancelled.
             if live.cancelled() {
                 return;
@@ -553,31 +559,37 @@ fn run_live(live: Live, pipe: Arc<Pipe>, wake: Sender<()>) {
                 push(Item::Error(format!("the station changed its format ({} Hz, then {} Hz)", i.sample_rate, src.sample_rate)));
                 return;
             }
-            Some(_) => log::info!("live stream: playing on into a new connection"),
+            Some(_) => log::info!("live stream: playing on (a new connection, or a fresh decoder)"),
         }
         loop {
             let mut buf = Vec::new();
             match src.next_chunk(&mut buf) {
                 Ok(true) if buf.is_empty() => {}
                 Ok(true) => {
-                    if !push(Item::Audio { samples: buf, end: base + src.position }) {
+                    frames += (buf.len() / 2) as u64;
+                    if !push(Item::Audio { samples: buf, end: frames }) {
                         return;
                     }
                 }
                 // The segment ended: on into the next.
                 Ok(false) => break,
                 Err(_) if live.cancelled() => return,
+                Err(e) if e.0.starts_with("the station changed its format") => {
+                    push(Item::Error(e.0));
+                    return;
+                }
                 Err(e) => {
                     if let Some(why) = live.failure() {
                         push(Item::Error(why));
                         return;
                     }
-                    // Torn data where a connection dropped: the next segment carries on.
-                    log::warn!("live stream: decoding stopped in a segment ({e}); going on with the next");
+                    // Data the decoder could not follow: in a segment still coming, a fresh
+                    // decoder from here; where a connection dropped, the next segment.
+                    again = live.segment_again(after);
+                    log::warn!("live stream: decoding stopped ({e}); going on {}", if again.is_some() { "in the same connection" } else { "with the next" });
                     break;
                 }
             }
         }
-        base += src.position;
     }
 }

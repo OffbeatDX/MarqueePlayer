@@ -188,6 +188,12 @@ pub fn wire(app: &AppWindow) {
                 app.global::<RadioStore>().set_playable_only(on);
             }
             with(|r| filter_results(r));
+            let note = with(|r| results_note(r)).unwrap_or_default();
+            if let Some(app) = st.app.upgrade()
+                && with(|r| r.searched && !r.results.is_empty()).unwrap_or(false)
+            {
+                app.global::<RadioStore>().set_results_note(note.into());
+            }
             refresh_results(st);
         });
     });
@@ -464,8 +470,15 @@ pub fn event(st: &Rc<State>, ev: &Event) -> bool {
     match ev {
         Event::TrackStarted { token: t } if Some(*t) == token => {
             st.track_started(*t);
+            // What the decoder found, kept for when the station is stopped.
+            let codec = st.player.stream_info(*t).and_then(|i| i.codec);
             with(|r| {
                 if let Some(a) = r.on_air.as_mut() {
+                    if a.station.codec.is_empty()
+                        && let Some(c) = codec
+                    {
+                        a.station.codec = c.to_owned();
+                    }
                     a.air = Air::Playing;
                     a.since.get_or_insert_with(Instant::now);
                     if a.started_ms == 0 {
@@ -889,6 +902,17 @@ fn refresh_results(_st: &Rc<State>) {
     });
 }
 
+/// What the list holds, in words: how many, from where, how many hidden.
+fn results_note(r: &Radio) -> String {
+    let n = r.results.len();
+    let hidden = n - r.shown.len();
+    match (n, hidden) {
+        (0, _) => "Nothing found".to_owned(),
+        (n, 0) => format!("from radio-browser.info \u{b7} {n} {}", if n == 1 { "station" } else { "stations" }),
+        (n, h) => format!("from radio-browser.info \u{b7} {n} stations, {h} this app can\u{2019}t play hidden"),
+    }
+}
+
 fn filter_results(r: &mut Radio) {
     let only = PLAYABLE_ONLY.get();
     r.shown = (0..r.results.len()).filter(|&i| !only || r.results[i].unplayable().is_none()).collect();
@@ -935,17 +959,12 @@ fn searched(st: &Rc<State>, seq: u64, found: Result<Vec<Station>, String>) {
     let note = match found {
         Ok(mut list) => {
             directory::playable_first(&mut list);
-            let n = list.len();
             with(|r| {
                 r.results = list;
                 filter_results(r);
-            });
-            let hidden = with(|r| r.results.len() - r.shown.len()).unwrap_or(0);
-            match (n, hidden) {
-                (0, _) => "Nothing found".to_owned(),
-                (n, 0) => format!("from radio-browser.info \u{b7} {n} {}", if n == 1 { "station" } else { "stations" }),
-                (n, h) => format!("from radio-browser.info \u{b7} {n} stations, {h} this app can\u{2019}t play hidden"),
-            }
+                results_note(r)
+            })
+            .unwrap_or_default()
         }
         Err(why) => {
             with(|r| {
@@ -1117,12 +1136,6 @@ pub fn bench_state() -> Option<(String, String, String, bool)> {
         Some((air, title, artist, a.token.is_some()))
     })
     .flatten()
-}
-
-/// Your stations' names, for the bench.
-#[cfg(feature = "bench")]
-pub fn bench_saved() -> Vec<String> {
-    with(|r| r.saved.stations.iter().map(|s| s.name.clone()).collect()).unwrap_or_default()
 }
 
 /// The directory's stations shown, for the bench.

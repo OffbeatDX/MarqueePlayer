@@ -254,6 +254,7 @@ export component RadioPage inherits Rectangle {
                 search := SearchField {
                     y: (parent.height - self.height) / 2;
                     width: 360px;
+                    horizontal-stretch: 0;
                     text <=> Radio.query;
                     placeholder: "Search stations";
                     accepted(t) => { Radio.search(); }
@@ -261,6 +262,7 @@ export component RadioPage inherits Rectangle {
                 }
                 TextButton {
                     y: (parent.height - self.height) / 2;
+                    horizontal-stretch: 0;
                     text: "Stream URL";
                     glyph: Icons.plus;
                     label: "Add a stream by its URL";
@@ -278,7 +280,7 @@ export component RadioPage inherits Rectangle {
             HorizontalLayout {
                 spacing: 8px;
                 alignment: start;
-                Chip { text: "Playable only"; glyph: Icons.check; on: Radio.playable-only; clicked => { Radio.set-playable-only(!Radio.playable-only); } }
+                Chip { text: "Playable only"; glyph: Radio.playable-only ? Icons.check : ""; on: Radio.playable-only; clicked => { Radio.set-playable-only(!Radio.playable-only); } }
                 Rectangle { width: 6px; }
                 for t in Radio.tags: Chip { text: t; on: Radio.tag == t; clicked => { Radio.pick-tag(t); } }
             }

@@ -102,6 +102,9 @@ pub struct Source {
     /// Packets the decoder refused (skipped): all of them, and in a row.
     skipped: u32,
     bad_run: u32,
+    /// A live stream (`open_live`): a new logical stream within it (an Icecast Ogg station
+    /// starts one for every song) is taken in place, its decoder made afresh (`reset_track`).
+    live: bool,
 }
 
 /// A codec's name as people say it, for the ones played here; PCM (WAV, AIFF) is "PCM",
@@ -226,6 +229,7 @@ impl Source {
             downmix: None,
             skipped: 0,
             bad_run: 0,
+            live,
             codec_name: codec_name(params.codec),
             // A lossy decoder's output depth is its own choice, not the file's.
             bits_per_sample: if lossy { None } else { params.bits_per_sample.filter(|&b| b > 0) },
@@ -266,6 +270,10 @@ impl Source {
                 Ok(Some(_)) => continue,
                 Ok(None) => return Ok(false),
                 Err(SymError::IoError(e)) if e.kind() == std::io::ErrorKind::UnexpectedEof => return Ok(false),
+                Err(SymError::ResetRequired) if self.live => {
+                    self.reset_track()?;
+                    return Ok(true);
+                }
                 Err(e) => return Err(e.into()),
             }
         };
@@ -340,6 +348,32 @@ impl Source {
         }
         self.position = start + kept as u64;
         Ok(true)
+    }
+}
+
+impl Source {
+    /// The demuxer started a new logical stream (a chained Ogg stream: the next song of an
+    /// Icecast station): its track and a decoder for it. Its timestamps start again (the caller
+    /// counts a live stream's frames itself); another sample rate is an error.
+    fn reset_track(&mut self) -> Result<(), SourceError> {
+        let track = self.reader.default_track(TrackType::Audio).ok_or_else(|| SourceError("no audio track".into()))?.clone();
+        let Some(CodecParameters::Audio(params)) = track.codec_params.clone() else {
+            return Err(SourceError("no audio codec parameters".into()));
+        };
+        let rate = params.sample_rate.ok_or_else(|| SourceError("unknown sample rate".into()))?;
+        if rate != self.sample_rate {
+            return Err(SourceError(format!("the station changed its format ({} Hz, then {rate} Hz)", self.sample_rate)));
+        }
+        self.decoder = codecs().make_audio_decoder(&params, &AudioDecoderOptions::default().gapless(true))?;
+        self.track_id = track.id;
+        self.is_opus = params.codec == CODEC_ID_OPUS;
+        let head = if self.is_opus { params.extra_data.as_deref().and_then(OpusHead::parse) } else { None };
+        self.ts_offset = head.map_or(0, |h| i64::from(h.pre_skip));
+        self.discard_until = 0;
+        self.codec_name = codec_name(params.codec);
+        self.channels = params.channels.as_ref().map(|c| c.count() as u32).filter(|&c| c > 0);
+        log::debug!("live stream: a new logical stream ({:?})", self.codec_name);
+        Ok(())
     }
 }
 

@@ -20,8 +20,9 @@ use serde::Deserialize;
 
 use super::stations::Station;
 
-/// The variable naming a stand-in for the directory (`http://127.0.0.1:port`): tests and the
-/// bench only (docs/testing.md).
+/// The variable naming a stand-in for the directory (`http://127.0.0.1:port`): bench and test
+/// builds only (docs/testing.md); a release build ignores it.
+#[cfg(any(test, feature = "bench"))]
 pub const BASE_VAR: &str = "MP_RADIO_DIRECTORY";
 
 /// How long an answer is kept.
@@ -56,7 +57,11 @@ fn overridden() -> Option<String> {
     if let Some(b) = OVERRIDE.lock().unwrap_or_else(|e| e.into_inner()).clone() {
         return Some(b);
     }
-    std::env::var(BASE_VAR).ok().map(|v| v.trim().trim_end_matches('/').to_owned()).filter(|v| !v.is_empty())
+    #[cfg(any(test, feature = "bench"))]
+    if let Some(v) = std::env::var(BASE_VAR).ok().map(|v| v.trim().trim_end_matches('/').to_owned()).filter(|v| !v.is_empty()) {
+        return Some(v);
+    }
+    None
 }
 
 /// The body of a 200, or why not in words for the page.

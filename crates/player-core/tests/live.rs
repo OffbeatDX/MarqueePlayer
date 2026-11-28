@@ -183,3 +183,34 @@ fn a_stream_that_fails_is_the_tracks_error() {
     let played = cap.frames() as f64 / 44_100.0;
     assert!(played > 2.5, "{played:.2} s of what was buffered played");
 }
+
+/// An Icecast Ogg station starts a new logical stream for each song, in the same connection:
+/// the engine plays on through it (a fresh decoder), not waiting for another connection.
+#[test]
+fn a_chained_ogg_stream_plays_through_its_songs() {
+    let (Some(a), Some(b)) = (ogg(), fixture("tone-b.ogg", &["-c:a", "libvorbis", "-q:a", "2"])) else { return };
+    let cap = Capture::paced();
+    let (player, events) = Player::with_device({
+        let cap = cap.clone();
+        move || Box::new(cap)
+    });
+    let live = Live::new(256 * 1024);
+    player.play(TrackRequest::live(5, "test station", live.clone()));
+    let writer = {
+        let live = live.clone();
+        std::thread::spawn(move || {
+            live.begin(16 * 1024, Some("application/ogg".into()));
+            push_slowly(&live, &a, 4096, Duration::from_millis(2));
+            push_slowly(&live, &b, 4096, Duration::from_millis(2));
+            push_slowly(&live, &a, 4096, Duration::from_millis(2));
+            live.close();
+        })
+    };
+    let mut seen = Vec::new();
+    wait_for(&events, "end", |e| matches!(e, Event::Ended), &mut seen);
+    writer.join().unwrap();
+    assert!(!seen.iter().any(|e| matches!(e, Event::Error { .. })), "{seen:?}");
+    let played = cap.frames() as f64 / 44_100.0;
+    let want = 3.0 * f64::from(SECONDS);
+    assert!(played > want - 0.5 && played < want + 0.5, "{played:.2} s played of {want} s");
+}

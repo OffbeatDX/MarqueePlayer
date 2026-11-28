@@ -124,7 +124,10 @@ running on the same machine over its IPC pipe (`\\.\pipe\discord-ipc-0` to `-9`;
 of that name in the runtime folder on Linux, also where Flatpak and Snap put it), one thread,
 never joined. The activity is set while a track plays, again after a seek (the start time
 moves by more than 2.5 s), and cleared on pause and stop; closing the pipe (the setting turned
-off, the app exiting) clears it too. Discord takes five updates in twenty seconds: only the
+off, the app exiting) clears it too. A radio station shows the same way, its title (what the
+stream sends) and its artist and station on the second line, counting up from when listening
+began, with no end ([Internet radio](radio.md)); a station is never scrobbled to Last.fm or
+ListenBrainz. Discord takes five updates in twenty seconds: only the
 latest activity wanted is sent, at most four in twenty seconds, so skipping through tracks
 shows the one that stays. Discord not running: looked for every 15 s, and what plays is shown
 once it answers. Discord quitting is noticed at the next activity sent (the next track, a

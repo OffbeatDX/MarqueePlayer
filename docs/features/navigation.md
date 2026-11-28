@@ -29,15 +29,17 @@ hides to the tray; Settings > Window > Close button can make it quit instead.
 
 The pill at the top left opens the sidebar (☰), goes back and forward, and names the
 current page (a long title or note is cut short with "…"). The sidebar also slides in at the
-left window edge; `Ctrl+B` (unless remapped) pins or unpins it.
+left window edge; `Ctrl+B` (unless remapped) pins or unpins it. Under its pages it lists your
+playlists and, under **STATIONS**, your radio stations (a click plays one; see
+[Internet radio](radio.md)); the two lists share one scroll.
 Settings > Home > Sidebar chooses what it lists: a switch for each of Albums, Artists, Genres,
-Search, Playlists, Listening and Now playing (Home and Settings always show, Settings being the way back to
+Search, Playlists, Radio, Listening and Now playing (Home and Settings always show, Settings being the way back to
 the switches), and one more for the list of playlists under the entries (and its heading,
 which takes dropped albums and tracks for a new playlist; left out, the Playlists page lists
 them). An entry left out is not there at all, so Tab skips it, and its page still opens
 from wherever else links to it: Search by its key (`/`, `Ctrl+F`), Now playing by its key (`N`)
 and the player bar, an artist from any artist's name, the
-playlists from their list under the entries. settings.json keeps the entries left out
+playlists from their list under the entries, the stations from theirs. settings.json keeps the entries left out
 (`sidebar_hidden`), so a file from before has everything shown and an entry added later shows
 until turned off; a name the app does not know does nothing. The entries are one list in
 `chrome.slint` (`SidebarEntries`): a new page's entry, its switch included, is one line there.

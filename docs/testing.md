@@ -92,6 +92,18 @@ The runner (`crates/bench-runner`, never shipped):
   the token refused while connected (the section marked, the queue kept) and connecting again,
   Copy diagnostics' line, love on and off, Disconnect, the log without the token; every request
   checked against the documented rules. Snapshots `lb-*.png`.
+- **`radio`** (`bench/radio.rs`, the `core` set, alone): internet radio against a stand-in the app
+  starts on 127.0.0.1 (`radio::mock`: a directory and its stations; nothing leaves the machine):
+  the directory listed and searched, an HE-AAC station hidden by Playable only and marked
+  without it, a station played through its playlist (the queue's place kept, in the session
+  too; the play counted once; LIVE, a title from the stream, then the next; nothing counted or
+  scrobbled; no next track handed over), a stream added by its URL after its check and the
+  station saved by its heart (the sidebar and `stations.json`), a dropped connection made again,
+  HE-AAC said from the directory and from the stream, Next and Previous through your stations,
+  Stop and Play, Back to the queue (the same track, from where it waited); last, the process's
+  CPU playing the stand-in's MP3 from the disk and then as a station (`[cost]` lines).
+  Snapshots `radio-*.png`. Needs ffmpeg on PATH (it makes its fixtures in
+  `%TEMP%\mp-radio-fixtures`).
 - **`streaming`** (`bench/streaming.rs`, no set): server-only tracks against a local mock of a Navidrome
   server inside the app (see [Measurement and test hooks](#measurement-and-test-hooks)).
 - **`lyrics`** (`bench/lyrics.rs`, the `core` set): the Lyrics tab's timing (the buttons' callback and
@@ -176,7 +188,7 @@ feature (`--features bench`) or a test build; the rest work in every build:
 | `MP_VOLUME=0` | Start at this volume |
 | `--minimized` (argument) | Start in the tray, the window made but not shown ("Start with Windows" passes it). Ignored without a tray |
 | `--version` (argument) | Print `Marquee Player <version>` and exit (the AppImage's launcher uses it to check the libraries load) |
-| `MP_BENCH=grid\|sidebar\|tour\|gapless\|theme\|skip\|session-save\|session-check\|guard\|idle-paused\|idle-stopped\|covers\|playlist\|phase4\|phase5\|cleanup\|visualizer\|viz-idle\|settings\|autoscroll\|tray\|details\|metadata\|about\|home\|home-shelves\|library\|editing\|smart\|stats\|eq\|eq-paste\|viz-styles\|viz-cost\|perf\|play-cost\|viz-look\|server\|listenbrainz\|soak\|bigscan\|xfade-rates\|streaming\|zoom\|zoom-check` | Run a scripted measurement, write results and PNG snapshots to `MP_BENCH_OUT`, then quit (see `bench/mod.rs`). The frame timings (`grid`, `sidebar`, `playlist`) come from Slint's rendering notifier, set for those three modes only (Skia draws a window with one without partial rendering, so they measure with it off and the other modes as the app draws without the bench); on Skia's wgpu surface (Metal, Direct3D 12, Vulkan) the notifier is called only with Slint's `unstable-wgpu-30` feature, which the `bench` feature turns on. `SLINT_BACKEND=winit-skia-opengl` with a build with `--features bench-opengl` times them on OpenGL instead. A run that saw no frame says so and why, rather than reporting zeros. Memory in the bench's reports (`soak`, `bigscan`, `viz-cost`) is the physical footprint on macOS (Activity Monitor's "Memory", GPU memory included on Apple silicon; its lifetime peak as the peak), private bytes on Windows, the resident size on Linux |
+| `MP_BENCH=grid\|sidebar\|tour\|gapless\|theme\|skip\|session-save\|session-check\|guard\|idle-paused\|idle-stopped\|covers\|playlist\|phase4\|phase5\|cleanup\|visualizer\|viz-idle\|settings\|autoscroll\|tray\|details\|metadata\|about\|home\|home-shelves\|library\|editing\|smart\|stats\|eq\|eq-paste\|viz-styles\|viz-cost\|perf\|play-cost\|viz-look\|server\|listenbrainz\|radio\|soak\|bigscan\|xfade-rates\|streaming\|zoom\|zoom-check` | Run a scripted measurement, write results and PNG snapshots to `MP_BENCH_OUT`, then quit (see `bench/mod.rs`). The frame timings (`grid`, `sidebar`, `playlist`) come from Slint's rendering notifier, set for those three modes only (Skia draws a window with one without partial rendering, so they measure with it off and the other modes as the app draws without the bench); on Skia's wgpu surface (Metal, Direct3D 12, Vulkan) the notifier is called only with Slint's `unstable-wgpu-30` feature, which the `bench` feature turns on. `SLINT_BACKEND=winit-skia-opengl` with a build with `--features bench-opengl` times them on OpenGL instead. A run that saw no frame says so and why, rather than reporting zeros. Memory in the bench's reports (`soak`, `bigscan`, `viz-cost`) is the physical footprint on macOS (Activity Monitor's "Memory", GPU memory included on Apple silicon; its lifetime peak as the peak), private bytes on Windows, the resident size on Linux |
 | `MP_BENCH_GRID_PAGE=genres` | With `grid`: scroll the Genres page instead of Albums (the same grid with other tiles, to compare; it needs a library with a few hundred genres to have anywhere to scroll) |
 | `MP_BENCH_GRID_SIZE=<w>x<h>` | With `grid`: resize the window's client area to this many physical pixels first (`2560x1392`: a maximized window on a 1440p monitor), for the columns and rows of a monitor larger than the one the bench's window opens on. The slow frames of a grid grow with the tiles on screen, so a stutter on a large window can be invisible at 1080p |
 | `MP_BENCH_IDLE_SECS=<s>` | How long `idle-paused` / `idle-stopped` stay idle, hidden, before quitting (default 90) |
@@ -187,6 +199,7 @@ feature (`--features bench`) or a test build; the rest work in every build:
 | `MP_LASTFM_API=<url>` | Bench and test builds only: send Last.fm calls to this API root instead (a local mock). A release build ignores it, so nothing in the environment can send the session key elsewhere |
 | `MP_LISTENBRAINZ_API=<url>` | Bench and test builds only: send every ListenBrainz request to this API root instead, whatever Settings' server address says (a local mock). A release build ignores it: the user's own "Server address" is the supported way to send elsewhere |
 | `MP_LRCLIB_API=<url>` | Bench and test builds only: send lyrics lookups to this API root instead of `https://lrclib.net` (a local mock) |
+| `MP_RADIO_DIRECTORY=<url>` | Bench and test builds only: ask this stand-in (`http://127.0.0.1:<port>`, such as `radio::mock`) instead of radio-browser.info's servers for the Radio page's directory and its play counts. A release build ignores it. The `radio` bench and the tests set their own stand-in and need nothing |
 | `MP_BENCH_VIZ_SECS=<s>` | How long `viz-idle` lets the visualizer run before pausing and hiding (default 20; then `MP_BENCH_IDLE_SECS`, default 60) |
 | `MP_BENCH_EDITION=installed\|installed-all` | Bench builds only: act as the installed edition (for you, for everyone) without any registration: the installer's mutex and quit event, the Default apps button, About's line |
 | `MP_BENCH_DETAILS=off` | With `details`: the same views with the setting off (`off-*` snapshots), and no name prompts |
