@@ -212,7 +212,7 @@ pub fn run() {
     });
     // (what, title and artist, hovered, a note where the time goes). A short artist under a
     // title that fits is the case the time line widened the text before: the controls moved.
-    let cases: [(&str, Option<(&str, &str)>, bool, &str); 9] = [
+    let cases: [Case; 9] = [
         ("at rest", None, false, ""),
         ("hovered", None, true, ""),
         ("at rest, a short artist", Some(("Eureka", "Ado")), false, ""),
@@ -561,6 +561,10 @@ pub fn run() {
     });
     run_steps(steps);
 }
+
+/// A geometry case: what, the title and artist shown (else the track's), hovered, a note
+/// where the time goes.
+type Case = (&'static str, Option<(&'static str, &'static str)>, bool, &'static str);
 
 /// A title far too long for the strip.
 const LONG_TITLE: &str = "A title far too long for the strip, with more words than fit in it";
