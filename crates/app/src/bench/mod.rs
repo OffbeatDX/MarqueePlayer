@@ -81,6 +81,8 @@
 //!   (`bench/messy_library.rs`).
 //! - `MP_BENCH=smart`: smart playlists (`bench/smart.rs`): the editor by keyboard and pointer,
 //!   the page, live updating, and where they show.
+//! - `MP_BENCH=stats`: the Listening page (`bench/stats.rs`): plays written into the library,
+//!   each range checked against SQL of its own, live refreshing, snapshots.
 //!
 //! Results and PNG snapshots go to `MP_BENCH_OUT` (default: the current folder). The
 //! app quits when the run is over.
@@ -108,6 +110,7 @@ mod selection; // playlist (last part): the selection of track lists
 mod server; // server: a Navidrome server against a stand-in
 mod settings; // settings: the Settings page
 mod smart; // smart: smart playlists
+mod stats; // stats: the Listening page
 mod streaming; // streaming: server-only tracks streamed from a mock
 mod visualizer; // visualizer, viz-idle: the spectrum visualizer and online lyrics
 mod viz_look; // viz-look: the visualizer's halo, pinned preview, opacity and presets
@@ -380,6 +383,7 @@ pub fn install(app: &AppWindow) {
             "output-default" => crate::bench::output_default::run(),
             "row-hover" => crate::bench::row_hover::run(),
             "listenbrainz" => crate::bench::listenbrainz::run(),
+            "stats" => crate::bench::stats::run(),
             "perf" => crate::bench::perf::run(frames.clone()),
             _ => tour(),
         }

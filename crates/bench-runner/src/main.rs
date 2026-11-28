@@ -186,6 +186,8 @@ const MODES: &[Mode] = &[
     // Mutates system audio default on Linux, so it must run alone.
     Mode { name: "output-default", bench: "output-default", sets: &["core"], limit: 90, env: &[], linux: true, alone: true, cold: false, mutates: false, kind: Kind::Plain },
     // The pointer resting on a track row's play button, at whole and fractional scales.
+    // Writes plays into its copy of the library and checks the Listening page against SQL.
+    Mode { name: "stats", bench: "stats", sets: &["core"], limit: 240, env: &[], linux: true, alone: false, cold: false, mutates: false, kind: Kind::Plain },
     Mode { name: "row-hover", bench: "row-hover", sets: &["core"], limit: 90, env: &[], linux: true, alone: false, cold: false, mutates: false, kind: Kind::Plain },
     Mode { name: "row-hover-125", bench: "row-hover", sets: &["core"], limit: 90, env: &[("SLINT_SCALE_FACTOR", "1.25")], linux: true, alone: false, cold: false, mutates: false, kind: Kind::Plain },
     Mode { name: "row-hover-150", bench: "row-hover", sets: &["core"], limit: 90, env: &[("SLINT_SCALE_FACTOR", "1.5")], linux: true, alone: false, cold: false, mutates: false, kind: Kind::Plain },
@@ -245,12 +247,17 @@ const PATH_RULES: &[(&str, &[&str])] = &[
     ("crates/app/src/bench/server.rs", &["server"]),
     ("crates/app/src/bench/settings.rs", &["settings"]),
     ("crates/app/src/bench/smart.rs", &["smart"]),
+    ("crates/app/src/bench/stats.rs", &["stats"]),
     ("crates/app/src/bench/streaming.rs", &["streaming"]),
     ("crates/app/src/bench/visualizer.rs", &["visualizer", "viz-idle"]),
     ("crates/app/src/bench/viz_look.rs", &["viz-look"]),
     ("crates/app/src/bench/viz_styles.rs", &["viz-styles", "viz-cost"]),
     ("crates/app/src/bench/xfade_rates.rs", &["xfade-rates"]),
     ("crates/app/src/bench/zoom.rs", &["zoom"]),
+    // The Listening page.
+    ("crates/app/src/stats.rs", &["stats"]),
+    ("crates/app/ui/pages/listening.slint", &["stats"]),
+    ("crates/library/src/stats.rs", &["stats"]),
     // Visualizer.
     ("crates/app/src/visualizer/", &["visualizer", "viz-idle", "viz-styles", "viz-cost", "viz-look"]),
     ("crates/app/ui/vizstage.slint", &["visualizer", "viz-idle", "viz-styles", "viz-cost", "viz-look"]),
