@@ -28,7 +28,16 @@ right corner; hovering maximize offers the Windows 11 snap layouts. Close (and A
 hides to the tray; Settings > Window > Close button can make it quit instead.
 
 The pill at the top left opens the sidebar (☰), goes back and forward, and names the
-current page (a long title or note is cut short with "…"). The sidebar also slides in at the
+current page (a long title or note is cut short with "…"). On macOS there is no pill: the
+same controls sit flat in the title bar's row, as Mac apps have theirs, on the traffic
+lights' centre line and 12 points after the green one (`platform/macos/window.rs` measures the
+lights as the window, full screen and the interface size change). The row is clear while the
+page is at its top and frosted, like the sidebars, once the page scrolls under it. Its empty
+space and the page's name move the window (a double click does what System Settings > Desktop
+& Dock says). In full screen, where the lights are not shown, the row starts at the left;
+with the sidebar pinned, after the sidebar, whose pin then sits on the same line; at large
+interface sizes, where the controls are taller than the title bar, just under and after the
+lights. The mini player's strip has no row (nor lights). The sidebar also slides in at the
 left window edge; `Ctrl+B` (unless remapped) pins or unpins it. Under its pages it lists your
 playlists and, under **STATIONS**, your radio stations (a click plays one; see
 [Internet radio](radio.md)); the two lists share one scroll.
@@ -482,7 +491,7 @@ Remappable, with their default keys:
 | `Ctrl+C` / `Ctrl+V` | Settings > Equalizer: copy the setting as Equalizer APO text / paste one (shown before it applies). Settings > Visualizer: copy the look as a line of text / paste a preset (shown before it is added). They act nowhere else, and never in a text field, which keeps its own copy and paste |
 | `G` / `H` | The playing track's synced lyrics 0.1 s earlier / later (hold for more; kept for the track; said in the pill). Plain lyrics: says they have no time stamps |
 | `Ctrl+=` and `Ctrl++` / `Ctrl+-` / `Ctrl+0` | Interface size a step larger / smaller / back to 100% (said in the pill; see [Interface size](settings.md#interface-size)). `Ctrl++` is the keypad's + or a layout's own; on a US keyboard `Ctrl+Shift+=` is that too. The keypad's - is `Ctrl+-` |
-| `Ctrl+M` (on macOS `Option+Cmd+M`) | The [mini player](#mini-player), and back to the full window (Settings > Keys lists it under Window). On macOS Cmd+M is what Mac users know as Minimize, so the mini player takes Option+Cmd+M there, as Apple's Music does for its MiniPlayer, and Cmd+M stays unbound |
+| `Ctrl+M` (on macOS `Option+Cmd+M`) | The [mini player](#mini-player), and back to the full window (Settings > Keys lists it under Window). On macOS Cmd+M is the menu bar's Window > Minimize, so the mini player takes Option+Cmd+M there, as Apple's Music does for its MiniPlayer |
 
 Fixed:
 
@@ -507,6 +516,44 @@ for the equalizer's copy and paste, which act only outside text fields), `Alt+F4
 (the window's), and any `Ctrl+Alt` chord (AltGr on many keyboards, which types characters).
 Plain `←` and `→` can only be the seek keys (grids of covers move with them). Media keys go
 through the Windows media overlay and are not part of the keymap.
+
+### The menu bar (macOS)
+
+On macOS the app has the menus Mac apps have (`ui/platform/macos/window.slint`,
+`platform/macos/menus.rs`; Windows and Linux have no menu bar and their build has none of it):
+
+- **Marquee Player**: About Marquee Player, Settings… (`Cmd+,`), Services, Hide (`Cmd+H`),
+  Hide Others (`Option+Cmd+H`), Show All, Quit (`Cmd+Q`; unsaved tag edits are asked about
+  first, as the tray's Quit does).
+- **File**: Add Music Folder…, New Playlist… (the name prompt, for an empty playlist), New Smart
+  Playlist…, Close Window (`Cmd+W`: to the menu bar, or quit, as Settings > Window > Close
+  button says). The app opens files only from the Finder and drops, so there is no Open.
+- **Edit**: Undo, Redo, Cut, Copy, Paste, Select All, Find. The first six hand their key to the
+  focused control, exactly as pressing it does: a text field edits, a list chooses every row,
+  Settings > Equalizer copies and pastes its setting. Find is Search. (macOS adds its own
+  entries under them: Writing Tools, AutoFill, Dictation, Emoji & Symbols.)
+- **View**: Show / Hide Sidebar (the ☰), Pin Sidebar, Pin Queue, Back, Forward, Now Playing,
+  Lyrics, Visualizer, Mini Player (Full Window from the strip), Zoom In, Zoom Out, Actual Size
+  (the interface size), Enter / Exit Full Screen (`Ctrl+Cmd+F`).
+- **Controls**: Play / Pause, Next, Previous, Volume Up, Volume Down, Mute, Shuffle, Repeat
+  (Off, All, One in turn), Favourite.
+- **Window**: Minimize (`Cmd+M`), Zoom, Bring All to Front.
+
+Every item does what the app's own key or button does (the same code). Pin Sidebar, Pin
+Queue, Visualizer, Mute, Shuffle and Favourite carry a check mark that follows the app's state;
+Play reads Pause while playing; Next, Previous, Play and Favourite are greyed with nothing to
+play, Back and Forward with nowhere to go.
+
+The keys the menus show are the key map's: an item shows its action's first key that is a
+Command or Option chord (Next `Cmd+→`, Pin Sidebar `Cmd+B`, Mini Player `Option+Cmd+M`, Find
+`Cmd+F`, Back `Option+←`), and follows Settings > Keys at once. A plain key (`Space`, `N`, `S`,
+`Shift+V`) is never shown on a menu, though it works as before: a menu's key is taken before
+the focused control, so `Space` would no longer press the focused button. While a text field
+has the keyboard, the items whose chord edits text there (Command or Option and an arrow,
+Option and a letter) show none and the field keeps those keys, as before. While Settings > Keys
+waits for a key, no item has one. A key with a menu item runs once: the menu bar takes it
+before the window sees it. `Cmd+W`, `Cmd+M` and `Cmd+,` are fixed keys on macOS, as `Cmd+Q`
+and `Cmd+H` are.
 
 A key bound to an action never acts while you type in a text field: the field keeps every
 key it takes. The pin actions' keys are the exception when they are Ctrl or Alt chords on a
@@ -629,7 +676,9 @@ pauses, stops or ends, the bars ease back to the static glyph over 0.6 s and the
 Settings > Window > Animated tray icon turns it off (the icon is then always static).
 On macOS the menu bar's status item is always the static glyph and Settings has no switch for
 it: Slint's AppKit tray turns every frame into a PNG and back before AppKit redraws the menu bar
-(`platform::system::TRAY_ANIMATES`).
+(`platform::system::TRAY_ANIMATES`). It is the icon alone, as the menu bar's items are (no
+"Marquee Player" beside it); its tooltip says what plays, and VoiceOver calls it Marquee
+Player.
 Each frame is drawn at the notification area's icon size and handed to Slint's tray, which
 replaces the icon (`NIM_MODIFY`) and frees the old one. Measured (`MP_BENCH=tray`, window
 hidden, playing): 0.35% of one core with the animation off, 0.45% with it on; a frame takes

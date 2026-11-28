@@ -122,14 +122,49 @@ The owner's decisions for the port, and how the code carries them out:
   the system's buttons at the top left; the app hides its own caption buttons and keeps that
   corner free (the sidebar shows no "Marquee" title there). Dragging the caption strip moves the window (AppKit's own drag), a double click
   does what System Settings > Desktop & Dock says (zoom, minimize or nothing); resizing, the
-  shadow and the rounded corners are the system frame's. There is no window menu.
+  shadow and the rounded corners are the system frame's. There is no window menu (the menu
+  bar's Window menu has Minimize, Zoom and Bring All to Front).
+- **The title bar's row instead of the pill** (`NavPill` flat when `Chrome.native-caption`,
+  `TitleStrip`; `window::update_caption`). The sidebar button, back, forward and the page's
+  name sit flat after the traffic lights, as Mac apps put theirs: on the lights' centre line
+  (`Chrome.caption-mid`) and 12 points after the green one (`caption-inset`, `CAPTION_GAP`),
+  both measured from the buttons' own frames when the window is made and whenever it resizes,
+  goes in or out of full screen, changes scale factor or interface size (the lights keep their
+  size when the app's grows: their points are divided by the zoom). No pill: a strip behind the
+  row is clear while the page is at its top and frosted like the sidebars (the solid surface
+  over the visualizer's Metal underlay, as the pill had) once the page scrolls under it, so the
+  controls stay readable. The row's empty space and the title move the window; so does the top
+  of the sidebar, whose pin sits on the same line. In full screen the row starts at the left;
+  with the sidebar pinned, after it; at 200% the controls are taller than the title bar and sit
+  just under and after the lights. Chosen from three variants (the flat row and its scroll
+  strip; a permanent frosted title bar, which would cover the top edge the page reaches; a
+  quieter pill on the same line, the pill the owner wanted gone); Windows and Linux keep the
+  floating pill.
 - **Command in the role of Ctrl** for every shortcut (as Slint makes it), the remappable pin
   keys included; **Cmd+Q quits** (as do the Dock's Quit and logging out, which end the session
   as Windows' session end does). One default differs: the mini player is **Option+Cmd+M**
-  (`⌥⌘M` in Settings > Keys, as Apple's Music opens its MiniPlayer), not Cmd+M, which Mac
-  users know as Minimize; Cmd+M is left unbound (the app has no Minimize menu item, so it does
-  nothing). Option+Cmd is otherwise kept free, as Ctrl+Alt is elsewhere; Option+Cmd+M can be
-  given back to the mini player in Settings > Keys after it was changed.
+  (`⌥⌘M` in Settings > Keys, as Apple's Music opens its MiniPlayer), not Cmd+M, which is
+  Window > Minimize. Option+Cmd is otherwise kept free, as Ctrl+Alt is elsewhere; Option+Cmd+M
+  can be given back to the mini player in Settings > Keys after it was changed. Cmd+, (Settings),
+  Cmd+W (Close Window), Cmd+M, Cmd+Q and Cmd+H are fixed keys: the menu bar's.
+- **The menu bar** (`ui/platform/macos/window.slint`, `platform/macos/menus.rs`): the
+  application menu (About, Settings…, Services, Hide, Hide Others, Show All, Quit), File, Edit,
+  View, Controls and Window, as listed in [Navigation and keys](features/navigation.md#the-menu-bar-macos).
+  It is Slint's `MenuBar`, which Slint hands to AppKit through muda; it is only in the macOS
+  build: `crates/ui/build.rs` points the `@platform` import at `ui/platform/macos` there and at
+  `ui/platform/other` (an empty `PlatformWindow`) elsewhere, so the Windows and Linux UI is
+  generated exactly as before (checked: the same generated code, byte for byte, as a plain
+  `Window`; Slint's `MenuBar` would otherwise make the Windows window opaque and add a hidden
+  Slint-drawn bar on Linux). Every item calls what the app's key or button calls. Its keys are
+  the key map's, refreshed whenever Settings > Keys changes them: Command and Option chords
+  only (a plain key would be taken from the focused control), none for the text-editing chords
+  while a text field has the keyboard (`Focus.typing`), none while Settings > Keys waits for a
+  key. A menu's key is taken by AppKit before the window's `keyDown:` (and by Slint before the
+  focused control when it comes through the window), so it never also reaches the app's own
+  key handler. Undo, Redo, Cut, Copy, Paste and Select All send their key to the focused control
+  with the menu's keys off meanwhile, so a text field, a list and Settings > Equalizer do with
+  them what they did with the key. There is no Help menu: the app has no help or issue links
+  of its own to put in one.
 - **Sound: Core Audio, shared mode only** (`player-core/src/output/coreaudio.rs`): an output
   audio unit (AUHAL) on the chosen device or the system default, fed from a lock-free ring by
   Core Audio's real-time callback (no allocation, locking or blocking call in it). The ring
@@ -159,7 +194,10 @@ The owner's decisions for the port, and how the code carries them out:
   souvlaki serves Windows' media overlay.
 - **The tray is a menu-bar status item** (`platform/macos/tray.rs`, Slint's `SystemTrayIcon`):
   a click opens its menu, as every status item's does, with the same menu as on the other
-  systems; there is no click-to-play, middle button or wheel on it. Closing the window keeps
+  systems; there is no click-to-play, middle button or wheel on it. It is the icon alone
+  (`Tray.shown-title` empty; elsewhere the tray's title stays "Marquee Player"), its tooltip
+  says what plays, and its button's accessibility label is "Marquee Player" for VoiceOver (set
+  on the `NSStatusBarButton` once Slint has made it). Closing the window keeps
   the app in the menu bar when that is set; clicking the Dock icon brings the window back, and
   the full window back from the mini player's strip (the reopen Apple event, sent on every
   click of a running app's icon: `platform/macos/appleevents.rs`).
@@ -217,6 +255,13 @@ image on `macos-latest` with the other packages ([Version and
 releases](releases.md#version-and-releases)).
 
 ## What was tested, and what was not
+
+On a Mac (Apple Silicon, 2026-11-29), the title bar's row, the status item and the menu bar:
+`MP_BENCH=mac-chrome` ([Testing](testing.md)) passes; the row was compared in captures of the
+real window (`screencapture -l`) before and after. Not run on a Mac: full screen itself (the
+row's position for it is the same code with the lights absent; entering full screen in a test
+would take over a Space on the user's screen), and VoiceOver reading the status item (its label
+is checked, not heard).
 
 Tested, on Windows:
 

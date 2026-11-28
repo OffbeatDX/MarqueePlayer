@@ -180,6 +180,20 @@ The runner (`crates/bench-runner`, never shipped):
   hovered), `mini-strip-long.png`, `mini-back.png`. Then
   `mini-check`, the next start on the same data folder: the strip again at its spot, and
   the same key back to the full window (`mini-restored.png`).
+- **`mac-chrome`** (`bench/mac_chrome.rs`, the `core` set, macOS only): the window's chrome as
+  the system shows it, captured by `screencapture -l` of the app's own window (traffic lights
+  included; `chrome-*.png`). The title bar's row: the traffic lights measured from their
+  frames, the row on their centre line and 12 points after the green one, after the pinned
+  sidebar, clear of the lights and inside the window at 200%, gone in the mini player's strip
+  and back as it was. The status item: no text beside its icon, its VoiceOver label. The menu
+  bar as AppKit has it (`NSApp.mainMenu`): every menu, item and key (the key map's), what is
+  disabled; items chosen as a click does (`performActionForItemAtIndex:`) doing what the app's
+  key does, once; key equivalents (an `NSEvent` made in the app, offered to the menu bar's
+  `performKeyEquivalent:`, never posted) taken and acting once; the same keys through Slint's
+  window dispatch acting once (the menu's, not the app's handler too); Space no menu key; the
+  keys following a remap and blank while Settings > Keys waits; a text field keeping Cmd+→
+  while it has the keyboard; Edit's Select All and Undo reaching the field (never Cut, Copy or
+  Paste: no clipboard).
 - **`home-shelves`** (`bench/home_shelves.rs`, the `core` set): Home's hero and grid shelves by the
   pointer and the keys through the window's dispatch. The hero's play button: not drawn without
   the pointer or with it elsewhere on the card, drawn with it on the cover and on every move
