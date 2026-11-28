@@ -231,6 +231,18 @@ impl State {
     /// every tick, so a drag does not rewrite the file), when something else is being saved
     /// anyway (`now`), and at exit. Moved: saved like any other change.
     fn note_placement(&self, now: bool) {
+        // The mini player: the full window's placement stays as it was when the strip came
+        // (`mini.rs`); the strip's own spot is kept instead.
+        if crate::mini::active() {
+            if now
+                && let Some(p) = crate::mini::position_now(self)
+                && self.settings.borrow().mini.position != Some(p)
+            {
+                self.settings.borrow_mut().mini.position = Some(p);
+                self.save_settings_soon();
+            }
+            return;
+        }
         if let Some(app) = self.app.upgrade()
             && let Some(w) = crate::placement::poll(&app, self.hwnd.get(), now)
             && self.settings.borrow().window != Some(w)

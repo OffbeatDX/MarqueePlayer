@@ -22,6 +22,7 @@ import { Activity, MenuStore, Chrome, ShelfPage, Focus, Keys, Browse, TrackPage,
 import { Icons } from "widgets.slint";
 import { Autoscroll } from "stores.slint";
 import { AutoscrollMark, AutoscrollBlock } from "autoscroll.slint";
+import { MiniStrip } from "mini.slint";
 
 export { Theme, Nav, Home, Grid, AlbumPage, ArtistPage, Search, Playlists, Player, Queue, Library, ShelfEditor, Backdrop, Actions, Icons, StageBounds, SidebarEntries }
 export { Page, AlbumCard, TrackRow, ShelfView, ShelfLayout, QueueRow, PlaylistRow, NamedCount, ShelfEdit }
@@ -48,6 +49,9 @@ export component AppWindow inherits Window {
     // track): without it, it asked for the system's decorations again right after the
     // window was created frameless (on KDE a server-side title bar over the app's own).
     no-frame: Chrome.frameless;
+    // The mini player stays above other windows unless its pin says otherwise (mini.rs; not
+    // on Wayland, where the compositor decides).
+    always-on-top: Chrome.mini && Chrome.on-top;
 
     public function focus-search() {
         search-page.focus-field();
@@ -169,164 +173,180 @@ export component AppWindow inherits Window {
         }
         focus-gained => { Focus.zone = ""; }
 
-        // Blurred art behind the page. The image is pre-blurred and small; stretched over
-        // the window it reads as a full-size blur.
-        Image {
-            width: 100%;
-            height: 100%;
-            source: Backdrop.image;
-            image-fit: cover;
-            visible: Backdrop.visible && !Visualizer.native-underlay;
-            opacity: Theme.backdrop-opacity;
-        }
-        Rectangle {
-            background: @linear-gradient(180deg, Theme.backdrop-tint 0%, Theme.bg 70%);
-            visible: Backdrop.visible && !Visualizer.native-underlay;
-        }
-
-        // Pages. The content shifts right only when the sidebar is pinned.
-        content := Rectangle {
-            // Pinned sidebars reserve their room; unpinned ones slide over the content.
-            x: Nav.sidebar-pinned ? Theme.sidebar-width : 0px;
-            width: parent.width - self.x - (Nav.queue-pinned ? Theme.queue-width : 0px);
-            height: parent.height;
-            animate x, width { duration: Theme.dur-sidebar; easing: ease-out; }
-            // The page itself, which moves during a page change; the frosted panels are not
-            // inside it, so their blur keeps sampling it as it draws.
-            stage := Rectangle {
-                x: root.page-shift;
-                width: parent.width;
-                height: parent.height;
-                opacity: root.page-fade;
-                if Nav.page == Page.home: HomePage { }
-                if Nav.page == Page.albums: AlbumsPage { }
-                if Nav.page == Page.album: AlbumPageView { }
-                if Nav.page == Page.artist: ArtistPageView { }
-                search-page := SearchPage {
-                    visible: Nav.page == Page.search;
-                    escaped => { keys.focus(); Nav.back(); }
-                }
-                if Nav.page == Page.playlists: PlaylistsPage { }
-                if Nav.page == Page.playlist: PlaylistPage { }
-                if Nav.page == Page.now-playing: NowPlayingPage { }
-                if Nav.page == Page.settings: SettingsPage { }
-                if Nav.page == Page.shelves: ShelvesPage { }
-                if Nav.page == Page.shelf: ShelfAllPage { }
-                if Nav.page == Page.artists: ArtistsPage { }
-                if Nav.page == Page.genres: GroupsPage { labels: false; }
-                if Nav.page == Page.labels: GroupsPage { labels: true; }
-                if Nav.page == Page.tracks: TracksPage { }
-                if Nav.page == Page.smart: SmartPlaylistPage { }
-                if Nav.page == Page.smart-edit: SmartEditorPage { }
-                if Nav.page == Page.listening: ListeningPage { }
-                if Nav.page == Page.radio: RadioPage { }
-
-            }
-        }
-
-        // No Windows title bar (frame.rs): the page runs to the top edge, and this strip
-        // along it moves the window. It sits under the pill, the sidebars and the caption
-        // buttons, so it never takes their clicks; a plain click passes through to the
-        // page, only a drag moves the window (to a screen edge: snap). Double click
-        // maximizes or restores, right click opens the window menu.
-        WindowMoveArea {
+        // The full window: its pages, sidebars, bar and caption. While the mini player shows
+        // (`Chrome.mini`) it is hidden and keeps the full window's size, so the pages do not
+        // re-lay out at the strip's (a grid's columns, a list's scroll) and come back as left.
+        full := Rectangle {
             x: 0;
             y: 0;
-            width: root.width;
-            height: Theme.caption-height;
-            TouchArea {
-                double-clicked => { Chrome.toggle-maximize(); }
-                pointer-event(ev) => {
-                    if ev.button == PointerEventButton.right && ev.kind == PointerEventKind.up {
-                        Chrome.system-menu(self.mouse-x, self.mouse-y);
+            width: Chrome.hold-full ? Chrome.full-width : parent.width;
+            height: Chrome.hold-full ? Chrome.full-height : parent.height;
+            visible: !Chrome.mini;
+            // Blurred art behind the page. The image is pre-blurred and small; stretched over
+            // the window it reads as a full-size blur.
+            Image {
+                width: 100%;
+                height: 100%;
+                source: Backdrop.image;
+                image-fit: cover;
+                visible: Backdrop.visible && !Visualizer.native-underlay;
+                opacity: Theme.backdrop-opacity;
+            }
+            Rectangle {
+                background: @linear-gradient(180deg, Theme.backdrop-tint 0%, Theme.bg 70%);
+                visible: Backdrop.visible && !Visualizer.native-underlay;
+            }
+
+            // Pages. The content shifts right only when the sidebar is pinned.
+            content := Rectangle {
+                // Pinned sidebars reserve their room; unpinned ones slide over the content.
+                x: Nav.sidebar-pinned ? Theme.sidebar-width : 0px;
+                width: parent.width - self.x - (Nav.queue-pinned ? Theme.queue-width : 0px);
+                height: parent.height;
+                animate x, width { duration: Theme.dur-sidebar; easing: ease-out; }
+                // The page itself, which moves during a page change; the frosted panels are not
+                // inside it, so their blur keeps sampling it as it draws.
+                stage := Rectangle {
+                    x: root.page-shift;
+                    width: parent.width;
+                    height: parent.height;
+                    opacity: root.page-fade;
+                    if Nav.page == Page.home: HomePage { }
+                    if Nav.page == Page.albums: AlbumsPage { }
+                    if Nav.page == Page.album: AlbumPageView { }
+                    if Nav.page == Page.artist: ArtistPageView { }
+                    search-page := SearchPage {
+                        visible: Nav.page == Page.search;
+                        escaped => { keys.focus(); Nav.back(); }
+                    }
+                    if Nav.page == Page.playlists: PlaylistsPage { }
+                    if Nav.page == Page.playlist: PlaylistPage { }
+                    if Nav.page == Page.now-playing: NowPlayingPage { }
+                    if Nav.page == Page.settings: SettingsPage { }
+                    if Nav.page == Page.shelves: ShelvesPage { }
+                    if Nav.page == Page.shelf: ShelfAllPage { }
+                    if Nav.page == Page.artists: ArtistsPage { }
+                    if Nav.page == Page.genres: GroupsPage { labels: false; }
+                    if Nav.page == Page.labels: GroupsPage { labels: true; }
+                    if Nav.page == Page.tracks: TracksPage { }
+                    if Nav.page == Page.smart: SmartPlaylistPage { }
+                    if Nav.page == Page.smart-edit: SmartEditorPage { }
+                    if Nav.page == Page.listening: ListeningPage { }
+                    if Nav.page == Page.radio: RadioPage { }
+
+                }
+            }
+
+            // No Windows title bar (frame.rs): the page runs to the top edge, and this strip
+            // along it moves the window. It sits under the pill, the sidebars and the caption
+            // buttons, so it never takes their clicks; a plain click passes through to the
+            // page, only a drag moves the window (to a screen edge: snap). Double click
+            // maximizes or restores, right click opens the window menu.
+            WindowMoveArea {
+                x: 0;
+                y: 0;
+                width: full.width;
+                height: Theme.caption-height;
+                TouchArea {
+                    double-clicked => { Chrome.toggle-maximize(); }
+                    pointer-event(ev) => {
+                        if ev.button == PointerEventButton.right && ev.kind == PointerEventKind.up {
+                            Chrome.system-menu(self.mouse-x, self.mouse-y);
+                        }
                     }
                 }
             }
-        }
 
-        NavPill {
-            // Clear of the system's caption buttons where they are over the page (macOS).
-            x: max(content.x + 12px, Chrome.caption-inset);
-            y: 14px;
-        }
+            NavPill {
+                // Clear of the system's caption buttons where they are over the page (macOS).
+                x: max(content.x + 12px, Chrome.caption-inset);
+                y: 14px;
+            }
 
-        // Diagnostics (Ctrl+Shift+D): the last side-button input and what it did.
-        if Nav.show-input-readout: Rectangle {
-            x: content.x + 12px;
-            y: 60px;
-            width: readout.preferred-width + 24px;
-            height: 30px;
-            border-radius: 8px;
-            background: #000000c0;
-            readout := Text {
-                text: "Side buttons: " + Nav.input-readout;
-                color: #ffffff;
-                font-size: Theme.font-small;
+            // Diagnostics (Ctrl+Shift+D): the last side-button input and what it did.
+            if Nav.show-input-readout: Rectangle {
+                x: content.x + 12px;
+                y: 60px;
+                width: readout.preferred-width + 24px;
+                height: 30px;
+                border-radius: 8px;
+                background: #000000c0;
+                readout := Text {
+                    text: "Side buttons: " + Nav.input-readout;
+                    color: #ffffff;
+                    font-size: Theme.font-small;
+                }
+            }
+
+            right-sidebar := QueueSidebar {
+                y: 0;
+                window-width: full.width;
+                window-height: full.height;
+            }
+
+            left-sidebar := Sidebar { x: 0; y: 0; window-height: full.height; }
+
+            // With auto-hide, the bar's place at the bottom: the pointer reaching it brings the
+            // bar back. Under the bar, so it only sees the pointer while the bar is away. It
+            // takes no wheel: the page beneath still scrolls.
+            bar-reveal := TouchArea {
+                y: parent.height - Theme.bar-height;
+                height: Theme.bar-height;
+                visible: Player.bar-autohide;
+            }
+            // The bar's empty parts take a click (it never falls through to the page under
+            // the bar); the wheel still scrolls the page.
+            bar-area := TouchArea {
+                y: Player.bar-up ? parent.height - self.height : parent.height;
+                height: Theme.bar-height;
+                animate y { duration: Theme.dur-sidebar; easing: ease-out; }
+                AutoscrollBlock { }
+                player-bar := PlayerBar { }
+            }
+
+            caption := CaptionButtons {
+                x: full.width - self.width;
+                y: 0;
+                visible: !Chrome.native-caption;
+            }
+
+            AppMenu {
+                window-width: full.width;
+                window-height: full.height;
+            }
+            SmartPicker {
+                window-width: full.width;
+                window-height: full.height;
+            }
+
+            if Dialog.prompt-open: NamePrompt {
+                window-width: full.width;
+                window-height: full.height;
+            }
+            if Dialog.meta-open: MetadataPanel {
+                window-width: full.width;
+                window-height: full.height;
+            }
+            if Dialog.eq-preview-open: EqPreviewPanel {
+                window-width: full.width;
+                window-height: full.height;
+            }
+            if Dialog.clash-open: ClashPrompt {
+                window-width: full.width;
+                window-height: full.height;
+            }
+
+            // Middle-click scrolling: the anchor and the scroll cursor, over everything.
+            AutoscrollMark {
+                window-width: full.width;
+                window-height: full.height;
             }
         }
 
-        right-sidebar := QueueSidebar {
-            y: 0;
-            window-width: root.width;
-            window-height: root.height;
-        }
-
-        left-sidebar := Sidebar { x: 0; y: 0; window-height: root.height; }
-
-        // With auto-hide, the bar's place at the bottom: the pointer reaching it brings the
-        // bar back. Under the bar, so it only sees the pointer while the bar is away. It
-        // takes no wheel: the page beneath still scrolls.
-        bar-reveal := TouchArea {
-            y: parent.height - Theme.bar-height;
-            height: Theme.bar-height;
-            visible: Player.bar-autohide;
-        }
-        // The bar's empty parts take a click (it never falls through to the page under
-        // the bar); the wheel still scrolls the page.
-        bar-area := TouchArea {
-            y: Player.bar-up ? parent.height - self.height : parent.height;
-            height: Theme.bar-height;
-            animate y { duration: Theme.dur-sidebar; easing: ease-out; }
-            AutoscrollBlock { }
-            player-bar := PlayerBar { }
-        }
-
-        caption := CaptionButtons {
-            x: root.width - self.width;
-            y: 0;
-            visible: !Chrome.native-caption;
-        }
-
-        AppMenu {
-            window-width: root.width;
-            window-height: root.height;
-        }
-        SmartPicker {
-            window-width: root.width;
-            window-height: root.height;
-        }
-
-        if Dialog.prompt-open: NamePrompt {
-            window-width: root.width;
-            window-height: root.height;
-        }
-        if Dialog.meta-open: MetadataPanel {
-            window-width: root.width;
-            window-height: root.height;
-        }
-        if Dialog.eq-preview-open: EqPreviewPanel {
-            window-width: root.width;
-            window-height: root.height;
-        }
-        if Dialog.clash-open: ClashPrompt {
-            window-width: root.width;
-            window-height: root.height;
-        }
-
-        // Middle-click scrolling: the anchor and the scroll cursor, over everything.
-        AutoscrollMark {
-            window-width: root.width;
-            window-height: root.height;
+        // The mini player's strip (mini.slint): made only while it shows.
+        if Chrome.mini: mini-strip := MiniStrip {
+            width: parent.width;
+            height: parent.height;
         }
     }
 
@@ -388,6 +408,7 @@ export component Tray inherits SystemTrayIcon {
     callback next();
     callback previous();
     callback show-window();
+    callback mini-player();
     callback about();
     callback quit();
     // A left click, until the app takes the icon's mouse messages itself (platform/windows/tray.rs;
@@ -400,6 +421,7 @@ export component Tray inherits SystemTrayIcon {
         MenuItem { title: "Previous"; activated => { previous(); } }
         MenuSeparator { }
         MenuItem { title: "Show Marquee Player"; activated => { show-window(); } }
+        MenuItem { title: "Mini player"; activated => { mini-player(); } }
         MenuItem { title: "About Marquee Player"; activated => { about(); } }
         MenuItem { title: "Quit"; activated => { quit(); } }
     }

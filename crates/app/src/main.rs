@@ -29,6 +29,7 @@ mod nav;
 mod opener;
 mod output;
 mod paths;
+mod mini;
 mod placement;
 mod platform;
 mod playback;
@@ -301,6 +302,7 @@ fn run() {
     output::rescan_devices();
 
     wire(&app);
+    mini::install(&st);
     autoscroll::install(&app);
     keys::edit::refresh(&st);
     views::refresh_player_settings(&st);
@@ -641,6 +643,10 @@ fn set_platform_words(app: &AppWindow) {
 /// saved the same way). Pinning a sidebar open by hover keeps it where it is; unpinning
 /// one under the pointer leaves it open until the pointer leaves (hover holds it).
 fn on_pin_shortcut(side: platform::PinSide) {
+    // The sidebars are hidden with the full window while the mini player shows.
+    if mini::active() {
+        return;
+    }
     state::with(|st| {
         let Some(app) = st.app.upgrade() else { return };
         let nav = app.global::<Nav>();
@@ -656,6 +662,8 @@ fn on_pin_shortcut(side: platform::PinSide) {
 /// readout (Ctrl+Shift+D), and navigate.
 fn on_nav_input(what: String, nav: Option<platform::NavInput>) {
     state::with(|st| {
+        // The mini player's strip has no pages to go back and forth in.
+        let nav = if mini::active() { None } else { nav };
         let action = match nav {
             Some(platform::NavInput::Back) => {
                 if views::back(st) { "went back" } else { "Back: nothing to go back to" }
@@ -823,6 +831,8 @@ fn set_native_icon(app: &AppWindow) -> bool {
     platform::devwindow::maximize(hwnd as *mut std::ffi::c_void);
     // The saved interface size (if the window's first events have not applied it already).
     zoom::install(app);
+    // Closed as the mini player: opens as it.
+    state::with(mini::restore_at_start);
     log::info!("window hooks installed");
     true
 }
@@ -835,6 +845,18 @@ fn wire(app: &AppWindow) {
     chrome.on_toggle_maximize(platform::window::toggle_maximize);
     chrome.on_close(platform::window::close);
     chrome.on_system_menu(platform::window::system_menu);
+    chrome.on_mini_toggle(|| {
+        state::with(mini::toggle);
+    });
+    chrome.on_toggle_on_top(|| {
+        state::with(mini::toggle_on_top);
+    });
+    chrome.on_mini_volume(|steps| {
+        state::with(|st| {
+            let v = playback::nudge_volume(st, steps);
+            views::flash(st, &format!("Volume {}%", (v * 100.0).round()));
+        });
+    });
     let nav = app.global::<Nav>();
     nav.on_go(|page| {
         state::with(|st| views::go(st, page));

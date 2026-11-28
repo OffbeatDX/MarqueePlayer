@@ -131,6 +131,7 @@ impl ksni::Tray for Item {
             item("Previous", TrayEvent::Previous),
             ksni::MenuItem::Separator,
             item("Show Marquee Player", TrayEvent::ShowWindow),
+            item("Mini player", TrayEvent::MiniPlayer),
             item("About Marquee Player", TrayEvent::About),
             item("Quit", TrayEvent::Quit),
         ]

@@ -251,12 +251,18 @@ fn on_event(e: TrayEvent) {
             state::with(playback::previous);
         }
         TrayEvent::ShowWindow => {
+            // From the mini player's strip too: the full window.
+            state::with(crate::mini::leave);
             if let Some(app) = app() {
                 crate::show_window(&app);
             }
             ticker::kick();
         }
+        TrayEvent::MiniPlayer => {
+            state::with(crate::mini::from_tray);
+        }
         TrayEvent::About => {
+            state::with(crate::mini::leave);
             if let Some(app) = app() {
                 crate::show_about(&app);
             }

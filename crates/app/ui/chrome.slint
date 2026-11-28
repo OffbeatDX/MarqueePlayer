@@ -754,6 +754,14 @@ export component PlayerBar inherits Rectangle {
                 label: Nav.queue-open || Nav.queue-pinned ? "Hide the queue" : "Show the queue";
                 clicked => { Nav.queue-open = !Nav.queue-open; Nav.queue-hover-open = false; }
             }
+            // The mini player: the window collapses into a strip (mini.slint).
+            IconButton {
+                y: (parent.height - self.height) / 2;
+                glyph: Icons.pip;
+                zone: "bar";
+                tooltip: Keys.with-key("Mini player", Keys.mini-player);
+                clicked => { Chrome.mini-toggle(); }
+            }
             IconButton {
                 y: (parent.height - self.height) / 2;
                 glyph: Nav.page == Page.now-playing ? Icons.collapse : Icons.expand;

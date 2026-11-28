@@ -90,6 +90,7 @@ pub fn refresh(st: &Rc<State>) {
     g.set_forward(km.label(Action::Forward).into());
     g.set_pin_sidebar(km.label(Action::PinSidebar).into());
     g.set_pin_queue(km.label(Action::PinQueue).into());
+    g.set_mini_player(km.label(Action::MiniPlayer).into());
 }
 
 /// The action and slot waiting for a key, if any.

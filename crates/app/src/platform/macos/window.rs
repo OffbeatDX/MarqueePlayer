@@ -13,6 +13,10 @@
 //! - **Resizing, the shadow, the rounded corners**: the system frame's.
 //! - **The window menu**: macOS has none (a right click on the caption does nothing).
 //!
+//! - **The mini player's strip** (`set_mini`, `crate::mini`): the traffic lights hidden (the
+//!   strip draws its own expand and close buttons), not resizable, no minimum size. Kept on
+//!   top through Slint's `always-on-top` (winit's floating window level).
+//!
 //! Also here, as on Linux: the mouse side buttons (back, forward), files dropped from the
 //! Finder (winit's drag and drop), the pin shortcuts taken before a text field sees them
 //! (Command stands for Ctrl, as Slint makes it for every shortcut), and the app terminating
@@ -191,6 +195,45 @@ fn dropped(path: PathBuf) {
             }
         });
     }
+}
+
+/// The mini player's strip (`crate::mini`), or the full window again: the traffic lights
+/// hidden meanwhile (they would sit on the strip's cover), the window not resizable, and its
+/// minimum lifted (Slint gave AppKit the full window's), then given back.
+pub fn set_mini(app: &AppWindow, on: bool) {
+    use objc2_app_kit::{NSView, NSWindowButton};
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    let chrome = app.global::<crate::Chrome>();
+    let scale = app.window().scale_factor();
+    let min = winit::dpi::PhysicalSize::new((chrome.get_min_width() * scale).round() as u32, (chrome.get_min_height() * scale).round() as u32);
+    app.window().with_winit_window(|w| {
+        w.set_min_inner_size(if on { None } else { Some(min) });
+        w.set_resizable(!on);
+        let Ok(handle) = w.window_handle() else { return };
+        let RawWindowHandle::AppKit(ak) = handle.as_raw() else { return };
+        // SAFETY: the AppKit handle points to the window's live NSView, on the main thread.
+        let view: &NSView = unsafe { ak.ns_view.cast::<NSView>().as_ref() };
+        let Some(win) = view.window() else { return };
+        for b in [NSWindowButton::CloseButton, NSWindowButton::MiniaturizeButton, NSWindowButton::ZoomButton] {
+            // SAFETY: `standardWindowButton:` returns the window's own button (an NSView) or nil.
+            let button: Option<objc2::rc::Retained<NSView>> = unsafe { objc2::msg_send![&*win, standardWindowButton: b] };
+            if let Some(button) = button {
+                button.setHidden(on);
+            }
+        }
+    });
+}
+
+/// Bench: whether the window is kept on top now: not told here.
+#[cfg(feature = "bench")]
+pub fn is_on_top(_app: &AppWindow) -> Option<bool> {
+    None
+}
+
+/// macOS keeps a window above others when asked (winit's floating level, through Slint's
+/// `always-on-top`).
+pub fn on_top_offered() -> bool {
+    true
 }
 
 /// The pin actions' keys the window takes before the focused control (`shortcuts`).

@@ -349,6 +349,11 @@ pub fn min_within(want: (f32, f32), window_logical: (f32, f32), grows: bool) -> 
 /// monitor, so the layout always fits the window.
 fn fit_minimum(app: &AppWindow) {
     use slint::winit_030::WinitWindowAccessor;
+    // The mini player's strip is far below the minimum on purpose (`mini.rs`; the platform's
+    // frame holds it to its size): left alone until the full window is back (`refit`).
+    if crate::mini::active() {
+        return;
+    }
     let Some((want, total)) = MIN_WANTED.with(Cell::get) else { return };
     let window = app.window();
     // The window system's size, not Slint's: as the window comes up on a compositor with a
@@ -397,6 +402,11 @@ fn fit_minimum(app: &AppWindow) {
             w.set_min_inner_size(Some(slint::winit_030::winit::dpi::PhysicalSize::new(phys.0, phys.1)));
         }
     });
+}
+
+/// The full window is back from the mini player: held to its minimum again.
+pub fn refit(app: &AppWindow) {
+    fit_minimum(app);
 }
 
 /// Whether the native minimum `phys` must be given to `window`: not when that window was

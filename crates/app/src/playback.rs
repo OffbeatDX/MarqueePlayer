@@ -785,7 +785,10 @@ pub fn tick(st: &Rc<State>) {
         // label or a few pixels on (`bar_due`); just after a seek, a pause or a new track, every
         // tick, as the slider's hold on a released target waits for it.
         let scale = app.window().scale_factor();
-        let (bar_px, step_px) = (p.get_seek_width() * scale, crate::platform::system::SEEK_STEP * scale);
+        // The mini player's progress line spans the strip (`mini.rs`), the player bar's seek bar
+        // is hidden meanwhile.
+        let seek_width = if crate::mini::active() { crate::mini::STRIP_W } else { p.get_seek_width() };
+        let (bar_px, step_px) = (seek_width * scale, crate::platform::system::SEEK_STEP * scale);
         if crate::ticker::settling() || bar_due((p.get_position(), p.get_duration()), (s.position as f32, dur as f32), bar_px, step_px) {
             p.set_position(s.position as f32);
         }

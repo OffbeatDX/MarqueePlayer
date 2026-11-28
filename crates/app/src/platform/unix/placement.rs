@@ -68,6 +68,69 @@ pub fn now(app: &AppWindow, _hwnd: isize) -> Option<WindowPlacement> {
     Some(p)
 }
 
+/// The mini player's strip (`crate::mini`): the window's top-left corner, physical pixels of
+/// the desktop. `None` on Wayland, which tells no client where its window is.
+pub fn strip_position(app: &AppWindow, _hwnd: isize) -> Option<(i32, i32)> {
+    if !positions() {
+        return None;
+    }
+    app.window().with_winit_window(|w| w.outer_position().ok().map(|p| (p.x, p.y))).flatten()
+}
+
+/// The window as the mini player's strip: not maximized, its content `size` logical pixels
+/// (at the app's scale: the monitor's times the interface size); on X11 and macOS at `saved`
+/// while that is on a monitor, else in the top-right corner of the window's monitor, clear of
+/// a menu bar or a top panel (the whole monitor stands for its work area here). Wayland's
+/// compositor places it. Where it went.
+pub fn place_strip(app: &AppWindow, _hwnd: isize, saved: Option<(i32, i32)>, size: (f32, f32)) -> Option<(i32, i32)> {
+    use slint::winit_030::winit::dpi::{PhysicalPosition, PhysicalSize};
+    let scale = app.window().scale_factor();
+    let (cw, ch) = ((size.0 * scale).round() as u32, (size.1 * scale).round() as u32);
+    app.window().with_winit_window(|w| {
+        if w.is_maximized() {
+            w.set_maximized(false);
+        }
+        let _ = w.request_inner_size(PhysicalSize::new(cw, ch));
+        if !positions() {
+            return None;
+        }
+        let primary = w.primary_monitor();
+        let mut monitors: Vec<_> = w.available_monitors().collect();
+        monitors.sort_by_key(|m| Some(m) != primary.as_ref());
+        let area = |m: &slint::winit_030::winit::monitor::MonitorHandle| {
+            let (p, s) = (m.position(), m.size());
+            crate::mini::Area { left: p.x, top: p.y, right: p.x + s.width as i32, bottom: p.y + s.height as i32 }
+        };
+        let areas: Vec<crate::mini::Area> = monitors.iter().map(area).collect();
+        let current = w.current_monitor();
+        let here = current.and_then(|c| monitors.iter().position(|m| *m == c));
+        let margin = (crate::mini::MARGIN * scale).round() as i32;
+        // Below a menu bar (macOS, with a notch too) or a top panel.
+        let edge = (48.0 * scale).round() as i32;
+        let (x, y) = crate::mini::spot(saved, (cw as i32, ch as i32), &areas, here, margin, edge, crate::mini::Corner::TopRight)?;
+        w.set_outer_position(PhysicalPosition::new(x, y));
+        Some((x, y))
+    })
+    .flatten()
+}
+
+/// Back from the strip: the full window's size, its position where the system takes one, and
+/// maximized if it was (the logical pixels it was saved in, at the monitor's own scale).
+pub fn restore_full(app: &AppWindow, _hwnd: isize, full: Option<WindowPlacement>) {
+    use slint::winit_030::winit::dpi::{LogicalPosition, LogicalSize};
+    let p = full.unwrap_or(WindowPlacement { left: 0, top: 0, right: 1440, bottom: 900, maximized: false });
+    let (w, h) = (p.right.saturating_sub(p.left).clamp(400, 100_000), p.bottom.saturating_sub(p.top).clamp(300, 100_000));
+    app.window().with_winit_window(|win| {
+        let _ = win.request_inner_size(LogicalSize::new(f64::from(w), f64::from(h)));
+        if positions() && (p.left != 0 || p.top != 0) {
+            win.set_outer_position(LogicalPosition::new(f64::from(p.left), f64::from(p.top)));
+        }
+        if p.maximized {
+            win.set_maximized(true);
+        }
+    });
+}
+
 thread_local! {
     /// The last restored (not maximized) placement seen.
     static LAST: std::cell::Cell<Option<WindowPlacement>> = const { std::cell::Cell::new(None) };

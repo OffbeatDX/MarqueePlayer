@@ -16,6 +16,11 @@
 //! - **The window menu**: the compositor's (`xdg_toplevel.show_window_menu`) on Wayland;
 //!   X11 has no standard one (nothing happens there).
 //!
+//! - **The mini player's strip** (`set_mini`, `crate::mini`): no resize band and no maximize
+//!   button (the strip's own buttons are there), and no minimum size while it shows. Kept on
+//!   top through Slint's `always-on-top` (`_NET_WM_STATE_ABOVE` on X11); Wayland has no way
+//!   for a client to do that, so the strip offers no pin there (`on_top_offered`).
+//!
 //! Also here, as `winmsg.rs` does on Windows: the mouse side buttons (back, forward), files
 //! dropped from a file manager (X11: winit's XDND; winit has no drag and drop on Wayland
 //! yet, so there drops are not taken), and the pin shortcuts taken before a text field
@@ -54,6 +59,8 @@ thread_local! {
     static PIN_KEYS: RefCell<Vec<PinKey>> =
         RefCell::new(vec![(0x42, true, false, false, PinSide::Left), (0x51, true, false, false, PinSide::Right)]);
     static CAPTURING: Cell<bool> = const { Cell::new(false) };
+    /// The mini player's strip shows.
+    static MINI: Cell<bool> = const { Cell::new(false) };
     /// Files dropped one event each (X11), gathered for one hand-over.
     static DROPPED: RefCell<Vec<PathBuf>> = const { RefCell::new(Vec::new()) };
 }
@@ -194,11 +201,12 @@ fn pointer_moved(window: &slint::Window, x: f64, y: f64) -> bool {
     let size = window.size();
     let (w, h, scale) = (f64::from(size.width), f64::from(size.height), f64::from(window.scale_factor()));
     let maximized = MAXIMIZED.with(Cell::get).unwrap_or(false);
-    set_zone(in_caption_zone(x as f32, y as f32, w as f32, scale as f32));
-    set_max_hover(on_max_button(x, y, w, scale));
+    let mini = MINI.with(Cell::get);
+    set_zone(!mini && in_caption_zone(x as f32, y as f32, w as f32, scale as f32));
+    set_max_hover(!mini && on_max_button(x, y, w, scale));
     // No edge while a drag goes on or autoscroll is on: the page and autoscroll see the move.
     let busy = HELD.with(Cell::get) != 0 || !matches!(crate::autoscroll::mode(), crate::autoscroll::Mode::Off);
-    let dir = if maximized || busy { None } else { edge_at(x, y, w, h, scale) };
+    let dir = if maximized || busy || mini { None } else { edge_at(x, y, w, h, scale) };
     let was = EDGE_DIR.with(|d| d.replace(dir));
     if dir != was {
         let icon = dir.map_or(winit::window::CursorIcon::Default, cursor_for);
@@ -233,7 +241,7 @@ fn mouse_input(window: &slint::Window, state: ElementState, button: MouseButton)
                 });
                 return true;
             }
-            if on_max_button(x, y, f64::from(size.width), scale) {
+            if !MINI.with(Cell::get) && on_max_button(x, y, f64::from(size.width), scale) {
                 MAX_PRESSED.with(|p| p.set(true));
                 emit(FrameEvent::MaxPressed(true));
                 return true;
@@ -305,6 +313,39 @@ fn dropped(path: PathBuf) {
             }
         });
     }
+}
+
+/// The mini player's strip (`crate::mini`), or the full window again: the frame's resize band
+/// and maximize button off meanwhile, and the window's minimum lifted (Slint gave the full
+/// window's to the window system, which would hold the strip to it), then given back.
+pub fn set_mini(app: &AppWindow, on: bool) {
+    MINI.with(|m| m.set(on));
+    if on {
+        set_zone(false);
+        set_max_hover(false);
+        EDGE_DIR.with(|d| d.set(None));
+    }
+    let chrome = app.global::<crate::Chrome>();
+    let scale = app.window().scale_factor();
+    let min = slint::winit_030::winit::dpi::PhysicalSize::new((chrome.get_min_width() * scale).round() as u32, (chrome.get_min_height() * scale).round() as u32);
+    app.window().with_winit_window(|w| {
+        if on {
+            w.set_cursor(winit::window::CursorIcon::Default);
+        }
+        w.set_min_inner_size(if on { None } else { Some(min) });
+    });
+}
+
+/// Bench: whether the window is kept on top now: not told here.
+#[cfg(feature = "bench")]
+pub fn is_on_top(_app: &AppWindow) -> Option<bool> {
+    None
+}
+
+/// Whether the window system lets the app keep its window on top: X11 yes (most window
+/// managers), Wayland no (no protocol gives a client that; the compositor's window menu does).
+pub fn on_top_offered() -> bool {
+    std::env::var_os("WAYLAND_DISPLAY").is_none()
 }
 
 /// The pin actions' keys the window takes before the focused control (`shortcuts`).

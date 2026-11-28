@@ -166,6 +166,7 @@ export global Keys {
     in-out property <string> forward;
     in-out property <string> pin-sidebar;
     in-out property <string> pin-queue;
+    in-out property <string> mini-player;
     // "Pause (Space)": a label with its key, or alone when the action has none.
     public pure function with-key(text: string, key: string) -> string {
         return key == "" ? text : text + " (" + key + ")";
@@ -202,6 +203,25 @@ export global Chrome {
     callback close();
     // The window menu (Alt+Space menu) at a window point, as a right click on a title bar.
     callback system-menu(length, length);
+    // The mini player (mini.rs): the window collapsed into a strip of the playing track and
+    // its controls (mini.slint). The full window's pages, sidebars and bar stay as they were,
+    // at the full window's size and hidden, so nothing re-lays out and coming back shows
+    // them as they were left (`hold-full`: also for the moment the window takes to grow back).
+    in-out property <bool> mini;
+    in-out property <bool> hold-full;
+    in-out property <length> full-width: 1440px;
+    in-out property <length> full-height: 900px;
+    // Keep on top, the strip's pin (settings.json `mini.on_top`), where the system lets an
+    // app keep its window on top (not on Wayland: `on-top-offered`).
+    in-out property <bool> on-top: true;
+    in-out property <bool> on-top-offered: true;
+    // Which of the strip's controls has the keyboard ("play", "expand"...; "" for none).
+    in-out property <string> mini-focus;
+    // The player bar's button, the shortcut, the strip's own button and a double click on it.
+    callback mini-toggle();
+    callback toggle-on-top();
+    // The wheel over the strip: the volume, a step a notch (up for louder).
+    callback mini-volume(int);
 }
 
 export global Nav {

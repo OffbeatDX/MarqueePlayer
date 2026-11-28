@@ -18,6 +18,13 @@
 //! Caption buttons are drawn by Slint (chrome.slint) at the geometry below, in logical
 //! pixels: physical ones are the window's DPI times the interface size (`ui_scale`). The
 //! top resize band is the system's frame thickness for the DPI alone.
+//!
+//! The mini player's strip (`set_mini`, `crate::mini`) is the same window held to its size:
+//! no resize border (the edges report `HTBORDER`), no top band and no maximize button (the
+//! strip's own buttons are there), no maximize or size command, and every size change but
+//! the system's for a new DPI turned back into the strip's size at the window's DPI
+//! (`WM_WINDOWPOSCHANGING`), so Aero Snap and Win+arrows move it at most. Its minimum is
+//! lifted (`WM_GETMINMAXINFO`): winit's is the full window's.
 
 use std::cell::Cell;
 
@@ -27,6 +34,9 @@ pub use crate::platform::{BUTTON_H, BUTTON_W, FrameEvent, in_caption_zone};
 const CORNER: f32 = 16.0;
 
 const HTCLIENT: isize = 1;
+const HTLEFT: isize = 10;
+const HTBOTTOMRIGHT: isize = 17;
+const HTBORDER: isize = 18;
 const HTMAXBUTTON: isize = 9;
 const HTTOP: isize = 12;
 const HTTOPLEFT: isize = 13;
@@ -58,6 +68,37 @@ thread_local! {
     static TRACKING: Cell<bool> = const { Cell::new(false) };
     static PRESSED: Cell<bool> = const { Cell::new(false) };
     static ZONE: Cell<bool> = const { Cell::new(false) };
+    /// The mini player's strip, its client size in logical pixels, while it shows.
+    static MINI: Cell<Option<(f32, f32)>> = const { Cell::new(None) };
+}
+
+/// The mini player's strip (`Some`: its client size, logical pixels) or the full window.
+pub fn set_mini(strip: Option<(f32, f32)>) {
+    MINI.with(|m| m.set(strip));
+    if strip.is_some() {
+        set_zone(false);
+        emit(FrameEvent::MaxHover(false));
+    }
+}
+
+/// The frame around a client that is not maximized, physical pixels at `dpi`: (left, top,
+/// right, bottom). The top is the client's (`WM_NCCALCSIZE` below); the sides and the bottom
+/// keep the system's resize border.
+pub fn normal_insets(dpi: u32) -> (i32, i32, i32, i32) {
+    use windows_sys::Win32::UI::HiDpi::GetSystemMetricsForDpi;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{SM_CXFRAME, SM_CXPADDEDBORDER};
+    // SAFETY: plain metric queries.
+    let fx = unsafe { GetSystemMetricsForDpi(SM_CXFRAME, dpi) + GetSystemMetricsForDpi(SM_CXPADDEDBORDER, dpi) };
+    // SAFETY: as above.
+    let fy = unsafe { frame_y(dpi) };
+    (fx, 0, fx, fy)
+}
+
+/// The strip's window size (the client and the frame) at `dpi`, physical pixels.
+fn mini_window_size(strip: (f32, f32), dpi: u32) -> (i32, i32) {
+    let scale = dpi as f32 / 96.0 * crate::zoom::factor();
+    let (l, t, r, b) = normal_insets(dpi);
+    ((strip.0 * scale).round() as i32 + l + r, (strip.1 * scale).round() as i32 + t + b)
 }
 
 fn set_zone(on: bool) {
@@ -121,6 +162,8 @@ pub unsafe fn handle(hwnd: windows_sys::Win32::Foundation::HWND, msg: u32, wpara
     use windows_sys::Win32::UI::WindowsAndMessaging::{GetClientRect, IsZoomed, NCCALCSIZE_PARAMS};
 
     const WM_SIZE: u32 = 0x0005;
+    const WM_WINDOWPOSCHANGING: u32 = 0x0046;
+    const WM_SYSCOMMAND: u32 = 0x0112;
     const WM_GETMINMAXINFO: u32 = 0x0024;
     const WM_NCCALCSIZE: u32 = 0x0083;
     const WM_NCHITTEST: u32 = 0x0084;
@@ -183,6 +226,10 @@ pub unsafe fn handle(hwnd: windows_sys::Win32::Foundation::HWND, msg: u32, wpara
             }
             WM_NCHITTEST => {
                 let r = DefSubclassProc(hwnd, msg, wparam, lparam);
+                if MINI.with(Cell::get).is_some() {
+                    // The strip: no resize border, no maximize button; its client is the app's.
+                    return Some(if (HTLEFT..=HTBOTTOMRIGHT).contains(&r) { HTBORDER } else { r });
+                }
                 if r != HTCLIENT {
                     return Some(r);
                 }
@@ -254,12 +301,39 @@ pub unsafe fn handle(hwnd: windows_sys::Win32::Foundation::HWND, msg: u32, wpara
                 use windows_sys::Win32::UI::WindowsAndMessaging::{MINMAXINFO, SM_CYCAPTION};
                 let r = DefSubclassProc(hwnd, msg, wparam, lparam);
                 let mmi = &mut *(lparam as *mut MINMAXINFO);
+                if let Some(strip) = MINI.with(Cell::get) {
+                    // The strip is far below the full window's minimum, which winit gives.
+                    let (w, h) = mini_window_size(strip, GetDpiForWindow(hwnd));
+                    mmi.ptMinTrackSize.x = w.min(mmi.ptMinTrackSize.x);
+                    mmi.ptMinTrackSize.y = h.min(mmi.ptMinTrackSize.y);
+                    return Some(r);
+                }
                 let dpi = GetDpiForWindow(hwnd);
                 let extra = windows_sys::Win32::UI::HiDpi::GetSystemMetricsForDpi(SM_CYCAPTION, dpi) + frame_y(dpi);
                 if mmi.ptMinTrackSize.y > extra {
                     mmi.ptMinTrackSize.y -= extra;
                 }
                 Some(r)
+            }
+            WM_WINDOWPOSCHANGING if lparam != 0 => {
+                use windows_sys::Win32::UI::WindowsAndMessaging::{SWP_NOSIZE, WINDOWPOS};
+                if let Some(strip) = MINI.with(Cell::get) {
+                    let wp = &mut *(lparam as *mut WINDOWPOS);
+                    if wp.flags & SWP_NOSIZE == 0 {
+                        // Whatever asked (a snap, Win+arrows, winit giving a minimum): the
+                        // strip's size, at the DPI the window has now (a new monitor's after
+                        // WM_DPICHANGED).
+                        let (w, h) = mini_window_size(strip, GetDpiForWindow(hwnd));
+                        wp.cx = w;
+                        wp.cy = h;
+                    }
+                }
+                None
+            }
+            WM_SYSCOMMAND if MINI.with(Cell::get).is_some() => {
+                use windows_sys::Win32::UI::WindowsAndMessaging::{SC_MAXIMIZE, SC_SIZE};
+                // The strip neither maximizes nor resizes (the window menu, a double click).
+                if matches!((wparam & 0xFFF0) as u32, SC_MAXIMIZE | SC_SIZE) { Some(0) } else { None }
             }
             WM_SIZE => {
                 match wparam {

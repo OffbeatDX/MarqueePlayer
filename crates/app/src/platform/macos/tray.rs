@@ -25,6 +25,7 @@ impl Tray {
         ui.on_next(move || on(TrayEvent::Next));
         ui.on_previous(move || on(TrayEvent::Previous));
         ui.on_show_window(move || on(TrayEvent::ShowWindow));
+        ui.on_mini_player(move || on(TrayEvent::MiniPlayer));
         ui.on_about(move || on(TrayEvent::About));
         ui.on_quit(move || on(TrayEvent::Quit));
         // Slint calls it only when the item has no menu; this one always has one.

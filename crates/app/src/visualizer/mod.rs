@@ -696,7 +696,8 @@ fn fetch_palette(st: &Rc<State>) {
 
 /// Where it is to be drawn now, if anywhere.
 fn stage(st: &State, app: &AppWindow) -> Option<Where> {
-    if !crate::ticker::shown(app.window()) {
+    // The mini player's strip hides every stage (`mini.rs`).
+    if !crate::ticker::shown(app.window()) || crate::mini::active() {
         return None;
     }
     match app.global::<Nav>().get_page() {

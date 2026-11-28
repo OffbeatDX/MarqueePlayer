@@ -3,6 +3,7 @@
 //! (`placement.rs` keeps the polling and the setting.)
 
 use crate::settings::WindowPlacement;
+use slint::ComponentHandle;
 use windows_sys::Win32::Foundation::{HWND, LPARAM, RECT};
 use windows_sys::Win32::Graphics::Gdi::{EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITORINFO};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
@@ -76,30 +77,33 @@ pub fn fit(saved: Rect, work_areas: &[Rect]) -> Option<Rect> {
 /// screen coordinates offset by the primary monitor's work area origin), primary
 /// first.
 fn work_areas() -> Vec<Rect> {
+    let screen = screen_work_areas();
+    let (dx, dy) = screen.first().map_or((0, 0), |(_, r)| (r.left, r.top));
+    screen.into_iter().map(|(_, r)| Rect { left: r.left - dx, top: r.top - dy, right: r.right - dx, bottom: r.bottom - dy }).collect()
+}
+
+/// Each monitor's work area in screen coordinates, primary first, with its handle.
+fn screen_work_areas() -> Vec<(HMONITOR, Rect)> {
     const MONITORINFOF_PRIMARY: u32 = 1;
     unsafe extern "system" fn each(mon: HMONITOR, _dc: HDC, _rc: *mut RECT, data: LPARAM) -> i32 {
         // SAFETY: `data` is the Vec below, alive for the enumeration; `mi` is local.
         unsafe {
-            let out = &mut *(data as *mut Vec<(bool, RECT)>);
+            let out = &mut *(data as *mut Vec<(bool, HMONITOR, RECT)>);
             let mut mi: MONITORINFO = std::mem::zeroed();
             mi.cbSize = size_of::<MONITORINFO>() as u32;
             if GetMonitorInfoW(mon, &mut mi) != 0 {
-                out.push((mi.dwFlags & MONITORINFOF_PRIMARY != 0, mi.rcWork));
+                out.push((mi.dwFlags & MONITORINFOF_PRIMARY != 0, mon, mi.rcWork));
             }
         }
         1
     }
-    let mut monitors: Vec<(bool, RECT)> = Vec::new();
+    let mut monitors: Vec<(bool, HMONITOR, RECT)> = Vec::new();
     // SAFETY: plain enumeration with a callback that only writes into `monitors`.
     unsafe {
         EnumDisplayMonitors(std::ptr::null_mut(), std::ptr::null(), Some(each), &mut monitors as *mut _ as LPARAM);
     }
-    monitors.sort_by_key(|(primary, _)| !primary);
-    let (dx, dy) = monitors.first().map_or((0, 0), |(_, r)| (r.left, r.top));
-    monitors
-        .into_iter()
-        .map(|(_, r)| Rect { left: r.left - dx, top: r.top - dy, right: r.right - dx, bottom: r.bottom - dy })
-        .collect()
+    monitors.sort_by_key(|(primary, _, _)| !primary);
+    monitors.into_iter().map(|(_, m, r)| (m, Rect { left: r.left, top: r.top, right: r.right, bottom: r.bottom })).collect()
 }
 
 pub fn read(hwnd: isize) -> Option<WindowPlacement> {
@@ -163,6 +167,92 @@ pub fn show_pending(hwnd: isize) {
         // SAFETY: our own window, on its UI thread.
         unsafe { ShowWindow(hwnd as HWND, if maximized { SW_SHOWMAXIMIZED } else { SW_SHOWNORMAL }) };
     }
+}
+
+/// The mini player's strip (`crate::mini`): its client's top-left corner, screen coordinates.
+pub fn strip_position(_app: &crate::AppWindow, hwnd: isize) -> Option<(i32, i32)> {
+    use windows_sys::Win32::Foundation::POINT;
+    use windows_sys::Win32::Graphics::Gdi::ClientToScreen;
+    if hwnd == 0 {
+        return None;
+    }
+    let mut pt = POINT { x: 0, y: 0 };
+    // SAFETY: a query on our own window into a local.
+    (unsafe { ClientToScreen(hwnd as HWND, &mut pt) } != 0).then_some((pt.x, pt.y))
+}
+
+/// The window as the mini player's strip: not maximized, its client `size` logical pixels (at
+/// the app's scale: the DPI times the interface size), at `saved` (the client's top-left,
+/// screen coordinates) while that is on a monitor, else in the bottom-right corner of the work
+/// area of its monitor. One `SetWindowPlacement`, so a maximized window becomes the strip at
+/// once (restored: `SW_SHOWNOACTIVATE` leaves a maximized window maximized), and a window in
+/// the tray shows as the strip, not activated. Where it went.
+pub fn place_strip(app: &crate::AppWindow, hwnd: isize, saved: Option<(i32, i32)>, size: (f32, f32)) -> Option<(i32, i32)> {
+    use windows_sys::Win32::Graphics::Gdi::{MONITOR_DEFAULTTONEAREST, MonitorFromWindow};
+    use windows_sys::Win32::UI::HiDpi::GetDpiForWindow;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{IsZoomed, SW_RESTORE, SW_SHOWNOACTIVATE};
+    if hwnd == 0 {
+        return None;
+    }
+    let h = hwnd as HWND;
+    let scale = app.window().scale_factor();
+    let (cw, ch) = ((size.0 * scale).round() as i32, (size.1 * scale).round() as i32);
+    let monitors = screen_work_areas();
+    // SAFETY: a query on our own window.
+    let mon = unsafe { MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST) };
+    let here = monitors.iter().position(|(m, _)| *m == mon);
+    let areas: Vec<crate::mini::Area> = monitors.iter().map(|(_, r)| crate::mini::Area { left: r.left, top: r.top, right: r.right, bottom: r.bottom }).collect();
+    let margin = (crate::mini::MARGIN * scale).round() as i32;
+    let (x, y) = crate::mini::spot(saved, (cw, ch), &areas, here, margin, margin, crate::mini::Corner::BottomRight)?;
+    // SAFETY: a query on our own window.
+    let (l, t, r, b) = super::frame::normal_insets(unsafe { GetDpiForWindow(h) });
+    let (dx, dy) = monitors.first().map_or((0, 0), |(_, r)| (r.left, r.top));
+    // SAFETY: our own window, on its UI thread; `wp` is local.
+    unsafe {
+        let mut wp: WINDOWPLACEMENT = std::mem::zeroed();
+        wp.length = size_of::<WINDOWPLACEMENT>() as u32;
+        if GetWindowPlacement(h, &mut wp) == 0 {
+            return None;
+        }
+        wp.flags = 0;
+        wp.showCmd = if IsZoomed(h) != 0 { SW_RESTORE } else { SW_SHOWNOACTIVATE } as u32;
+        // Workspace coordinates: the screen's, from the primary monitor's work area.
+        wp.rcNormalPosition = RECT { left: x - l - dx, top: y - t - dy, right: x + cw + r - dx, bottom: y + ch + b - dy };
+        SetWindowPlacement(h, &wp);
+    }
+    // A monitor of another DPI changes the frame as the window arrives: the client where asked.
+    if let Some((px, py)) = strip_position(app, hwnd)
+        && (px, py) != (x, y)
+    {
+        nudge(h, x - px, y - py);
+    }
+    // SAFETY: a state query on our own window.
+    let zoomed = unsafe { IsZoomed(h) } != 0;
+    if zoomed {
+        log::warn!("mini player: the window is still maximized after becoming the strip");
+    }
+    strip_position(app, hwnd)
+}
+
+/// Move the window by (`dx`, `dy`) physical pixels, keeping its size, not activating it.
+fn nudge(h: HWND, dx: i32, dy: i32) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetWindowRect, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, SetWindowPos};
+    // SAFETY: our own window; `rc` is local.
+    unsafe {
+        let mut rc: RECT = std::mem::zeroed();
+        if GetWindowRect(h, &mut rc) != 0 {
+            SetWindowPos(h, std::ptr::null_mut(), rc.left + dx, rc.top + dy, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+    }
+}
+
+/// Back from the strip: the full window where and as it was (as at a start: `apply`).
+pub fn restore_full(_app: &crate::AppWindow, hwnd: isize, full: Option<WindowPlacement>) {
+    if hwnd == 0 {
+        return;
+    }
+    let full = full.unwrap_or(WindowPlacement { left: 100, top: 100, right: 1540, bottom: 1000, maximized: false });
+    apply(hwnd, &full);
 }
 
 /// Nothing to do before the window is shown: Windows restores the native window itself.

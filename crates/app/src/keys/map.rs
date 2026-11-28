@@ -61,12 +61,14 @@ pub enum Action {
     ZoomOut,
     /// The interface size back to 100%.
     ZoomReset,
+    /// The mini player, and back to the full window (`mini.rs`).
+    MiniPlayer,
 }
 
 impl Action {
     // New actions go at the end: Settings > Keys lists them in this order and the bench
     // finds rows by their place.
-    pub const ALL: [Action; 30] = [
+    pub const ALL: [Action; 31] = [
         Action::PlayPause,
         Action::SeekBack,
         Action::SeekForward,
@@ -97,6 +99,7 @@ impl Action {
         Action::ZoomIn,
         Action::ZoomOut,
         Action::ZoomReset,
+        Action::MiniPlayer,
     ];
 
     /// Its name in settings.json.
@@ -132,6 +135,7 @@ impl Action {
             Action::ZoomIn => "zoom_in",
             Action::ZoomOut => "zoom_out",
             Action::ZoomReset => "zoom_reset",
+            Action::MiniPlayer => "mini_player",
         }
     }
 
@@ -169,6 +173,9 @@ impl Action {
             Action::EqCopy | Action::EqPaste => "Equalizer",
             Action::LyricsEarlier | Action::LyricsLater => "Lyrics",
             Action::ZoomIn | Action::ZoomOut | Action::ZoomReset => "Interface size",
+            // Last in the list (new actions go at the end): a group of its own, not a second
+            // "Pages and panels" heading.
+            Action::MiniPlayer => "Window",
         }
     }
 
@@ -205,6 +212,7 @@ impl Action {
             Action::ZoomIn => "Interface size larger (zoom in; also Ctrl and the wheel, or a pinch)",
             Action::ZoomOut => "Interface size smaller (zoom out)",
             Action::ZoomReset => "Interface size back to 100%",
+            Action::MiniPlayer => "Mini player (again, or Esc: back to the full window)",
         }
     }
 
@@ -256,6 +264,7 @@ impl Action {
             Action::ZoomIn => &["Ctrl+=", "Ctrl++"],
             Action::ZoomOut => &["Ctrl+-"],
             Action::ZoomReset => &["Ctrl+0"],
+            Action::MiniPlayer => &["Ctrl+M"],
         }
     }
 
@@ -840,8 +849,12 @@ mod tests {
             assert_eq!(act(c, false, false, false), Some(a));
             assert_eq!(act(&c.to_uppercase(), false, false, false), Some(a), "Caps Lock");
             assert_eq!(act(&c.to_uppercase(), false, true, false), Some(a), "Shift: no action has Shift with it, so the letter's");
-            let with_ctrl = if c == "s" { Some(Action::SaveTags) } else { None };
-            assert_eq!(act(c, true, false, false), with_ctrl, "not with Ctrl (Ctrl+S: save tag edits, in View metadata)");
+            let with_ctrl = match c {
+                "s" => Some(Action::SaveTags),
+                "m" => Some(Action::MiniPlayer),
+                _ => None,
+            };
+            assert_eq!(act(c, true, false, false), with_ctrl, "not with Ctrl (Ctrl+S: save tag edits, in View metadata; Ctrl+M: the mini player)");
             assert_eq!(act(c, false, false, true), None, "not with Alt");
         }
         // Shift+V: where the visualizer shows; V alone turns it on and off.
@@ -1049,8 +1062,8 @@ mod tests {
         assert_eq!(km.action_for("=", true, true, false), Some(Action::ZoomReset));
         assert_eq!(km.action_for("=", true, false, false), Some(Action::ZoomIn));
         // The new actions come last, after the lyrics keys (Settings > Keys' rows keep their
-        // places).
+        // places), the mini player's after them.
         let n = Action::ALL.len();
-        assert_eq!(&Action::ALL[n - 5..], &[Action::LyricsEarlier, Action::LyricsLater, Action::ZoomIn, Action::ZoomOut, Action::ZoomReset]);
+        assert_eq!(&Action::ALL[n - 6..], &[Action::LyricsEarlier, Action::LyricsLater, Action::ZoomIn, Action::ZoomOut, Action::ZoomReset, Action::MiniPlayer]);
     }
 }

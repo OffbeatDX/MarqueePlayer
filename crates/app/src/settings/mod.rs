@@ -302,6 +302,25 @@ pub struct WindowPlacement {
     pub maximized: bool,
 }
 
+/// The mini player (`mini.rs`): whether the window was the strip when the app closed (it
+/// opens as one again), the strip's spot (its top-left corner in physical pixels of the
+/// desktop: the client area's on Windows, the window's elsewhere; `None` until it was first
+/// shown), and Keep on top (on unless turned off).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct MiniSettings {
+    pub active: bool,
+    pub on_top: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub position: Option<[i32; 2]>,
+}
+
+impl Default for MiniSettings {
+    fn default() -> Self {
+        Self { active: false, on_top: true, position: None }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
@@ -321,8 +340,11 @@ pub struct Settings {
     /// Play modes, kept across restarts (the queue itself is in library.db).
     pub shuffle: bool,
     pub repeat: RepeatSetting,
-    /// Where the window was; `None` until the first run ends.
+    /// Where the window was; `None` until the first run ends. The full window's, also while the
+    /// mini player shows.
     pub window: Option<WindowPlacement>,
+    /// The mini player's state, spot and Keep on top.
+    pub mini: MiniSettings,
     /// The Albums page's order (its quick filter is not kept).
     pub albums_sort: AlbumSort,
     pub albums_desc: bool,
@@ -456,6 +478,7 @@ impl Default for Settings {
             shuffle: false,
             repeat: RepeatSetting::Off,
             window: None,
+            mini: MiniSettings::default(),
             albums_sort: AlbumSort::Artist,
             albums_desc: false,
             close_action: CloseAction::Hide,
@@ -836,6 +859,7 @@ mod tests {
             shuffle: true,
             repeat: RepeatSetting::One,
             window: Some(WindowPlacement { left: -1900, top: 20, right: -100, bottom: 1000, maximized: true }),
+            mini: MiniSettings { active: true, on_top: false, position: Some([-340, 1200]) },
             albums_sort: AlbumSort::Released,
             albums_desc: true,
             close_action: CloseAction::Quit,
@@ -858,6 +882,26 @@ mod tests {
         s.shortcuts.insert("search".into(), vec![String::new(), "Ctrl+F".into()]);
         let back: Settings = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
         assert_eq!(s, back);
+    }
+}
+
+#[cfg(test)]
+mod mini_tests {
+    use super::*;
+
+    /// A settings file from before the mini player loads unchanged: the full window as saved,
+    /// the strip off, Keep on top on, no spot yet.
+    #[test]
+    fn an_earlier_file_loads_without_the_mini_player() {
+        let s: Settings = serde_json::from_str(r#"{ "window": { "left": 10, "top": 20, "right": 1450, "bottom": 920, "maximized": true }, "zoom": 125 }"#).unwrap();
+        assert_eq!(s.window, Some(WindowPlacement { left: 10, top: 20, right: 1450, bottom: 920, maximized: true }));
+        assert_eq!(s.mini, MiniSettings { active: false, on_top: true, position: None });
+        assert_eq!(s.zoom, 125);
+        // Part of it: the rest as by default.
+        let s: Settings = serde_json::from_str(r#"{ "mini": { "on_top": false } }"#).unwrap();
+        assert_eq!(s.mini, MiniSettings { active: false, on_top: false, position: None });
+        let text = serde_json::to_string(&Settings::default().mini).unwrap();
+        assert!(!text.contains("position"), "no spot written before there is one: {text}");
     }
 }
 

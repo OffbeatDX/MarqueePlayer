@@ -37,6 +37,45 @@ pub fn install(app: &AppWindow, hooks: Hooks) -> Option<isize> {
     Some(hwnd as isize)
 }
 
+/// The mini player's strip (`crate::mini`), or the full window again: the frame's rules for
+/// the strip (`frame::set_mini`), and no maximize box meanwhile, so dragging it to the top of
+/// the screen does not maximize it (Aero Snap). The box changes once the window has its new
+/// shape: winit answers any change of its flags on a window it holds maximized with
+/// `ShowWindow(SW_MAXIMIZE)`, which would maximize the strip it is about to become.
+pub fn set_mini(app: &AppWindow, on: bool) {
+    frame::set_mini(on.then_some((crate::mini::STRIP_W, crate::mini::STRIP_H)));
+    let weak = app.as_weak();
+    slint::Timer::single_shot(std::time::Duration::ZERO, move || {
+        use slint::winit_030::WinitWindowAccessor;
+        use slint::winit_030::winit::window::WindowButtons;
+        let Some(app) = weak.upgrade() else { return };
+        // As it is by then (in and out again in the meantime: the full window's).
+        let buttons = if crate::mini::active() { WindowButtons::CLOSE | WindowButtons::MINIMIZE } else { WindowButtons::all() };
+        app.window().with_winit_window(|w| {
+            if w.enabled_buttons() != buttons {
+                w.set_enabled_buttons(buttons);
+            }
+        });
+    });
+}
+
+/// Bench: whether the window is kept on top now (`WS_EX_TOPMOST`).
+#[cfg(feature = "bench")]
+pub fn is_on_top(app: &AppWindow) -> Option<bool> {
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GWL_EXSTYLE, GetWindowLongW, WS_EX_TOPMOST};
+    let handle = app.window().window_handle();
+    let Ok(RawWindowHandle::Win32(h)) = handle.window_handle().map(|h| h.as_raw()) else { return None };
+    // SAFETY: a style query on our own window.
+    let ex = unsafe { GetWindowLongW(h.hwnd.get() as _, GWL_EXSTYLE) } as u32;
+    Some(ex & WS_EX_TOPMOST != 0)
+}
+
+/// Windows keeps a window on top when asked (`HWND_TOPMOST`, through Slint's `always-on-top`).
+pub fn on_top_offered() -> bool {
+    true
+}
+
 /// Input taken before Slint sees it: on Windows the window procedure does that (`winmsg`,
 /// `frame`), so nothing here.
 pub fn winit_event(_app: &AppWindow, _window: &slint::Window, _event: &slint::winit_030::winit::event::WindowEvent) -> bool {

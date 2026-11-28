@@ -76,6 +76,7 @@ impl Tray {
         ui.on_next(move || on(TrayEvent::Next));
         ui.on_previous(move || on(TrayEvent::Previous));
         ui.on_show_window(move || on(TrayEvent::ShowWindow));
+        ui.on_mini_player(move || on(TrayEvent::MiniPlayer));
         ui.on_about(move || on(TrayEvent::About));
         ui.on_quit(move || on(TrayEvent::Quit));
         // Only until the window is subclassed: from then on the left button never reaches Slint.

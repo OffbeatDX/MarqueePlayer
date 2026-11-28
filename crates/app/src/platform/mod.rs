@@ -14,11 +14,14 @@
 //!   dropped on the window, a second launch's request; returns the native handle, 0 where
 //!   there is none), `winit_event` (input the system's module takes before Slint does),
 //!   `minimize`, `toggle_maximize`, `close`, `system_menu`, `bring_back`, `set_pin_keys`,
-//!   `set_capturing`.
+//!   `set_capturing`; the mini player's strip (`set_mini`: no resizing or maximizing, no
+//!   minimum size, meanwhile) and whether the system lets the app keep it on top
+//!   (`on_top_offered`: not on Wayland).
 //! - `instance`: one running app per data folder, and handing files to it (`acquire`,
 //!   `Instance`, `Guard`).
 //! - `placement`: the window's saved size, position and maximized state (`read`,
-//!   `restore`, `before_show`).
+//!   `restore`, `before_show`), and the mini player's strip in and out of it (`place_strip`,
+//!   `strip_position`, `restore_full`).
 //! - `devwindow`: `MP_WINDOW=secondary` for test runs (`init`, `enabled`, `attributes`,
 //!   `maximize`, and with the bench `resize_client`).
 //! - `media`: the desktop's media controls (Windows' media overlay, MPRIS on Linux, Now
@@ -139,6 +142,18 @@ impl VBlanks {
     }
 }
 
+/// Which corner of the work area the mini player's strip first opens in (`crate::mini::spot`):
+/// the bottom right on Windows (above the taskbar, by the clock and the tray), the top right on
+/// Linux and macOS, clear of a dock at the bottom (there the whole monitor stands for the work
+/// area, and the distance from the top keeps it below a menu bar or a top panel).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Corner {
+    #[cfg_attr(not(windows), allow(dead_code))]
+    BottomRight,
+    #[cfg_attr(windows, allow(dead_code))]
+    TopRight,
+}
+
 /// What a mouse side button or browser key means for navigation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NavInput {
@@ -202,6 +217,8 @@ pub enum TrayEvent {
     Next,
     Previous,
     ShowWindow,
+    /// The menu's "Mini player" (`crate::mini`).
+    MiniPlayer,
     About,
     Quit,
 }

@@ -122,10 +122,71 @@ pub fn list_key(text: &str, index: i32, count: i32, layout: Layout, cols: i32, p
     })
 }
 
+/// What a shortcut does while the mini player's strip shows (`crate::mini`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum InStrip {
+    /// As in the full window: playback, the volume, favourites, the mini player's own key.
+    Acts,
+    /// It shows a page: the full window comes back, then it does.
+    Leaves,
+    /// What it changes is hidden with the full window (the sidebars, the visualizer, the
+    /// interface size, editing): nothing until the full window is back.
+    Waits,
+}
+
+pub fn in_strip(a: Action) -> InStrip {
+    match a {
+        Action::PlayPause
+        | Action::SeekBack
+        | Action::SeekForward
+        | Action::Previous
+        | Action::Next
+        | Action::VolumeUp
+        | Action::VolumeDown
+        | Action::Mute
+        | Action::Shuffle
+        | Action::Repeat
+        | Action::Favourite
+        | Action::LyricsEarlier
+        | Action::LyricsLater
+        | Action::MiniPlayer => InStrip::Acts,
+        Action::NowPlaying | Action::Lyrics | Action::Search => InStrip::Leaves,
+        Action::Visualizer
+        | Action::VisualizerLook
+        | Action::VisualizerPlace
+        | Action::Back
+        | Action::Forward
+        | Action::PinSidebar
+        | Action::PinQueue
+        | Action::SaveTags
+        | Action::EditField
+        | Action::EqCopy
+        | Action::EqPaste
+        | Action::ZoomIn
+        | Action::ZoomOut
+        | Action::ZoomReset => InStrip::Waits,
+    }
+}
+
 /// Do what a shortcut says.
 pub fn run(st: &Rc<State>, s: Shortcut) {
     let Some(app) = st.app.upgrade() else { return };
     let nav = app.global::<Nav>();
+    // The mini player's strip: Esc goes back to the full window; other keys by `in_strip`.
+    if crate::mini::active() {
+        match s {
+            Shortcut::Escape => {
+                crate::mini::leave(st);
+                return;
+            }
+            Shortcut::Diagnostics => return,
+            Shortcut::Do(a) => match in_strip(a) {
+                InStrip::Waits => return,
+                InStrip::Leaves => crate::mini::leave(st),
+                InStrip::Acts => {}
+            },
+        }
+    }
     let a = match s {
         Shortcut::Do(a) => a,
         Shortcut::Escape => {
@@ -231,6 +292,7 @@ pub fn run(st: &Rc<State>, s: Shortcut) {
         Action::ZoomIn => crate::zoom::step_by(st, 1),
         Action::ZoomOut => crate::zoom::step_by(st, -1),
         Action::ZoomReset => crate::zoom::step_by(st, 0),
+        Action::MiniPlayer => crate::mini::toggle(st),
         // Only on Settings > Equalizer, and on Settings > Visualizer for its look (elsewhere
         // Ctrl+C and Ctrl+V do nothing, as before).
         Action::EqCopy | Action::EqPaste => {
@@ -284,6 +346,20 @@ mod tests {
         let esc = crate::keys::map::Binding::from_press(&k(Key::Escape), false, false, false).unwrap();
         assert!(matches!(km.assign(Action::Mute, 0, esc), crate::keys::map::Assign::Fixed(_)));
         assert_eq!(action(&km, &k(Key::Escape), false, false, false), Some(Shortcut::Escape));
+    }
+
+    #[test]
+    fn the_strip_takes_the_playback_keys() {
+        assert_eq!(in_strip(Action::PlayPause), InStrip::Acts);
+        assert_eq!(in_strip(Action::VolumeUp), InStrip::Acts);
+        assert_eq!(in_strip(Action::MiniPlayer), InStrip::Acts, "its own key goes back");
+        assert_eq!(in_strip(Action::NowPlaying), InStrip::Leaves);
+        assert_eq!(in_strip(Action::Search), InStrip::Leaves);
+        assert_eq!(in_strip(Action::PinSidebar), InStrip::Waits);
+        assert_eq!(in_strip(Action::ZoomIn), InStrip::Waits, "the strip keeps its size");
+        let km = Keymap::default();
+        assert_eq!(action(&km, "m", true, false, false), Some(Shortcut::Do(Action::MiniPlayer)), "Ctrl+M");
+        assert_eq!(action(&km, "m", false, false, false), Some(Shortcut::Do(Action::Mute)), "M still mutes");
     }
 
     #[test]

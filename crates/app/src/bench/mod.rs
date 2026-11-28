@@ -59,6 +59,8 @@
 //!
 //! - `MP_BENCH=zoom` / `zoom-check`: the interface size, and the next start keeping it
 //!   (`bench/zoom.rs`).
+//! - `MP_BENCH=mini` / `mini-check`: the mini player, and the next start opening as it
+//!   (`bench/mini.rs`).
 //!
 //! - `MP_BENCH=visualizer` / `viz-idle`: the spectrum visualizer and the online lyrics
 //!   (`bench/visualizer.rs`).
@@ -100,6 +102,7 @@ mod listenbrainz; // listenbrainz: Settings > Connections > ListenBrainz
 mod lyrics; // lyrics: the Lyrics tab's timing offset, Copy and Save
 mod messy_library; // home, library: several artists and genres per track, forgiving tags, the home page
 mod metadata; // metadata: View metadata
+mod mini; // mini, mini-check: the mini player
 mod output_default; // output-default (Linux): the system default output device changing
 mod output_devices; // phase5: output devices, Last.fm, formats, playlist files, lyrics, no ratings
 pub(crate) mod perf; // perf: the scenes `cargo xtask perf` compares two builds on
@@ -382,6 +385,8 @@ pub fn install(app: &AppWindow) {
             "lyrics" => crate::bench::lyrics::run(),
             "zoom" => crate::bench::zoom::run(),
             "zoom-check" => crate::bench::zoom::run_check(),
+            "mini" => crate::bench::mini::run(),
+            "mini-check" => crate::bench::mini::run_check(),
             "output-default" => crate::bench::output_default::run(),
             "row-hover" => crate::bench::row_hover::run(),
             "listenbrainz" => crate::bench::listenbrainz::run(),
