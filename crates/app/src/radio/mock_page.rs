@@ -3,7 +3,7 @@
 //! names in every script and with emoji, a station with forty tags, codecs the app cannot play,
 //! and favicons of every kind. About a third have none or one that is not a web address; the
 //! rest are PNG, JPEG or WebP logos of the sizes stations use (80 to 1024 px, one of 2400 px),
-//! and the odd ones: an empty answer, a 404, a redirect, an `.ico`, an `.svg`, an HTML page, a
+//! and the odd ones: an empty answer, a 404, a redirect, a small and a big `.ico`, an `.svg`, an HTML page, a
 //! PNG cut short, a PNG that says it is 30,000 px square, a 16 px icon, a slow answer (3 s), one
 //! that sends a byte now and then and never ends, and one URL several stations share. Every
 //! answer takes 15 to 74 ms, as a station's server across the internet does.
@@ -116,10 +116,11 @@ fn claimed_huge_png(px: u32) -> Vec<u8> {
     out
 }
 
-/// An `.ico` holding one 32 px PNG (Windows' format; the app reads PNG, JPEG and WebP).
-fn ico() -> Vec<u8> {
-    let png = encode(picture(32, 7), image::ImageFormat::Png);
-    let mut out = vec![0, 0, 1, 0, 1, 0, 32, 32, 0, 0, 1, 0, 32, 0];
+/// An `.ico` holding one `px` PNG (Windows' format; its width and height bytes say 0 for 256).
+fn ico(px: u32) -> Vec<u8> {
+    let png = encode(picture(px, 7), image::ImageFormat::Png);
+    let side = (px % 256) as u8;
+    let mut out = vec![0, 0, 1, 0, 1, 0, side, side, 0, 0, 1, 0, 32, 0];
     out.extend_from_slice(&(png.len() as u32).to_le_bytes());
     out.extend_from_slice(&22u32.to_le_bytes());
     out.extend_from_slice(&png);
@@ -187,7 +188,9 @@ pub fn build(base: &str, real: Option<&Path>) -> Page {
             _ => match i {
                 1 => (format!("{base}{path}.png"), Some(Answer::Empty), Expect::Tile),
                 2 => (format!("{base}{path}.png"), Some(Answer::Missing), Expect::Tile),
-                4 => (format!("{base}{path}.ico"), Some(Answer::Image(Arc::new(ico()), "image/x-icon")), Expect::Tile),
+                // A browser-sized `.ico` is too small to use; a big one is a logo.
+                4 => (format!("{base}{path}.ico"), Some(Answer::Image(Arc::new(ico(32)), "image/x-icon")), Expect::Tile),
+                7 => (format!("{base}{path}.ico"), Some(Answer::Image(Arc::new(ico(128)), "image/x-icon")), Expect::Logo),
                 5 => (format!("{base}{path}.svg"), Some(Answer::Image(Arc::new(br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4" fill="teal"/></svg>"#.to_vec()), "image/svg+xml")), Expect::Tile),
                 6 => (format!("{base}{path}"), Some(Answer::Image(Arc::new(b"<!doctype html><title>Moved</title>".to_vec()), "text/html")), Expect::Tile),
                 8 => {

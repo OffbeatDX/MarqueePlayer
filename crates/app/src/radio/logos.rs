@@ -1,8 +1,8 @@
 //! Station logos: the favicon the directory names (or the one given when a station is added),
 //! fetched once and kept in the cache folder (`stations\<hash>.png`, safe to delete), with its
 //! accent colour. Favicons come in every size and quality: one smaller than `MIN_PX` (a 16 px
-//! browser icon), or that cannot be had (an empty answer, a 404, an `.ico`, an `.svg`, an HTML
-//! page, a picture cut short), is not used; the station gets a tile drawn from its name instead
+//! browser icon; an `.ico` gives its largest picture), or that cannot be had (an empty answer,
+//! a 404, an `.svg`, an HTML page, a picture cut short), is not used; the station gets a tile drawn from its name instead
 //! (`fallback`: a colour from a hash of the name, its initials and a small radio mark), so a
 //! list never shows a broken image. A logo that could not be had is not asked for again for a
 //! day (`<hash>.none`), and within a session each URL is asked for once at most.
@@ -201,7 +201,7 @@ fn fetch(url: &str) -> Option<Vec<u8>> {
     (body.ok && !done.stopped && !body.bytes.is_empty()).then_some(body.bytes)
 }
 
-/// Decode a picture (PNG, JPEG, WebP), refusing one over `MAX_SIDE` before reading its pixels.
+/// Decode a picture (PNG, JPEG, WebP, ICO: its largest), refusing one over `MAX_SIDE` before reading its pixels.
 fn decode(bytes: &[u8]) -> Option<image::RgbaImage> {
     let mut reader = image::ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format().ok()?;
     let mut limits = image::Limits::default();

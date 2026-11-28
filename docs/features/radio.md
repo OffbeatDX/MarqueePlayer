@@ -63,10 +63,10 @@ started listening. They are never sent to Last.fm or ListenBrainz, and a station
 
 A station's logo is the favicon the directory names (a stream added by its URL has none and gets
 the tile), fetched once and kept in the cache folder (`stations`, safe to delete). A
-favicon smaller than 64 pixels is not used: the station gets a tile drawn from its name instead,
+favicon smaller than 64 pixels is not used (an `.ico` file counts by its largest picture): the station gets a tile drawn from its name instead,
 a colour from a hash of the name (the same station always gets the same colours) with its
 initials and a small radio mark, so a list never shows a broken image. So does a favicon that
-cannot be had or read: an empty answer, a missing page, an `.ico` or `.svg` file, a web page in its
+cannot be had or read: an empty answer, a missing page, an `.svg` file, a web page in its
 place, a picture cut short or one too big to read (over 8,192 pixels a side, or over 4 MB). Such a
 logo is not asked for again for a day, and in one session no logo is asked for twice, however often
 the page is opened or searched. The accent follows the logo, or the tile's colour, while the
