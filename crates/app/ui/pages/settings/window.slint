@@ -2,6 +2,7 @@
 
 import { Page } from "../../types.slint";
 import { Nav, Home, Player, Actions, Keys, Output, Autoscroll, PlatformWords, Chrome } from "../../stores.slint";
+import { SidebarEntries } from "../../chrome.slint";
 import { Icons, TextButton, Segmented, Stepper, SettingCard, SettingRow, SwitchRow } from "../../widgets.slint";
 import { SectionHead } from "parts.slint";
 
@@ -9,13 +10,27 @@ import { SectionHead } from "parts.slint";
 
 export component HomeSection inherits VerticalLayout {
     spacing: 16px;
-    SectionHead { title: "Home"; blurb: "The shelves of albums on the home page."; }
+    SectionHead { title: "Home"; blurb: "The shelves of albums on the home page, and what the sidebar lists."; }
     SettingCard {
         SettingRow {
             divider: false;
             label: "Home shelves";
             hint: "Reorder, hide or add shelves; change their titles, layouts and sizes.";
             TextButton { text: "Edit shelves"; glyph: Icons.chevron-right; label: "Edit the home shelves"; clicked => { Nav.go(Page.shelves); } }
+        }
+    }
+    SettingCard {
+        SettingRow {
+            divider: false;
+            label: "Sidebar";
+            hint: "The pages the sidebar lists. One left out still opens from wherever else links to it.";
+        }
+        for e in SidebarEntries.all: SwitchRow {
+            label: e.text;
+            hint: e.hint;
+            checked: !e.hidden || e.fixed;
+            enabled: !e.fixed;
+            toggled => { Actions.sidebar-toggle(e.id); }
         }
     }
 }

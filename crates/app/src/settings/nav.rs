@@ -74,6 +74,7 @@ const SETTINGS: &[(&str, usize, &str)] = &[
     ("Opacity", VISUALIZER, "visualizer prominence opacity faint strong strength transparency transparent see-through dim behind the page"),
     ("Frame rate", VISUALIZER, "visualizer fps frames 30 60 auto automatic battery laptop cpu low power mode"),
     ("Home shelves", HOME, "home page shelves edit order hide recently added random explore favourites"),
+    ("Sidebar", HOME, "sidebar navigation menu left entries items pages links show hide remove albums artists genres labels search playlists now playing radio"),
     ("Interface size", WINDOW, "zoom zoom in zoom out scale scaling bigger smaller larger text size font size magnify ui dpi display pinch ctrl plus minus 100% accessibility"),
     ("Close button", WINDOW, "tray quit exit minimize close window background"),
     ("Click on the tray icon", WINDOW, "tray notification area taskbar icon click double click play pause show hide window middle wheel scroll volume next"),
@@ -227,6 +228,8 @@ mod tests {
         assert_eq!(labels("tag editing"), vec!["Review and save tag edits (View metadata, with tag editing on)", "Edit tags", "Undo history"], "the setting, its history and its key");
         assert_eq!(labels("how many tracks"), vec!["Albums"]);
         assert_eq!(labels("appdata"), vec!["Settings", "Library database", "Art cache", "Lyrics cache"]);
+        assert_eq!(labels("hide genres"), vec!["Sidebar"]);
+        assert!(labels("sidebar").contains(&"Sidebar".to_owned()), "and the sidebar's pin key");
     }
 
     /// The server's stream cache is found once its card is shown (a server or a cache), and

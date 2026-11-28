@@ -30,6 +30,15 @@ hides to the tray; Settings > Window > Close button can make it quit instead.
 The pill at the top left opens the sidebar (☰), goes back and forward, and names the
 current page (a long title or note is cut short with "…"). The sidebar also slides in at the
 left window edge; `Ctrl+B` (unless remapped) pins or unpins it.
+Settings > Home > Sidebar chooses what it lists: a switch for each of Albums, Artists, Genres,
+Search, Playlists, Listening and Now playing (Home and Settings always show, Settings being the way back to
+the switches). An entry left out is not there at all, so Tab skips it, and its page still opens
+from wherever else links to it: Search by its key (`/`, `Ctrl+F`), Now playing by its key (`N`)
+and the player bar, an artist from any artist's name, the
+playlists from their list under the entries. settings.json keeps the entries left out
+(`sidebar_hidden`), so a file from before has everything shown and an entry added later shows
+until turned off; a name the app does not know does nothing. The entries are one list in
+`chrome.slint` (`SidebarEntries`): a new page's entry, its switch included, is one line there.
 History is per place: Back from an artist returns to the album you came from.
 A page change fades the new page up and slides it in from the side it comes from
 (right going forward, left going back) over `[motion] page` in `theme.toml` (180 ms;

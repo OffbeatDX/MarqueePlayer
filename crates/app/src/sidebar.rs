@@ -1,0 +1,85 @@
+//! Settings > Home > Sidebar: which of the sidebar's entries it lists. The entries themselves
+//! (their ids, glyphs, names and pages) are in chrome.slint, `SidebarEntries.all`: a page added
+//! later is one line there, and its switch comes with it. settings.json keeps the ids left out
+//! (`sidebar_hidden`), so everything shows by default and an entry added later shows until the
+//! user turns it off. An id the list does not have does nothing (and is kept, for the version
+//! that has it); a fixed entry (Home, Settings) always shows.
+
+use std::rc::Rc;
+
+use slint::{ComponentHandle, Model, ModelRc, VecModel};
+
+use crate::state::State;
+use crate::{SidebarEntries, SidebarEntry};
+
+/// The entries as the settings have them: each one's `hidden`, and the sidebar's own list
+/// (`shown`) without those left out.
+pub fn refresh(st: &Rc<State>) {
+    let Some(app) = st.app.upgrade() else { return };
+    let g = app.global::<SidebarEntries>();
+    let hidden = st.settings.borrow().sidebar_hidden.clone();
+    let all: Vec<SidebarEntry> = g.get_all().iter().map(|e| SidebarEntry { hidden: left_out(&e, &hidden), ..e }).collect();
+    let shown: Vec<SidebarEntry> = all.iter().filter(|e| !e.hidden).cloned().collect();
+    if !same(&g.get_shown(), &shown) {
+        g.set_shown(ModelRc::from(Rc::new(VecModel::from(shown))));
+    }
+    if !same(&g.get_all(), &all) {
+        g.set_all(ModelRc::from(Rc::new(VecModel::from(all))));
+    }
+}
+
+fn left_out(e: &SidebarEntry, hidden: &[String]) -> bool {
+    !e.fixed && hidden.iter().any(|h| h.as_str() == e.id.as_str())
+}
+
+fn same(model: &ModelRc<SidebarEntry>, entries: &[SidebarEntry]) -> bool {
+    model.row_count() == entries.len() && model.iter().zip(entries).all(|(a, b)| a == *b)
+}
+
+/// Its switch in Settings > Home: the entry `id` shown, or left out. A fixed entry, or one the
+/// sidebar does not have, is left as it is.
+pub fn toggle(st: &Rc<State>, id: &str) {
+    let Some(app) = st.app.upgrade() else { return };
+    let Some(entry) = app.global::<SidebarEntries>().get_all().iter().find(|e| e.id.as_str() == id) else { return };
+    if entry.fixed {
+        return;
+    }
+    flip(&mut st.settings.borrow_mut().sidebar_hidden, id);
+    st.save_settings_soon();
+    refresh(st);
+}
+
+/// `id` into the list left out, or out of it.
+fn flip(hidden: &mut Vec<String>, id: &str) {
+    if hidden.iter().any(|h| h == id) {
+        hidden.retain(|h| h != id);
+    } else {
+        hidden.push(id.to_owned());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn entry(id: &str, fixed: bool) -> SidebarEntry {
+        SidebarEntry { id: id.into(), fixed, ..SidebarEntry::default() }
+    }
+
+    #[test]
+    fn left_out_only_by_its_own_id_and_never_when_fixed() {
+        let hidden = vec!["genres".to_owned(), "home".to_owned(), "a_later_page".to_owned()];
+        assert!(left_out(&entry("genres", false), &hidden));
+        assert!(!left_out(&entry("albums", false), &hidden));
+        assert!(!left_out(&entry("home", true), &hidden), "Home always shows");
+    }
+
+    #[test]
+    fn a_switch_flips_its_entry_and_keeps_the_rest() {
+        let mut hidden = vec!["a_later_page".to_owned()];
+        flip(&mut hidden, "genres");
+        assert_eq!(hidden, vec!["a_later_page", "genres"]);
+        flip(&mut hidden, "genres");
+        assert_eq!(hidden, vec!["a_later_page"], "an id this version does not know stays, for the one that does");
+    }
+}

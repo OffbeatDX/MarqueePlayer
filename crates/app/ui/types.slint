@@ -331,3 +331,18 @@ export struct ListenGenre {
 }
 
 export enum Page { home, albums, album, artist, search, playlists, playlist, now-playing, settings, shelves, shelf, artists, genres, labels, tracks, smart, smart-edit, listening }
+
+// An entry of the sidebar (chrome.slint, `SidebarEntries`).
+export struct SidebarEntry {
+    // Its name in settings.json (`sidebar_hidden`).
+    id: string,
+    glyph: string,
+    text: string,
+    page: Page,
+    // Always shown (Settings > Home offers no switch for it).
+    fixed: bool,
+    // Left out of the sidebar (Settings > Home), set from the settings.
+    hidden: bool,
+    // Settings > Home: where else the page opens from.
+    hint: string,
+}

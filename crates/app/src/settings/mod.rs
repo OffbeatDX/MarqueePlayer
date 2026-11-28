@@ -401,6 +401,11 @@ pub struct Settings {
     /// Settings > Window > Interface size: the whole window's zoom, percent (`zoom.rs`; 70 to
     /// 200, a value outside them clamped when it applies).
     pub zoom: u32,
+    /// Settings > Home > Sidebar: the sidebar's entries left out, by their id (chrome.slint,
+    /// `SidebarEntries`). Everything shows when it is empty, as in files from before it existed;
+    /// an id this version does not have (a later version's page) is kept and does nothing, and
+    /// the entries that always show (Home, Settings) ignore it.
+    pub sidebar_hidden: Vec<String>,
 }
 
 /// `shortcuts` as written, or whatever of it makes sense: each value a list of strings
@@ -479,6 +484,7 @@ impl Default for Settings {
             listenbrainz_love: false,
             portable_volume: None,
             zoom: crate::zoom::DEFAULT,
+            sidebar_hidden: Vec::new(),
         }
     }
 }
@@ -620,6 +626,19 @@ impl Settings {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_sidebar_loads_from_files_without_it() {
+        // A file from before it: every sidebar entry shown.
+        let (s, problems) = Settings::from_text(r#"{ "folders": ["M:/Music"], "volume": 0.5 }"#);
+        assert!(problems.is_empty() && s.sidebar_hidden.is_empty(), "{problems:?}");
+        let (s, _) = Settings::from_text(r#"{ "sidebar_hidden": ["genres", "radio", "a_later_page"] }"#);
+        assert_eq!(s.sidebar_hidden, vec!["genres", "radio", "a_later_page"], "names this version does not know are kept, to do nothing");
+        // Not a list of names: that setting alone is back to its default.
+        let (s, problems) = Settings::from_text(r#"{ "folders": ["M:/Music"], "sidebar_hidden": "genres" }"#);
+        assert!(s.sidebar_hidden.is_empty() && s.folders.len() == 1 && problems.len() == 1, "{problems:?}");
+    }
+
 
     #[test]
     fn one_bad_value_costs_that_setting_not_the_folders() {

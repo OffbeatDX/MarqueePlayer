@@ -1,5 +1,5 @@
 import { Theme } from "theme.slint";
-import { Page } from "types.slint";
+import { Page, SidebarEntry } from "types.slint";
 import { Nav, Player, Queue, Playlists, Backdrop, Actions, Chrome, Library, Server, Focus, Keys, Equalizer, Visualizer } from "stores.slint";
 import { Icon, Icons, IconButton, Cover, Slider, ArtistLinks, LinkText, FocusRing, FocusTarget, MarqueeText } from "widgets.slint";
 import { QueueList } from "lists.slint";
@@ -114,6 +114,27 @@ component NavItem inherits Rectangle {
     FocusRing { shown: fs.has-focus; radius: Theme.radius-control; inset: true; }
 }
 
+// The sidebar's entries, in order. Settings > Home lists the same, with a switch for each one
+// not fixed; `hidden` and `shown` follow the settings (views.rs, `refresh_sidebar`). A new
+// page's entry is one line here: its id (its name in settings.json), glyph, name, page, and
+// where else the page opens from (said beside its switch). The sidebar marks an entry as the
+// current page by `Sidebar.family`.
+export global SidebarEntries {
+    in-out property <[SidebarEntry]> all: [
+        { id: "home", glyph: Icons.home, text: "Home", page: Page.home, fixed: true, hint: "Always in the sidebar." },
+        { id: "albums", glyph: Icons.albums, text: "Albums", page: Page.albums, hint: "Every album, sorted as you choose. Left out, Search and the Home shelves still find each one." },
+        { id: "artists", glyph: Icons.person, text: "Artists", page: Page.artists, hint: "Left out, an artist's name anywhere opens their page, and Search lists artists." },
+        { id: "genres", glyph: Icons.tag, text: "Genres", page: Page.genres, hint: "Genres and labels, each opening its albums. Left out, nothing else lists them." },
+        { id: "search", glyph: Icons.search, text: "Search", page: Page.search, hint: "Left out, its key opens it (/ or Ctrl+F, Settings > Keys)." },
+        { id: "playlists", glyph: Icons.playlist, text: "Playlists", page: Page.playlists, hint: "The Playlists page. Left out, your playlists stay listed under it in the sidebar." },
+        { id: "listening", glyph: Icons.bar-chart, text: "Listening", page: Page.listening, hint: "Your listening, by week, month and year. Left out, nothing else opens it." },
+        { id: "now_playing", glyph: Icons.expand, text: "Now playing", page: Page.now-playing, hint: "Left out, the player bar's cover, its expand button and its key (N) open it." },
+        { id: "settings", glyph: Icons.settings, text: "Settings", page: Page.settings, fixed: true, hint: "Always in the sidebar: it is how to come back here." },
+    ];
+    // The entries the sidebar shows: all of them until the settings are read.
+    in-out property <[SidebarEntry]> shown: all;
+}
+
 // The navigation sidebar. It lives over the content (no reflow): hidden off the left
 // edge, it slides in when the pointer touches the edge or on its pin key (Ctrl+B), and slides out
 // again when the pointer leaves. Pinned, it stays out (the content then makes room).
@@ -129,6 +150,13 @@ export component Sidebar inherits Rectangle {
     }
     width: Theme.sidebar-width + 12px;
     height: window-height;
+    // The entry a page belongs to (an artist's page to Artists, the shelf editor to Settings).
+    pure function family(p: Page) -> Page {
+        return p == Page.artist ? Page.artists
+            : p == Page.labels ? Page.genres
+            : p == Page.shelves ? Page.settings
+            : p;
+    }
     // The player bar's room at the bottom, while it is up (it can auto-hide); follows its
     // slide.
     private property <length> bar-room: Player.bar-up ? Theme.bar-height : 0px;
@@ -227,16 +255,14 @@ export component Sidebar inherits Rectangle {
                         clicked => { Nav.sidebar-pinned = !Nav.sidebar-pinned; Nav.pins-changed(); }
                     }
                 }
-                NavItem { glyph: Icons.home; text: "Home"; tabbable: root.open; current: Nav.page == Page.home; clicked => { Nav.sidebar-forced = false; Nav.go(Page.home); } }
-                NavItem { glyph: Icons.albums; text: "Albums"; tabbable: root.open; current: Nav.page == Page.albums; clicked => { Nav.sidebar-forced = false; Nav.go(Page.albums); } }
-                NavItem { glyph: Icons.person; text: "Artists"; tabbable: root.open; current: Nav.page == Page.artists || Nav.page == Page.artist; clicked => { Nav.sidebar-forced = false; Nav.go(Page.artists); } }
-                NavItem { glyph: Icons.tag; text: "Genres"; tabbable: root.open; current: Nav.page == Page.genres || Nav.page == Page.labels; clicked => { Nav.sidebar-forced = false; Nav.go(Page.genres); } }
-                NavItem { glyph: Icons.search; text: "Search"; tabbable: root.open; current: Nav.page == Page.search; clicked => { Nav.sidebar-forced = false; Nav.go(Page.search); } }
-                NavItem { glyph: Icons.playlist; text: "Playlists"; tabbable: root.open; current: Nav.page == Page.playlists; clicked => { Nav.sidebar-forced = false; Nav.go(Page.playlists); } }
-                // The Listening page (stats.rs).
-                NavItem { glyph: Icons.bar-chart; text: "Listening"; tabbable: root.open; current: Nav.page == Page.listening; clicked => { Nav.sidebar-forced = false; Nav.go(Page.listening); } }
-                NavItem { glyph: Icons.expand; text: "Now playing"; tabbable: root.open; current: Nav.page == Page.now-playing; clicked => { Nav.sidebar-forced = false; Nav.go(Page.now-playing); } }
-                NavItem { glyph: Icons.settings; text: "Settings"; tabbable: root.open; current: Nav.page == Page.settings || Nav.page == Page.shelves; clicked => { Nav.sidebar-forced = false; Nav.go(Page.settings); } }
+                // Left out (Settings > Home), an entry is not there at all: Tab never stops on it.
+                for e in SidebarEntries.shown: NavItem {
+                    glyph: e.glyph;
+                    text: e.text;
+                    tabbable: root.open;
+                    current: root.family(Nav.page) == e.page;
+                    clicked => { Nav.sidebar-forced = false; Nav.go(e.page); }
+                }
                 Rectangle { height: 14px; }
                 pl-head := HorizontalLayout {
                     padding-left: 10px;

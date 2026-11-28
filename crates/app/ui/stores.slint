@@ -1004,6 +1004,8 @@ export global Actions {
     callback open-artist-at(int);
     // A hero shelf (by its place in the settings) features its album at this index.
     callback hero-select(int, int);
+    // Settings > Home > Sidebar: an entry (its id) shown or left out.
+    callback sidebar-toggle(string);
     callback open-playlist(int);
     // A playlist in the sidebar, ordinary or smart: play it from its first track, or shuffled.
     callback play-playlist(int, bool /* shuffled */);

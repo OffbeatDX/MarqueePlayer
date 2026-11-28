@@ -42,6 +42,7 @@ mod selection;
 mod server;
 mod session;
 mod settings;
+mod sidebar;
 mod state;
 mod stats;
 mod theme;
@@ -302,6 +303,7 @@ fn run() {
     autoscroll::install(&app);
     keys::edit::refresh(&st);
     views::refresh_player_settings(&st);
+    sidebar::refresh(&st);
     output::refresh(&st);
     views::refresh_folders(&st);
     metadata::tagedit::sync_settings(&st);
@@ -862,6 +864,9 @@ fn wire(app: &AppWindow) {
         slint::ModelRc::new(slint::VecModel::from(links))
     });
     a.on_hero_select(|i, j| views::hero_select(i.max(0) as usize, j.max(0) as usize));
+    a.on_sidebar_toggle(|id| {
+        state::with(|st| sidebar::toggle(st, &id));
+    });
     a.on_open_artist_at(|i| {
         state::with(|st| views::open_artist_at(st, i.max(0) as usize));
     });
