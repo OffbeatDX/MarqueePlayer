@@ -544,6 +544,7 @@ export component SmartPicker inherits Rectangle {
                         width: parent.width - 24px;
                         height: 100%;
                         text <=> Picker.filter;
+                        changed has-focus => { Focus.typing = self.has-focus; }
                         vertical-alignment: center;
                         color: Theme.text;
                         font-size: Theme.font-body;

@@ -1,0 +1,176 @@
+// macOS: the window's menu bar (`@platform`, chosen by crates/ui/build.rs; app.slint's
+// `AppWindow` inherits this). Slint gives AppKit the `MenuBar` as the app's menu bar (through
+// muda): the application menu (the roles), then File, Edit, View, Controls and Window. Every
+// item names itself to `MacMenu.activate` and platform/macos/menus.rs does what the app's
+// own key or button does; the keys shown are the key map's (`MacMenu`, filled from it).
+import { MacMenu } from "globals.slint";
+import { Nav, Player, Focus, Chrome } from "../../stores.slint";
+
+export component PlatformWindow inherits Window {
+    // What the keys and the title bar depend on: a text field taking the keyboard, the
+    // interface size.
+    private property <bool> typing: Focus.typing;
+    changed typing => { MacMenu.refresh(); }
+    private property <int> zoom: Chrome.zoom;
+    changed zoom => { MacMenu.refresh(); }
+    // The check marks follow the app's state: Slint flips an item's mark when it is chosen,
+    // then the app's own change (or `menus::activate`, when nothing changed) sets it again.
+    private property <bool> shuffle: Player.shuffle;
+    changed shuffle => { MacMenu.shuffle-on = self.shuffle; }
+    private property <bool> muted: Player.muted;
+    changed muted => { MacMenu.muted-on = self.muted; }
+    private property <bool> favourite: Player.favourite;
+    changed favourite => { MacMenu.favourite-on = self.favourite; }
+    private property <bool> sidebar-pinned: Nav.sidebar-pinned;
+    changed sidebar-pinned => { MacMenu.sidebar-pinned-on = self.sidebar-pinned; }
+    private property <bool> queue-pinned: Nav.queue-pinned;
+    changed queue-pinned => { MacMenu.queue-pinned-on = self.queue-pinned; }
+    private property <bool> visualizer: Player.visualizer;
+    changed visualizer => { MacMenu.visualizer-on = self.visualizer; }
+    init => {
+        MacMenu.shuffle-on = Player.shuffle;
+        MacMenu.muted-on = Player.muted;
+        MacMenu.favourite-on = Player.favourite;
+        MacMenu.sidebar-pinned-on = Nav.sidebar-pinned;
+        MacMenu.queue-pinned-on = Nav.queue-pinned;
+        MacMenu.visualizer-on = Player.visualizer;
+    }
+
+    MenuBar {
+        // The application menu: these roles go there (Slint leaves this menu empty, so it is
+        // not shown on its own).
+        Menu {
+            title: "Marquee Player";
+            MenuItem { title: "About Marquee Player"; role: MenuItemRole.about; activated => { MacMenu.activate("about"); } }
+            MenuItem { title: "Settings\u{2026}"; role: MenuItemRole.preferences; activated => { MacMenu.activate("settings"); } }
+            MenuItem { title: "Services"; role: MenuItemRole.services; }
+            MenuItem { title: "Hide Marquee Player"; role: MenuItemRole.hide; }
+            MenuItem { title: "Hide Others"; role: MenuItemRole.hide-others; }
+            MenuItem { title: "Show All"; role: MenuItemRole.show-all; }
+            MenuItem { title: "Quit Marquee Player"; role: MenuItemRole.quit; activated => { MacMenu.activate("quit"); } }
+        }
+        Menu {
+            title: "File";
+            MenuItem { title: "Add Music Folder\u{2026}"; activated => { MacMenu.activate("add-folder"); } }
+            MenuItem { title: "New Playlist\u{2026}"; activated => { MacMenu.activate("new-playlist"); } }
+            MenuItem { title: "New Smart Playlist\u{2026}"; activated => { MacMenu.activate("new-smart-playlist"); } }
+            MenuSeparator { }
+            MenuItem { title: "Close Window"; shortcut: MacMenu.close; activated => { MacMenu.activate("close"); } }
+        }
+        Menu {
+            title: "Edit";
+            // They hand their key to the focused control: a text field edits, a list selects
+            // all, Settings > Equalizer copies and pastes its setting.
+            MenuItem { title: "Undo"; shortcut: MacMenu.undo; activated => { MacMenu.activate("undo"); } }
+            MenuItem { title: "Redo"; shortcut: MacMenu.redo; activated => { MacMenu.activate("redo"); } }
+            MenuSeparator { }
+            MenuItem { title: "Cut"; shortcut: MacMenu.cut; activated => { MacMenu.activate("cut"); } }
+            MenuItem { title: "Copy"; shortcut: MacMenu.copy; activated => { MacMenu.activate("copy"); } }
+            MenuItem { title: "Paste"; shortcut: MacMenu.paste; activated => { MacMenu.activate("paste"); } }
+            MenuItem { title: "Select All"; shortcut: MacMenu.select-all; activated => { MacMenu.activate("select-all"); } }
+            MenuSeparator { }
+            MenuItem { title: "Find"; shortcut: MacMenu.search; activated => { MacMenu.activate("search"); } }
+        }
+        Menu {
+            title: "View";
+            MenuItem {
+                title: Nav.sidebar-forced ? "Hide Sidebar" : "Show Sidebar";
+                enabled: !Nav.sidebar-pinned;
+                activated => { MacMenu.activate("sidebar"); }
+            }
+            MenuItem {
+                title: "Pin Sidebar";
+                checkable: true;
+                checked <=> MacMenu.sidebar-pinned-on;
+                shortcut: MacMenu.pin-sidebar;
+                activated => { MacMenu.activate("pin-sidebar"); }
+            }
+            MenuItem {
+                title: "Pin Queue";
+                checkable: true;
+                checked <=> MacMenu.queue-pinned-on;
+                shortcut: MacMenu.pin-queue;
+                activated => { MacMenu.activate("pin-queue"); }
+            }
+            MenuSeparator { }
+            MenuItem { title: "Back"; enabled: Nav.can-back; shortcut: MacMenu.back; activated => { MacMenu.activate("back"); } }
+            MenuItem { title: "Forward"; enabled: Nav.can-forward; shortcut: MacMenu.forward; activated => { MacMenu.activate("forward"); } }
+            MenuSeparator { }
+            MenuItem { title: "Now Playing"; shortcut: MacMenu.now-playing; activated => { MacMenu.activate("now-playing"); } }
+            MenuItem { title: "Lyrics"; shortcut: MacMenu.lyrics; activated => { MacMenu.activate("lyrics"); } }
+            MenuItem {
+                title: "Visualizer";
+                checkable: true;
+                checked <=> MacMenu.visualizer-on;
+                shortcut: MacMenu.visualizer;
+                activated => { MacMenu.activate("visualizer"); }
+            }
+            MenuItem {
+                title: Chrome.mini ? "Full Window" : "Mini Player";
+                shortcut: MacMenu.mini-player;
+                activated => { MacMenu.activate("mini-player"); }
+            }
+            MenuSeparator { }
+            MenuItem { title: "Zoom In"; shortcut: MacMenu.zoom-in; activated => { MacMenu.activate("zoom-in"); } }
+            MenuItem { title: "Zoom Out"; shortcut: MacMenu.zoom-out; activated => { MacMenu.activate("zoom-out"); } }
+            MenuItem { title: "Actual Size"; shortcut: MacMenu.zoom-reset; activated => { MacMenu.activate("zoom-reset"); } }
+            MenuSeparator { }
+            MenuItem {
+                title: Chrome.fullscreen ? "Exit Full Screen" : "Enter Full Screen";
+                enabled: !Chrome.mini;
+                shortcut: MacMenu.full-screen;
+                activated => { MacMenu.activate("full-screen"); }
+            }
+        }
+        Menu {
+            title: "Controls";
+            MenuItem {
+                title: Player.playing ? "Pause" : "Play";
+                enabled: Player.has-track;
+                shortcut: MacMenu.play-pause;
+                activated => { MacMenu.activate("play-pause"); }
+            }
+            MenuItem { title: "Next"; enabled: Player.has-track; shortcut: MacMenu.next; activated => { MacMenu.activate("next"); } }
+            MenuItem { title: "Previous"; enabled: Player.has-track; shortcut: MacMenu.previous; activated => { MacMenu.activate("previous"); } }
+            MenuSeparator { }
+            MenuItem { title: "Volume Up"; shortcut: MacMenu.volume-up; activated => { MacMenu.activate("volume-up"); } }
+            MenuItem { title: "Volume Down"; shortcut: MacMenu.volume-down; activated => { MacMenu.activate("volume-down"); } }
+            MenuItem {
+                title: "Mute";
+                checkable: true;
+                checked <=> MacMenu.muted-on;
+                shortcut: MacMenu.mute;
+                activated => { MacMenu.activate("mute"); }
+            }
+            MenuSeparator { }
+            MenuItem {
+                title: "Shuffle";
+                checkable: true;
+                checked <=> MacMenu.shuffle-on;
+                shortcut: MacMenu.shuffle;
+                activated => { MacMenu.activate("shuffle"); }
+            }
+            MenuItem {
+                title: Player.repeat == 2 ? "Repeat: One" : Player.repeat == 1 ? "Repeat: All" : "Repeat: Off";
+                shortcut: MacMenu.repeat;
+                activated => { MacMenu.activate("repeat"); }
+            }
+            MenuSeparator { }
+            MenuItem {
+                title: "Favourite";
+                checkable: true;
+                checked <=> MacMenu.favourite-on;
+                enabled: Player.has-track;
+                shortcut: MacMenu.favourite;
+                activated => { MacMenu.activate("favourite"); }
+            }
+        }
+        Menu {
+            title: "Window";
+            MenuItem { title: "Minimize"; shortcut: MacMenu.minimize; activated => { MacMenu.activate("minimize"); } }
+            MenuItem { title: "Zoom"; enabled: !Chrome.mini; activated => { MacMenu.activate("zoom"); } }
+            MenuSeparator { }
+            MenuItem { title: "Bring All to Front"; activated => { MacMenu.activate("bring-all-to-front"); } }
+        }
+    }
+}

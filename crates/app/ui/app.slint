@@ -12,7 +12,7 @@ import { SettingsPage } from "pages/settings/settings.slint";
 import { ShelvesPage } from "pages/shelves.slint";
 import { ListeningPage } from "pages/listening.slint";
 import { RadioPage } from "pages/radio.slint";
-import { Sidebar, PlayerBar, QueueSidebar, NavPill, CaptionButtons, SidebarEntries, SoundPanel } from "chrome.slint";
+import { Sidebar, PlayerBar, QueueSidebar, NavPill, TitleStrip, CaptionButtons, SidebarEntries, SoundPanel } from "chrome.slint";
 import { AppMenu } from "menu.slint";
 import { NamePrompt, ClashPrompt } from "dialogs.slint";
 import { MetadataPanel } from "metaview.slint";
@@ -23,6 +23,9 @@ import { Icons } from "widgets.slint";
 import { Autoscroll } from "stores.slint";
 import { AutoscrollMark, AutoscrollBlock } from "autoscroll.slint";
 import { MiniStrip } from "mini.slint";
+// What only one system's window has (crates/ui/build.rs chooses the folder).
+import { PlatformWindow } from "@platform/window.slint";
+export * from "@platform/globals.slint";
 
 export { Theme, Nav, Home, Grid, AlbumPage, ArtistPage, Search, Playlists, Player, Queue, Library, ShelfEditor, Backdrop, Actions, Icons, StageBounds, SidebarEntries }
 export { Page, AlbumCard, TrackRow, ShelfView, ShelfLayout, QueueRow, PlaylistRow, NamedCount, ShelfEdit }
@@ -32,7 +35,7 @@ export { MenuItemData, KeyHelp, KeyRow, LyricLine, SettingHit, MetaRow, AboutFil
 export { ListenStats } from "stores.slint";
 export { ListenTile, ListenBar, ListenRank, ListenCell, ListenGenre } from "types.slint";
 
-export component AppWindow inherits Window {
+export component AppWindow inherits PlatformWindow {
     title: "Marquee Player";
     preferred-width: 1440px;
     preferred-height: 900px;
@@ -99,6 +102,11 @@ export component AppWindow inherits Window {
     public function focus-sound() { player-bar.focus-sound(); }
     out property <length> caption-left: caption.x;
     out property <length> caption-height: caption.height;
+    // Where the navigation pill (macOS: the title bar's row) is.
+    out property <length> pill-x: pill.x;
+    out property <length> pill-y: pill.y;
+    out property <length> pill-width: pill.width;
+    out property <length> pill-height: pill.height;
 
     // Shortcuts live on `keys`, which holds the whole window: a key that the focused
     // control (a button, a list, a slider) does not take comes up to it, so the shortcuts
@@ -180,7 +188,8 @@ export component AppWindow inherits Window {
             }
             reject
         }
-        focus-gained => { Focus.zone = ""; }
+        // (A text field that went away while it had the keyboard never said it lost it.)
+        focus-gained => { Focus.zone = ""; Focus.typing = false; }
 
         // The full window: its pages, sidebars, bar and caption. While the mini player shows
         // (`Chrome.mini`) it is hidden and keeps the full window's size, so the pages do not
@@ -266,10 +275,21 @@ export component AppWindow inherits Window {
                 }
             }
 
-            NavPill {
-                // Clear of the system's caption buttons where they are over the page (macOS).
+            // macOS: the title bar's row, frosted once the page scrolls under it.
+            if Chrome.native-caption: TitleStrip {
+                x: content.x;
+                y: 0;
+                width: content.width;
+                height: Theme.caption-height;
+                // (A page that scrolls as a whole; a grid under a fixed heading never reaches it.)
+                scrolled: Nav.page-scroll < -1px;
+            }
+
+            pill := NavPill {
+                // Clear of the system's caption buttons where they are over the page (macOS),
+                // and on their centre line, in the title bar's row.
                 x: max(content.x + 12px, Chrome.caption-inset);
-                y: 14px;
+                y: Chrome.native-caption ? max(2px, Chrome.caption-mid - self.height / 2) : 14px;
             }
 
             // Diagnostics (Ctrl+Shift+D): the last side-button input and what it did.
@@ -418,7 +438,10 @@ export component AppWindow inherits Window {
 }
 
 export component Tray inherits SystemTrayIcon {
-    title: "Marquee Player";
+    // The text beside the icon where the system shows one: none on macOS, whose menu-bar
+    // items are icons (platform/macos/tray.rs; the tooltip and VoiceOver still name it).
+    in property <string> shown-title: "Marquee Player";
+    title: shown-title;
     in property <bool> playing;
     // What plays, or the app and its version while nothing is loaded; the volume first
     // just after the wheel changed it (tray/mod.rs).

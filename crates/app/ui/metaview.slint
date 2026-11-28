@@ -23,7 +23,7 @@
 // row's left, what it was under it) until saved. Saving reviews every change first, then
 // shows progress (Cancel between files) and what happened.
 import { Theme } from "theme.slint";
-import { Meta, Actions, PlatformWords } from "stores.slint";
+import { Meta, Actions, PlatformWords, Focus } from "stores.slint";
 import { MetaRow } from "types.slint";
 import { TextButton, IconButton, Icon, Icons, FocusRing, LinkText } from "widgets.slint";
 import { Panel } from "dialogs.slint";
@@ -78,6 +78,7 @@ component EditValue inherits Rectangle {
         color: Theme.text;
         font-size: root.table ? Theme.font-small : Theme.font-body;
         single-line: true;
+        changed has-focus => { Focus.typing = self.has-focus; }
         selection-background-color: Theme.accent.with-alpha(0.4);
         accessible-label: root.label;
         accessible-description: Meta.edit-error != "" ? Meta.edit-error : "Editable. Enter keeps it, Escape cancels.";

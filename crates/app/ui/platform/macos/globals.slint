@@ -1,0 +1,52 @@
+// macOS: the menu bar's state (`@platform`, chosen by crates/ui/build.rs; re-exported by
+// app.slint). Filled and answered by platform/macos/menus.rs.
+
+export global MacMenu {
+    // Each item's key, from the key map (Settings > Keys), or none: only Command and Option
+    // chords, and not the keys that edit text while a text field has the keyboard
+    // (`menus::menu_keys`). Empty while Settings > Keys waits for a key, and while an Edit
+    // item hands its key to the focused control.
+    in-out property <keys> play-pause;
+    in-out property <keys> next;
+    in-out property <keys> previous;
+    in-out property <keys> volume-up;
+    in-out property <keys> volume-down;
+    in-out property <keys> mute;
+    in-out property <keys> shuffle;
+    in-out property <keys> repeat;
+    in-out property <keys> favourite;
+    in-out property <keys> now-playing;
+    in-out property <keys> lyrics;
+    in-out property <keys> visualizer;
+    in-out property <keys> mini-player;
+    in-out property <keys> search;
+    in-out property <keys> back;
+    in-out property <keys> forward;
+    in-out property <keys> pin-sidebar;
+    in-out property <keys> pin-queue;
+    in-out property <keys> zoom-in;
+    in-out property <keys> zoom-out;
+    in-out property <keys> zoom-reset;
+    // The menus' own keys (Edit, Close, Minimize, Full Screen), the same blanking.
+    in-out property <keys> close: @keys(Control + W);
+    in-out property <keys> minimize: @keys(Control + M);
+    in-out property <keys> full-screen: @keys(Meta + Control + F);
+    in-out property <keys> undo: @keys(Control + Z);
+    in-out property <keys> redo: @keys(Control + Shift + Z);
+    in-out property <keys> cut: @keys(Control + X);
+    in-out property <keys> copy: @keys(Control + C);
+    in-out property <keys> paste: @keys(Control + V);
+    in-out property <keys> select-all: @keys(Control + A);
+    // The check marks (Slint flips an item's own mark when it is chosen; the window puts these
+    // back to the app's state as it changes).
+    in-out property <bool> shuffle-on;
+    in-out property <bool> muted-on;
+    in-out property <bool> favourite-on;
+    in-out property <bool> sidebar-pinned-on;
+    in-out property <bool> queue-pinned-on;
+    in-out property <bool> visualizer-on;
+    // An item chosen, by its name ("next", "copy", "about"...).
+    callback activate(string);
+    // Something the keys depend on changed (a text field took or left the keyboard).
+    callback refresh();
+}

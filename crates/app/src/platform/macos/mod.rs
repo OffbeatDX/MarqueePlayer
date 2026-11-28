@@ -5,13 +5,15 @@
 //! shared with Linux, in `unix/`), the Finder's open-documents and reopen Apple events
 //! (`appleevents`), Now Playing and the media keys through souvlaki (`media`), the Finder,
 //! `open` and the pasteboard (`shell`), a LaunchAgent for "Open at login" (`integration`), the
-//! menu bar's status item (`tray`), and what the system says of itself (`system`).
+//! menu bar's status item (`tray`), the menu bar itself (`menus`), and what the system says of
+//! itself (`system`).
 
 mod appleevents;
 pub mod devwindow;
 pub mod instance;
 pub mod integration;
 pub mod media;
+pub mod menus;
 pub mod shell;
 pub mod system;
 pub mod tray;

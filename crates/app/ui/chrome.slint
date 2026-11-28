@@ -263,6 +263,16 @@ export component Sidebar inherits Rectangle {
             border-color: Theme.border;
             drop-shadow-blur: Nav.sidebar-pinned ? 0px : 28px;
             drop-shadow-color: #00000070;
+            // macOS: the panel's top is the title bar's row, with the traffic lights on it: it
+            // moves the window as the rest of the row does (the pin, after this, keeps its
+            // clicks).
+            if Chrome.native-caption: WindowMoveArea {
+                x: 0;
+                y: 0;
+                width: parent.width;
+                height: Theme.caption-height;
+                TouchArea { double-clicked => { Chrome.toggle-maximize(); } }
+            }
             // Albums or tracks dropped on the Playlists heading, or the empty space under the
             // playlists: a new playlist for them. Behind the playlists, which take a drop
             // on themselves.
@@ -300,10 +310,12 @@ export component Sidebar inherits Rectangle {
                         vertical-alignment: center;
                     }
                     IconButton {
-                        y: 6px;
+                        // macOS: on the traffic lights' centre line, as the title bar's row
+                        // (the layout starts 14 px down).
+                        y: Chrome.native-caption ? max(2px, Chrome.caption-mid - self.height / 2) - 14px : 6px;
                         glyph: Icons.pin;
-                        size: 32px;
-                        icon-size: 18px;
+                        size: Chrome.native-caption ? 28px : 32px;
+                        icon-size: Chrome.native-caption ? 17px : 18px;
                         active: Nav.sidebar-pinned;
                         tabbable: root.open;
                         zone: "sidebar";
@@ -1841,63 +1853,90 @@ export component QueueSidebar inherits Rectangle {
 // Top-left navigation: open the sidebar, back, forward, and where you are. Always
 // visible, small, frosted; the sidebar itself stays hidden until asked for.
 export component NavPill inherits Rectangle {
-    height: 40px;
+    // macOS (the system's traffic lights over the page): no pill, the controls flat in the
+    // title bar's row after the lights, as Mac apps have them; the row's empty space and the
+    // title move the window (the caption's WindowMoveArea, under this). Windows and Linux: a
+    // floating pill.
+    private property <bool> flat: Chrome.native-caption;
+    private property <length> button: root.flat ? 28px : 32px;
+    height: root.flat ? 28px : 40px;
     // A long page title or note is cut short (…) rather than stretching the pill.
     width: min(row.preferred-width, 560px);
-    border-radius: 20px;
-    background: Visualizer.native-underlay ? Theme.surface.with-alpha(0.94) : Theme.glass-fill;
-    backdrop-blur: Visualizer.native-underlay ? 0px : Theme.glass-radius-blur;
-    border-width: 1px;
+    border-radius: self.height / 2;
+    background: root.flat ? transparent : Visualizer.native-underlay ? Theme.surface.with-alpha(0.94) : Theme.glass-fill;
+    backdrop-blur: root.flat || Visualizer.native-underlay ? 0px : Theme.glass-radius-blur;
+    border-width: root.flat ? 0px : 1px;
     border-color: Theme.border;
-    // Swallow clicks between the buttons.
-    TouchArea { }
+    // Swallow clicks between the buttons (not on macOS: the title bar's row moves the window
+    // there).
+    if !root.flat: TouchArea { }
     AutoscrollBlock { layer: 1; }
     row := HorizontalLayout {
-        padding-left: 4px;
-        padding-right: 14px;
-        spacing: 0px;
+        padding-left: root.flat ? 0px : 4px;
+        padding-right: root.flat ? 4px : 14px;
+        spacing: root.flat ? 2px : 0px;
         IconButton {
-            y: 4px;
+            y: (root.height - self.height) / 2;
             glyph: Icons.menu;
-            size: 32px;
-            icon-size: 18px;
+            size: root.button;
+            icon-size: root.flat ? 17px : 18px;
             active: Nav.sidebar-forced || Nav.sidebar-pinned;
             zone: "pill";
             label: Nav.sidebar-forced ? "Close the sidebar" : "Open the sidebar";
             clicked => { Nav.sidebar-forced = !Nav.sidebar-forced; }
         }
         IconButton {
-            y: 4px;
+            y: (root.height - self.height) / 2;
             glyph: Icons.back;
-            size: 32px;
-            icon-size: 18px;
+            size: root.button;
+            icon-size: root.flat ? 17px : 18px;
             enabled: Nav.can-back;
             zone: "pill";
             label: Keys.with-key("Back", Keys.back);
             clicked => { Nav.back(); }
         }
         IconButton {
-            y: 4px;
+            y: (root.height - self.height) / 2;
             glyph: Icons.forward;
-            size: 32px;
-            icon-size: 18px;
+            size: root.button;
+            icon-size: root.flat ? 17px : 18px;
             enabled: Nav.can-forward;
             zone: "pill";
             label: Keys.with-key("Forward", Keys.forward);
             clicked => { Nav.forward(); }
         }
+        // The flat row's room between the arrows and the title.
+        if root.flat: Rectangle { width: 6px; }
         Text {
             accessible-role: text;
             // Read out when it changes (a page change, a note such as "Added to Mix").
             accessible-live-region: AccessibleLiveness.polite;
             text: Nav.flash != "" ? Nav.flash : Nav.title;
             vertical-alignment: center;
-            font-size: Theme.font-body;
+            font-size: root.flat ? Theme.font-body - 1px : Theme.font-body;
             font-weight: Nav.flash != "" ? 500 : 600;
             color: Nav.flash != "" ? Theme.text-dim : Theme.text;
             min-width: 40px;
             overflow: elide;
         }
+    }
+}
+
+// macOS: the title bar's row behind the flat controls (NavPill) and the traffic lights. Clear
+// while the page is at its top, frosted like the panels once the page scrolls under it, so
+// the controls stay readable over covers and text.
+export component TitleStrip inherits Rectangle {
+    in property <bool> scrolled;
+    opacity: root.scrolled ? 1 : 0;
+    animate opacity { duration: Theme.dur-hover; }
+    // Not drawn at all while clear (no blur pass at the top of a page at rest).
+    visible: self.opacity > 0;
+    background: Visualizer.native-underlay ? Theme.surface.with-alpha(0.94) : Theme.glass-fill;
+    backdrop-blur: Visualizer.native-underlay ? 0px : Theme.glass-radius-blur;
+    Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: Theme.border;
     }
 }
 

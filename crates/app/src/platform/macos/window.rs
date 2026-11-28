@@ -11,7 +11,13 @@
 //! - **Double click on the caption**: what System Settings > Desktop & Dock says ("Double-click
 //!   a window's title bar to": zoom, minimize, or nothing; `AppleActionOnDoubleClick`).
 //! - **Resizing, the shadow, the rounded corners**: the system frame's.
-//! - **The window menu**: macOS has none (a right click on the caption does nothing).
+//! - **The window menu**: macOS has none (a right click on the caption does nothing); the
+//!   menu bar's Window menu has Minimize, Zoom and Bring All to Front (`menus`).
+//! - **The title bar's row** (`update_caption`): the app's back, forward and page title sit
+//!   flat after the traffic lights, on their centre line (`Chrome.caption-mid`), a fixed gap
+//!   after the green one (`Chrome.caption-inset`); in full screen, where the lights are not
+//!   shown, at the left. Measured from the buttons themselves as the window, its full screen
+//!   or the interface size change.
 //!
 //! - **The mini player's strip** (`set_mini`, `crate::mini`): the traffic lights hidden (the
 //!   strip draws its own expand and close buttons), not resizable, no minimum size. Kept on
@@ -37,9 +43,13 @@ use crate::platform::{FrameEvent, Hooks, NavInput, PinKey, PinSide};
 
 pub use crate::platform::unix::virtual_key;
 
-/// The traffic lights' room at the top left, logical pixels: the three buttons and their
-/// margins (about 70 px), and a little air.
-pub const TRAFFIC_LIGHTS_W: f32 = 78.0;
+/// The traffic lights' room at the top left, points, until the buttons are measured
+/// (`update_caption`): the three buttons and their margins (about 70), and the gap.
+pub const TRAFFIC_LIGHTS_W: f32 = 82.0;
+
+/// Between the green button and the title bar's first control, points (the same at every
+/// interface size: the lights do not grow with it).
+pub const CAPTION_GAP: f32 = 12.0;
 
 thread_local! {
     static APP: RefCell<Option<slint::Weak<AppWindow>>> = const { RefCell::new(None) };
@@ -82,10 +92,139 @@ pub fn install(app: &AppWindow, hooks: Hooks) -> Option<isize> {
     let chrome = app.global::<crate::Chrome>();
     chrome.set_native_caption(true);
     chrome.set_caption_inset(TRAFFIC_LIGHTS_W);
+    update_caption(app);
+    super::menus::install(app);
     (hooks.frame)(FrameEvent::Maximized(maximized));
     on_terminate(hooks.end_session);
     super::instance::window_ready(hooks);
     Some(0)
+}
+
+/// The window's NSWindow, on the main thread.
+fn with_ns_window<R>(app: &AppWindow, f: impl FnOnce(&objc2_app_kit::NSWindow) -> R) -> Option<R> {
+    use objc2_app_kit::NSView;
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    app.window()
+        .with_winit_window(|w| {
+            let handle = w.window_handle().ok()?;
+            let RawWindowHandle::AppKit(ak) = handle.as_raw() else { return None };
+            // SAFETY: the AppKit handle points to the window's live NSView, on the main thread.
+            let view: &NSView = unsafe { ak.ns_view.cast::<NSView>().as_ref() };
+            let win = view.window()?;
+            Some(f(&win))
+        })
+        .flatten()
+}
+
+/// The traffic lights as the title bar's row needs them: the green button's right edge and
+/// the buttons' centre line, points from the window's top left, or `None` when they are not
+/// shown (full screen, the mini player's strip).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Lights {
+    pub end: f32,
+    pub mid: f32,
+}
+
+/// Where the row goes, Slint's logical pixels, for the lights (points) at `zoom` (the interface
+/// size as a factor): (`caption-inset`, `caption-mid`). Without the lights (full screen), the
+/// row starts at the page's own margin and keeps a little air above it.
+pub fn caption_for(lights: Option<Lights>, zoom: f32) -> (f32, f32) {
+    let zoom = if zoom > 0.0 { zoom } else { 1.0 };
+    match lights {
+        Some(l) => ((l.end + CAPTION_GAP) / zoom, l.mid / zoom),
+        None => (0.0, 18.0 / zoom),
+    }
+}
+
+/// Measure the traffic lights (their frames in the window, which the system lays out) and
+/// whether the window is in full screen.
+fn lights(app: &AppWindow) -> Option<(Option<Lights>, bool)> {
+    use objc2_app_kit::{NSView, NSWindowButton, NSWindowStyleMask};
+    with_ns_window(app, |win| {
+        let fullscreen = win.styleMask().contains(NSWindowStyleMask::FullScreen);
+        let height = win.contentView().map(|v| v.frame().size.height)?;
+        let frame = |b: NSWindowButton| -> Option<objc2_foundation::NSRect> {
+            // SAFETY: `standardWindowButton:` returns the window's own button (an NSView) or nil.
+            let button: Option<objc2::rc::Retained<NSView>> = unsafe { objc2::msg_send![win, standardWindowButton: b] };
+            let button = button?;
+            if button.isHidden() || button.window().is_none() {
+                return None;
+            }
+            Some(button.convertRect_toView(button.bounds(), None))
+        };
+        let lights = if fullscreen {
+            None
+        } else {
+            match (frame(NSWindowButton::CloseButton), frame(NSWindowButton::ZoomButton)) {
+                (Some(close), Some(zoom)) => {
+                    // Window coordinates run up from the bottom; the row's from the top.
+                    let mid = height - (close.origin.y + close.size.height / 2.0);
+                    Some(Lights { end: (zoom.origin.x + zoom.size.width) as f32, mid: mid as f32 })
+                }
+                _ => None,
+            }
+        };
+        Some((lights, fullscreen))
+    })
+    .flatten()
+}
+
+/// Put the title bar's row where the traffic lights are now (`Chrome.caption-inset`,
+/// `caption-mid`, `fullscreen`).
+pub fn update_caption(app: &AppWindow) {
+    let Some((lights, fullscreen)) = lights(app) else { return };
+    let chrome = app.global::<crate::Chrome>();
+    if chrome.get_mini() {
+        // The strip hides the lights; the full window's row stays as it was meanwhile.
+        return;
+    }
+    let (inset, mid) = caption_for(lights, crate::zoom::factor());
+    chrome.set_caption_inset(inset);
+    chrome.set_caption_mid(mid);
+    chrome.set_fullscreen(fullscreen);
+    #[cfg(feature = "bench")]
+    LIGHTS.with(|l| l.set(lights));
+}
+
+#[cfg(feature = "bench")]
+thread_local! {
+    static LIGHTS: Cell<Option<Lights>> = const { Cell::new(None) };
+}
+
+/// Bench: the traffic lights as last measured (points from the window's top left).
+#[cfg(feature = "bench")]
+pub fn measured_lights() -> Option<Lights> {
+    LIGHTS.with(Cell::get)
+}
+
+/// Bench: the window's number, for `screencapture -l` of this window alone.
+#[cfg(feature = "bench")]
+pub fn window_number(app: &AppWindow) -> Option<isize> {
+    with_ns_window(app, |win| win.windowNumber())
+}
+
+/// The menu bar's View > Enter Full Screen (the green button's own action).
+pub fn toggle_full_screen(app: &AppWindow) {
+    with_ns_window(app, |win| win.toggleFullScreen(None));
+}
+
+/// The menu bar's Window > Zoom (the green button with Option: the window's best size).
+pub fn zoom_window(app: &AppWindow) {
+    with_ns_window(app, |win| win.zoom(None));
+}
+
+/// The menu bar's Window > Bring All to Front.
+pub fn bring_all_to_front() {
+    if let Some(mtm) = objc2::MainThreadMarker::new() {
+        objc2_app_kit::NSApplication::sharedApplication(mtm).arrangeInFront(None);
+    }
+}
+
+/// Command and Shift held now (winit's modifiers), for a key handed to the window by a menu
+/// item that it already holds.
+pub fn held_modifiers() -> (bool, bool) {
+    let m = MODS.with(Cell::get);
+    (m.super_key(), m.shift_key())
 }
 
 /// AppKit is terminating the app (the app menu's Quit or Cmd+Q, the Dock's Quit, logging
@@ -121,6 +260,13 @@ pub fn winit_event(_app: &AppWindow, window: &slint::Window, event: &WindowEvent
             {
                 emit(FrameEvent::Maximized(m));
             }
+            // Full screen in or out, a zoom: the traffic lights moved (measured once AppKit has
+            // laid the title bar out).
+            caption_soon();
+            false
+        }
+        WindowEvent::ScaleFactorChanged { .. } => {
+            caption_soon();
             false
         }
         WindowEvent::ModifiersChanged(m) => {
@@ -146,6 +292,15 @@ pub fn winit_event(_app: &AppWindow, window: &slint::Window, event: &WindowEvent
         WindowEvent::HoveredFile(_) | WindowEvent::HoveredFileCancelled => true,
         _ => false,
     }
+}
+
+/// `update_caption` after the event (and the layout it causes) is over.
+fn caption_soon() {
+    slint::Timer::single_shot(std::time::Duration::ZERO, || {
+        if let Some(app) = APP.with(|a| a.borrow().as_ref().and_then(slint::Weak::upgrade)) {
+            update_caption(&app);
+        }
+    });
 }
 
 fn nav(what: &str, to: NavInput) -> bool {
@@ -202,26 +357,25 @@ fn dropped(path: PathBuf) {
 /// minimum lifted (Slint gave AppKit the full window's), then given back.
 pub fn set_mini(app: &AppWindow, on: bool) {
     use objc2_app_kit::{NSView, NSWindowButton};
-    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
     let chrome = app.global::<crate::Chrome>();
     let scale = app.window().scale_factor();
     let min = winit::dpi::PhysicalSize::new((chrome.get_min_width() * scale).round() as u32, (chrome.get_min_height() * scale).round() as u32);
     app.window().with_winit_window(|w| {
         w.set_min_inner_size(if on { None } else { Some(min) });
         w.set_resizable(!on);
-        let Ok(handle) = w.window_handle() else { return };
-        let RawWindowHandle::AppKit(ak) = handle.as_raw() else { return };
-        // SAFETY: the AppKit handle points to the window's live NSView, on the main thread.
-        let view: &NSView = unsafe { ak.ns_view.cast::<NSView>().as_ref() };
-        let Some(win) = view.window() else { return };
+    });
+    with_ns_window(app, |win| {
         for b in [NSWindowButton::CloseButton, NSWindowButton::MiniaturizeButton, NSWindowButton::ZoomButton] {
             // SAFETY: `standardWindowButton:` returns the window's own button (an NSView) or nil.
-            let button: Option<objc2::rc::Retained<NSView>> = unsafe { objc2::msg_send![&*win, standardWindowButton: b] };
+            let button: Option<objc2::rc::Retained<NSView>> = unsafe { objc2::msg_send![win, standardWindowButton: b] };
             if let Some(button) = button {
                 button.setHidden(on);
             }
         }
     });
+    if !on {
+        caption_soon();
+    }
 }
 
 /// The Dock's reopen event (`appleevents`): while the mini player's strip shows, the full
@@ -255,13 +409,18 @@ pub fn on_top_offered() -> bool {
 }
 
 /// The pin actions' keys the window takes before the focused control (`shortcuts`).
+/// Called whenever the key map changes (`shortcuts::sync_window_keys`): the menu bar shows
+/// the new keys too.
 pub fn set_pin_keys(keys: Vec<PinKey>) {
     PIN_KEYS.with(|k| *k.borrow_mut() = keys);
+    super::menus::keymap_changed();
 }
 
-/// Settings > Keys is waiting for a key: the window takes none of its own.
+/// Settings > Keys is waiting for a key: the window takes none of its own, nor does the menu
+/// bar.
 pub fn set_capturing(on: bool) {
     CAPTURING.with(|c| c.set(on));
+    super::menus::set_capturing(on);
 }
 
 pub fn minimize() {
@@ -290,7 +449,7 @@ pub fn close() {
     with_window(|app, _| app.window().dispatch_event(slint::platform::WindowEvent::CloseRequested));
 }
 
-/// macOS has no window menu.
+/// macOS has no window menu (the menu bar's Window menu stands for it).
 pub fn system_menu(_x: f32, _y: f32) {}
 
 /// Bring the window back for a second launch, the Finder, the Dock or the media controls'

@@ -264,9 +264,8 @@ impl Action {
             Action::ZoomIn => &["Ctrl+=", "Ctrl++"],
             Action::ZoomOut => &["Ctrl+-"],
             Action::ZoomReset => &["Ctrl+0"],
-            // Cmd+M minimizes on macOS (what Mac users expect of it, though the app has no
-            // Minimize item to take it): Option+Cmd+M there, as Apple's Music has its
-            // MiniPlayer.
+            // Cmd+M minimizes on macOS (the menu bar's Window > Minimize): Option+Cmd+M
+            // there, as Apple's Music has its MiniPlayer.
             Action::MiniPlayer => {
                 if cfg!(target_os = "macos") {
                     &["Ctrl+Alt+M"]
@@ -530,9 +529,12 @@ pub fn fixed_reason(b: &Binding, action: Action) -> Option<&'static str> {
         }
         _ if b.alt && !b.ctrl && (b.is(Key::F4) || b.is(Key::Space)) => "it belongs to the window (close, window menu)",
         _ if b.ctrl && b.shift && !b.alt && b.key == "d" => on_mac("Ctrl+Shift+D shows the side-button diagnostics", "Cmd+Shift+D shows the side-button diagnostics"),
-        // The app menu's key equivalents (Slint's default menu bar), taken before the window.
+        // The menu bar's own keys (platform/macos/menus.rs), taken before the window.
         _ if cfg!(target_os = "macos") && b.ctrl && !b.alt && !b.shift && b.key == "q" => "Cmd+Q quits the app",
         _ if cfg!(target_os = "macos") && b.ctrl && !b.shift && b.key == "h" => "Cmd+H and Option+Cmd+H hide apps",
+        _ if cfg!(target_os = "macos") && b.ctrl && !b.alt && !b.shift && b.key == "w" => "Cmd+W closes the window",
+        _ if cfg!(target_os = "macos") && b.ctrl && !b.alt && !b.shift && b.key == "m" => "Cmd+M minimizes the window",
+        _ if cfg!(target_os = "macos") && b.ctrl && !b.alt && !b.shift && b.key == "," => "Cmd+, opens Settings",
         _ => return None,
     })
 }
@@ -545,7 +547,7 @@ fn mac_mini_player(b: &Binding) -> bool {
 
 /// The keys that are not remappable, for Settings > Keys: (keys, what they do).
 pub fn fixed_help() -> Vec<(&'static str, &'static str)> {
-    vec![
+    let mut keys = vec![
         ("Tab / Shift+Tab", "Move between buttons, fields and lists"),
         ("Enter", "Press the focused button; in a list, open the album, artist or genre, or play the track"),
         ("Esc", "Close a sidebar, else back; cancel"),
@@ -562,7 +564,13 @@ pub fn fixed_help() -> Vec<(&'static str, &'static str)> {
             ),
         ),
         (on_mac("Ctrl+Shift+D", "Cmd+Shift+D"), "Show the last side-button input (diagnostics)"),
-    ]
+    ];
+    if cfg!(target_os = "macos") {
+        // The menu bar's own keys (platform/macos/menus.rs).
+        keys.push(("Cmd+,  Cmd+W  Cmd+M", "Settings, close the window, minimize it (the menu bar's)"));
+        keys.push(("Cmd+Q  Cmd+H  Option+Cmd+H", "Quit, hide the app, hide the others"));
+    }
+    keys
 }
 
 /// A fixed text as the system names its keys: on macOS Command stands for Ctrl and Option is
@@ -877,6 +885,9 @@ mod tests {
         {
             assert_eq!(act("m", true, false, true), Some(Action::MiniPlayer), "Option+Cmd+M");
             assert_eq!(act("m", true, false, false), None, "Cmd+M is left to minimizing");
+            assert!(fixed_reason(&b("Ctrl+M"), Action::MiniPlayer).is_some(), "Window > Minimize's key");
+            assert!(fixed_reason(&b("Ctrl+W"), Action::Search).is_some(), "File > Close Window's key");
+            assert!(fixed_reason(&b("Ctrl+,"), Action::Search).is_some(), "Settings…'s key");
             assert_eq!(km.label(Action::MiniPlayer), "Cmd+Option+M");
             assert_eq!(b("Ctrl+Alt+M").display(), "⌥⌘M");
             assert_eq!(fixed_reason(&b("Ctrl+Alt+M"), Action::MiniPlayer), None, "Settings > Keys can give it back");

@@ -62,6 +62,9 @@ mod imp;
 mod unix;
 
 pub use imp::{devwindow, instance, integration, media, placement, secret, shell, system, tray, window};
+// The menu bar (macOS only: the other systems have none), for the bench.
+#[cfg(all(target_os = "macos", feature = "bench"))]
+pub use imp::menus;
 
 /// The app's id: the Linux desktop file's name, its icon's, the Wayland app id and X11
 /// class, the PipeWire application id and the MPRIS bus name's last part, so the desktop

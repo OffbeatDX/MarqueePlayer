@@ -953,6 +953,7 @@ export component SearchField inherits Rectangle {
                     font-size: Theme.font-title;
                     selection-background-color: Theme.accent.with-alpha(0.4);
                     accessible-label: root.placeholder;
+                    changed has-focus => { Focus.typing = self.has-focus; }
                     edited => { root.edited(self.text); }
                     accepted => { root.accepted(self.text); }
                     key-pressed(ev) => {
@@ -1011,6 +1012,7 @@ export component LineField inherits Rectangle {
             font-size: Theme.font-body;
             selection-background-color: Theme.accent.with-alpha(0.4);
             accessible-label: root.label != "" ? root.label : root.placeholder;
+            changed has-focus => { Focus.typing = self.has-focus; }
             accepted => { root.accepted(self.text); }
             edited => { root.edited(self.text); }
             key-pressed(ev) => {
