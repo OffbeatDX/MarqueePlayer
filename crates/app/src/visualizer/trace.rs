@@ -1,6 +1,6 @@
 //! The halo over a stretch of real sound, frame by frame, for looking at what cannot be
 //! watched (an agent has no eyes on the window while it moves): what the beat tracker tells,
-//! where every ripple and ring is (lines of JSON, `trace.jsonl`), and the frames of chosen
+//! where every ripple is (lines of JSON, `trace.jsonl`), and the frames of chosen
 //! moments as SVG (`f-<frame>.svg`: the frame's own paths under its own brushes, so what is
 //! too faint to see there is too faint in the window).
 //!
@@ -9,7 +9,7 @@
 //!
 //! `MP_TRACE_FRAMES=12-12.5,20-20.4`: the seconds whose frames are drawn (every frame in them).
 //! `MP_TRACE_STAGE=1300x1300x340`: the stage's width, height and hub. `MP_TRACE_STRENGTH=0.85`:
-//! the look's opacity where it shows. `MP_HALO_WITHOUT` applies as in the app.
+//! the look's opacity where it shows.
 
 use super::*;
 use crate::visualizer::beat::Tracker;

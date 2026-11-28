@@ -1104,7 +1104,7 @@ fn frame(st: &Rc<State>) {
             z.timer.set_interval(next.saturating_duration_since(Instant::now()));
         }
         // Another track, or a seek: the tempo and the beat of what was heard are not this
-        // music's (held, they would keep the looks still until the meter let go of them).
+        // music's: the tracker starts afresh.
         if let Some(token) = status.token {
             if let Some((was, pos, when)) = z.heard_at
                 && jumped((was, pos), (token, status.position), (started - when).as_secs_f64(), play)

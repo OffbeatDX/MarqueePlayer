@@ -178,7 +178,8 @@ pub struct Paths {
     pub light: f32,
     /// The ring's ripples: the contours that left the cover on a beat, on their way out.
     pub ripples: String,
-    /// The ring's snare rings: thin, quick, gone well before the ripples' way ends.
+    /// The ring's snare rings: nothing draws them now, so always empty (the path and its
+    /// brush are kept).
     pub rings: String,
     /// Sparks (the ring's, the bonfire's): the young ones' dots, the old ones' (fainter),
     /// and the soft discs of light round them.
@@ -1112,7 +1113,7 @@ const RIPPLE_TWIST: f32 = 0.34;
 const RIPPLE_SHAPE: f32 = 1.5;
 /// Where the ripples of a still frame are in their lives.
 const RIPPLE_STILL: [f32; 6] = [0.84, 0.68, 0.52, 0.38, 0.24, 0.1];
-/// Snare rings' brush reach (kept for `Brushes::rings`).
+/// Snare rings' brush reach (kept for `Brushes::rings`; no ring is drawn).
 const RING_REACH: f32 = 1.0;
 /// How fast a spark slows (per second): the ring's, thrown outward; the bonfire's, rising.
 const SPARK_DRAG: f32 = 1.1;
@@ -1383,13 +1384,11 @@ fn dot(out: &mut String, x: f32, y: f32, r: f32) {
 /// where it is loudest; a few leave it all the time (`dt` moves them all on; with none, a
 /// still frame: a few as a moment would leave them). The beat is the one heard (`heard`:
 /// each kick is a jump of the whole contour, a ripple and a burst, harder for a harder one),
-/// or without that a rise in the levels. Every kick has its ripple (one too many on their
-/// way: the oldest hurries out); a kick throws its ripple, faster the harder it is, and
-/// pushes those already on their way, which drift between kicks, so the whole field moves
-/// with the beat and takes as many beats over the way as there is room for ripples. A
-/// snare sends a thin quick ring. Without kicks a ripple leaves when the music swells (a
-/// rise in the levels topping out), not by the clock. Its foot follows the cover, round or
-/// square.
+/// or without that a rise in the levels. A ripple leaves on a beat when the last one left
+/// long enough ago and there is room for it on the way; with the tempo known its way takes as
+/// many beats as there is room for ripples, so those on their way are about a beat apart.
+/// With sound and no beat for a while, one leaves anyway. A snare is a smaller burst of
+/// sparks. Its foot follows the cover, round or square.
 fn radial<S: Sink>(p: &mut S, rip: &mut Ripples, sparks: &mut Sparks, (dt, heard): (f32, Option<Pulse>), look: &Look, stage: &Stage, levels: &[f32]) {
     let (n, bands) = layout(look, stage);
     let g = halo(stage);
@@ -1579,7 +1578,7 @@ fn rand(seed: &mut u32) -> f32 {
     (*seed >> 8) as f32 / (1u32 << 24) as f32
 }
 
-/// The beat for a look this frame: as heard (a beat's strength, `beat_hit`; a snap's), or, nobody
+/// The beat for a look this frame: as heard (a beat's strength, a snap's, the tempo), or, nobody
 /// listening, a rise in `level` told when it tops out; nothing in a still frame.
 fn beat_of(heard: Option<Pulse>, own: &mut Beat, level: f32, dt: f32) -> (f32, f32, f32) {
     match heard {
