@@ -122,6 +122,11 @@ fn parse_power(v: &str) -> Option<crate::platform::Power> {
     Some(p)
 }
 
+/// Not told here: the visualizer's timer alone paces its frames (`crate::platform::VBlanks`).
+pub fn vblanks(_monitor: &str, _nominal: Duration) -> Option<std::sync::Arc<crate::platform::VBlanks>> {
+    None
+}
+
 /// Low Power Mode is on. Asked only where `NSProcessInfo` has it (macOS 12 and later): on 11
 /// the selector does not exist and the message would raise.
 fn low_power_mode() -> bool {

@@ -34,8 +34,9 @@
 //! - `system`: facts about the system (`os_version`, `reduced_motion`, `light_panel`,
 //!   `tray_icon_size`, `local_offset_secs`, `offset_at`, `local_date`, `cpu_time`, `tray_host`,
 //!   `ui_font`, `THEME_FONT`, the credits of what only this system links), the power it runs
-//!   on where the app follows it (`power`, `watch_power`: macOS only, `None` elsewhere) and
-//!   the wording that names it (`words`).
+//!   on where the app follows it (`power`, `watch_power`: macOS only, `None` elsewhere),
+//!   the wording that names it (`words`), and a display's refreshes as they happen
+//!   (`vblanks`: Windows only, `None` elsewhere).
 //! - `tray`: the tray icon (the menu bar's status item on macOS; `Tray`: its picture, tooltip
 //!   and menu, handing back `TrayEvent`s for its menu, clicks and wheel), the system's double-click time
 //!   (`double_click_time`), and `release` for the crash path (Windows' wheel hook).
@@ -103,6 +104,39 @@ pub struct Power {
     pub battery: bool,
     /// Low Power Mode is on (System Settings > Battery), on whichever source.
     pub low_power: bool,
+}
+
+/// A display's refreshes as they happen, where the system tells them (`system::vblanks`:
+/// Windows): when a recent one began and the time between two, measured, kept up to date by
+/// a thread of its own until `stop`. The visualizer puts its frames just after a refresh
+/// with it (`visualizer::on_refresh`).
+#[derive(Default)]
+#[cfg_attr(not(windows), allow(dead_code))]
+pub struct VBlanks {
+    seen: std::sync::Mutex<Option<(std::time::Instant, std::time::Duration)>>,
+    stop: std::sync::atomic::AtomicBool,
+}
+
+#[cfg_attr(not(windows), allow(dead_code))]
+impl VBlanks {
+    /// When a recent refresh began and the time between two; `None` until one was seen, or
+    /// once the display could no longer be waited on.
+    pub fn latest(&self) -> Option<(std::time::Instant, std::time::Duration)> {
+        *self.seen.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// No longer needed: the thread ends after the next refresh it sees.
+    pub fn stop(&self) {
+        self.stop.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    pub(crate) fn stopped(&self) -> bool {
+        self.stop.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    pub(crate) fn set(&self, seen: Option<(std::time::Instant, std::time::Duration)>) {
+        *self.seen.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = seen;
+    }
 }
 
 /// What a mouse side button or browser key means for navigation.

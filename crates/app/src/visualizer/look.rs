@@ -874,6 +874,35 @@ pub fn frame_interval(fps: Fps, refresh_mhz: Option<u32>) -> std::time::Duration
     std::time::Duration::from_nanos((n * 1_000_000_000_000 + hz / 2) / hz)
 }
 
+/// How far into a refresh a frame is started (`on_refresh`), as a share of it: a frame started
+/// just after a refresh began (half a millisecond) reached the compositor as it took its
+/// picture and was by turns shown or held back a refresh (Windows, a 60 Hz display beside a
+/// 165 Hz one); a quarter in, it was shown at the next refresh every time.
+const REFRESH_LEAD: f64 = 0.25;
+
+/// A frame due at `next`, moved to `REFRESH_LEAD` into the nearest refresh (`vblank`: when one
+/// began, `period`: the time between two, `crate::platform::VBlanks`), so it moves by half a
+/// refresh at the most. On time alone, frames a whole number of refreshes apart keep their
+/// place among the refreshes, but that place is chance: a frame that reaches the compositor
+/// just as it takes its picture is shown on that refresh or on the one after by a fraction of
+/// a millisecond, and the frames come by turns a refresh nearer and further apart. Unchanged
+/// where `every` is not a whole number of refreshes (the cap spread unevenly,
+/// `frame_interval`) or the period is not believable.
+pub fn on_refresh(next: std::time::Instant, every: std::time::Duration, vblank: std::time::Instant, period: std::time::Duration) -> std::time::Instant {
+    let p = period.as_secs_f64();
+    if !(0.001..=0.05).contains(&p) {
+        return next;
+    }
+    let n = (every.as_secs_f64() / p).round();
+    if n < 1.0 || (every.as_secs_f64() - n * p).abs() > 0.01 * p {
+        return next;
+    }
+    // How far `next` is past the moment it should be at, on the refreshes' grid: back that much,
+    // or on to the next such moment if that is nearer.
+    let at = if next >= vblank { (next - vblank).as_secs_f64() } else { -(vblank - next).as_secs_f64() };
+    let past = (at - REFRESH_LEAD * p).rem_euclid(p);
+    if past <= p / 2.0 { next - std::time::Duration::from_secs_f64(past) } else { next + std::time::Duration::from_secs_f64(p - past) }
+}
 
 #[cfg(test)]
 mod tests {
@@ -1243,6 +1272,23 @@ mod tests {
             }
         }
         assert_eq!(frame_interval(Fps::Full, Some(60_000)), Duration::from_nanos(16_666_667), "to the nanosecond");
+        // Onto the refreshes: a quarter into the nearest one, wherever it was due.
+        let (t0, p) = (std::time::Instant::now(), Duration::from_nanos(16_683_350));
+        let (pm, lead) = (16.68335, 16.68335 / 4.0);
+        let ms = |v: f64| Duration::from_secs_f64(v / 1000.0);
+        for (due, want) in [(10.0, lead), (8.0, lead), (0.5, lead), (12.0, lead), (13.0, lead + pm), (20.0, lead + pm), (100.0 * pm + 3.0, 100.0 * pm + lead)] {
+            let got = on_refresh(t0 + ms(due), 2 * p, t0, p);
+            assert!(((got - t0).as_secs_f64() * 1000.0 - want).abs() < 1e-3, "due {due} ms: {:?}", got - t0);
+        }
+        let before = on_refresh(t0 + ms(20.0), p, t0 + ms(40.0), p);
+        assert!(((before - t0).as_secs_f64() * 1000.0 - (40.0 + lead - pm)).abs() < 1e-3, "{:?}", before - t0);
+        // Left alone where the frames are not a whole number of refreshes apart (60 a second
+        // on 75 Hz), or the period is nonsense.
+        assert_eq!(on_refresh(t0 + ms(7.0), frame_interval(Fps::Full, Some(75_000)), t0, ms(1000.0 / 75.0)), t0 + ms(7.0));
+        assert_eq!(on_refresh(t0 + ms(7.0), p, t0, Duration::ZERO), t0 + ms(7.0));
+        // 165 Hz reported for a display at 164.83: still every third refresh.
+        let got = on_refresh(t0 + ms(7.0), frame_interval(Fps::Full, Some(165_000)), t0, Duration::from_nanos(6_066_900));
+        assert!(((got - t0).as_secs_f64() * 1000.0 - 6.0669 * 1.25).abs() < 1e-3, "{:?}", got - t0);
         // Never over the cap (and its half a percent), and never under three quarters of it
         // but for a display slower than that.
         for mhz in (24_000..400_000).step_by(37) {

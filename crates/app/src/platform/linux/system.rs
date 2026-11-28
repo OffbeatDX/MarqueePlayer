@@ -184,6 +184,11 @@ pub fn power() -> Option<crate::platform::Power> {
 /// Nothing to watch here (`power`).
 pub fn watch_power(_changed: fn()) {}
 
+/// Not told here: the visualizer's timer alone paces its frames (`crate::platform::VBlanks`).
+pub fn vblanks(_monitor: &str, _nominal: Duration) -> Option<std::sync::Arc<crate::platform::VBlanks>> {
+    None
+}
+
 /// The desktop prefers a light colour scheme (the settings portal: 2), for the tray glyph's
 /// deeper colours. Most panels are dark; without the portal, dark.
 pub fn light_panel() -> bool {

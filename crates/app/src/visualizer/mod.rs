@@ -203,6 +203,9 @@ struct Viz {
     /// set each frame for that moment (`frame`), so the frames keep the display's cadence.
     every: std::time::Duration,
     due: Option<Instant>,
+    /// The display's refreshes as they happen, where the system tells them: each frame is put
+    /// just after one (`look::on_refresh`).
+    vblanks: Option<Arc<crate::platform::VBlanks>>,
     brushes: Option<BrushKey>,
     /// The playing art's stem, and its palette once worked out (for Cover colours).
     art: Option<String>,
@@ -232,6 +235,7 @@ pub fn install(st: &Rc<State>) {
             last: None,
             every: std::time::Duration::ZERO,
             due: None,
+            vblanks: None,
             brushes: None,
             art: None,
             palette: Vec::new(),
@@ -747,6 +751,7 @@ pub fn wake(st: &Rc<State>) {
                 let every = interval(st, &app);
                 z.every = every;
                 z.due = Some(Instant::now() + every);
+                z.vblanks = vblanks(&app);
                 z.timer.start(TimerMode::Repeated, every, || state::with(frame).unwrap_or(()));
             }
             Some(Where::Preview) if !play && !z.timer.running() => still = true,
@@ -767,6 +772,14 @@ pub fn wake(st: &Rc<State>) {
 fn interval(st: &State, app: &AppWindow) -> std::time::Duration {
     let refresh = app.window().with_winit_window(|w| w.current_monitor().and_then(|m| m.refresh_rate_millihertz())).flatten();
     look::frame_interval(look::fps_in_effect(settings(st).chosen_fps(), crate::platform::system::power()), refresh)
+}
+
+/// The refreshes of the display the window is on, where the system tells them
+/// (`platform::system::vblanks`), for as long as the timer runs.
+fn vblanks(app: &AppWindow) -> Option<Arc<crate::platform::VBlanks>> {
+    let (name, mhz) = app.window().with_winit_window(|w| w.current_monitor().and_then(|m| Some((m.name()?, m.refresh_rate_millihertz()?)))).flatten()?;
+    let nominal = std::time::Duration::from_secs_f64(1000.0 / f64::from(mhz.max(1)));
+    crate::platform::system::vblanks(&name, nominal)
 }
 
 /// The power source or Low Power Mode changed (macOS: `platform::system::watch_power`). Under
@@ -798,6 +811,9 @@ fn stop(z: &mut Viz, app: &AppWindow) {
     }
     z.timer.stop();
     z.due = None;
+    if let Some(v) = z.vblanks.take() {
+        v.stop();
+    }
     z.tap.set_active(false);
     z.analyzer.reset();
     z.last = None;
@@ -1076,9 +1092,14 @@ fn frame(st: &Rc<State>) {
         // The next frame an interval after this one was due, not after it came: re-armed from
         // when it fires (as Slint's timer is), each interval would gain the timer's lateness
         // and the frames drift against the display's refreshes. A frame a whole interval late
-        // (the event loop held up) counts afresh from now.
+        // (the event loop held up) counts afresh from now. Where the display's refreshes are
+        // told, just after the nearest one (`look::on_refresh`).
         if let Some(due) = z.due {
             let next = if started.saturating_duration_since(due) >= z.every { started + z.every } else { due + z.every };
+            let next = match z.vblanks.as_ref().and_then(|v| v.latest()) {
+                Some((vblank, period)) => look::on_refresh(next, z.every, vblank, period),
+                None => next,
+            };
             z.due = Some(next);
             z.timer.set_interval(next.saturating_duration_since(Instant::now()));
         }

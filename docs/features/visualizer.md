@@ -259,7 +259,12 @@ whole number of the display's refreshes, the fewest under that (`look::frame_int
 and 120 Hz draw 60 a second, 144 Hz 48, 165 Hz 55, every third refresh), so each frame stays on
 screen as long as the one before; where that would be under three quarters of the cap (75 Hz:
 37.5) it draws at the cap, unevenly, as before. Each frame is due an interval after the last
-one was due, not after it came, so the timer's lateness does not add up. It reads the tap,
+one was due, not after it came, so the timer's lateness does not add up. On Windows the
+graphics kernel tells the window's display's refreshes (`platform::system::vblanks`, a thread
+that waits for one four times a second): each frame is then moved a quarter of a refresh
+into the nearest one (`look::on_refresh`), so it does not sit where the compositor takes its
+picture and come by turns a refresh early or late, and the refresh is the one measured, not
+the one reported (Windows reports whole hertz: 165 for 164.83). It reads the tap,
 analyses and draws; for a
 look that hears the beat (all but bars and the line with Smooth motion) the beat tracker and
 its meter listen to the same samples. They start afresh when another track starts (the
@@ -278,7 +283,8 @@ hiding or minimizing the window stops them at once. `MP_BENCH=viz-styles` checks
 **Measured** on the development PC (1920 x 1032, Skia on wgpu, `MP_BENCH=viz-cost`, 5 s a case on
 the "Night Shift" fixtures; process CPU, so it includes the window redrawing at 60 fps at all,
 about 4% there, and the engine; playing on Now playing with the visualizer off is 0.9%).
-Every case held 60 fps, frame intervals p50 16.2-16.3 ms and p95 16.5 ms; the work per frame is
+Every case held 60 fps, frame intervals p50 16.2-16.3 ms and p95 16.5 ms (the timer was then
+16 ms, 62.5 a second); the work per frame is
 the analysis and path building in Rust. Repeated runs differ by about two points either way.
 
 | Style | Behind the page | In the panel | Full page | Work per frame (full page, p50) |

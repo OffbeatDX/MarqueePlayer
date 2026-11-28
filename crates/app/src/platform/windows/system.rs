@@ -150,6 +150,86 @@ pub fn power() -> Option<crate::platform::Power> {
 /// Nothing to watch here (`power`).
 pub fn watch_power(_changed: fn()) {}
 
+/// The refreshes of the display named `monitor` (winit's name for it, the GDI device's:
+/// `\\.\DISPLAY1`), as the graphics kernel tells them (`D3DKMTWaitForVerticalBlankEvent`, the
+/// call Chromium's vsync thread waits on): a thread waits for one about four times a second
+/// and notes when it came, and from those when one begins and the time between two
+/// (`nominal`, the reported refresh's, to count them by). `None` where the display cannot be
+/// opened (a remote session, the basic display driver): the timer alone then.
+pub fn vblanks(monitor: &str, nominal: Duration) -> Option<std::sync::Arc<crate::platform::VBlanks>> {
+    let adapter = Adapter::open(monitor)?;
+    let out = std::sync::Arc::new(crate::platform::VBlanks::default());
+    let seen = out.clone();
+    std::thread::Builder::new().name("vblank".into()).spawn(move || watch_vblanks(&adapter, nominal, &seen)).ok()?;
+    Some(out)
+}
+
+/// A display's adapter and source, opened for waiting on its refreshes; closed when dropped.
+struct Adapter {
+    handle: u32,
+    source: u32,
+}
+
+impl Adapter {
+    fn open(monitor: &str) -> Option<Adapter> {
+        use windows_sys::Wdk::Graphics::Direct3D::{D3DKMT_OPENADAPTERFROMHDC, D3DKMTOpenAdapterFromHdc};
+        use windows_sys::Win32::Graphics::Gdi::{CreateDCW, DeleteDC};
+        let name: Vec<u16> = monitor.encode_utf16().chain([0]).collect();
+        // SAFETY: a NUL-terminated device name; the DC is deleted once the adapter is open
+        // (the adapter does not need it), and the out-struct is a local.
+        unsafe {
+            let dc = CreateDCW(name.as_ptr(), std::ptr::null(), std::ptr::null(), std::ptr::null());
+            if dc.is_null() {
+                return None;
+            }
+            let mut open: D3DKMT_OPENADAPTERFROMHDC = std::mem::zeroed();
+            open.hDc = dc;
+            let status = D3DKMTOpenAdapterFromHdc(&mut open);
+            DeleteDC(dc);
+            (status >= 0).then_some(Adapter { handle: open.hAdapter, source: open.VidPnSourceId })
+        }
+    }
+}
+
+impl Drop for Adapter {
+    fn drop(&mut self) {
+        use windows_sys::Wdk::Graphics::Direct3D::{D3DKMT_CLOSEADAPTER, D3DKMTCloseAdapter};
+        // SAFETY: the handle `open` was given, closed once.
+        unsafe {
+            D3DKMTCloseAdapter(&D3DKMT_CLOSEADAPTER { hAdapter: self.handle });
+        }
+    }
+}
+
+/// Until `seen` is stopped: wait for a refresh, note when it came and, counting the refreshes
+/// since the first one seen, the time between two; then a quarter of a second's rest. A wait
+/// that fails (the display gone) ends it, with nothing more to tell.
+fn watch_vblanks(adapter: &Adapter, nominal: Duration, seen: &crate::platform::VBlanks) {
+    use windows_sys::Wdk::Graphics::Direct3D::{D3DKMT_WAITFORVERTICALBLANKEVENT, D3DKMTWaitForVerticalBlankEvent};
+    let wait = D3DKMT_WAITFORVERTICALBLANKEVENT { hAdapter: adapter.handle, hDevice: 0, VidPnSourceId: adapter.source };
+    let (mut first, mut period) = (None::<std::time::Instant>, nominal.as_secs_f64());
+    while !seen.stopped() {
+        // SAFETY: a struct naming the adapter this thread holds open.
+        if unsafe { D3DKMTWaitForVerticalBlankEvent(&wait) } < 0 {
+            seen.set(None);
+            return;
+        }
+        let now = std::time::Instant::now();
+        match first {
+            None => first = Some(now),
+            Some(f) => {
+                let since = (now - f).as_secs_f64();
+                let n = (since / period).round();
+                if n >= 1.0 {
+                    period = since / n;
+                }
+            }
+        }
+        seen.set(Some((now, Duration::from_secs_f64(period))));
+        std::thread::sleep(Duration::from_millis(250));
+    }
+}
+
 /// Does the taskbar use the light theme (Windows' "default app mode" for the system,
 /// `SystemUsesLightTheme`)?
 pub fn light_panel() -> bool {
