@@ -1,6 +1,6 @@
 # Navigation and keys
 
-Moving around the app: the sidebars, browsing, search, playlists and their selection, smart playlists, the keys, middle-click scrolling, the tray icon and files opened from outside.
+Moving around the app: the sidebars, browsing, search, playlists and their selection, smart playlists, the Listening page, the keys, middle-click scrolling, the tray icon and files opened from outside.
 
 The queue lives in a sidebar on the right, the left one's mirror: it slides in at the
 right window edge or on the player bar's queue button, and `Ctrl+Q` (unless remapped) pins or unpins it. Drag
@@ -355,6 +355,74 @@ deep) matches nothing too, rather than more than it should. A list an earlier st
 version already emptied (no rules at all) is left alone: it cannot be told from one made with no
 rules. Read from a file in any other way (`Smart::from_json`), the same rules are read the same
 way.
+
+## Listening
+
+**Listening** in the sidebar (under Playlists) is a page about what you played: a week, a
+month, a year or all time (the switch at the top; the arrows beside it go to the period before
+and back, as far as the first play). Top to bottom:
+
+- a sentence for the period ("You listened 126 hours in November, mostly to Cobalt Hours,
+  mostly on Sunday evenings"; for a year, the artists new to you and the longest run of days; for
+  all time, since when), over the art of its most played album, with **Play your top 50** (its
+  50 tracks played most, in that order) and the covers of its four most played albums;
+- six numbers: hours listened, plays, artists and albums, each with its change from the period
+  before ("12% vs last week", "same as October"); the current streak (days in a row with a play,
+  up to today; a day not over yet does not end it) with the period's longest; and the artists
+  you had never played before (all time: the longest streak and when it began);
+- **When you listened**: hours per day (a week, a month), per month (a year) or per year (all
+  time), the days still to come drawn flat, the average as a dashed line, a bar's date, hours and
+  plays under the pointer, and **Show as a table** with every bar's numbers (for a screen reader
+  too: each bar is named);
+- **Top artists** (8, **See all** for 25), **Top albums** (6, **See all** for 24) and **Top
+  tracks** (8, **Play all**); a click opens the artist's or the album's page (a track's album), a
+  double click on a track plays the top tracks from it;
+- **Listening clock**: every hour of every weekday, stronger the more plays, under it the busiest
+  hour, the evenings' (18 to 24) and the weekends' share of the plays, and the quietest hour;
+- **Genres**: the eight with the most plays, the rest as "Other", and the plays of tracks with no
+  genre tag, as shares of the period's plays;
+- **First listened**: the albums first played in the period (the five played most since, by the
+  day they were first played; all time: each year's, by its most played album), each with a play
+  button; **Forgotten favourites**: favourite tracks not played for six months (or never played,
+  and a favourite for as long), the longest silent first, each with a play button, and **Play
+  all**, shuffled.
+
+Nothing played yet, the page says how a play is counted and shows nothing else. Narrower than
+about 1,080 px (the window less a pinned sidebar), the cards stand one under the other.
+
+**How it is counted.** A play is one the app counted (three quarters of the track or four
+minutes; see [Last.fm](scrobbling.md#lastfm)), of a track in the library: the server's tracks
+played here count, files opened from outside the library do not, and nothing is read from a
+server or a scrobbling service. Hours are the time each play was heard, written with the play
+since schema 14: pauses left out, a seek counted by the time played rather than the distance
+jumped, and a crossfade's overlap counted once (for the track coming in). It is written when the
+play counts and brought up to date every 5 s and when the track stops, so a crash loses a few
+seconds of it at most. A play from before has no heard time, and the track's length is counted
+for it; the hours' tooltip says when hours are estimated so, and a line under the page says from
+which day they are exact ("Hours before 28 November 2026 are estimated from the tracks'
+lengths…"), or, right after the update, that all of them are estimated. Days, hours and
+weekdays are the local time at the moment of the play (stored as UTC), daylight saving and
+travel included; weeks start on Monday. An artist is a track's credited artist, not one it
+features; a track with two genres counts half a play in each.
+
+**When it runs.** The numbers are worked out on a thread of its own (`mp-stats`, with its own
+connection to the library), only while the page is shown: when it opens, when the range or the
+period changes, and a second after a play is counted or a track that counted stops (a run of
+them asks once). It shows the last numbers until the new ones come; nothing runs while the page
+is not shown. On a generated library of 60,000 tracks and 250,000 plays (`stats_fixture`), a
+week takes about 36 ms, a month 61 ms, a year 136 ms and all time about 200 ms; 600,000 plays
+(14,000 a week) about 75, 104, 196 and 282 ms ([Testing](../testing.md)).
+
+**Schema 14** adds `plays.listened_ms` (NULL for every play from before) and two indexes:
+`plays_time_heard` (time, track, heard), from which a period's plays are read without touching
+the tracks, in place of `plays_time`, and `plays_exact` (the plays with a heard time). The
+update keeps a copy of the schema-13 database as `library.v13.bak.db`, as every update does.
+There is no way back for the database itself: an older version (schema 13) opening it refuses
+it before reading or changing anything, says "This library was last opened by a newer version
+of Marquee Player (its database is format 14; this version reads up to 13)", names the copy kept,
+and does not start (`OpenProblem::Newer`). Renaming the copy to `library.db` goes back, without
+the plays, favourites and playlist changes made since (see "Updating, and going back" in the
+user README).
 
 ## Keys
 

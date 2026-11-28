@@ -176,7 +176,7 @@ feature (`--features bench`) or a test build; the rest work in every build:
 | `MP_VOLUME=0` | Start at this volume |
 | `--minimized` (argument) | Start in the tray, the window made but not shown ("Start with Windows" passes it). Ignored without a tray |
 | `--version` (argument) | Print `Marquee Player <version>` and exit (the AppImage's launcher uses it to check the libraries load) |
-| `MP_BENCH=grid\|sidebar\|tour\|gapless\|theme\|skip\|session-save\|session-check\|guard\|idle-paused\|idle-stopped\|covers\|playlist\|phase4\|phase5\|cleanup\|visualizer\|viz-idle\|settings\|autoscroll\|tray\|details\|metadata\|about\|home\|home-shelves\|library\|editing\|smart\|eq\|eq-paste\|viz-styles\|viz-cost\|perf\|play-cost\|viz-look\|server\|listenbrainz\|soak\|bigscan\|xfade-rates\|streaming\|zoom\|zoom-check` | Run a scripted measurement, write results and PNG snapshots to `MP_BENCH_OUT`, then quit (see `bench/mod.rs`). The frame timings (`grid`, `sidebar`, `playlist`) come from Slint's rendering notifier, set for those three modes only (Skia draws a window with one without partial rendering, so they measure with it off and the other modes as the app draws without the bench); on Skia's wgpu surface (Metal, Direct3D 12, Vulkan) the notifier is called only with Slint's `unstable-wgpu-30` feature, which the `bench` feature turns on. `SLINT_BACKEND=winit-skia-opengl` with a build with `--features bench-opengl` times them on OpenGL instead. A run that saw no frame says so and why, rather than reporting zeros. Memory in the bench's reports (`soak`, `bigscan`, `viz-cost`) is the physical footprint on macOS (Activity Monitor's "Memory", GPU memory included on Apple silicon; its lifetime peak as the peak), private bytes on Windows, the resident size on Linux |
+| `MP_BENCH=grid\|sidebar\|tour\|gapless\|theme\|skip\|session-save\|session-check\|guard\|idle-paused\|idle-stopped\|covers\|playlist\|phase4\|phase5\|cleanup\|visualizer\|viz-idle\|settings\|autoscroll\|tray\|details\|metadata\|about\|home\|home-shelves\|library\|editing\|smart\|stats\|eq\|eq-paste\|viz-styles\|viz-cost\|perf\|play-cost\|viz-look\|server\|listenbrainz\|soak\|bigscan\|xfade-rates\|streaming\|zoom\|zoom-check` | Run a scripted measurement, write results and PNG snapshots to `MP_BENCH_OUT`, then quit (see `bench/mod.rs`). The frame timings (`grid`, `sidebar`, `playlist`) come from Slint's rendering notifier, set for those three modes only (Skia draws a window with one without partial rendering, so they measure with it off and the other modes as the app draws without the bench); on Skia's wgpu surface (Metal, Direct3D 12, Vulkan) the notifier is called only with Slint's `unstable-wgpu-30` feature, which the `bench` feature turns on. `SLINT_BACKEND=winit-skia-opengl` with a build with `--features bench-opengl` times them on OpenGL instead. A run that saw no frame says so and why, rather than reporting zeros. Memory in the bench's reports (`soak`, `bigscan`, `viz-cost`) is the physical footprint on macOS (Activity Monitor's "Memory", GPU memory included on Apple silicon; its lifetime peak as the peak), private bytes on Windows, the resident size on Linux |
 | `MP_BENCH_GRID_PAGE=genres` | With `grid`: scroll the Genres page instead of Albums (the same grid with other tiles, to compare; it needs a library with a few hundred genres to have anywhere to scroll) |
 | `MP_BENCH_GRID_SIZE=<w>x<h>` | With `grid`: resize the window's client area to this many physical pixels first (`2560x1392`: a maximized window on a 1440p monitor), for the columns and rows of a monitor larger than the one the bench's window opens on. The slow frames of a grid grow with the tiles on screen, so a stutter on a large window can be invisible at 1080p |
 | `MP_BENCH_IDLE_SECS=<s>` | How long `idle-paused` / `idle-stopped` stay idle, hidden, before quitting (default 90) |
@@ -276,6 +276,20 @@ all played; the hint for `re:`; the syntax help; `year:` listing albums too; a p
 still plain; both paths timed; Save as smart playlist opening the editor with the rules, and the
 saved playlist holding what the search found); `s-*.png` at 1920 x 1080 and 960 x 620, and a count of failed checks at the end of
 `bench-smart.txt`.
+
+`MP_BENCH=stats` (`bench/stats.rs`, the `core` set) writes plays into its library and checks the
+Listening page: empty first (`stats-01-empty.png`), then 6,000 plays over three years with no
+heard time, as right after the update to schema 14 (the estimate said; `stats-02-estimated.png`),
+then 900 plays of the last three weeks with heard times. Each range is opened through the page's
+own callback and checked against SQL written in the bench, apart from `library::stats`, with the
+period's bounds from SQLite's own local time (`date('now', 'localtime', 'start of month')`): the
+plays, hours, artists and albums, every bar's and every clock hour's plays, the top artist's and
+album's plays, artists new to you, the current streak and the forgotten favourites
+(`stats-<range>-1..4.png`, down the page). Then the month before and back, two plays counted
+while the page is shown (one request a second later, both counted), one counted on Home (no
+request), Play your top 50, `library::stats::compute` timed per range, 960 x 620 under
+`MP_WINDOW=secondary` (`stats-narrow-*.png`), and a 4 s track played to its end, whose play must
+have about 4 s heard. A count of failed checks ends `bench-stats.txt`.
 
 `MP_BENCH=viz-styles` and `viz-cost` (`bench/viz_styles.rs`) run on the visualizer's fixtures: three
 albums of synthetic audio, each with its own cover (so accents and palettes differ): the test
@@ -433,6 +447,13 @@ every smart playlist in it and a set of heavier rule sets:
 
     cargo run --release -p library --example smart_fixture -- %TEMP%\mp-smart\library.db 20000
     cargo run --release -p library --example smart_time -- %TEMP%\mp-smart\library.db
+
+To time the Listening page at scale, make a fixture database (60,000 tracks and 250,000 plays
+over seven years by default, the older ones with no heard time; `600000` plays for a stress test)
+and time each range on it (cold, then the median and the slowest of eight more):
+
+    cargo run --release -p library --example stats_fixture -- %TEMP%\mp-stats\library.db
+    cargo run --release -p library --example stats_time -- %TEMP%\mp-stats\library.db
 
 `browse_time` times the browse paths (the Albums page in its orders, the Artists, Genres and
 Labels indexes, a genre shelf, an artist's page, a 3,000-track playlist, search) on a library

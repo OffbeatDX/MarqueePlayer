@@ -28,7 +28,8 @@ Connect, which does the same.
 
 "Now playing" goes out when a track starts. A track longer than 30 s is scrobbled once it
 has played half its length or four minutes, whichever comes first (Last.fm's rule; the
-app's own play count keeps its 75% rule), with the time it started, its artist (as tagged;
+app's own play count keeps its 75% rule, and keeps how long each play was heard for the
+[Listening](navigation.md#listening) page), with the time it started, its artist (as tagged;
 see [Artists, albums and imperfect tags](library.md#artists-albums-and-imperfect-tags), Online services), title,
 album, album artist, length, track number and, when tagged, its MusicBrainz recording id
 (read from the file then; the library does not index it). Scrobbles are written to
