@@ -25,6 +25,7 @@ use symphonia::core::meta::{MetadataOptions, RawValue};
 use symphonia::core::units::Timestamp;
 
 use crate::feed::{Canceller, Feed};
+use crate::live::LiveReader;
 use crate::opus::{OpusDecoder, OpusHead};
 use crate::replaygain::GainTags;
 
@@ -133,15 +134,30 @@ impl Source {
         crate::guard::catching(|| Self::open_inner(path, Some((feed, cancel)))).unwrap_or_else(|what| Err(SourceError(format!("the decoder failed on this file ({what})"))))
     }
 
+    /// Open one segment of a live stream (`live.rs`): its reads wait for the network, so this
+    /// and every later call can wait, until the stream is cancelled. `mime`: the stream's
+    /// `Content-Type`, a hint for the probe.
+    pub(crate) fn open_live(reader: LiveReader, mime: Option<&str>) -> Result<Self, SourceError> {
+        crate::guard::catching(move || Self::open_media(Box::new(reader), Path::new(""), None, mime)).unwrap_or_else(|what| Err(SourceError(format!("the decoder failed on this stream ({what})"))))
+    }
+
     fn open_inner(path: &Path, feed: Option<(&Feed, &Canceller)>) -> Result<Self, SourceError> {
         let media: Box<dyn MediaSource> = match feed {
             None => Box::new(File::open(path)?),
             Some((f, c)) => Box::new(f.reader(path, c)),
         };
+        Self::open_media(media, path, feed, None)
+    }
+
+    fn open_media(media: Box<dyn MediaSource>, path: &Path, feed: Option<(&Feed, &Canceller)>, mime: Option<&str>) -> Result<Self, SourceError> {
+        let live = path.as_os_str().is_empty();
         let mss = MediaSourceStream::new(media, MediaSourceStreamOptions::default());
         let mut hint = Hint::new();
         if let Some(ext) = path.extension().and_then(|e| e.to_str()) {
             hint.with_extension(ext);
+        }
+        if let Some(m) = mime.and_then(|m| m.split(';').next()).map(str::trim).filter(|m| !m.is_empty()) {
+            hint.mime_type(m);
         }
         let mut reader = symphonia::default::get_probe().probe(
             &hint,
@@ -171,6 +187,7 @@ impl Source {
         });
         let mut trim_here = false;
         if params.codec == CODEC_ID_AAC
+            && !live
             && track.delay.is_none()
             && reader.format_info().short_name == "isomp4"
             && let Some(t) = match feed {

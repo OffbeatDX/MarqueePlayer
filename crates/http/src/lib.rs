@@ -162,7 +162,15 @@ pub struct Head {
     pub etag: Option<String>,
     /// `Last-Modified` as sent (an HTTP date, not read).
     pub last_modified: Option<String>,
+    /// The `icy-*` headers an internet radio station sends (`ICY_HEADERS`, as named there, in
+    /// that order), with their values; [`Head::icy`] reads one.
+    pub icy: Vec<(&'static str, String)>,
 }
+
+/// The headers of a SHOUTcast or Icecast stream the head keeps (`Head::icy`): how often the
+/// stream's own metadata comes (asked for with `Icy-MetaData: 1`), and what the station says
+/// it is.
+pub const ICY_HEADERS: [&str; 7] = ["icy-metaint", "icy-name", "icy-genre", "icy-br", "icy-url", "icy-description", "icy-sr"];
 
 /// A `Content-Range` of bytes: the first and last byte this body holds, and the length of
 /// the whole when the server knows it.
@@ -174,6 +182,11 @@ pub struct ContentRange {
 }
 
 impl Head {
+    /// An `icy-*` header's value (`name` in lower case, as in `ICY_HEADERS`).
+    pub fn icy(&self, name: &str) -> Option<&str> {
+        self.icy.iter().find(|(n, _)| *n == name).map(|(_, v)| v.as_str()).filter(|v| !v.is_empty())
+    }
+
     /// The `Content-Range`, read: None when there is none, or it is the unsatisfied form
     /// ("bytes */1000") or not bytes.
     pub fn range(&self) -> Option<ContentRange> {

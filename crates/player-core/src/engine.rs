@@ -53,6 +53,7 @@ use crossbeam_channel::{Receiver, Sender, TryRecvError, bounded, unbounded};
 use crate::crossfade;
 use crate::eq::EqParams;
 use crate::feed::Feed;
+use crate::live::Live;
 use crate::limiter::Limiter;
 use crate::output::{self, Device};
 use crate::replaygain::{GainConfig, GainTags, linear_gain};
@@ -93,17 +94,35 @@ pub struct TrackRequest {
     /// plays it as it grows, waiting (`Event::Buffering`) wherever its bytes are not on disk
     /// yet. `None`: a file on disk, read as it always was; so is a feed already complete.
     pub feed: Option<Feed>,
+    /// A live stream (`live.rs`, a radio station) in place of a file: decoded on a thread of
+    /// its own as a growing file is, with no length and no seeking; `path` only names it in
+    /// errors. It never ends by itself: the engine plays it until stopped, the stream closed
+    /// (`Event::Ended`) or failed (`Event::Error`).
+    pub live: Option<Live>,
 }
 
 impl TrackRequest {
     /// A file on disk.
     pub fn new(token: u64, path: impl Into<PathBuf>) -> Self {
-        TrackRequest { token, path: path.into(), feed: None }
+        TrackRequest { token, path: path.into(), feed: None, live: None }
     }
 
     /// A file being written at `path` through `feed`.
     pub fn growing(token: u64, path: impl Into<PathBuf>, feed: Feed) -> Self {
-        TrackRequest { token, path: path.into(), feed: Some(feed) }
+        TrackRequest { token, path: path.into(), feed: Some(feed), live: None }
+    }
+
+    /// A live stream, `name` saying which in errors.
+    pub fn live(token: u64, name: impl Into<PathBuf>, live: Live) -> Self {
+        TrackRequest { token, path: name.into(), feed: None, live: Some(live) }
+    }
+
+    /// Opened on a thread of its own (`stream.rs`): a growing file, or a live stream.
+    fn spawn_opening(&self, wake: Sender<()>) -> Option<Opening> {
+        if let Some(live) = &self.live {
+            return Some(Opening::spawn_live(live, wake));
+        }
+        self.still_growing().map(|f| Opening::spawn(&self.path, f, wake))
     }
 
     /// Its feed, while the file is not complete: it is decoded on a thread of its own.
@@ -1066,9 +1085,9 @@ impl Decoder {
     /// here only up to `REOPEN_WAIT` (this reopens the track just played, all of which is on
     /// disk; a `play` goes through `starting` instead).
     fn open(&self, req: TrackRequest) -> Option<Playing> {
-        let result = match req.still_growing() {
+        let result = match req.spawn_opening(self.feed_wake.0.clone()) {
             None => Source::open(&req.path).map(Stream::Local).map_err(|e| e.to_string()),
-            Some(feed) => Opening::spawn(&req.path, feed, self.feed_wake.0.clone())
+            Some(mut opening) => opening
                 .wait(REOPEN_WAIT)
                 .unwrap_or_else(|| Err("its bytes are not on disk yet".into()))
                 .map(Stream::Feed),
@@ -1100,7 +1119,7 @@ impl Decoder {
         self.plan = None;
         self.next_via = via;
         if let Some(req) = req {
-            match req.still_growing().map(|f| Opening::spawn(&req.path, f, self.feed_wake.0.clone())) {
+            match req.spawn_opening(self.feed_wake.0.clone()) {
                 Some(o) => self.opening = Some((o, req)),
                 None => {
                     self.open_seq += 1;
@@ -1268,8 +1287,8 @@ impl Decoder {
                 // take seconds); this one goes on taking commands meanwhile (`run`), and begins
                 // it once it is open.
                 let wake = self.feed_wake.0.clone();
-                let opening = match req.still_growing() {
-                    Some(f) => StartOpen::Feed(Opening::spawn(&req.path, f, wake)),
+                let opening = match req.spawn_opening(wake.clone()) {
+                    Some(o) => StartOpen::Feed(o),
                     None => StartOpen::local(&req.path, wake),
                 };
                 self.starting = Some(Starting { opening, req, from, mix_rate });

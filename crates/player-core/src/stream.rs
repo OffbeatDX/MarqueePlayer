@@ -23,6 +23,13 @@
 //!
 //! The local route is untouched: `Stream::Local` calls the `Source` directly, with no lock or
 //! queue in between.
+//!
+//! A live stream (`live.rs`, a radio station) is decoded on `mp-feed` the same way, into the
+//! same queue: its reads wait for the network, as a growing file's wait for the disk. It has no
+//! length and no seeking (a seek is ignored). Each of its segments (one per connection) is
+//! opened afresh as the one before ends, and its frames counted on from where that one's
+//! ended, so the engine sees one stream that never ends; a segment at another sample rate
+//! (the station changed its format) ends the stream with an error.
 
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
@@ -34,6 +41,7 @@ use crossbeam_channel::Sender;
 
 use crate::engine::StreamInfo;
 use crate::feed::{Canceller, Feed};
+use crate::live::Live;
 use crate::replaygain::GainTags;
 use crate::source::{Source, SourceError};
 
@@ -190,10 +198,16 @@ impl Pipe {
     }
 }
 
+/// What stops `mp-feed`'s reads.
+enum Halt {
+    Feed(Canceller),
+    Live(Live),
+}
+
 /// `mp-feed` and the handle that stops it.
 struct Worker {
     pipe: Arc<Pipe>,
-    cancel: Canceller,
+    cancel: Halt,
     thread: Option<JoinHandle<()>>,
 }
 
@@ -202,11 +216,21 @@ impl Drop for Worker {
     fn drop(&mut self) {
         self.pipe.lock().cancelled = true;
         self.pipe.changed.notify_all();
-        self.cancel.cancel();
+        match &self.cancel {
+            Halt::Feed(c) => c.cancel(),
+            Halt::Live(l) => l.cancel(),
+        }
         if let Some(t) = self.thread.take() {
             let _ = t.join();
         }
     }
+}
+
+fn new_pipe() -> Arc<Pipe> {
+    Arc::new(Pipe {
+        state: Mutex::new(PipeState { opened: None, items: VecDeque::new(), frames: 0, capacity: 0, epoch: 0, seek: None, cancelled: false }),
+        changed: Condvar::new(),
+    })
 }
 
 /// A growing file being opened on `mp-feed` (the bytes the probe reads may not be on disk yet).
@@ -218,16 +242,23 @@ impl Opening {
     /// Start opening `path`, written through `feed`. `wake` is signalled whenever there is
     /// something new to take (the open done, decoded audio, the end).
     pub fn spawn(path: &Path, feed: &Feed, wake: Sender<()>) -> Self {
-        let pipe = Arc::new(Pipe {
-            state: Mutex::new(PipeState { opened: None, items: VecDeque::new(), frames: 0, capacity: 0, epoch: 0, seek: None, cancelled: false }),
-            changed: Condvar::new(),
-        });
+        let pipe = new_pipe();
         let cancel = feed.canceller();
         let thread = {
             let (pipe, cancel, feed, path) = (pipe.clone(), cancel.clone(), feed.clone(), path.to_path_buf());
             thread::Builder::new().name("mp-feed".into()).spawn(move || run(path, feed, pipe, cancel, wake)).expect("spawn feed thread")
         };
-        Opening { worker: Some(Worker { pipe, cancel, thread: Some(thread) }) }
+        Opening { worker: Some(Worker { pipe, cancel: Halt::Feed(cancel), thread: Some(thread) }) }
+    }
+
+    /// Start opening the live stream `live`.
+    pub fn spawn_live(live: &Live, wake: Sender<()>) -> Self {
+        let pipe = new_pipe();
+        let thread = {
+            let (pipe, live) = (pipe.clone(), live.clone());
+            thread::Builder::new().name("mp-feed".into()).spawn(move || run_live(live, pipe, wake)).expect("spawn feed thread")
+        };
+        Opening { worker: Some(Worker { pipe, cancel: Halt::Live(live.clone()), thread: Some(thread) }) }
     }
 
     /// The opened stream, or why it could not be opened, once `mp-feed` knows. Taken once.
@@ -289,6 +320,10 @@ impl FeedSource {
     }
 
     fn seek(&mut self, frame: u64) {
+        let Halt::Feed(cancel) = &self.worker.cancel else {
+            // A live stream: nowhere to go.
+            return;
+        };
         let pipe = &self.worker.pipe;
         {
             let mut st = pipe.lock();
@@ -298,10 +333,10 @@ impl FeedSource {
             st.seek = Some(frame);
             // Under the lock, so `mp-feed` cannot take the seek before the flag is up and then
             // find it up, stale, at a later wait.
-            self.worker.cancel.interrupt();
+            cancel.interrupt();
         }
         pipe.changed.notify_all();
-        self.worker.cancel.wake();
+        cancel.wake();
         self.position = frame;
     }
 }
@@ -416,5 +451,133 @@ fn run(path: PathBuf, feed: Feed, pipe: Arc<Pipe>, cancel: Canceller, wake: Send
             }
             Err(e) => push(Item::Error(why(e)), &mut ended),
         }
+    }
+}
+
+/// Opens of a live stream's segment that may fail in a row (a reconnect that finds something
+/// that is not audio) before the stream counts as failed.
+const LIVE_OPENS_TRIED: u32 = 3;
+
+/// `mp-feed` for a live stream: open each segment as it comes and decode it into the pipe,
+/// until the stream ends, fails or is cancelled.
+fn run_live(live: Live, pipe: Arc<Pipe>, wake: Sender<()>) {
+    let signal = || {
+        let _ = wake.try_send(());
+    };
+    // Queue an item, waiting for room for audio; false once cancelled.
+    let push = |item: Item| -> bool {
+        let mut st = pipe.lock();
+        loop {
+            if st.cancelled || live.cancelled() {
+                return false;
+            }
+            if !matches!(item, Item::Audio { .. }) || st.frames < st.capacity {
+                break;
+            }
+            st = pipe.changed.wait(st).unwrap_or_else(|e| e.into_inner());
+        }
+        if let Item::Audio { samples, .. } = &item {
+            st.frames += samples.len() / 2;
+        }
+        st.items.push_back(item);
+        drop(st);
+        signal();
+        true
+    };
+    let fail_open = |why: String| {
+        if !live.cancelled() {
+            pipe.lock().opened = Some(Err(why));
+            pipe.changed.notify_all();
+            signal();
+        }
+    };
+    let mut info: Option<Info> = None;
+    // Frames of the segments before this one.
+    let mut base = 0u64;
+    let mut after = 0u64;
+    let mut failed_opens = 0;
+    loop {
+        let Some(reader) = live.next_segment(after) else {
+            // Closed (stopped) or failed, with nothing left to read; or cancelled.
+            if live.cancelled() {
+                return;
+            }
+            match (info.is_some(), live.failure()) {
+                (false, why) => fail_open(why.unwrap_or_else(|| "the stream ended before any audio came".into())),
+                (true, Some(why)) => {
+                    push(Item::Error(why));
+                }
+                (true, None) => {
+                    push(Item::End);
+                }
+            }
+            return;
+        };
+        after = reader.id();
+        let mime = reader.mime().map(str::to_owned);
+        let mut src = match Source::open_live(reader, mime.as_deref()) {
+            Ok(s) => s,
+            Err(e) => {
+                if live.cancelled() {
+                    return;
+                }
+                failed_opens += 1;
+                let gave_up = live.failure();
+                let why = gave_up.clone().unwrap_or(e.0);
+                log::warn!("live stream: a segment could not be opened ({failed_opens} in a row): {why}");
+                if failed_opens >= LIVE_OPENS_TRIED || gave_up.is_some() {
+                    if info.is_none() {
+                        fail_open(why);
+                    } else {
+                        push(Item::Error(why));
+                    }
+                    return;
+                }
+                continue;
+            }
+        };
+        failed_opens = 0;
+        match &info {
+            None => {
+                let i = Info { total_frames: None, ..Info::of(&src) };
+                {
+                    let mut st = pipe.lock();
+                    st.capacity = (src.sample_rate as usize * 3 / 2).max(32_768);
+                    st.opened = Some(Ok(i.clone()));
+                }
+                info = Some(i);
+                pipe.changed.notify_all();
+                signal();
+            }
+            Some(i) if i.sample_rate != src.sample_rate => {
+                push(Item::Error(format!("the station changed its format ({} Hz, then {} Hz)", i.sample_rate, src.sample_rate)));
+                return;
+            }
+            Some(_) => log::info!("live stream: playing on into a new connection"),
+        }
+        loop {
+            let mut buf = Vec::new();
+            match src.next_chunk(&mut buf) {
+                Ok(true) if buf.is_empty() => {}
+                Ok(true) => {
+                    if !push(Item::Audio { samples: buf, end: base + src.position }) {
+                        return;
+                    }
+                }
+                // The segment ended: on into the next.
+                Ok(false) => break,
+                Err(_) if live.cancelled() => return,
+                Err(e) => {
+                    if let Some(why) = live.failure() {
+                        push(Item::Error(why));
+                        return;
+                    }
+                    // Torn data where a connection dropped: the next segment carries on.
+                    log::warn!("live stream: decoding stopped in a segment ({e}); going on with the next");
+                    break;
+                }
+            }
+        }
+        base += src.position;
     }
 }

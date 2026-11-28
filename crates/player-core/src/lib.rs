@@ -8,6 +8,7 @@
 pub mod crossfade;
 pub mod downmix;
 mod engine;
+pub mod live;
 pub mod eq;
 pub mod feed;
 pub mod guard;
@@ -24,5 +25,6 @@ pub mod wakes;
 
 pub use engine::{Event, OutputConfig, OutputInfo, PlayState, Player, SeekTiming, Status, StreamInfo, TrackRequest, Transition};
 pub use feed::Feed;
+pub use live::Live;
 pub use eq::{Band, EqParams, Kind as EqKind, Preamp};
 pub use replaygain::{GainConfig, GainMode};
