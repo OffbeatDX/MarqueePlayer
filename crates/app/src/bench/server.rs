@@ -598,7 +598,7 @@ pub fn run() {
         let asked = with_mock(Mock::requests);
         check(r, "sent at once: one star, no rating", asked.iter().filter(|q| q.starts_with("star ")).count() == 1 && !asked.iter().any(|q| q.starts_with("setRating")), format!("{asked:?}"));
         // A play counted of a server track: reported, with its time.
-        crate::session::record_play(st, one(st, "SELECT id FROM tracks WHERE remote_id = 'only03-1'"));
+        crate::session::record_play(st, one(st, "SELECT id FROM tracks WHERE remote_id = 'only03-1'"), 0);
     });
     stage!(100, until "the play on the server", |_st, _app| with_mock(|m| {
         let mut ok = false;
@@ -632,7 +632,7 @@ pub fn run() {
         let t = one(st, "SELECT id FROM tracks WHERE remote_id = 'only05-1'");
         let _ = library::query::toggle_favourite_track(&st.db, t);
         crate::server::write::changed(st, t);
-        crate::session::record_play(st, t);
+        crate::session::record_play(st, t, 0);
         server::sync(st, Reason::Manual);
     });
     stage!(1500, until "a sync with both off", idle, 30_000, |st, app, r| {

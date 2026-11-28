@@ -1023,29 +1023,60 @@ pub fn record_play(conn: &Connection, track_id: i64) -> rusqlite::Result<()> {
     Ok(())
 }
 
-/// Write plays counted earlier (track, `db::now` when counted), in order, each taking it off
-/// `pending` once it is in: a call that fails part way (the database busy or not writable)
-/// leaves the rest for the next, and none is written twice. A play of a track no longer in the
-/// library is dropped. Returns how many were written.
-pub fn record_plays(conn: &Connection, pending: &mut Vec<(i64, i64)>) -> rusqlite::Result<usize> {
+/// A play counted, not yet written: the track, when it counted (`db::now`, Unix seconds), and
+/// how long it had been heard by then (`plays.listened_ms`; `None`: not known).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Play {
+    pub track: i64,
+    pub at: i64,
+    pub listened_ms: Option<i64>,
+}
+
+impl From<(i64, i64)> for Play {
+    /// A play of `track` at `at` with no heard time.
+    fn from((track, at): (i64, i64)) -> Self {
+        Play { track, at, listened_ms: None }
+    }
+}
+
+/// Write plays counted earlier, in order, each taking it off `pending` once it is in: a call
+/// that fails part way (the database busy or not writable) leaves the rest for the next, and
+/// none is written twice. A play of a track no longer in the library is dropped. Returns how
+/// many were written.
+pub fn record_plays(conn: &Connection, pending: &mut Vec<Play>) -> rusqlite::Result<usize> {
     record_plays_for(conn, pending, false)
 }
 
 /// `record_plays`; with `to_server`, each play of a track the server has is also queued for it
 /// (`marks::queue_play`), in the same transaction as the play: never one without the other.
-pub fn record_plays_for(conn: &Connection, pending: &mut Vec<(i64, i64)>, to_server: bool) -> rusqlite::Result<usize> {
+pub fn record_plays_for(conn: &Connection, pending: &mut Vec<Play>, to_server: bool) -> rusqlite::Result<usize> {
     let mut written = 0;
-    while let Some(&(id, at)) = pending.first() {
+    while let Some(&Play { track, at, listened_ms }) = pending.first() {
         let tx = crate::db::write(conn)?;
-        let n = tx.prepare_cached("INSERT INTO plays (track_id, played_at) SELECT ?1, ?2 WHERE EXISTS (SELECT 1 FROM tracks WHERE id = ?1)")?.execute(params![id, at])?;
+        let n = tx
+            .prepare_cached("INSERT INTO plays (track_id, played_at, listened_ms) SELECT ?1, ?2, ?3 WHERE EXISTS (SELECT 1 FROM tracks WHERE id = ?1)")?
+            .execute(params![track, at, listened_ms])?;
         if n > 0 && to_server {
-            crate::marks::queue_play(&tx, id, at)?;
+            crate::marks::queue_play(&tx, track, at)?;
         }
         tx.commit()?;
         written += n;
         pending.remove(0);
     }
     Ok(written)
+}
+
+/// The play of `track` counted at `at` (the newest, should there be two in the same second)
+/// was heard for `listened_ms` in all: as the track goes on playing after its play counted,
+/// until it stops. Whether there was such a play (none: it was not written yet, or its track
+/// left the library).
+pub fn set_listened(conn: &Connection, track: i64, at: i64, listened_ms: i64) -> rusqlite::Result<bool> {
+    let n = conn
+        .prepare_cached(
+            "UPDATE plays SET listened_ms = ?3 WHERE rowid = (SELECT rowid FROM plays WHERE track_id = ?1 AND played_at = ?2 ORDER BY rowid DESC LIMIT 1)",
+        )?
+        .execute(params![track, at, listened_ms])?;
+    Ok(n > 0)
 }
 
 pub fn play_count(conn: &Connection, track_id: i64) -> rusqlite::Result<i64> {
@@ -1378,7 +1409,7 @@ mod tests {
     fn plays_not_written_are_kept_and_written_once() {
         let c = db::open_in_memory().unwrap();
         seed(&c);
-        let mut pending = vec![(10, 100), (11, 200), (999, 250), (20, 300)];
+        let mut pending: Vec<Play> = [(10, 100), (11, 200), (999, 250), (20, 300)].into_iter().map(Play::from).collect();
         c.execute_batch("PRAGMA query_only = ON").unwrap();
         assert!(record_plays(&c, &mut pending).is_err());
         assert_eq!(pending.len(), 4, "nothing written, nothing lost");
@@ -1389,6 +1420,23 @@ mod tests {
         assert_eq!(record_plays(&c, &mut pending).unwrap(), 0, "never twice");
         let plays: Vec<(i64, i64)> = c.prepare("SELECT track_id, played_at FROM plays ORDER BY played_at").unwrap().query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(Result::unwrap).collect();
         assert_eq!(plays, vec![(10, 100), (11, 200), (20, 300)], "at the time they were counted");
+    }
+
+    /// A play is written with the time heard when it counted, and that time follows the track
+    /// until it stops; another play of the track keeps its own.
+    #[test]
+    fn a_play_keeps_how_long_it_was_heard() {
+        let c = db::open_in_memory().unwrap();
+        seed(&c);
+        let mut pending = vec![Play { track: 10, at: 100, listened_ms: Some(150_000) }, Play { track: 10, at: 500, listened_ms: Some(160_000) }];
+        assert_eq!(record_plays(&c, &mut pending).unwrap(), 2);
+        assert!(set_listened(&c, 10, 100, 199_500).unwrap());
+        assert!(!set_listened(&c, 10, 101, 1).unwrap(), "no play then");
+        assert!(!set_listened(&c, 999, 100, 1).unwrap(), "no such track");
+        let heard: Vec<(i64, Option<i64>)> = c.prepare("SELECT played_at, listened_ms FROM plays ORDER BY played_at").unwrap().query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(Result::unwrap).collect();
+        assert_eq!(heard, vec![(100, Some(199_500)), (500, Some(160_000))]);
+        record_play(&c, 11).unwrap();
+        assert_eq!(c.query_row("SELECT listened_ms FROM plays WHERE track_id = 11", [], |r| r.get::<_, Option<i64>>(0)).unwrap(), None, "not known");
     }
 
     #[test]

@@ -11,7 +11,7 @@ use std::path::Path;
 use rusqlite::{Connection, params};
 
 /// The schema this build writes (`PRAGMA user_version`); Settings > About shows it.
-pub const SCHEMA_VERSION: i64 = 13;
+pub const SCHEMA_VERSION: i64 = 14;
 
 const SCHEMA_V1: &str = r#"
 CREATE TABLE albums (
@@ -413,6 +413,25 @@ CREATE TABLE remote_plays (
 );
 "#;
 
+/// Schema 14: how long each play was heard, for the Listening page (`stats.rs`).
+/// - `plays.listened_ms`: the time the track was actually heard in that play, in milliseconds:
+///   pauses left out, a seek counted by the time played, not the distance jumped, the overlap
+///   of a crossfade counted once (for the track coming in). Written when the play counts and
+///   brought up to date until the track stops (`query::set_listened`). NULL for plays from
+///   before this schema: the Listening page counts the track's length for those, and says so.
+/// - `plays_time_heard` (time, track, heard) in place of `plays_time` (time), which it covers:
+///   a period's plays, their tracks and how long each was heard are read from the index alone.
+/// - `plays_exact`: the plays with a heard time, by time, so the first of them (where the
+///   estimated hours end) is one lookup.
+///
+/// Only adds a column (NULL in every existing row) and swaps an index; no row changes.
+const SCHEMA_V14: &str = r#"
+ALTER TABLE plays ADD COLUMN listened_ms INTEGER;
+CREATE INDEX plays_time_heard ON plays(played_at, track_id, listened_ms);
+DROP INDEX plays_time;
+CREATE INDEX plays_exact ON plays(played_at) WHERE listened_ms IS NOT NULL;
+"#;
+
 /// Schema 4: the play queue, so a restart resumes where it left off (`session.rs`).
 /// Only adds tables; nothing existing changes.
 /// - `queue_items`: the queue in order. `original` is the item's place in the order from
@@ -675,7 +694,7 @@ pub(crate) fn migrate_to(conn: &Connection, target: i64) -> rusqlite::Result<()>
     }
     // Each step's SQL, and what it fills in Rust in the same transaction.
     type Fill = fn(&Connection) -> rusqlite::Result<()>;
-    let steps: [(&str, Option<Fill>); 13] = [
+    let steps: [(&str, Option<Fill>); 14] = [
         (SCHEMA_V1, None),
         (SCHEMA_V2, None),
         (SCHEMA_V3, None),
@@ -689,6 +708,7 @@ pub(crate) fn migrate_to(conn: &Connection, target: i64) -> rusqlite::Result<()>
         (SCHEMA_V11, None),
         (SCHEMA_V12, None),
         (SCHEMA_V13, None),
+        (SCHEMA_V14, None),
     ];
     for (i, (sql, fill)) in steps.iter().enumerate() {
         let to = i as i64 + 1;
@@ -1101,6 +1121,7 @@ mod tests {
             "tracks" => old_track_cols,
             "albums" => old_album_cols,
             "playlists" => "id, name, created_at",
+            "plays" => "track_id, played_at",
             _ => "*",
         };
         for (t, b) in tables.iter().zip(&before) {
@@ -1323,7 +1344,7 @@ mod tests {
             assert_eq!(&dump(&conn, t, c), b, "{t} unchanged");
         }
         assert_eq!(dump(&conn, "playlists", "rules"), "Null | Null", "every playlist stays an ordinary one");
-        assert_eq!(indexes(&conn), vec!["plays_time".to_owned(), "plays_track_time".into()]);
+        assert_eq!(indexes(&conn), vec!["plays_exact".to_owned(), "plays_time_heard".into(), "plays_track_time".into()]);
         // The playlists read as before, ordinary, their tracks in order (a track twice).
         let lists = crate::query::playlists(&conn).unwrap();
         assert_eq!(lists.iter().map(|p| (p.name.as_str(), p.tracks, p.rules.is_none())).collect::<Vec<_>>(), vec![("Empty", 0, true), ("Mix", 3, true)]);
@@ -1653,6 +1674,111 @@ mod tests {
         for ((t, b), c) in tables.iter().zip(&before).zip(&cols) {
             assert_eq!(&dump(&conn, t, c), b);
         }
+        drop(conn);
+        for ext in ["", "-wal", "-shm"] {
+            let _ = std::fs::remove_file(format!("{}{ext}", path.display()));
+        }
+    }
+
+    /// Schema 13 gains how long each play was heard: NULL in every play it had (the Listening
+    /// page estimates those), every row of every table as it was in every column it had, its
+    /// copy kept as library.v13.bak.db, and a period's plays read from the new index alone.
+    #[test]
+    fn schema_13_migrates_to_heard_time_with_everything_else_untouched() {
+        let tmp = crate::testdir::TestDir::new("migrate13");
+        let path = tmp.join("library.db");
+        for ext in ["", "-wal", "-shm"] {
+            let _ = std::fs::remove_file(format!("{}{ext}", path.display()));
+        }
+        let tables = [
+            "albums", "tracks", "plays", "favourite_albums", "favourite_tracks", "playlists", "playlist_items", "queue_items", "queue_state", "track_tags",
+            "remote_server", "remote_albums", "remote_songs", "remote_marks", "remote_plays",
+        ];
+        let cols_of = |conn: &Connection, table: &str| -> String {
+            let mut st = conn.prepare(&format!("PRAGMA table_info({table})")).unwrap();
+            st.query_map([], |r| r.get::<_, String>(1)).unwrap().map(Result::unwrap).collect::<Vec<_>>().join(", ")
+        };
+        let dump = |conn: &Connection, table: &str, cols: &str| -> String {
+            let mut st = conn.prepare(&format!("SELECT {cols} FROM {table} ORDER BY {cols}")).unwrap();
+            let n = st.column_count();
+            st.query_map([], |r| Ok((0..n).map(|i| format!("{:?}", r.get::<_, rusqlite::types::Value>(i).unwrap())).collect::<Vec<_>>().join(",")))
+                .unwrap()
+                .map(Result::unwrap)
+                .collect::<Vec<_>>()
+                .join(" | ")
+        };
+        let (before, cols): (Vec<String>, Vec<String>);
+        {
+            let conn = Connection::open(&path).unwrap();
+            crate::fold::register(&conn).unwrap();
+            migrate_to(&conn, 13).unwrap();
+            conn.execute_batch(
+                "INSERT INTO albums (id, key, title, album_artist, folder, added_at, first_seen, remote_id) VALUES (1, 'k', 'A', 'B', 'M:/a', 5, 5, 'al1'), (2, 'k2', 'C', 'D', 'M:/c', 6, 6, NULL);
+                 INSERT INTO tracks (id, path, album_id, title, artist, duration, mtime, size, added_at, remote_id)
+                     VALUES (10, 'M:/a/01.flac', 1, 'One', 'B', 200.5, 123, 456, 7, 's1'), (11, 'M:/a/02.flac', 1, 'Two', 'B', 180.0, 124, 457, 8, NULL),
+                            (12, 'M:/c/01.flac', 2, 'Three', 'D', 90.0, 125, 458, 9, NULL);
+                 INSERT INTO plays VALUES (10, 1000), (10, 2000), (11, 3000), (12, 3000), (12, 4000);
+                 INSERT INTO favourite_tracks VALUES (12, 10);
+                 INSERT INTO favourite_albums VALUES (2, 11);
+                 INSERT INTO playlists (id, name, created_at) VALUES (1, 'Mix', 11);
+                 INSERT INTO playlist_items VALUES (1, 0, 12), (1, 1, 10);
+                 INSERT INTO queue_items VALUES (0, 12, NULL), (1, 10, 0);
+                 INSERT INTO queue_state VALUES (1, 1, 42.5);
+                 INSERT INTO remote_server VALUES (1, 'http://nas (ann)', 100, NULL, 200, NULL);
+                 INSERT INTO remote_marks VALUES ('s1', 1, 900, 1000, NULL, NULL, NULL, NULL);
+                 INSERT INTO remote_plays (song_id, played_at) VALUES ('s1', 2000000);",
+            )
+            .unwrap();
+            cols = tables.iter().map(|t| cols_of(&conn, t)).collect();
+            before = tables.iter().zip(&cols).map(|(t, c)| dump(&conn, t, c)).collect();
+        }
+        let backup = path.with_extension("v13.bak.db");
+        let _ = std::fs::remove_file(&backup);
+        let conn = open(&path).unwrap();
+        assert_eq!(conn.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0)).unwrap(), SCHEMA_VERSION);
+        assert!(backup.exists(), "a copy of the schema-13 database is kept");
+        {
+            let old = Connection::open(&backup).unwrap();
+            assert_eq!(old.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0)).unwrap(), 13);
+            assert_eq!(old.query_row("SELECT COUNT(*) FROM plays", [], |r| r.get::<_, i64>(0)).unwrap(), 5);
+            assert!(old.prepare("SELECT listened_ms FROM plays").is_err(), "the copy is the old schema");
+        }
+        for ((t, b), c) in tables.iter().zip(&before).zip(&cols) {
+            assert_eq!(&dump(&conn, t, c), b, "{t} unchanged");
+        }
+        assert_eq!(dump(&conn, "plays", "listened_ms"), "Null | Null | Null | Null | Null", "no play from before has a heard time");
+        let mut names: Vec<String> = conn
+            .prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'plays' ORDER BY name")
+            .unwrap()
+            .query_map([], |r| r.get(0))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect();
+        names.sort();
+        assert_eq!(names, ["plays_exact", "plays_time_heard", "plays_track_time"]);
+        let plan = |sql: &str| -> String {
+            conn.prepare(&format!("EXPLAIN QUERY PLAN {sql}"))
+                .unwrap()
+                .query_map([], |r| r.get::<_, String>(3))
+                .unwrap()
+                .map(Result::unwrap)
+                .collect::<Vec<_>>()
+                .join("; ")
+        };
+        let p = plan("SELECT track_id, COUNT(*), SUM(listened_ms) FROM plays WHERE played_at >= 1500 AND played_at < 3500 GROUP BY track_id");
+        assert!(p.contains("COVERING INDEX plays_time_heard"), "{p}");
+        let p = plan("SELECT MIN(played_at) FROM plays WHERE listened_ms IS NOT NULL");
+        assert!(p.contains("plays_exact"), "{p}");
+        // A play now carries its heard time; the old ones keep theirs unknown.
+        let mut pending = vec![crate::query::Play { track: 11, at: 5000, listened_ms: Some(150_000) }];
+        crate::query::record_plays(&conn, &mut pending).unwrap();
+        assert_eq!(dump(&conn, "plays", "played_at, listened_ms"), "Integer(1000),Null | Integer(2000),Null | Integer(3000),Null | Integer(3000),Null | Integer(4000),Null | Integer(5000),Integer(150000)");
+        // Opening again changes nothing, and makes no second copy.
+        drop(conn);
+        let _ = std::fs::remove_file(&backup);
+        let conn = open(&path).unwrap();
+        assert!(!backup.exists());
+        assert_eq!(conn.query_row("SELECT COUNT(*) FROM plays", [], |r| r.get::<_, i64>(0)).unwrap(), 6);
         drop(conn);
         for ext in ["", "-wal", "-shm"] {
             let _ = std::fs::remove_file(format!("{}{ext}", path.display()));

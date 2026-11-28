@@ -1,0 +1,1003 @@
+// Listening (stats.rs): one period's plays, as the design "Listening, one page" has it. Top to
+// bottom: a sentence for the period, six numbers with the change from the period before, when
+// you listened, who and what, the listening clock, genres, and two lists that lead back to the
+// music (albums first heard, forgotten favourites). One accent hue for every magnitude; numbers
+// in the text colours. The charts are Rectangles: bars, cells, a dashed line.
+//
+// Wide enough (1,000 px of page), the cards stand two by two, their rows as tall as the taller;
+// narrower, one under the other. The numbers come from Rust (ListenStats) as text, ready to show.
+
+import { Theme } from "../theme.slint";
+import { Nav, Actions, ListenStats } from "../stores.slint";
+import { ListenTile, ListenBar, ListenRank, ListenCell, ListenGenre } from "../types.slint";
+import { AutoFlickable } from "../autoscroll.slint";
+import { Icon, Icons, IconButton, TextButton, Segmented, Cover, FocusRing, FocusTarget, TipBubble } from "../widgets.slint";
+
+// The space between the cards.
+global Gap {
+    out property <length> card: 18px;
+}
+
+// A small button in a card's heading ("See all", "Play all").
+component SmallButton inherits Rectangle {
+    in property <string> text;
+    in property <string> glyph;
+    in property <string> label;
+    callback clicked();
+    height: 28px;
+    width: lay.preferred-width;
+    horizontal-stretch: 0;
+    border-radius: self.height / 2;
+    background: ta.pressed ? Theme.press : ta.has-hover ? Theme.surface-hi : transparent;
+    border-width: 1px;
+    border-color: Theme.border;
+    animate background { duration: Theme.dur-hover; }
+    accessible-role: button;
+    accessible-label: root.label != "" ? root.label : root.text;
+    accessible-action-default => { root.clicked(); }
+    fs := FocusTarget { activated => { root.clicked(); } }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+    lay := HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 12px;
+        spacing: 5px;
+        if root.glyph != "": Icon {
+            y: (parent.height - self.height) / 2;
+            glyph: root.glyph;
+            width: 15px;
+            height: 15px;
+            color: ta.has-hover || fs.has-focus ? Theme.text : Theme.text-dim;
+        }
+        Text {
+            text: root.text;
+            vertical-alignment: center;
+            font-size: Theme.font-small;
+            font-weight: 600;
+            color: ta.has-hover || fs.has-focus ? Theme.text : Theme.text-dim;
+            accessible-role: none;
+        }
+    }
+    FocusRing { shown: fs.has-focus; radius: root.height / 2; }
+}
+
+// The listening clock's colour for a strength from 0 to 1 (the design's: the accent mixed into
+// a dark ground, more of it the more plays).
+global HeatLook {
+    public pure function color(t: float) -> color {
+        return Theme.accent.mix(#1d1b26, 0.08 + 0.92 * pow(max(0, min(1, t)), 0.9));
+    }
+}
+
+// A card: its heading, a faint word, the clock's legend or a button at its right, and what it
+// holds under it. `natural` is its height for what it holds.
+component Card inherits Rectangle {
+    in property <string> title;
+    in property <string> side;
+    in property <bool> legend;
+    in property <string> action;
+    in property <string> action-glyph;
+    in property <string> action-label;
+    callback act();
+    out property <length> natural: lay.preferred-height;
+    border-radius: Theme.radius-card;
+    background: Theme.surface.with-alpha(0.8);
+    border-width: 1px;
+    border-color: Theme.border;
+    accessible-role: groupbox;
+    accessible-label: root.title;
+    lay := VerticalLayout {
+        alignment: start;
+        padding-left: 20px;
+        padding-right: 20px;
+        padding-top: 14px;
+        padding-bottom: 16px;
+        spacing: 10px;
+        HorizontalLayout {
+            spacing: 12px;
+            height: 32px;
+            Text {
+                text: root.title;
+                font-size: Theme.font-title;
+                font-weight: 700;
+                color: Theme.text;
+                vertical-alignment: center;
+                overflow: elide;
+                horizontal-stretch: 1;
+            }
+            if root.side != "": Text {
+                text: root.side;
+                font-size: Theme.font-small;
+                color: Theme.text-faint;
+                vertical-alignment: center;
+                horizontal-alignment: right;
+                horizontal-stretch: 0;
+                overflow: elide;
+            }
+            if root.legend: HorizontalLayout {
+                horizontal-stretch: 0;
+                spacing: 4px;
+                accessible-role: none;
+                Text { text: "Fewer"; font-size: 12px; color: Theme.text-faint; vertical-alignment: center; }
+                for k in 5: Rectangle {
+                    y: (parent.height - self.height) / 2;
+                    width: 14px;
+                    height: 14px;
+                    border-radius: 3px;
+                    background: HeatLook.color((k + 0.5) / 5);
+                }
+                Text { text: "More"; font-size: 12px; color: Theme.text-faint; vertical-alignment: center; }
+            }
+            if root.action != "": SmallButton {
+                y: (parent.height - self.height) / 2;
+                text: root.action;
+                glyph: root.action-glyph;
+                label: root.action-label;
+                clicked => { root.act(); }
+            }
+        }
+        @children
+    }
+}
+
+// One of the six numbers. Its icon is named (`glyph`): clock, play, person, albums, flame, sparkle.
+component Tile inherits Rectangle {
+    in property <ListenTile> tile;
+    pure function icon(name: string) -> string {
+        return name == "clock" ? Icons.clock : name == "play" ? Icons.play : name == "person" ? Icons.person
+            : name == "albums" ? Icons.albums : name == "flame" ? Icons.flame : Icons.sparkle;
+    }
+    border-radius: Theme.radius-card;
+    background: Theme.surface.with-alpha(0.8);
+    border-width: 1px;
+    border-color: Theme.border;
+    accessible-role: text;
+    accessible-label: root.tile.label + ": " + root.tile.value + (root.tile.unit != "" ? " " + root.tile.unit : "")
+        + (root.tile.change != "" ? ", " + (root.tile.trend > 0 ? "up " : root.tile.trend < 0 ? "down " : "") + root.tile.change : "")
+        + (root.tile.note != "" ? ", " + root.tile.note : "") + (root.tile.tip != "" ? ". " + root.tile.tip : "");
+    VerticalLayout {
+        padding-left: 18px;
+        padding-right: 14px;
+        padding-top: 14px;
+        padding-bottom: 12px;
+        spacing: 4px;
+        HorizontalLayout {
+            spacing: 6px;
+            alignment: start;
+            Icon { y: (parent.height - self.height) / 2; glyph: root.icon(root.tile.glyph); width: 15px; height: 15px; color: Theme.text-faint; }
+            Text { text: root.tile.label; font-size: 12px; font-weight: 600; color: Theme.text-dim; overflow: elide; accessible-role: none; }
+        }
+        HorizontalLayout {
+            spacing: 4px;
+            alignment: start;
+            Text { text: root.tile.value; font-size: 34px; font-weight: 800; color: Theme.text; accessible-role: none; }
+            if root.tile.unit != "": Text {
+                text: root.tile.unit;
+                font-size: 18px;
+                font-weight: 700;
+                color: Theme.text-dim;
+                vertical-alignment: bottom;
+                accessible-role: none;
+            }
+        }
+        HorizontalLayout {
+            spacing: 4px;
+            alignment: start;
+            height: 18px;
+            if root.tile.trend != 0: Icon {
+                y: (parent.height - self.height) / 2;
+                glyph: root.tile.trend > 0 ? Icons.up : Icons.down;
+                width: 16px;
+                height: 16px;
+                color: Theme.text-faint;
+            }
+            if root.tile.change != "": Text { text: root.tile.change; font-size: 12px; font-weight: 600; color: Theme.text-dim; vertical-alignment: center; accessible-role: none; }
+            Text { text: root.tile.note; font-size: 12px; color: Theme.text-faint; vertical-alignment: center; overflow: elide; accessible-role: none; }
+        }
+    }
+    if root.tile.tip != "": Tooltip { TipBubble { text: root.tile.tip; } }
+}
+
+// "When you listened": a bar per day, month or year, the scale, the average as a dashed line,
+// and under the pointer the bar's numbers.
+component OverTime inherits Rectangle {
+    private property <length> pad-left: 44px;
+    private property <length> pad-right: 84px;
+    private property <length> pad-top: 12px;
+    private property <length> pad-bottom: 26px;
+    private property <length> plot-w: max(10px, self.width - self.pad-left - self.pad-right);
+    private property <length> plot-h: self.height - self.pad-top - self.pad-bottom;
+    private property <int> n: ListenStats.bars.length;
+    private property <length> step: self.n > 0 ? self.plot-w / self.n : self.plot-w;
+    private property <length> bw: max(4px, min(56px, self.step - (self.n > 20 ? 5px : 14px)));
+    private property <int> hovered: -1;
+    private property <int> ticks: ListenStats.ticks.length;
+    height: 280px;
+    accessible-role: image;
+    accessible-label: "Chart, " + ListenStats.bars-unit + ". Average " + ListenStats.average-text + ". Show as a table lists every bar.";
+    for t[i] in ListenStats.ticks: Rectangle {
+        x: 0;
+        y: root.pad-top + root.plot-h * (1 - i / max(1, root.ticks - 1));
+        width: root.pad-left + root.plot-w;
+        height: 1px;
+        Rectangle { x: root.pad-left; width: root.plot-w; height: 1px; background: i == 0 ? #ffffff24 : #ffffff0d; }
+        Text {
+            x: 0;
+            y: -8px;
+            width: root.pad-left - 8px;
+            height: 16px;
+            text: t;
+            font-size: 11px;
+            color: Theme.text-faint;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+    for b[i] in ListenStats.bars: Rectangle {
+        property <length> h: b.future ? 3px : max(b.value > 0 ? 2px : 0px, b.value * root.plot-h);
+        x: root.pad-left + root.step * i + (root.step - root.bw) / 2;
+        y: root.pad-top + root.plot-h - self.h;
+        width: root.bw;
+        height: self.h;
+        border-top-left-radius: min(min(4px, root.bw / 2), self.h);
+        border-top-right-radius: min(min(4px, root.bw / 2), self.h);
+        background: b.future ? #ffffff14 : Theme.accent;
+        opacity: root.hovered >= 0 && root.hovered != i ? 0.45 : 1;
+        animate opacity { duration: Theme.dur-hover; }
+        accessible-role: text;
+        accessible-label: b.full + ": " + (b.future ? "not yet" : b.hours + ", " + b.plays);
+    }
+    for b[i] in ListenStats.bars: Text {
+        visible: b.show-label;
+        x: root.pad-left + root.step * i + root.step / 2 - 24px;
+        y: root.height - 18px;
+        width: 48px;
+        height: 16px;
+        text: b.label;
+        font-size: 11px;
+        color: root.hovered == i ? Theme.text : Theme.text-faint;
+        horizontal-alignment: center;
+        accessible-role: none;
+    }
+    if ListenStats.average > 0: Rectangle {
+        x: root.pad-left;
+        y: root.pad-top + root.plot-h * (1 - ListenStats.average);
+        width: root.plot-w;
+        height: 1px;
+        for d in floor(self.width / 8px): Rectangle { x: d * 8px; width: 4px; height: 1px; background: Theme.text.with-alpha(0.5); }
+        Text {
+            x: parent.width + 8px;
+            y: -16px;
+            text: "average";
+            font-size: 11px;
+            color: Theme.text-dim;
+            accessible-role: none;
+        }
+        Text {
+            x: parent.width + 8px;
+            y: 1px;
+            text: ListenStats.average-text;
+            font-size: 12px;
+            font-weight: 700;
+            color: Theme.text;
+            accessible-role: none;
+        }
+    }
+    for b[i] in ListenStats.bars: TouchArea {
+        x: root.pad-left + root.step * i;
+        y: root.pad-top;
+        width: root.step;
+        height: root.plot-h;
+        changed has-hover => {
+            if self.has-hover { root.hovered = i; } else if root.hovered == i { root.hovered = -1; }
+        }
+    }
+    if root.hovered >= 0 && root.hovered < root.n: Rectangle {
+        property <ListenBar> bar: ListenStats.bars[root.hovered];
+        x: max(0px, min(root.width - self.width, root.pad-left + root.step * root.hovered + root.step / 2 - self.width / 2));
+        y: -6px;
+        width: tip.preferred-width + 20px;
+        height: tip.preferred-height + 12px;
+        border-radius: 8px;
+        background: Theme.surface-hi;
+        border-width: 1px;
+        border-color: Theme.border;
+        drop-shadow-blur: 18px;
+        drop-shadow-color: #00000099;
+        tip := VerticalLayout {
+            padding-left: 10px;
+            padding-right: 10px;
+            padding-top: 6px;
+            padding-bottom: 6px;
+            Text { text: bar.full; font-size: Theme.font-small; font-weight: 700; color: Theme.text; }
+            Text { text: bar.future ? "Not yet" : bar.hours + " · " + bar.plays; font-size: 12px; color: Theme.text-dim; }
+        }
+    }
+}
+
+// The chart's numbers as a table ("Show as a table").
+component BarTable inherits VerticalLayout {
+    spacing: 0px;
+    accessible-role: table;
+    accessible-label: "When you listened, " + ListenStats.bars-unit;
+    HorizontalLayout {
+        height: 24px;
+        Text { text: "Period"; font-size: 12px; font-weight: 700; color: Theme.text-dim; horizontal-stretch: 2; vertical-alignment: center; }
+        Text { text: "Hours"; font-size: 12px; font-weight: 700; color: Theme.text-dim; horizontal-stretch: 1; vertical-alignment: center; }
+        Text { text: "Plays"; font-size: 12px; font-weight: 700; color: Theme.text-dim; horizontal-stretch: 1; vertical-alignment: center; }
+    }
+    for b in ListenStats.bars: Rectangle {
+        height: b.future ? 0px : 24px;
+        visible: !b.future;
+        accessible-role: text;
+        accessible-label: b.full + ": " + b.hours + ", " + b.plays;
+        Rectangle { y: parent.height - 1px; height: 1px; background: Theme.border; }
+        HorizontalLayout {
+            Text { text: b.full; font-size: 12px; color: Theme.text-dim; horizontal-stretch: 2; vertical-alignment: center; accessible-role: none; }
+            Text { text: b.hours; font-size: 12px; color: Theme.text-dim; horizontal-stretch: 1; vertical-alignment: center; accessible-role: none; }
+            Text { text: b.plays; font-size: 12px; color: Theme.text-dim; horizontal-stretch: 1; vertical-alignment: center; accessible-role: none; }
+        }
+    }
+}
+
+// A link-like toggle under the chart.
+component TableLink inherits Rectangle {
+    height: 22px;
+    width: lay.preferred-width;
+    accessible-role: button;
+    accessible-label: ListenStats.table-open ? "Hide the table" : "Show as a table";
+    accessible-action-default => { ListenStats.table-open = !ListenStats.table-open; }
+    fs := FocusTarget { activated => { ListenStats.table-open = !ListenStats.table-open; } }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { ListenStats.table-open = !ListenStats.table-open; }
+    }
+    lay := HorizontalLayout {
+        spacing: 6px;
+        Icon { y: (parent.height - self.height) / 2; glyph: Icons.queue; width: 14px; height: 14px; color: ta.has-hover || fs.has-focus ? Theme.text : Theme.text-faint; }
+        Text {
+            text: ListenStats.table-open ? "Hide the table" : "Show as a table";
+            font-size: 12px;
+            vertical-alignment: center;
+            color: ta.has-hover || fs.has-focus ? Theme.text : Theme.text-faint;
+            accessible-role: none;
+        }
+    }
+    FocusRing { shown: fs.has-focus; radius: 4px; }
+}
+
+// A ranked row: an artist (round picture, a bar of their plays), or a track.
+component RankRow inherits Rectangle {
+    in property <ListenRank> item;
+    in property <bool> artist;
+    callback open();
+    callback play();
+    height: 56px;
+    border-radius: Theme.radius-control;
+    background: ta.has-hover ? Theme.hover : transparent;
+    animate background { duration: Theme.dur-hover; }
+    accessible-role: button;
+    accessible-label: root.item.rank + ", " + root.item.title + (root.item.sub != "" ? ", " + root.item.sub : "") + ", " + root.item.value
+        + (root.item.extra != "" ? ", " + root.item.extra : "");
+    accessible-action-default => { root.open(); }
+    fs := FocusTarget { activated => { root.open(); } }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.open(); }
+        double-clicked => { root.play(); }
+    }
+    HorizontalLayout {
+        padding-left: 6px;
+        padding-right: 8px;
+        spacing: 12px;
+        Text {
+            width: 22px;
+            text: root.item.rank;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+            font-size: Theme.font-small;
+            font-weight: 700;
+            color: Theme.text-faint;
+            accessible-role: none;
+        }
+        Rectangle {
+            width: 44px;
+            Cover {
+                y: (parent.height - self.height) / 2;
+                size: 44px;
+                radius: root.artist ? 22px : 6px;
+                source: root.item.cover;
+                has-cover: root.item.has-cover;
+                tint: root.item.tint;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 3px;
+            Text { text: root.item.title; font-size: Theme.font-body; font-weight: 600; color: Theme.text; overflow: elide; accessible-role: none; }
+            if root.artist: Rectangle {
+                height: 4px;
+                border-radius: 2px;
+                background: #ffffff12;
+                Rectangle { x: 0; width: parent.width * root.item.share; height: 100%; border-radius: 2px; background: Theme.accent; opacity: 0.85; }
+            }
+            if !root.artist && root.item.sub != "": Text { text: root.item.sub; font-size: Theme.font-small; color: Theme.text-dim; overflow: elide; accessible-role: none; }
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+            Text { text: root.item.value; font-size: Theme.font-small; color: Theme.text-dim; horizontal-alignment: right; accessible-role: none; }
+            if root.item.extra != "": Text { text: root.item.extra; font-size: Theme.font-small; color: Theme.text-faint; horizontal-alignment: right; accessible-role: none; }
+        }
+    }
+    FocusRing { shown: fs.has-focus; radius: Theme.radius-control; inset: true; }
+}
+
+// An album of the top albums: its cover with its rank, its title, its artist and plays.
+component AlbumCell inherits Rectangle {
+    in property <ListenRank> item;
+    in property <length> size;
+    callback open();
+    width: root.size;
+    height: root.size + 44px;
+    accessible-role: button;
+    accessible-label: root.item.rank + ", " + root.item.title + ", " + root.item.sub;
+    accessible-action-default => { root.open(); }
+    fs := FocusTarget { activated => { root.open(); } }
+    cover := Cover {
+        y: ta.has-hover || fs.has-focus ? -3px : 0px;
+        animate y { duration: Theme.dur-hover; easing: ease-out; }
+        size: root.size;
+        source: root.item.cover;
+        has-cover: root.item.has-cover;
+        tint: root.item.tint;
+        label: root.item.title;
+        drop-shadow-blur: ta.has-hover ? 18px : 8px;
+        drop-shadow-color: #00000080;
+        drop-shadow-offset-y: 4px;
+        Rectangle {
+            x: 8px;
+            y: 8px;
+            height: 26px;
+            width: max(26px, rk.preferred-width + 14px);
+            border-radius: 13px;
+            background: #0c0b10c0;
+            rk := Text { text: root.item.rank; font-size: 13px; font-weight: 800; color: Theme.text; accessible-role: none; }
+        }
+        ta := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { root.open(); }
+        }
+    }
+    Rectangle {
+        y: cover.y;
+        width: root.size;
+        height: root.size;
+        FocusRing { shown: fs.has-focus; radius: Theme.radius-cover; }
+    }
+    Text {
+        y: root.size + 8px;
+        width: root.size;
+        text: root.item.title;
+        font-size: Theme.font-small;
+        font-weight: 600;
+        color: Theme.text;
+        overflow: elide;
+        accessible-role: none;
+    }
+    Text {
+        y: root.size + 26px;
+        width: root.size;
+        text: root.item.sub;
+        font-size: 12px;
+        color: Theme.text-dim;
+        overflow: elide;
+        accessible-role: none;
+    }
+}
+
+// A row of "First listened" or "Forgotten favourites": the cover, two lines, a play button.
+component MiniRow inherits Rectangle {
+    in property <ListenRank> item;
+    in property <bool> heart;
+    callback open();
+    callback play();
+    height: 56px;
+    border-radius: Theme.radius-control;
+    background: ta.has-hover ? Theme.hover : transparent;
+    animate background { duration: Theme.dur-hover; }
+    accessible-role: button;
+    accessible-label: root.item.title + (root.heart ? ", a favourite" : "") + ", " + root.item.sub;
+    accessible-action-default => { root.open(); }
+    fs := FocusTarget { activated => { root.open(); } }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.open(); }
+        double-clicked => { root.play(); }
+    }
+    HorizontalLayout {
+        padding-left: 6px;
+        padding-right: 4px;
+        spacing: 12px;
+        Rectangle {
+            width: 44px;
+            Cover {
+                y: (parent.height - self.height) / 2;
+                size: 44px;
+                radius: 6px;
+                source: root.item.cover;
+                has-cover: root.item.has-cover;
+                tint: root.item.tint;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            HorizontalLayout {
+                spacing: 6px;
+                alignment: start;
+                Text { text: root.item.title; font-size: Theme.font-body; font-weight: 600; color: Theme.text; overflow: elide; accessible-role: none; }
+                if root.heart: Icon { y: (parent.height - self.height) / 2; glyph: Icons.heart; width: 14px; height: 14px; color: Theme.accent; }
+            }
+            Text { text: root.item.sub; font-size: Theme.font-small; color: Theme.text-dim; overflow: elide; accessible-role: none; }
+        }
+        IconButton {
+            y: (parent.height - self.height) / 2;
+            glyph: Icons.play;
+            size: 36px;
+            tooltip: "Play";
+            label: "Play " + root.item.title;
+            clicked => { root.play(); }
+        }
+    }
+    FocusRing { shown: fs.has-focus; radius: Theme.radius-control; inset: true; }
+}
+
+// The listening clock: a cell per hour of each weekday, its strength the plays then.
+component Clock inherits Rectangle {
+    private property <length> label-w: 38px;
+    private property <length> gap: 3px;
+    private property <length> top: 18px;
+    private property <length> cell: max(4px, (self.width - self.label-w - 23 * self.gap) / 24);
+    private property <length> cell-h: self.cell / 1.15;
+    private property <int> hovered: -1;
+    height: self.top + 7 * (self.cell-h + self.gap);
+    accessible-role: table;
+    accessible-label: "Listening clock: plays by weekday and hour";
+    for h in 24: Text {
+        visible: mod(h, 3) == 0;
+        x: root.label-w + h * (root.cell + root.gap);
+        y: 0;
+        text: h < 10 ? "0" + h : h;
+        font-size: 11px;
+        color: Theme.text-faint;
+        accessible-role: none;
+    }
+    for d[i] in ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]: Text {
+        x: 0;
+        y: root.top + i * (root.cell-h + root.gap) + (root.cell-h - self.height) / 2;
+        text: d;
+        font-size: 12px;
+        color: Theme.text-faint;
+        accessible-role: none;
+    }
+    for c[i] in ListenStats.heat: Rectangle {
+        x: root.label-w + mod(i, 24) * (root.cell + root.gap);
+        y: root.top + floor(i / 24) * (root.cell-h + root.gap);
+        width: root.cell;
+        height: root.cell-h;
+        border-radius: 3px;
+        background: HeatLook.color(c.value);
+        border-width: root.hovered == i ? 2px : 0px;
+        border-color: Theme.text;
+        accessible-role: text;
+        accessible-label: c.text;
+        TouchArea {
+            changed has-hover => {
+                if self.has-hover { root.hovered = i; } else if root.hovered == i { root.hovered = -1; }
+            }
+        }
+    }
+    if root.hovered >= 0 && root.hovered < ListenStats.heat.length: Rectangle {
+        property <int> hcol: mod(root.hovered, 24);
+        property <int> hrow: floor(root.hovered / 24);
+        x: max(0px, min(root.width - self.width, root.label-w + self.hcol * (root.cell + root.gap) + root.cell / 2 - self.width / 2));
+        y: root.top + self.hrow * (root.cell-h + root.gap) - self.height - 6px;
+        width: htip.preferred-width + 20px;
+        height: 28px;
+        border-radius: 8px;
+        background: Theme.surface-hi;
+        border-width: 1px;
+        border-color: Theme.border;
+        drop-shadow-blur: 18px;
+        drop-shadow-color: #00000099;
+        htip := Text { text: ListenStats.heat[root.hovered].text; font-size: 12px; color: Theme.text; }
+    }
+}
+
+// A genre's share of the plays.
+component GenreBar inherits HorizontalLayout {
+    in property <ListenGenre> genre;
+    height: 26px;
+    spacing: 12px;
+    accessible-role: text;
+    accessible-label: root.genre.name + ", " + root.genre.text + " of plays";
+    Text { width: 130px; text: root.genre.name; font-size: Theme.font-small; color: Theme.text; overflow: elide; vertical-alignment: center; accessible-role: none; }
+    Rectangle {
+        Rectangle {
+            y: (parent.height - self.height) / 2;
+            height: 10px;
+            border-radius: 5px;
+            background: #ffffff0d;
+            Rectangle { x: 0; width: parent.width * root.genre.share; height: 100%; border-radius: 5px; background: root.genre.other ? #ffffff40 : Theme.accent; }
+        }
+    }
+    Text { width: 46px; text: root.genre.text; font-size: Theme.font-small; color: Theme.text-dim; horizontal-alignment: right; vertical-alignment: center; accessible-role: none; }
+}
+
+// The top of the page: the period's sentence over its most played album's art, the button
+// that plays its top tracks, and the top four albums' covers.
+component Hero inherits Rectangle {
+    in property <bool> collage-shown;
+    height: 290px;
+    border-radius: 16px;
+    clip: true;
+    background: Theme.surface;
+    Image {
+        x: -80px;
+        y: -80px;
+        width: parent.width + 160px;
+        height: parent.height + 160px;
+        source: ListenStats.hero-art;
+        image-fit: cover;
+        opacity: 0.85;
+        accessible-role: none;
+    }
+    Rectangle {
+        background: @linear-gradient(90deg, Theme.bg.with-alpha(0.88) 0%, Theme.bg.with-alpha(0.6) 45%, Theme.bg.with-alpha(0.19) 100%);
+    }
+    HorizontalLayout {
+        padding-left: 38px;
+        padding-right: 30px;
+        padding-top: 28px;
+        padding-bottom: 28px;
+        spacing: 36px;
+        VerticalLayout {
+            alignment: center;
+            spacing: 10px;
+            Text { text: ListenStats.kicker; font-size: Theme.font-small; font-weight: 700; color: Theme.accent; letter-spacing: 1px; }
+            StyledText {
+                text: @markdown("**\{ListenStats.head[0]}<font color='\{Theme.accent}'>\{ListenStats.head[1]}</font>\{ListenStats.head[2]}<font color='\{Theme.accent}'>\{ListenStats.head[3]}</font>\{ListenStats.head[4]}<font color='\{Theme.accent}'>\{ListenStats.head[5]}</font>\{ListenStats.head[6]}**");
+                default-font-size: 32px;
+                default-color: Theme.text;
+                accessible-role: text;
+                accessible-label: ListenStats.head[0] + ListenStats.head[1] + ListenStats.head[2] + ListenStats.head[3] + ListenStats.head[4] + ListenStats.head[5] + ListenStats.head[6];
+            }
+            if ListenStats.hero-note != "": Text {
+                text: ListenStats.hero-note;
+                font-size: Theme.font-body;
+                color: Theme.text-dim;
+                wrap: word-wrap;
+            }
+            if !ListenStats.empty && ListenStats.tracks.length > 0: HorizontalLayout {
+                alignment: start;
+                padding-top: 8px;
+                TextButton {
+                    primary: true;
+                    glyph: Icons.play;
+                    text: ListenStats.top-label;
+                    clicked => { ListenStats.play-top(0); }
+                }
+            }
+        }
+        if root.collage-shown: Rectangle {
+            width: 550px;
+            horizontal-stretch: 0;
+            // The fourth first, so the first lies on top.
+            for c in ListenStats.collage: Rectangle {
+                property <length> s: [222px, 172px, 136px, 104px][c.rank - 1];
+                x: [30px, 222px, 350px, 444px][c.rank - 1];
+                y: (parent.height - 222px) / 2 + [0px, 25px, 43px, 59px][c.rank - 1];
+                width: self.s;
+                height: self.s;
+                accessible-role: button;
+                accessible-label: "Number " + c.rank + ", " + c.title + ", " + c.sub;
+                accessible-action-default => { Actions.open-album(c.id); }
+                Cover {
+                    size: parent.s;
+                    source: c.cover;
+                    has-cover: c.has-cover;
+                    tint: c.tint;
+                    drop-shadow-blur: 30px;
+                    drop-shadow-color: #000000aa;
+                    drop-shadow-offset-y: 12px;
+                }
+                TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { Actions.open-album(c.id); }
+                }
+                Rectangle {
+                    x: 8px;
+                    y: parent.height - self.height - 8px;
+                    height: 22px;
+                    width: crk.preferred-width + 16px;
+                    border-radius: 11px;
+                    background: #0c0b10b0;
+                    crk := Text { text: "#" + c.rank; font-size: 12px; font-weight: 700; color: Theme.text; accessible-role: none; }
+                }
+            }
+        }
+    }
+}
+
+export component ListeningPage inherits Rectangle {
+    private property <length> inner: self.width - 2 * Theme.page-margin;
+    // Cards two by two from 1,000 px of page; the six numbers in a row from 960 px.
+    private property <bool> wide: self.inner >= 1000px;
+    private property <int> cols: self.inner >= 960px ? 6 : 3;
+    private property <length> tile-w: (self.inner - (self.cols - 1) * 14px) / self.cols;
+    private property <string> unit: ["week", "month", "year", ""][max(0, min(3, ListenStats.range))];
+    private property <int> artists-shown: ListenStats.artists-all ? ListenStats.artists.length : min(8, ListenStats.artists.length);
+    private property <int> albums-shown: ListenStats.albums-all ? ListenStats.albums.length : min(6, ListenStats.albums.length);
+    AutoFlickable {
+        content-y <=> Nav.page-scroll;
+        content-height: col.preferred-height;
+        col := VerticalLayout {
+            padding: Theme.page-margin;
+            padding-top: Theme.page-top;
+            padding-bottom: Theme.bar-height + 32px;
+            spacing: Gap.card;
+            HorizontalLayout {
+                spacing: 20px;
+                alignment: start;
+                Text { text: "Listening"; font-size: Theme.font-display; font-weight: 800; color: Theme.text; }
+                Text {
+                    text: ListenStats.loading && ListenStats.subtitle == "" ? "Counting\u{2026}" : ListenStats.subtitle;
+                    font-size: Theme.font-title;
+                    color: Theme.text-dim;
+                    vertical-alignment: bottom;
+                    overflow: elide;
+                }
+            }
+            if !ListenStats.empty: HorizontalLayout {
+                height: 36px;
+                spacing: 14px;
+                alignment: start;
+                Segmented {
+                    y: (parent.height - self.height) / 2;
+                    options: ["Week", "Month", "Year", "All time"];
+                    selected: ListenStats.range;
+                    label: "Period";
+                    chosen(i) => { ListenStats.choose-range(i); }
+                }
+                if ListenStats.range != 3: HorizontalLayout {
+                    spacing: 2px;
+                    IconButton {
+                        y: (parent.height - self.height) / 2;
+                        glyph: Icons.chevron-left;
+                        size: 32px;
+                        enabled: ListenStats.can-back;
+                        tooltip: "The " + root.unit + " before";
+                        clicked => { ListenStats.step(-1); }
+                    }
+                    Text {
+                        min-width: 150px;
+                        text: ListenStats.period;
+                        font-size: Theme.font-body;
+                        font-weight: 600;
+                        color: Theme.text;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                    IconButton {
+                        y: (parent.height - self.height) / 2;
+                        glyph: Icons.chevron-right;
+                        size: 32px;
+                        enabled: ListenStats.can-forward;
+                        tooltip: "The " + root.unit + " after";
+                        clicked => { ListenStats.step(1); }
+                    }
+                }
+                if ListenStats.range == 3: Text {
+                    text: ListenStats.period;
+                    font-size: Theme.font-body;
+                    font-weight: 600;
+                    color: Theme.text;
+                    vertical-alignment: center;
+                }
+            }
+            Hero { collage-shown: root.inner >= 1140px && ListenStats.collage.length > 0 && !ListenStats.empty; }
+
+            if !ListenStats.empty: Rectangle {
+                height: ceil(ListenStats.tiles.length / root.cols) * 132px - 14px;
+                for t[i] in ListenStats.tiles: Tile {
+                    x: mod(i, root.cols) * (root.tile-w + 14px);
+                    y: floor(i / root.cols) * 132px;
+                    width: root.tile-w;
+                    height: 118px;
+                    tile: t;
+                }
+            }
+
+            // When you listened | Top artists
+            if !ListenStats.empty: Rectangle {
+                height: root.wide ? max(over.natural, artists.natural) : over.natural + Gap.card + artists.natural;
+                over := Card {
+                    x: 0;
+                    y: 0;
+                    width: root.wide ? (parent.width - Gap.card) * 0.574 : parent.width;
+                    height: root.wide ? parent.height : self.natural;
+                    title: "When you listened";
+                    side: ListenStats.bars-unit;
+                    OverTime { }
+                    TableLink { }
+                    if ListenStats.table-open: BarTable { }
+                }
+                artists := Card {
+                    x: root.wide ? over.width + Gap.card : 0px;
+                    y: root.wide ? 0px : over.height + Gap.card;
+                    width: root.wide ? parent.width - over.width - Gap.card : parent.width;
+                    height: root.wide ? parent.height : self.natural;
+                    title: "Top artists";
+                    action: ListenStats.artists.length > 8 ? (ListenStats.artists-all ? "Show fewer" : "See all") : "";
+                    action-label: ListenStats.artists-all ? "Show the first 8 artists" : "Show all " + ListenStats.artists.length + " top artists";
+                    act => { ListenStats.artists-all = !ListenStats.artists-all; }
+                    VerticalLayout {
+                        spacing: 0px;
+                        for a[i] in ListenStats.artists: RankRow {
+                            height: i < root.artists-shown ? 56px : 0px;
+                            visible: i < root.artists-shown;
+                            item: a;
+                            artist: true;
+                            open => { Actions.open-artist(a.key); }
+                            play => { Actions.open-artist(a.key); }
+                        }
+                    }
+                }
+            }
+
+            // Top albums | Top tracks
+            if !ListenStats.empty: Rectangle {
+                height: root.wide ? max(albums.natural, tracks.natural) : albums.natural + Gap.card + tracks.natural;
+                albums := Card {
+                    property <length> cell: (self.width - 40px - 2 * 16px) / 3;
+                    x: 0;
+                    y: 0;
+                    width: root.wide ? (parent.width - Gap.card) / 2 : parent.width;
+                    height: root.wide ? parent.height : self.natural;
+                    title: "Top albums";
+                    action: ListenStats.albums.length > 6 ? (ListenStats.albums-all ? "Show fewer" : "See all") : "";
+                    action-label: ListenStats.albums-all ? "Show the first 6 albums" : "Show all " + ListenStats.albums.length + " top albums";
+                    act => { ListenStats.albums-all = !ListenStats.albums-all; }
+                    Rectangle {
+                        height: ceil(root.albums-shown / 3) * (albums.cell + 44px + 16px) - 16px;
+                        for a[i] in ListenStats.albums: AlbumCell {
+                            visible: i < root.albums-shown;
+                            x: mod(i, 3) * (albums.cell + 16px);
+                            y: floor(i / 3) * (albums.cell + 44px + 16px);
+                            size: albums.cell;
+                            item: a;
+                            open => { Actions.open-album(a.id); }
+                        }
+                    }
+                }
+                tracks := Card {
+                    x: root.wide ? albums.width + Gap.card : 0px;
+                    y: root.wide ? 0px : albums.height + Gap.card;
+                    width: root.wide ? parent.width - albums.width - Gap.card : parent.width;
+                    height: root.wide ? parent.height : self.natural;
+                    title: "Top tracks";
+                    action: ListenStats.tracks.length > 0 ? "Play all" : "";
+                    action-glyph: Icons.play;
+                    action-label: ListenStats.top-label;
+                    act => { ListenStats.play-top(0); }
+                    VerticalLayout {
+                        spacing: 0px;
+                        for t[i] in ListenStats.tracks: RankRow {
+                            item: t;
+                            open => { Actions.open-album(t.album); }
+                            play => { ListenStats.play-top(i); }
+                        }
+                    }
+                }
+            }
+
+            // Listening clock | Genres
+            if !ListenStats.empty: Rectangle {
+                height: root.wide ? max(clock.natural, genres.natural) : clock.natural + Gap.card + genres.natural;
+                clock := Card {
+                    x: 0;
+                    y: 0;
+                    width: root.wide ? (parent.width - Gap.card) * 0.574 : parent.width;
+                    height: root.wide ? parent.height : self.natural;
+                    title: "Listening clock";
+                    legend: true;
+                    Clock { }
+                    StyledText {
+                        text: @markdown("Busiest hour: <font color='\{Theme.text}'>**\{ListenStats.insight[0]}**</font> · Evenings (18–24): <font color='\{Theme.text}'>**\{ListenStats.insight[1]}**</font> of plays · Weekends: <font color='\{Theme.text}'>**\{ListenStats.insight[2]}**</font> · Quietest hour: <font color='\{Theme.text}'>**\{ListenStats.insight[3]}**</font>");
+                        default-font-size: Theme.font-small;
+                        default-color: Theme.text-dim;
+                        accessible-role: text;
+                        accessible-label: "Busiest hour: " + ListenStats.insight[0] + ". Evenings, 18 to 24: " + ListenStats.insight[1] + " of plays. Weekends: " + ListenStats.insight[2] + ". Quietest hour: " + ListenStats.insight[3] + ".";
+                    }
+                }
+                genres := Card {
+                    x: root.wide ? clock.width + Gap.card : 0px;
+                    y: root.wide ? 0px : clock.height + Gap.card;
+                    width: root.wide ? parent.width - clock.width - Gap.card : parent.width;
+                    height: root.wide ? parent.height : self.natural;
+                    title: "Genres";
+                    side: "share of plays";
+                    VerticalLayout {
+                        spacing: 0px;
+                        for g in ListenStats.genres: GenreBar { genre: g; }
+                    }
+                    Text {
+                        text: ListenStats.genres.length > 0 ? "From the tracks' genre tags; a track with two genres counts half for each." : "None of the tracks played has a genre tag.";
+                        font-size: 12px;
+                        color: Theme.text-faint;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+
+            // First listened | Forgotten favourites
+            if !ListenStats.empty: Rectangle {
+                height: root.wide ? max(firsts.natural, forgotten.natural) : firsts.natural + Gap.card + forgotten.natural;
+                firsts := Card {
+                    x: 0;
+                    y: 0;
+                    width: root.wide ? (parent.width - Gap.card) / 2 : parent.width;
+                    height: root.wide ? parent.height : self.natural;
+                    title: "First listened";
+                    side: ListenStats.firsts-side;
+                    VerticalLayout {
+                        spacing: 0px;
+                        for f[i] in ListenStats.firsts: MiniRow {
+                            item: f;
+                            open => { Actions.open-album(f.album); }
+                            play => { ListenStats.play-first(i); }
+                        }
+                    }
+                    if ListenStats.firsts.length == 0: Text { text: ListenStats.firsts-empty; font-size: Theme.font-small; color: Theme.text-dim; wrap: word-wrap; }
+                }
+                forgotten := Card {
+                    x: root.wide ? firsts.width + Gap.card : 0px;
+                    y: root.wide ? 0px : firsts.height + Gap.card;
+                    width: root.wide ? parent.width - firsts.width - Gap.card : parent.width;
+                    height: root.wide ? parent.height : self.natural;
+                    title: "Forgotten favourites";
+                    action: ListenStats.forgotten.length > 0 ? "Play all" : "";
+                    action-glyph: Icons.shuffle;
+                    action-label: "Play every forgotten favourite, shuffled";
+                    act => { ListenStats.play-forgotten(-1); }
+                    VerticalLayout {
+                        spacing: 0px;
+                        for f[i] in ListenStats.forgotten: MiniRow {
+                            item: f;
+                            heart: true;
+                            open => { Actions.open-album(f.album); }
+                            play => { ListenStats.play-forgotten(i); }
+                        }
+                    }
+                    if ListenStats.forgotten.length == 0: Text {
+                        text: "Favourites you have not played for six months show here, to play again.";
+                        font-size: Theme.font-small;
+                        color: Theme.text-dim;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+
+            if ListenStats.note != "": Text {
+                text: ListenStats.note;
+                font-size: Theme.font-small;
+                color: Theme.text-faint;
+                wrap: word-wrap;
+            }
+        }
+    }
+}

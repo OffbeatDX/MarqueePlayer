@@ -88,6 +88,7 @@ fn refused(st: &Rc<State>, item: &crate::queue::Item, why: &str) {
 /// Stop where the queue is: nothing plays, starts (a server track loading) or waits to resume,
 /// and the player bar, the media controls and the downloads kept follow.
 pub fn stop(st: &Rc<State>) {
+    keep_heard(st, true);
     st.player.stop();
     st.resume.set(None);
     st.requested_next.set(None);
@@ -627,9 +628,12 @@ pub fn tick(st: &Rc<State>) {
                     crate::server::write::now_playing(st, t);
                 }
                 let scrobble = track.as_ref().and_then(|t| crate::connections::scrobble::track_started(t, crate::connections::scrobble::allowed(&st.settings.borrow(), t, &st.db), Some(&st.db)));
+                // The track before is done: its play keeps the time it was heard in all.
+                keep_heard(st, true);
                 *st.listening.borrow_mut() = Listening { token, scrobble, ..Default::default() };
             }
             Event::Ended => {
+                keep_heard(st, true);
                 // A track that could not be opened was said already (`Error`); one that ran out
                 // of readable audio before its end (reached before its successor was set) here.
                 if st.play_failures.get() == 0 {
@@ -830,6 +834,10 @@ fn report(l: &mut Listening, token: u64, position: f64, duration: f64, playing: 
 }
 
 fn count_listening(st: &Rc<State>, token: u64, position: f64, duration: f64, playing: bool) {
+    if st.listening.borrow().token < token {
+        // A track whose start was not seen: the one before is done.
+        keep_heard(st, true);
+    }
     let mut l = st.listening.borrow_mut();
     let Some((scrobble, count)) = report(&mut l, token, position, duration, playing, std::time::Instant::now()) else { return };
     if scrobble && let Some(s) = l.scrobble.take() {
@@ -841,8 +849,35 @@ fn count_listening(st: &Rc<State>, token: u64, position: f64, duration: f64, pla
         // A file played from outside the library (negative id) records nothing.
         if let Some(id) = track_id.filter(|&id| id > 0) {
             // Kept and tried again if the library cannot take it now.
-            crate::session::record_play(st, id);
+            let ms = heard_ms(l.listened);
+            l.play = Some((id, crate::session::record_play(st, id, ms)));
+            l.written_ms = ms;
         }
+    }
+}
+
+/// While a play goes on after it counted, its heard time is written again once it has grown
+/// this much (as often as the session's position is written).
+const HEARD_EVERY_MS: i64 = 5_000;
+
+fn heard_ms(listened: f64) -> i64 {
+    (listened * 1000.0).round() as i64
+}
+
+/// Bring the heard time of the play the current track counted up to date (`plays.listened_ms`):
+/// every `HEARD_EVERY_MS` of listening, and with `force` whatever it is (the track stopped, or
+/// another started; the app quits). Nothing before the play counted, nor once it is written.
+pub fn keep_heard(st: &Rc<State>, force: bool) {
+    let (play, ms, written) = {
+        let l = st.listening.borrow();
+        let Some(play) = l.play else { return };
+        (play, heard_ms(l.listened), l.written_ms)
+    };
+    if ms == written || (!force && ms - written < HEARD_EVERY_MS) {
+        return;
+    }
+    if crate::session::heard(st, play, ms, force) {
+        st.listening.borrow_mut().written_ms = ms;
     }
 }
 

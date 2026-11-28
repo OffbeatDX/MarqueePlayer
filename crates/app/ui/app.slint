@@ -10,6 +10,7 @@ import { PlaylistsPage, PlaylistPage } from "pages/playlists.slint";
 import { NowPlayingPage } from "pages/nowplaying.slint";
 import { SettingsPage } from "pages/settings/settings.slint";
 import { ShelvesPage } from "pages/shelves.slint";
+import { ListeningPage } from "pages/listening.slint";
 import { Sidebar, PlayerBar, QueueSidebar, NavPill, CaptionButtons } from "chrome.slint";
 import { AppMenu } from "menu.slint";
 import { NamePrompt, ClashPrompt } from "dialogs.slint";
@@ -25,6 +26,8 @@ export { Theme, Nav, Home, Grid, AlbumPage, ArtistPage, Search, Playlists, Playe
 export { Page, AlbumCard, TrackRow, ShelfView, ShelfLayout, QueueRow, PlaylistRow, NamedCount, ShelfEdit }
 export { Activity, MenuStore, Chrome, ShelfPage, Focus, Keys, Browse, TrackPage, Output, LastFm, ListenBrainz, Server, Discord, Lyrics, Visualizer, SettingsView, Autoscroll, Dialog, Meta, AboutView, SmartList, SmartEdit, Picker, Equalizer, EqPreview, PlatformWords }
 export { MenuItemData, KeyHelp, KeyRow, LyricLine, SettingHit, MetaRow, AboutFile, AboutCredit, SmartRow, SmartSlot, EqBandRow, EqSliderPoint, EqNote, VizPresetRow } from "types.slint";
+export { ListenStats } from "stores.slint";
+export { ListenTile, ListenBar, ListenRank, ListenCell, ListenGenre } from "types.slint";
 
 export component AppWindow inherits Window {
     title: "Marquee Player";
@@ -213,6 +216,7 @@ export component AppWindow inherits Window {
                 if Nav.page == Page.tracks: TracksPage { }
                 if Nav.page == Page.smart: SmartPlaylistPage { }
                 if Nav.page == Page.smart-edit: SmartEditorPage { }
+                if Nav.page == Page.listening: ListeningPage { }
 
             }
         }

@@ -32,6 +32,11 @@ pub struct Listening {
     /// When the last playing position report arrived (`None` before the first, or while paused).
     pub last_report: Option<std::time::Instant>,
     pub counted: bool,
+    /// The play this listening counted (its track and `plays.played_at`), once it has, and the
+    /// heard time last written to it (ms): it is brought up to date until the track stops
+    /// (`playback::keep_heard`).
+    pub play: Option<(i64, i64)>,
+    pub written_ms: i64,
     /// The play as Last.fm and ListenBrainz will get it (start time, tags), until it is
     /// scrobbled (`scrobble::Play`).
     pub scrobble: Option<crate::connections::scrobble::Play>,

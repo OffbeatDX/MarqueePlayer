@@ -233,6 +233,8 @@ export component Sidebar inherits Rectangle {
                 NavItem { glyph: Icons.tag; text: "Genres"; tabbable: root.open; current: Nav.page == Page.genres || Nav.page == Page.labels; clicked => { Nav.sidebar-forced = false; Nav.go(Page.genres); } }
                 NavItem { glyph: Icons.search; text: "Search"; tabbable: root.open; current: Nav.page == Page.search; clicked => { Nav.sidebar-forced = false; Nav.go(Page.search); } }
                 NavItem { glyph: Icons.playlist; text: "Playlists"; tabbable: root.open; current: Nav.page == Page.playlists; clicked => { Nav.sidebar-forced = false; Nav.go(Page.playlists); } }
+                // The Listening page (stats.rs).
+                NavItem { glyph: Icons.bar-chart; text: "Listening"; tabbable: root.open; current: Nav.page == Page.listening; clicked => { Nav.sidebar-forced = false; Nav.go(Page.listening); } }
                 NavItem { glyph: Icons.expand; text: "Now playing"; tabbable: root.open; current: Nav.page == Page.now-playing; clicked => { Nav.sidebar-forced = false; Nav.go(Page.now-playing); } }
                 NavItem { glyph: Icons.settings; text: "Settings"; tabbable: root.open; current: Nav.page == Page.settings || Nav.page == Page.shelves; clicked => { Nav.sidebar-forced = false; Nav.go(Page.settings); } }
                 Rectangle { height: 14px; }

@@ -14,7 +14,8 @@
 //!
 //! A play counted (`record_play`) is written at once; one the library cannot take then (a
 //! full disk, the database held) is kept and written by a later save, with the time it was
-//! counted, once.
+//! counted, once. How long it was heard is written with it, and again as the track plays on
+//! (`heard`: every few seconds, and when it stops).
 
 use std::rc::Rc;
 use std::time::{Duration, Instant};
@@ -39,8 +40,8 @@ pub struct Saved {
     playing: bool,
     position_at: Instant,
     queue_at: Instant,
-    /// Plays counted not yet written (track, `db::now` when counted), in order.
-    plays: Vec<(i64, i64)>,
+    /// Plays counted not yet written, in order.
+    plays: Vec<library::query::Play>,
 }
 
 impl Default for Saved {
@@ -50,12 +51,44 @@ impl Default for Saved {
     }
 }
 
-/// A play counted of track `id` (in the library): written now, waiting for a scan's batch as
-/// the app's writes do; if it cannot be, the pill says so once and later saves write it.
-pub fn record_play(st: &Rc<State>, id: i64) {
-    st.session.borrow_mut().plays.push((id, library::db::now()));
+/// A play counted of track `id` (in the library), heard for `listened_ms` so far: written now,
+/// waiting for a scan's batch as the app's writes do; if it cannot be, the pill says so once and
+/// later saves write it. Returns its time (`plays.played_at`), which `heard` finds it by.
+pub fn record_play(st: &Rc<State>, id: i64, listened_ms: i64) -> i64 {
+    let at = library::db::now();
+    st.session.borrow_mut().plays.push(library::query::Play { track: id, at, listened_ms: Some(listened_ms) });
     if !save_plays(st, true) {
         crate::views::flash(st, "Could not count the play: the library cannot be written now. It is tried again");
+    }
+    at
+}
+
+/// The play (track, time) was heard for `listened_ms` in all so far: into the play waiting to
+/// be written, or onto the one written. `force` waits for the database as a write of the app's
+/// may (the track stopped, the app quits); otherwise briefly, as a save does. Whether it is in
+/// (a play no longer there, its track gone from the library, counts as in).
+pub fn heard(st: &Rc<State>, (track, at): (i64, i64), listened_ms: i64, force: bool) -> bool {
+    if let Some(p) = st.session.borrow_mut().plays.iter_mut().find(|p| p.track == track && p.at == at) {
+        p.listened_ms = Some(listened_ms);
+        return true;
+    }
+    if !force {
+        let _ = library::db::set_wait(&st.db, library::db::Wait::Brief);
+    }
+    let result = library::query::set_listened(&st.db, track, at, listened_ms);
+    let _ = library::db::set_wait(&st.db, library::db::Wait::Long);
+    match result {
+        Ok(_) => {
+            if force {
+                // The Listening page, if it is open, counts the hours again.
+                crate::stats::changed(st);
+            }
+            true
+        }
+        Err(e) => {
+            log::debug!("the heard time of a play deferred: {e}");
+            false
+        }
     }
 }
 
@@ -81,6 +114,7 @@ fn save_plays(st: &Rc<State>, force: bool) -> bool {
         Ok((n, to_server)) => {
             if n > 0 {
                 crate::playlists::smart::changed(st);
+                crate::stats::changed(st);
                 if to_server {
                     crate::server::write::plays_queued();
                 }
@@ -170,6 +204,7 @@ fn where_now(st: &State) -> Option<(Option<usize>, f64, bool)> {
 /// waiting for the database as long as it takes (at exit).
 pub fn autosave(st: &Rc<State>, force: bool) {
     save_plays(st, force);
+    playback::keep_heard(st, force);
     let revision = st.queue.borrow().revision();
     let now = Instant::now();
     let Some((current, seconds, playing)) = where_now(st).or_else(|| {

@@ -300,6 +300,8 @@ fn show(st: &Rc<State>, route: &Route, scroll: f32) -> bool {
                 // Plays and favourites change while away; random shelves keep their
                 // shuffle (see shelf_seed).
                 Page::Home => refresh_home(st),
+                // Counted off the UI thread; it shows the last numbers until the new ones come.
+                Page::Listening => crate::stats::show(st),
                 _ => {}
             }
             *p

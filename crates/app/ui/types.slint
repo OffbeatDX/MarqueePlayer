@@ -275,4 +275,59 @@ export struct AboutCredit {
     licence: string,
 }
 
-export enum Page { home, albums, album, artist, search, playlists, playlist, now-playing, settings, shelves, shelf, artists, genres, labels, tracks, smart, smart-edit }
+// The Listening page (stats.rs, pages/listening.slint).
+// A number at the top: its icon (by name: clock, play, person, albums, flame, sparkle) and name, the number and its unit, the change from the period
+// before (`trend` 1 up, -1 down, 0 none said) or a note in its place, and a tooltip.
+export struct ListenTile {
+    glyph: string,
+    label: string,
+    value: string,
+    unit: string,
+    trend: int,
+    change: string,
+    note: string,
+    tip: string,
+}
+// A bar of "When you listened": its axis label (shown or not), its whole name ("Mon 24 Nov"),
+// its height (0 to 1 of the scale), its hours and plays in words, and whether it is still to come.
+export struct ListenBar {
+    label: string,
+    show-label: bool,
+    full: string,
+    value: float,
+    hours: string,
+    plays: string,
+    future: bool,
+}
+// A row of one of the page's lists (an artist, an album, a track, an album first heard, a
+// forgotten favourite): what it opens (`key`: an artist's; `album`: the album page; `id`: the
+// album or track itself), its rank, two lines, its number and a second one, its share of the
+// first (the artists' bars), and its cover.
+export struct ListenRank {
+    id: int,
+    album: int,
+    key: string,
+    rank: int,
+    title: string,
+    sub: string,
+    value: string,
+    extra: string,
+    share: float,
+    cover: image,
+    has-cover: bool,
+    tint: color,
+}
+// An hour of a weekday on the listening clock: its strength (0 to 1) and what it was, in words.
+export struct ListenCell {
+    value: float,
+    text: string,
+}
+// A genre's share of the period's plays: its name, its bar (0 to 1 of the first) and its percentage.
+export struct ListenGenre {
+    name: string,
+    share: float,
+    text: string,
+    other: bool,
+}
+
+export enum Page { home, albums, album, artist, search, playlists, playlist, now-playing, settings, shelves, shelf, artists, genres, labels, tracks, smart, smart-edit, listening }

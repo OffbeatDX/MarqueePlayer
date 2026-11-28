@@ -142,7 +142,7 @@ pub fn fixture() -> Connection {
             }
             for _ in 0..[0, 0, 0, 1, 1, 2, 3, 5, 8][rng.below(9)] {
                 let at = c.now - rng.below(2 * 365 * 86_400) as i64;
-                conn.execute("INSERT INTO plays VALUES (?1, ?2)", params![track_id, at]).unwrap();
+                conn.execute("INSERT INTO plays (track_id, played_at) VALUES (?1, ?2)", params![track_id, at]).unwrap();
             }
             if rng.chance(20) {
                 conn.execute("INSERT INTO favourite_tracks VALUES (?1, 1)", [track_id]).unwrap();
@@ -341,7 +341,7 @@ fn clock_library() -> Connection {
     // (still in the last 6 months); 4: 6 months ago and an hour (not); 5: never.
     let six_months = ago(c, 6, Unit::Months);
     for (t, at) in [(1, c.now - 86_400), (1, c.now - 40 * 86_400), (2, c.now - 200 * 86_400), (3, six_months + 3600), (4, six_months - 3600)] {
-        conn.execute("INSERT INTO plays VALUES (?1, ?2)", params![t, at]).unwrap();
+        conn.execute("INSERT INTO plays (track_id, played_at) VALUES (?1, ?2)", params![t, at]).unwrap();
     }
     conn
 }

@@ -101,7 +101,7 @@ fn main() {
             for _ in 0..n {
                 // More of it recent.
                 let back = (rnd(1000) as f64 / 1000.0).powi(3) * 3.0 * 365.0 * 86_400.0;
-                tx.execute("INSERT INTO plays VALUES (?1, ?2)", params![tid, now - back as i64]).unwrap();
+                tx.execute("INSERT INTO plays (track_id, played_at) VALUES (?1, ?2)", params![tid, now - back as i64]).unwrap();
                 plays += 1;
             }
             if rnd(12) == 0 {

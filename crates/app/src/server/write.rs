@@ -786,7 +786,7 @@ mod tests {
         assert!(matches!(d.error, Some(Error::Network(_))) && d.sent == 0, "{d:?}");
         {
             let c = f.conn();
-            let mut plays = vec![(f.track("al1-1"), 1_700_000_000), (f.track("al2-1"), 1_700_000_300)];
+            let mut plays = vec![(f.track("al1-1"), 1_700_000_000).into(), (f.track("al2-1"), 1_700_000_300).into()];
             library::query::record_plays_for(&c, &mut plays, true).unwrap();
             let (sent, e) = flush_plays(&c, &client).unwrap();
             assert!(sent == 0 && matches!(e, Some(Error::Network(_))));
@@ -884,7 +884,7 @@ mod tests {
         f.sync(true, false);
         f.star_here("al1-1");
         f.star_here("al1-2");
-        library::query::record_plays_for(&f.conn(), &mut vec![(f.track("al1-1"), 5)], true).unwrap();
+        library::query::record_plays_for(&f.conn(), &mut vec![(f.track("al1-1"), 5).into()], true).unwrap();
         f.mock.clear_requests();
         let d = pass(&mut f.conn(), &off, &View::new(), None).unwrap();
         assert!(matches!(d.error, Some(Error::ReadOnly(_))), "refused by the guard: {d:?}");

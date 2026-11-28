@@ -1042,7 +1042,7 @@ mod tests {
         let track: i64 = c.query_row("SELECT id FROM tracks WHERE remote_id IS NOT NULL ORDER BY id LIMIT 1", [], |r| r.get(0)).unwrap();
         library::query::toggle_favourite_track(&c, track).unwrap();
         library::marks::agree_star(&c, "al0000-1", true, None).unwrap();
-        library::query::record_plays_for(&c, &mut vec![(track, 1_700_000_000)], true).unwrap();
+        library::query::record_plays_for(&c, &mut vec![(track, 1_700_000_000).into()], true).unwrap();
         let plays_before: i64 = c.query_row("SELECT COUNT(*) FROM plays", [], |r| r.get(0)).unwrap();
         assert!(plays_before > 0 && library::marks::queued_count(&c).unwrap() == 1);
         drop(c);

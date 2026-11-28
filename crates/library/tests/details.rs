@@ -157,7 +157,7 @@ fn tracks_from_before_get_their_details_and_nothing_else_changes() {
     conn.execute_batch(
         "UPDATE tracks SET codec = NULL, sample_rate = NULL, bit_depth = NULL, bitrate = NULL, channels = NULL;
          UPDATE albums SET added_at = 1234, first_seen = 1000;
-         INSERT INTO plays SELECT id, 5000 FROM tracks;
+         INSERT INTO plays (track_id, played_at) SELECT id, 5000 FROM tracks;
          INSERT INTO favourite_tracks SELECT id, 6000 FROM tracks LIMIT 2;",
     )
     .unwrap();

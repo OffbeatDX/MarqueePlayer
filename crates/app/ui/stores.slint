@@ -1,6 +1,7 @@
 // One global per area. Pages bind to these directly; Rust fills them
 // (`app.global::<X>()`) and handles every callback in `Actions`.
 import { AlbumCard, TrackRow, ShelfView, QueueRow, PlaylistRow, NamedCount, ShelfEdit, Page, ShelfLayout, MenuItemData, KeyHelp, KeyRow, LyricLine, SettingHit, MetaRow, AboutFile, AboutCredit, ArtistLink, SmartRow, EqBandRow, EqSliderPoint, EqNote, VizPresetRow } from "types.slint";
+import { ListenTile, ListenBar, ListenRank, ListenCell, ListenGenre } from "types.slint";
 
 // The open context menu (menu.slint). Rust fills the entries and runs the chosen one.
 export global MenuStore {
@@ -1450,4 +1451,67 @@ export global PlatformWords {
     // Settings > Window, the setting that starts the app with the session.
     in-out property <string> autostart: "Start with Windows";
     in-out property <string> autostart-more: "Windows' Startup apps (Settings > Apps > Startup, or Task Manager) can turn it off too; turned off there, it shows off here.";
+}
+
+// The Listening page (stats.rs, pages/listening.slint): one period's plays, filled off the UI
+// thread while the page is shown.
+export global ListenStats {
+    // Week 0, month 1, year 2, all time 3; the period (`period`, "November 2026") and whether
+    // there is one before it and one after it to step to.
+    in-out property <int> range: 1;
+    in-out property <string> period;
+    in-out property <bool> can-back;
+    in-out property <bool> can-forward;
+    // "1,940 plays · November 2026" beside the title.
+    in-out property <string> subtitle;
+    // Nothing has been played yet: the page says how plays are counted instead.
+    in-out property <bool> empty;
+    // The first numbers have not come yet.
+    in-out property <bool> loading: true;
+    // The hero: its small heading, its sentence in pieces (plain, accented, plain, accented,
+    // plain, accented, plain), the most played album's art behind it, and the top four albums.
+    in-out property <string> kicker;
+    in-out property <[string]> head;
+    in-out property <image> hero-art;
+    in-out property <[ListenRank]> collage;
+    // Under the sentence, when nothing has been played yet: how plays are counted.
+    in-out property <string> hero-note;
+    // "Play your top 50" (fewer when the period has fewer tracks).
+    in-out property <string> top-label: "Play your top 50";
+    in-out property <[ListenTile]> tiles;
+    // "When you listened": the bars, what one is ("hours per day"), the scale's labels from the
+    // bottom up, and the average (0 to 1 of the scale, and in words).
+    in-out property <[ListenBar]> bars;
+    in-out property <string> bars-unit;
+    in-out property <[string]> ticks;
+    in-out property <float> average;
+    in-out property <string> average-text;
+    in-out property <bool> table-open;
+    in-out property <[ListenRank]> artists;
+    in-out property <[ListenRank]> albums;
+    in-out property <[ListenRank]> tracks;
+    // Each list shows its first few, or all it has ("See all").
+    in-out property <bool> artists-all;
+    in-out property <bool> albums-all;
+    // The listening clock: 7 x 24 hours, Monday 00:00 first, and what stands out, in words
+    // (the busiest hour, evenings, weekends, the quietest hour).
+    in-out property <[ListenCell]> heat;
+    in-out property <[string]> insight;
+    in-out property <[ListenGenre]> genres;
+    // Albums first heard in the period (or, of all time, by year), and what to say without any.
+    in-out property <string> firsts-side;
+    in-out property <[ListenRank]> firsts;
+    in-out property <string> firsts-empty;
+    in-out property <[ListenRank]> forgotten;
+    // How the hours were counted, when some are estimated.
+    in-out property <string> note;
+    callback choose-range(int);
+    // -1 the period before, +1 the one after.
+    callback step(int);
+    // Play the period's top 50 tracks (from the first, or from the track at a place of the list).
+    callback play-top(int);
+    // An album first heard (its place in `firsts`).
+    callback play-first(int);
+    // A forgotten favourite (its place), or -1: all of them, shuffled.
+    callback play-forgotten(int);
 }

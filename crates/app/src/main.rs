@@ -43,6 +43,7 @@ mod server;
 mod session;
 mod settings;
 mod state;
+mod stats;
 mod theme;
 mod ticker;
 mod tray;
@@ -846,6 +847,7 @@ fn wire(app: &AppWindow) {
     });
 
     playlists::smart::wire(app);
+    stats::wire(app);
     let a = app.global::<Actions>();
 
     a.on_open_album(|id| {

@@ -25,6 +25,7 @@ pub mod reroot;
 pub mod romaji;
 pub mod scan;
 pub mod smart;
+pub mod stats;
 pub mod session;
 pub mod tags;
 pub mod watch;
