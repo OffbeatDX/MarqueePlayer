@@ -131,6 +131,22 @@ pub fn update(st: &Rc<State>, s: &Status) {
     if !ON.get() || s.buffering {
         return;
     }
+    // A radio station: its title (as a track's), counting up from when listening began.
+    if crate::radio::on_air() {
+        let live = crate::radio::presence().filter(|_| s.state == PlayState::Playing);
+        let playing = live.as_ref().map(|(key, _, _, start)| (*key, *start));
+        if !changed(ASKED.get(), playing) {
+            return;
+        }
+        ASKED.set(playing);
+        let activity = live.map(|(_, details, state, start_ms)| Activity { details, state, start_ms, end_ms: 0 });
+        PRESENCE.with(|c| {
+            if let Some(p) = c.borrow().as_ref() {
+                p.set_activity(activity);
+            }
+        });
+        return;
+    }
     let playing = (s.state == PlayState::Playing && s.token.is_some())
         .then(|| st.queue.borrow().current().map(|i| (i.uid, now_ms() - (s.position * 1000.0) as i64)))
         .flatten();

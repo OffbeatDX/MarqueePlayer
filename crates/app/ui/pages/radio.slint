@@ -1,0 +1,337 @@
+// Radio: your stations as tiles, adding a stream by its URL, and the radio-browser.info
+// directory (search, a tag, playable only) as rows (radio/mod.rs).
+
+import { Theme } from "../theme.slint";
+import { Nav, Radio } from "../stores.slint";
+import { StationRow } from "../types.slint";
+import { AutoFlickable } from "../autoscroll.slint";
+import { Icon, Icons, IconButton, TextButton, LineField, SearchField, FocusRing, FocusTarget } from "../widgets.slint";
+import { StationLogo, LivePill } from "../radio.slint";
+
+component Chip inherits Rectangle {
+    in property <string> text;
+    in property <string> glyph;
+    in property <bool> on;
+    callback clicked();
+    height: 30px;
+    width: lay.preferred-width;
+    border-radius: 15px;
+    background: root.on ? Theme.accent.with-alpha(0.2) : ta.has-hover ? Theme.surface-hi : Theme.surface;
+    border-width: 1px;
+    border-color: root.on ? Theme.accent.with-alpha(0.6) : Theme.border;
+    accessible-role: checkbox;
+    accessible-checked: root.on;
+    accessible-label: root.text;
+    accessible-action-default => { root.clicked(); }
+    fs := FocusTarget { activated => { root.clicked(); } }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    lay := HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 6px;
+        if root.glyph != "": Icon { y: (parent.height - self.height) / 2; width: 14px; height: 14px; glyph: root.glyph; color: root.on ? Theme.accent : Theme.text-dim; }
+        Text { text: root.text; vertical-alignment: center; font-size: Theme.font-small; font-weight: 600; color: root.on ? Theme.text : Theme.text-dim; accessible-role: none; }
+    }
+    FocusRing { shown: fs.has-focus; radius: root.height / 2; }
+}
+
+// One of your stations: its logo (a click plays it), name and tags.
+component StationTile inherits Rectangle {
+    in property <StationRow> s;
+    width: 140px;
+    height: lay.preferred-height;
+    private property <bool> hovered: ta.has-hover || remove.has-hover;
+    accessible-role: button;
+    accessible-label: root.s.name + (root.s.on-air ? ", on air" : "") + ". Play";
+    accessible-action-default => { Radio.play-station(root.s.id); }
+    fs := FocusTarget { activated => { Radio.play-station(root.s.id); } }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { Radio.play-station(root.s.id); }
+    }
+    lay := VerticalLayout {
+        spacing: 6px;
+        Rectangle {
+            width: 140px;
+            height: 140px;
+            StationLogo { logo: root.s.logo; has-logo: root.s.has-logo; hue: root.s.hue; initials: root.s.initials; size: 140px; radius: Theme.radius-card; }
+            if root.hovered: Rectangle {
+                border-radius: Theme.radius-card;
+                background: #00000050;
+                Rectangle {
+                    width: 48px;
+                    height: 48px;
+                    border-radius: 24px;
+                    background: Theme.accent;
+                    Icon { glyph: root.s.on-air ? Icons.live : Icons.play; color: Theme.accent-text; width: 26px; height: 26px; }
+                }
+            }
+            if root.s.on-air: Rectangle {
+                x: 8px;
+                y: 8px;
+                width: 64px;
+                height: 20px;
+                LivePill { }
+            }
+            remove := IconButton {
+                x: parent.width - self.width - 4px;
+                y: 4px;
+                visible: root.hovered;
+                glyph: Icons.close;
+                size: 28px;
+                icon-size: 16px;
+                tabbable: false;
+                label: "Remove " + root.s.name + " from your stations";
+                tooltip: "Remove from your stations";
+                clicked => { Radio.remove-station(root.s.id); }
+            }
+        }
+        Text { text: root.s.name; font-size: Theme.font-body; font-weight: 600; color: root.s.on-air ? Theme.accent : Theme.text; overflow: elide; }
+        Text { text: root.s.tags; font-size: Theme.font-small; color: Theme.text-faint; overflow: elide; }
+    }
+    FocusRing { shown: fs.has-focus; radius: Theme.radius-card; }
+}
+
+// A station of the directory.
+component ResultRow inherits Rectangle {
+    in property <StationRow> s;
+    height: 56px;
+    border-radius: Theme.radius-control;
+    background: root.s.on-air ? Theme.accent.with-alpha(0.12) : ta.has-hover ? Theme.hover : transparent;
+    accessible-role: list-item;
+    accessible-label: root.s.name + ", " + root.s.tags + ", " + root.s.format + (root.s.unplayable != "" ? ", cannot be played here" : "");
+    ta := TouchArea {
+        mouse-cursor: root.s.unplayable == "" ? pointer : default;
+        double-clicked => { if root.s.unplayable == "" { Radio.play-result(root.s.index); } }
+    }
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 6px;
+        spacing: 14px;
+        StationLogo { y: 8px; logo: root.s.logo; has-logo: root.s.has-logo; hue: root.s.hue; initials: root.s.initials; size: 40px; }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 3;
+            spacing: 2px;
+            Text { text: root.s.name; font-size: Theme.font-body; font-weight: 600; color: Theme.text; overflow: elide; }
+            Text { text: root.s.on-air ? "Playing" : root.s.tags; font-size: Theme.font-small; color: root.s.on-air ? Theme.accent : Theme.text-faint; overflow: elide; }
+        }
+        // The stream, marked when this app cannot play it.
+        Rectangle {
+            horizontal-stretch: 0;
+            width: 190px;
+            Rectangle {
+                x: 0;
+                y: (parent.height - self.height) / 2;
+                height: 24px;
+                width: min(parent.width, fmt.preferred-width + 20px);
+                border-radius: 12px;
+                background: root.s.unplayable != "" ? #f0a58a26 : Theme.surface;
+                border-width: 1px;
+                border-color: root.s.unplayable != "" ? #f0a58a70 : Theme.border;
+                fmt := Text {
+                    text: root.s.unplayable != "" ? root.s.format + " · can\u{2019}t play" : root.s.format;
+                    font-size: 12px;
+                    font-weight: 600;
+                    color: root.s.unplayable != "" ? #f0a58a : Theme.text-dim;
+                    overflow: elide;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+        }
+        Text { horizontal-stretch: 0; width: 70px; text: root.s.votes; font-size: Theme.font-small; color: Theme.text-dim; horizontal-alignment: right; vertical-alignment: center; }
+        Text { horizontal-stretch: 0; width: 70px; text: root.s.clicks; font-size: Theme.font-small; color: Theme.text-dim; horizontal-alignment: right; vertical-alignment: center; }
+        IconButton {
+            y: (parent.height - self.height) / 2;
+            glyph: root.s.on-air ? Icons.live : Icons.play;
+            enabled: root.s.unplayable == "";
+            size: 36px;
+            icon-size: 20px;
+            label: root.s.unplayable != "" ? root.s.name + ": this app can\u{2019}t play its format (" + root.s.unplayable + ")" : "Play " + root.s.name;
+            tooltip: root.s.unplayable != "" ? root.s.unplayable + ": this app can\u{2019}t play this station\u{2019}s format" : "Play";
+            clicked => { Radio.play-result(root.s.index); }
+        }
+        IconButton {
+            y: (parent.height - self.height) / 2;
+            glyph: root.s.saved ? Icons.heart : Icons.heart-outline;
+            active: root.s.saved;
+            size: 36px;
+            icon-size: 18px;
+            label: root.s.saved ? "Remove " + root.s.name + " from your stations" : "Add " + root.s.name + " to your stations";
+            tooltip: root.s.saved ? "Remove from your stations" : "Add to your stations";
+            clicked => { Radio.save-result(root.s.index); }
+        }
+    }
+}
+
+// Add a stream by its URL: a direct stream or a playlist that points to one.
+component AddStream inherits Rectangle {
+    border-radius: Theme.radius-card;
+    background: Theme.surface;
+    border-width: 1px;
+    border-color: Theme.border;
+    height: lay.preferred-height;
+    lay := VerticalLayout {
+        padding: 18px;
+        spacing: 12px;
+        HorizontalLayout {
+            Text { text: "Add a stream"; font-size: Theme.font-title; font-weight: 700; color: Theme.text; vertical-alignment: center; }
+            Rectangle { }
+            IconButton { glyph: Icons.close; size: 32px; icon-size: 16px; label: "Close"; clicked => { Radio.add-open = false; } }
+        }
+        Text {
+            text: "A direct stream (MP3, AAC, Ogg, Opus, FLAC) or a .pls or .m3u playlist that points to one.";
+            font-size: Theme.font-small;
+            color: Theme.text-dim;
+            wrap: word-wrap;
+        }
+        HorizontalLayout {
+            spacing: 10px;
+            LineField {
+                text <=> Radio.add-url;
+                placeholder: "Stream URL";
+                label: "Stream URL";
+                accepted(t) => { Radio.check(t); }
+            }
+            TextButton {
+                horizontal-stretch: 0;
+                text: Radio.add-checking ? "Checking\u{2026}" : "Check";
+                glyph: Icons.refresh;
+                label: "Check the stream";
+                clicked => { Radio.check(Radio.add-url); }
+            }
+        }
+        if Radio.add-result != "": HorizontalLayout {
+            spacing: 10px;
+            Icon {
+                y: 0;
+                width: 18px;
+                height: 18px;
+                glyph: Radio.add-ok ? Icons.check : Icons.warning;
+                color: Radio.add-ok ? Theme.accent : #f0a58a;
+            }
+            Text {
+                text: Radio.add-result;
+                font-size: Theme.font-small;
+                color: Theme.text-dim;
+                wrap: word-wrap;
+                horizontal-stretch: 1;
+            }
+        }
+        HorizontalLayout {
+            spacing: 10px;
+            LineField { text <=> Radio.add-name; placeholder: "Name"; label: "Name"; }
+            LineField { width: 200px; text <=> Radio.add-tags; placeholder: "Tags (lofi, chill)"; label: "Tags"; }
+        }
+        HorizontalLayout {
+            alignment: end;
+            spacing: 8px;
+            TextButton { text: "Cancel"; clicked => { Radio.add-open = false; } }
+            TextButton {
+                text: "Add to your stations";
+                glyph: Icons.heart;
+                primary: true;
+                clicked => { Radio.add(Radio.add-url, Radio.add-name, Radio.add-tags); }
+            }
+        }
+    }
+}
+
+export component RadioPage inherits Rectangle {
+    AutoFlickable {
+        content-y <=> Nav.page-scroll;
+        content-height: col.preferred-height;
+        col := VerticalLayout {
+            padding: Theme.page-margin;
+            padding-top: Theme.page-top;
+            padding-bottom: Theme.bar-height + 32px;
+            spacing: 18px;
+            HorizontalLayout {
+                spacing: 14px;
+                Text { text: "Radio"; font-size: Theme.font-display; font-weight: 800; color: Theme.text; vertical-alignment: center; horizontal-stretch: 0; }
+                Rectangle { horizontal-stretch: 1; }
+                search := SearchField {
+                    y: (parent.height - self.height) / 2;
+                    width: 360px;
+                    text <=> Radio.query;
+                    placeholder: "Search stations";
+                    accepted(t) => { Radio.search(); }
+                    escape => { Radio.query = ""; Radio.search(); }
+                }
+                TextButton {
+                    y: (parent.height - self.height) / 2;
+                    text: "Stream URL";
+                    glyph: Icons.plus;
+                    label: "Add a stream by its URL";
+                    clicked => { Radio.open-add(); }
+                }
+            }
+            // Said once, where search lives.
+            Text {
+                text: "Searching sends your words to radio-browser.info, a free directory of stations; logos come from the stations\u{2019} own sites.";
+                font-size: Theme.font-small;
+                color: Theme.text-faint;
+                wrap: word-wrap;
+            }
+            if Radio.add-open: AddStream { }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                Chip { text: "Playable only"; glyph: Icons.check; on: Radio.playable-only; clicked => { Radio.set-playable-only(!Radio.playable-only); } }
+                Rectangle { width: 6px; }
+                for t in Radio.tags: Chip { text: t; on: Radio.tag == t; clicked => { Radio.pick-tag(t); } }
+            }
+            Text { text: "Your stations"; font-size: Theme.font-heading; font-weight: 700; color: Theme.text; }
+            if Radio.stations.length == 0: Text {
+                text: "No stations yet. Play one from the list below and press its heart, or add a stream by its URL.";
+                font-size: Theme.font-body;
+                color: Theme.text-dim;
+                wrap: word-wrap;
+            }
+            if Radio.stations.length > 0: Flickable {
+                height: tiles.preferred-height;
+                content-width: tiles.preferred-width;
+                interactive: true;
+                tiles := HorizontalLayout {
+                    spacing: 18px;
+                    alignment: start;
+                    for s in Radio.stations: StationTile { s: s; }
+                }
+            }
+            HorizontalLayout {
+                spacing: 12px;
+                Text {
+                    text: Radio.query != "" ? "Stations for \u{201c}" + Radio.query + "\u{201d}" + (Radio.tag != "" ? " · " + Radio.tag : "") : Radio.tag != "" ? "Popular · " + Radio.tag : "Popular";
+                    font-size: Theme.font-heading;
+                    font-weight: 700;
+                    color: Theme.text;
+                    overflow: elide;
+                }
+                Rectangle { }
+                Text {
+                    text: Radio.searching ? "Searching\u{2026}" : Radio.results-note;
+                    font-size: Theme.font-small;
+                    color: Theme.text-faint;
+                    vertical-alignment: center;
+                    horizontal-stretch: 0;
+                }
+            }
+            if Radio.results.length > 0: HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 6px;
+                spacing: 14px;
+                Rectangle { width: 40px; horizontal-stretch: 0; }
+                Text { text: "Station"; horizontal-stretch: 3; font-size: Theme.font-small; color: Theme.text-faint; }
+                Text { text: "Stream"; width: 190px; horizontal-stretch: 0; font-size: Theme.font-small; color: Theme.text-faint; }
+                Text { text: "Votes"; width: 70px; horizontal-stretch: 0; horizontal-alignment: right; font-size: Theme.font-small; color: Theme.text-faint; }
+                Text { text: "Plays today"; width: 70px; horizontal-stretch: 0; horizontal-alignment: right; font-size: Theme.font-small; color: Theme.text-faint; }
+                Rectangle { width: 76px; horizontal-stretch: 0; }
+            }
+            VerticalLayout {
+                spacing: 2px;
+                for s in Radio.results: ResultRow { s: s; }
+            }
+        }
+    }
+}

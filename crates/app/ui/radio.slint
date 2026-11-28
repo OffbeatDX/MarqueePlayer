@@ -1,0 +1,126 @@
+// Internet radio's pieces that more than one place shows (radio/mod.rs): a station's logo or
+// the tile drawn for it, the LIVE pill, and the card of the station on air in the queue.
+
+import { Theme } from "theme.slint";
+import { Radio } from "stores.slint";
+import { Icon, Icons, TextButton } from "widgets.slint";
+
+// A station's logo; without one (none, or too small: radio/logos.rs), a tile from its name:
+// a gradient of a hue from a hash of the name, its initials and a small radio mark.
+export component StationLogo inherits Rectangle {
+    in property <image> logo;
+    in property <bool> has-logo;
+    in property <float> hue;
+    in property <string> initials;
+    in property <length> size: 44px;
+    in property <length> radius: 8px;
+    width: root.size;
+    height: root.size;
+    border-radius: root.radius;
+    clip: true;
+    background: root.has-logo ? #f4f2f7 : @linear-gradient(135deg, hsv(root.hue, 0.7, 0.72) 0%, hsv(root.hue + 40, 0.78, 0.36) 100%);
+    accessible-role: none;
+    if root.has-logo: Image {
+        width: parent.width;
+        height: parent.height;
+        source: root.logo;
+        image-fit: contain;
+    }
+    if !root.has-logo: Text {
+        text: root.initials;
+        color: #ffffff;
+        font-size: root.size * 0.34;
+        font-weight: 800;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    if !root.has-logo && root.size >= 32px: Icon {
+        x: parent.width - self.width - root.size * 0.08;
+        y: parent.height - self.height - root.size * 0.08;
+        width: max(10px, root.size * 0.22);
+        height: max(10px, root.size * 0.22);
+        glyph: Icons.radio;
+        color: #ffffffb0;
+    }
+}
+
+// "LIVE", red, with a white dot (dimmed while the station is not heard: connecting,
+// buffering). Still: a dot that breathed would redraw the window every frame a station plays.
+export component LivePill inherits Rectangle {
+    in property <bool> moving: true;
+    in property <length> pill-height: 20px;
+    height: root.pill-height;
+    width: row.preferred-width;
+    border-radius: self.height / 2;
+    background: #ff5a5f;
+    accessible-role: text;
+    accessible-label: "Live";
+    row := HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 9px;
+        spacing: 5px;
+        alignment: center;
+        Rectangle {
+            y: (parent.height - self.height) / 2;
+            width: 6px;
+            height: 6px;
+            border-radius: 3px;
+            background: #ffffff;
+            opacity: root.moving ? 1 : 0.45;
+        }
+        Text {
+            text: "LIVE";
+            color: #ffffff;
+            font-size: 10px;
+            font-weight: 800;
+            letter-spacing: 1px;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+}
+
+// The station on air, at the top of the queue: the queue waits under it.
+export component LiveCard inherits Rectangle {
+    in property <bool> tabbable: true;
+    in property <string> zone;
+    border-radius: Theme.radius-card;
+    background: @linear-gradient(135deg, #ff5a5f22 0%, #ff5a5f08 100%);
+    border-width: 1px;
+    border-color: #ff5a5f40;
+    height: lay.preferred-height;
+    lay := VerticalLayout {
+        padding: 12px;
+        spacing: 10px;
+        HorizontalLayout {
+            spacing: 10px;
+            StationLogo { logo: Radio.logo; has-logo: Radio.has-logo; hue: Radio.hue; initials: Radio.initials; size: 44px; }
+            VerticalLayout {
+                alignment: center;
+                spacing: 2px;
+                HorizontalLayout {
+                    spacing: 6px;
+                    Text { text: Radio.name; font-size: Theme.font-body; font-weight: 700; color: Theme.text; overflow: elide; horizontal-stretch: 1; }
+                    if Radio.live: LivePill { pill-height: 18px; moving: Radio.state == ""; }
+                }
+                Text {
+                    text: Radio.state != "" ? Radio.state : Radio.title != "" ? (Radio.artist != "" ? Radio.title + " · " + Radio.artist : Radio.title) : Radio.listening;
+                    font-size: Theme.font-small;
+                    color: Radio.failed ? Theme.accent : Theme.text-dim;
+                    overflow: elide;
+                }
+            }
+        }
+        HorizontalLayout {
+            alignment: start;
+            TextButton {
+                text: Radio.queue-place != "" ? "Back to the queue · " + Radio.queue-place : "Leave the station";
+                glyph: Icons.queue;
+                tabbable: root.tabbable;
+                zone: root.zone;
+                label: Radio.queue-place != "" ? "Stop the station and go back to the queue, at " + Radio.queue-place : "Stop the station";
+                clicked => { Radio.back-to-queue(); }
+            }
+        }
+    }
+}

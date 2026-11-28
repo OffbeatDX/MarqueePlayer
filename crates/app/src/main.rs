@@ -34,6 +34,7 @@ mod platform;
 mod playback;
 mod playlists;
 mod queue;
+mod radio;
 mod rows;
 mod scanning;
 mod search;
@@ -310,6 +311,8 @@ fn run() {
     views::refresh_all(&st);
     // The queue as it was at exit, paused where it was (nothing plays until asked).
     session::restore(&st);
+    // Your radio stations, and a station that was on air (back stopped, the queue under it).
+    radio::install(&st);
 
     // Position, play counting, settings and session saves: as often as needed (ticker.rs).
     ticker::install();
@@ -826,6 +829,7 @@ fn set_native_icon(app: &AppWindow) -> bool {
 
 /// Attach every UI callback.
 fn wire(app: &AppWindow) {
+    radio::wire(app);
     let chrome = app.global::<Chrome>();
     chrome.on_minimize(platform::window::minimize);
     chrome.on_toggle_maximize(platform::window::toggle_maximize);

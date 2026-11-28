@@ -73,6 +73,7 @@ impl Route {
                 Page::Smart => "Smart playlist",
                 Page::SmartEdit => "Smart playlist",
                 Page::Listening => "Listening",
+                Page::Radio => "Radio",
             },
         }
     }

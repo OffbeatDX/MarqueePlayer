@@ -1,7 +1,8 @@
 // Now playing: the art, the panel beside it (queue, lyrics, visualizer) and the lyrics' controls.
 
 import { Theme } from "../theme.slint";
-import { Player, Actions, Lyrics, Visualizer } from "../stores.slint";
+import { Player, Actions, Lyrics, Visualizer, Radio } from "../stores.slint";
+import { StationLogo, LivePill } from "../radio.slint";
 import { AutoFlickable } from "../autoscroll.slint";
 import { Icons, IconButton, Cover, CoverShadow, LinkText, ArtistLinks, FocusRing, FocusTarget } from "../widgets.slint";
 import { ListKeys, QueueList } from "../lists.slint";
@@ -367,6 +368,16 @@ export component NowPlayingPage inherits Rectangle {
                         drop-shadow-color: root.halo-behind && Visualizer.cover-pulse ? transparent : #000000c0;
                         drop-shadow-offset-y: 12px;
                     }
+                    // A station without a logo: the tile drawn from its name, in the cover's place
+                    // (a logo is the cover itself: radio/mod.rs).
+                    if Radio.on-air && !Radio.has-logo: StationLogo {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        hue: Radio.hue;
+                        initials: Radio.initials;
+                        size: root.halo-cover;
+                        radius: root.halo-behind && !Visualizer.square ? self.width / 2 : Theme.radius-card;
+                    }
                     // What the look draws in front of the cover (Saturn's near grains).
                     if root.halo-behind && !Visualizer.native-underlay: VisualizerFront {
                         x: -root.halo-room;
@@ -379,7 +390,22 @@ export component NowPlayingPage inherits Rectangle {
             VerticalLayout {
                 spacing: 6px;
                 Text { text: Player.title; horizontal-alignment: center; font-size: Theme.font-heading * 1.3; font-weight: 800; color: Theme.text; overflow: elide; }
-                HorizontalLayout {
+                // A station: the artist it sends, the station, LIVE; then its format and state.
+                if Radio.on-air: HorizontalLayout {
+                    alignment: center;
+                    spacing: 8px;
+                    if Radio.artist != "": Text { text: Radio.artist + "  ·"; font-size: Theme.font-title; color: Theme.text-dim; vertical-alignment: center; }
+                    Text { text: Radio.name; font-size: Theme.font-title; color: Theme.text; vertical-alignment: center; }
+                    if Radio.live: LivePill { y: (parent.height - self.height) / 2; moving: Radio.state == ""; }
+                }
+                if Radio.on-air: Text {
+                    text: (Radio.format != "" ? Radio.format + "  ·  " : "") + (Radio.state != "" ? Radio.state : Radio.listening) + "  ·  ReplayGain does not apply to streams";
+                    horizontal-alignment: center;
+                    font-size: Theme.font-small;
+                    color: Radio.failed ? Theme.accent : Theme.text-faint;
+                    overflow: elide;
+                }
+                if !Radio.on-air: HorizontalLayout {
                     alignment: center;
                     ArtistLinks { text: Player.artist; ref-id: Player.track-id; font-size: Theme.font-title; tabbable: true; }
                     if Player.album != "": Text { text: "  ·  "; font-size: Theme.font-title; color: Theme.text-faint; accessible-role: none; }
@@ -391,7 +417,7 @@ export component NowPlayingPage inherits Rectangle {
                     }
                 }
                 // Technical details: what the file is, then what reaches the device.
-                if Player.show-details && Player.details-full != "": Text {
+                if !Radio.on-air && Player.show-details && Player.details-full != "": Text {
                     text: Player.details-full;
                     horizontal-alignment: center;
                     font-size: Theme.font-small;
@@ -420,7 +446,7 @@ export component NowPlayingPage inherits Rectangle {
                     spacing: 4px;
                     accessible-role: tab-list;
                     PanelTab {
-                        text: "Up next";
+                        text: Radio.on-air ? "On this station" : "Up next";
                         selected: !root.viz-tab && !Lyrics.shown;
                         clicked => {
                             Lyrics.shown = false;
@@ -446,7 +472,7 @@ export component NowPlayingPage inherits Rectangle {
                         }
                     }
                     Rectangle { horizontal-stretch: 1; }
-                    if !root.viz-tab && !Lyrics.shown: IconButton { glyph: Icons.shuffle; size: 32px; icon-size: 18px; active: Player.shuffle; label: Player.shuffle ? "Shuffle on" : "Shuffle off"; clicked => { Actions.toggle-shuffle(); } }
+                    if !root.viz-tab && !Lyrics.shown && !Radio.on-air: IconButton { glyph: Icons.shuffle; size: 32px; icon-size: 18px; active: Player.shuffle; label: Player.shuffle ? "Shuffle on" : "Shuffle off"; clicked => { Actions.toggle-shuffle(); } }
                     // The lyrics' menu: copy, save beside the track or into its tags, reset the timing.
                     if !root.viz-tab && Lyrics.shown && Lyrics.lines.length > 0: IconButton {
                         glyph: Icons.more;
@@ -462,7 +488,33 @@ export component NowPlayingPage inherits Rectangle {
                     cover: true;
                     panel-frame: { x: panel.absolute-position.x, y: panel.absolute-position.y, width: panel.width, height: panel.height };
                 }
-                if !root.viz-tab && !Lyrics.shown: QueueList { vertical-stretch: 1; }
+                if !root.viz-tab && !Lyrics.shown && !Radio.on-air: QueueList { vertical-stretch: 1; }
+                // A station: the titles heard on it, newest first.
+                if !root.viz-tab && !Lyrics.shown && Radio.on-air: AutoFlickable {
+                    vertical-stretch: 1;
+                    content-height: heard.preferred-height;
+                    heard := VerticalLayout {
+                        x: 0;
+                        y: 0;
+                        width: parent.width;
+                        alignment: start;
+                        spacing: 4px;
+                        padding: 6px;
+                        if Radio.heard.length == 0: Text {
+                            text: "The titles the station sends are listed here as they are heard.";
+                            font-size: Theme.font-small;
+                            color: Theme.text-faint;
+                            wrap: word-wrap;
+                        }
+                        for h[i] in Radio.heard: Text {
+                            text: h;
+                            font-size: Theme.font-body;
+                            color: i == 0 ? Theme.text : Theme.text-dim;
+                            font-weight: i == 0 ? 600 : 400;
+                            overflow: elide;
+                        }
+                    }
+                }
                 if !root.viz-tab && Lyrics.shown: LyricsView { vertical-stretch: 1; max-height: 100000px; }
                 if !root.viz-tab && Lyrics.shown && Lyrics.notice != "": LyricsNotice { vertical-stretch: 0; }
                 if !root.viz-tab && Lyrics.shown && Lyrics.synced && Lyrics.lines.length > 0: LyricsTiming { vertical-stretch: 0; height: 30px; }

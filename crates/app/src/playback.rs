@@ -11,6 +11,10 @@
 //! One that cannot be requested (signed out) is skipped with a word in the pill when the queue
 //! moves on by itself, and stops playback where it is when it was asked for, or when the one
 //! after it fails for the same reason (`refused`): a queue of them is never raced through.
+//!
+//! A radio station plays beside the queue (`radio`): while one is the source, its engine events
+//! are the station's (`radio::event`), the queue's place waits in `State::resume`, no next track
+//! is handed over, and play/pause, previous and next act on the station.
 
 use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
@@ -89,7 +93,10 @@ fn refused(st: &Rc<State>, item: &crate::queue::Item, why: &str) {
 /// and the player bar, the media controls and the downloads kept follow.
 pub fn stop(st: &Rc<State>) {
     keep_heard(st, true);
-    st.player.stop();
+    // A station plays on: only the queue's place is let go.
+    if !crate::radio::on_air() {
+        st.player.stop();
+    }
     st.resume.set(None);
     st.requested_next.set(None);
     STARTING.with(|s| s.set(None));
@@ -145,6 +152,8 @@ fn show_loading(st: &Rc<State>) {
 /// Start the queue's current item now. While something plays, with crossfade on (and on
 /// skips), it crossfades from what is heard (a skip, a track chosen).
 pub fn play_current(st: &Rc<State>) {
+    // A track is played: a station on air ends, and the queue goes on where it waited.
+    crate::radio::leave(st);
     let item = st.queue.borrow().current().cloned();
     let Some(item) = item else {
         crate::metadata::details::ended();
@@ -208,6 +217,13 @@ fn transition_to(st: &Rc<State>, next: &crate::queue::Item) -> Transition {
 pub fn sync_next(st: &Rc<State>) {
     // The server tracks to fetch follow the queue, whether or not the engine's next changed.
     crate::server::streaming::follow_queue(st);
+    // A station never ends into a track: nothing is handed over while one is the source.
+    if crate::radio::on_air() {
+        if st.requested_next.take().is_some() {
+            st.player.set_next(None);
+        }
+        return;
+    }
     let next = st.queue.borrow().peek_next().cloned();
     let wanted = next.as_ref().map(|i| i.uid);
     let via = next.as_ref().map_or(Transition::Gapless, |n| transition_to(st, n));
@@ -243,7 +259,8 @@ pub fn play_tracks(st: &Rc<State>, tracks: Vec<Track>, start: usize) {
 }
 
 pub fn enqueue(st: &Rc<State>, tracks: Vec<Track>, next: bool) {
-    let was_empty = st.queue.borrow().current().is_none();
+    // While a station plays, an empty queue gets its tracks without starting them.
+    let was_empty = st.queue.borrow().current().is_none() && !crate::radio::on_air();
     {
         let mut q = st.queue.borrow_mut();
         let at = if next { q.insert_next(tracks) } else { q.append(tracks) };
@@ -262,6 +279,10 @@ pub fn enqueue(st: &Rc<State>, tracks: Vec<Track>, next: bool) {
 
 pub fn toggle_play(st: &Rc<State>) {
     crate::ticker::kick();
+    if crate::radio::on_air() {
+        crate::radio::toggle(st);
+        return;
+    }
     let status = st.player.status();
     // A server track still loading is paused like a playing one, not started again.
     if status.state == PlayState::Stopped && STARTING.with(Cell::get).is_none() {
@@ -277,6 +298,10 @@ pub fn toggle_play(st: &Rc<State>) {
 
 pub fn set_paused(st: &Rc<State>, paused: bool) {
     crate::ticker::kick();
+    if crate::radio::on_air() {
+        crate::radio::set_playing(st, !paused);
+        return;
+    }
     if st.player.status().state == PlayState::Stopped && STARTING.with(Cell::get).is_none() {
         if !paused {
             toggle_play(st);
@@ -287,12 +312,18 @@ pub fn set_paused(st: &Rc<State>, paused: bool) {
 }
 
 pub fn next(st: &Rc<State>) {
+    if crate::radio::on_air() {
+        return crate::radio::step(st, 1);
+    }
     if st.queue.borrow_mut().skip_next().is_some() {
         play_current(st);
     }
 }
 
 pub fn previous(st: &Rc<State>) {
+    if crate::radio::on_air() {
+        return crate::radio::step(st, -1);
+    }
     // Past the first few seconds, "previous" restarts the track (a restored one stays
     // paused, back at its start).
     if let Some((_, secs)) = st.resume.get()
@@ -481,7 +512,7 @@ pub fn queue_insert(st: &Rc<State>, index: usize, tracks: Vec<Track>) {
     if tracks.is_empty() {
         return;
     }
-    let was_empty = st.queue.borrow().current().is_none();
+    let was_empty = st.queue.borrow().current().is_none() && !crate::radio::on_air();
     {
         let mut q = st.queue.borrow_mut();
         let at = q.insert_at(index, tracks);
@@ -529,7 +560,8 @@ pub fn queue_remove(st: &Rc<State>, index: usize) {
 /// Remove several queue items at once (a selection), the current one as `queue_remove` does.
 pub fn queue_remove_many(st: &Rc<State>, rows: &[usize]) {
     let was_current = st.queue.borrow().current_index().is_some_and(|c| rows.contains(&c));
-    let playing = st.player.status().state != PlayState::Stopped && !st.player.is_paused();
+    // A station playing is not the queue playing: the item taking the place waits.
+    let playing = st.player.status().state != PlayState::Stopped && !st.player.is_paused() && !crate::radio::on_air();
     st.queue.borrow_mut().remove_many(rows);
     if was_current && playing {
         play_current(st);
@@ -594,6 +626,10 @@ fn say_if_ended_early(st: &Rc<State>) {
 pub fn tick(st: &Rc<State>) {
     crate::wakes::note(&crate::wakes::TICKS);
     while let Ok(ev) = st.events.try_recv() {
+        // A station's events are its own: never the queue's, never counted or scrobbled.
+        if crate::radio::event(st, &ev) {
+            continue;
+        }
         match ev {
             Event::TrackStarted { token } => {
                 // The gapless hand-over: the track before may have stopped well short of its
@@ -717,6 +753,18 @@ pub fn tick(st: &Rc<State>) {
         }
     }
 
+    if crate::radio::on_air() {
+        // A station: no position, no length, nothing counted.
+        crate::radio::tick(st);
+        let s = st.player.status();
+        crate::media::update_playback(st, &s, !crate::radio::heard(), 0.0);
+        crate::connections::presence::update(st, &s);
+        crate::visualizer::wake(st);
+        crate::sync_tray();
+        st.save_settings_when_due();
+        crate::session::autosave(st, false);
+        return;
+    }
     show_loading(st);
     let s = st.player.status();
     let Some(app) = st.app.upgrade() else { return };
@@ -937,6 +985,9 @@ pub fn queue_summary(n: usize, seconds: f64) -> String {
 }
 
 pub fn refresh_now_playing(st: &Rc<State>) {
+    if crate::radio::on_air() {
+        return crate::radio::show(st);
+    }
     let Some(app) = st.app.upgrade() else { return };
     let p = app.global::<Player>();
     let current = st.queue.borrow().current().cloned();
@@ -1001,6 +1052,10 @@ pub fn refresh_now_playing(st: &Rc<State>) {
 /// The playing track's favourite turned over; its new state, or `None` when it was not (said in
 /// the pill).
 pub fn toggle_favourite_current(st: &Rc<State>) -> Option<bool> {
+    // A station: into your stations, or out.
+    if crate::radio::on_air() {
+        return crate::radio::toggle_saved_current(st);
+    }
     let id = st.queue.borrow().current().map(|i| i.track.id)?;
     if id < 0 {
         views::flash(st, "Not in the library");

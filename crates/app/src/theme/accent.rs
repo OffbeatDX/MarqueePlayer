@@ -98,6 +98,19 @@ pub fn follow(art_cache: &ArtCache, stem: Option<String>) {
     });
 }
 
+/// Follow a colour instead of a cover's (a radio station's logo, or the tile drawn for it).
+pub fn follow_colour(colour: Option<[u8; 3]>) {
+    let generation = STATE.with(|s| {
+        let mut s = s.borrow_mut();
+        let a = s.as_mut()?;
+        a.generation += 1;
+        Some(a.generation)
+    });
+    if let Some(generation) = generation {
+        apply_art(generation, colour);
+    }
+}
+
 fn apply_art(generation: u64, colour: Option<[u8; 3]>) {
     let fresh = STATE.with(|s| {
         let mut s = s.borrow_mut();

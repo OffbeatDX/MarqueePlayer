@@ -1,6 +1,6 @@
 // One global per area. Pages bind to these directly; Rust fills them
 // (`app.global::<X>()`) and handles every callback in `Actions`.
-import { AlbumCard, TrackRow, ShelfView, QueueRow, PlaylistRow, NamedCount, ShelfEdit, Page, ShelfLayout, MenuItemData, KeyHelp, KeyRow, LyricLine, SettingHit, MetaRow, AboutFile, AboutCredit, ArtistLink, SmartRow, EqBandRow, EqSliderPoint, EqNote, VizPresetRow } from "types.slint";
+import { AlbumCard, TrackRow, ShelfView, QueueRow, PlaylistRow, NamedCount, ShelfEdit, Page, ShelfLayout, MenuItemData, KeyHelp, KeyRow, LyricLine, SettingHit, MetaRow, AboutFile, AboutCredit, ArtistLink, SmartRow, EqBandRow, EqSliderPoint, EqNote, VizPresetRow, StationRow } from "types.slint";
 import { ListenTile, ListenBar, ListenRank, ListenCell, ListenGenre } from "types.slint";
 
 // The open context menu (menu.slint). Rust fills the entries and runs the chosen one.
@@ -504,6 +504,69 @@ export global Queue {
     in-out property <int> current: -1;
     // "42 tracks · 2 h 51 min", or "" when empty.
     in-out property <string> summary;
+}
+
+// Internet radio (radio/mod.rs): your stations, the directory's, and the station on air,
+// which plays beside the queue (the queue waits, its place kept). Its callbacks are here
+// rather than in `Actions`, all of radio in one place.
+export global Radio {
+    in-out property <[StationRow]> stations;
+    in-out property <[StationRow]> results;
+    in-out property <string> query;
+    in-out property <string> tag;
+    in-out property <[string]> tags: ["pop", "rock", "jazz", "electronic", "classical", "lofi", "news", "ambient", "hip hop", "oldies", "chillout", "80s", "talk"];
+    in-out property <bool> playable-only: true;
+    in-out property <bool> searching;
+    // Under the results: how many, where from, or why there are none.
+    in-out property <string> results-note;
+    // A station is the source (on air, or stopped and kept in the bar).
+    in-out property <bool> on-air;
+    // Your station on air (-1: none, or not one of yours).
+    in-out property <int> on-air-id: -1;
+    // Connected and heard (or connecting): the bar's button is Stop.
+    in-out property <bool> live;
+    in-out property <string> name;
+    in-out property <string> title;
+    in-out property <string> artist;
+    // "Connecting…", "Reconnecting…", "Buffering…", "Stopped", or why it stopped.
+    in-out property <string> state;
+    in-out property <bool> failed;
+    // "Listening for 12:34"
+    in-out property <string> listening;
+    in-out property <string> format;
+    in-out property <image> logo;
+    in-out property <bool> has-logo;
+    in-out property <float> hue;
+    in-out property <string> initials;
+    in-out property <bool> saved;
+    // The queue's place, waiting: "Cassette Summer · 2:04" (none: an empty queue).
+    in-out property <string> queue-place;
+    // The station's titles heard this session, newest first ("21:42  Neon Rain · Juno Parade").
+    in-out property <[string]> heard;
+    // Add a stream.
+    in-out property <bool> add-open;
+    in-out property <string> add-url;
+    in-out property <string> add-name;
+    in-out property <string> add-tags;
+    in-out property <bool> add-checking;
+    in-out property <bool> add-ok;
+    in-out property <string> add-result;
+    callback search();
+    callback pick-tag(string);
+    callback set-playable-only(bool);
+    callback play-result(int);
+    callback save-result(int);
+    callback play-station(int);
+    callback remove-station(int);
+    callback move-station(int, int);
+    // Play or stop the station on air (Space and the bar's button do the same).
+    callback toggle();
+    callback back-to-queue();
+    callback step(int);
+    callback toggle-saved();
+    callback open-add();
+    callback check(string);
+    callback add(string, string, string);
 }
 
 export global Library {

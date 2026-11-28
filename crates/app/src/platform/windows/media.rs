@@ -18,7 +18,8 @@ pub struct Now<'a> {
     pub artist: &'a str,
     pub album: &'a str,
     pub art: Option<&'a Path>,
-    pub duration: Duration,
+    /// `None`: a live stream (a radio station), with no length and no position.
+    pub duration: Option<Duration>,
 }
 
 pub struct Controls(MediaControls);
@@ -65,17 +66,17 @@ impl Controls {
             artist: now.as_ref().map(|n| n.artist),
             album: now.as_ref().map(|n| n.album),
             cover_url: cover_url.as_deref(),
-            duration: now.as_ref().map(|n| n.duration),
+            duration: now.as_ref().and_then(|n| n.duration),
         });
         if let Err(e) = res {
             log::warn!("media overlay metadata ({cover_url:?}): {e:?}");
         }
     }
 
-    /// Playing, paused or stopped (`None`), at `position` seconds. Only on state changes:
-    /// the overlay tracks position on its own.
-    pub fn set_playback(&mut self, playing: Option<bool>, position: f64) {
-        let progress = Some(MediaPosition(Duration::from_secs_f64(position.max(0.0))));
+    /// Playing, paused or stopped (`None`), at `position` seconds (`None`: a live stream, no
+    /// timeline). Only on state changes: the overlay tracks position on its own.
+    pub fn set_playback(&mut self, playing: Option<bool>, position: Option<f64>) {
+        let progress = position.map(|p| MediaPosition(Duration::from_secs_f64(p.max(0.0))));
         let _ = self.0.set_playback(match playing {
             Some(true) => MediaPlayback::Playing { progress },
             Some(false) => MediaPlayback::Paused { progress },

@@ -296,6 +296,7 @@ fn show(st: &Rc<State>, route: &Route, scroll: f32) -> bool {
                 Page::Genres => fill_groups(st, false),
                 Page::Labels => fill_groups(st, true),
                 Page::Playlists => refresh_playlists(st),
+                Page::Radio => crate::radio::page_opened(st),
                 Page::Shelves => refresh_shelf_editor(st),
                 // Plays and favourites change while away; random shelves keep their
                 // shuffle (see shelf_seed).
@@ -323,6 +324,9 @@ pub fn update_backdrop(st: &Rc<State>) {
     let page = app.global::<Nav>().get_page();
     let stem = if page == Page::Album {
         st.open_album.get().and_then(|id| query::album(&st.db, id).ok().flatten()).and_then(|a| a.art)
+    } else if crate::radio::on_air() {
+        // A station has no cover to blur.
+        None
     } else {
         st.queue.borrow().current().and_then(|i| i.track.art.clone())
     };

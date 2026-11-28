@@ -208,6 +208,12 @@ impl Live {
         self.0.lock().starved
     }
 
+    /// Take the bytes of the first segment not yet read, for a look at them outside the
+    /// engine (the app's check of a URL, which plays nothing).
+    pub fn take_buffered(&self) -> Vec<u8> {
+        self.update(|s| s.segments.front_mut().map(|f| f.bytes.drain(..).collect()).unwrap_or_default())
+    }
+
     /// Why the stream failed, once the writer has given up.
     pub fn failure(&self) -> Option<String> {
         self.0.lock().closed.clone().flatten()

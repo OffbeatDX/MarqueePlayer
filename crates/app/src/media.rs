@@ -31,6 +31,8 @@ fn handle_event(st: &Rc<State>, event: MediaEvent) {
         MediaEvent::Toggle => playback::toggle_play(st),
         MediaEvent::Next => playback::next(st),
         MediaEvent::Previous => playback::previous(st),
+        // A station stops (and stays: Play joins it again).
+        MediaEvent::Stop if crate::radio::on_air() => crate::radio::stop(st),
         MediaEvent::Stop => playback::stop(st),
         MediaEvent::SeekBy(s) => playback::seek_by(st, s),
         MediaEvent::SetPosition(p) => playback::seek(st, p),
@@ -75,8 +77,22 @@ pub fn update_metadata(st: &Rc<State>, track: Option<&Track>) {
         artist: &t.artist,
         album: &t.album,
         art: art.as_deref(),
-        duration: Duration::from_secs_f64(t.duration.max(0.0)),
+        duration: Some(Duration::from_secs_f64(t.duration.max(0.0))),
     }));
+}
+
+/// A radio station is the source: its title (or its name), the artist it sends, the station as
+/// the album, its logo; live (no length, no position).
+pub fn update_live(st: &Rc<State>) {
+    let now = crate::radio::now(st);
+    let mut guard = st.media.borrow_mut();
+    let Some(c) = guard.as_mut() else { return };
+    match &now {
+        Some((title, artist, station, art)) => c.set_metadata(Some(Now { title, artist, album: station, art: art.as_deref(), duration: None })),
+        None => c.set_metadata(None),
+    }
+    // Said again with the next state.
+    LAST.with(|l| l.set(None));
 }
 
 thread_local! {
@@ -108,7 +124,7 @@ pub fn update_playback(st: &Rc<State>, s: &Status, loading: bool, position: f64)
     }
     let mut guard = st.media.borrow_mut();
     let Some(c) = guard.as_mut() else { return };
-    c.set_playback(shown, position);
+    c.set_playback(shown, (!crate::radio::on_air()).then_some(position));
 }
 
 /// Shuffle, repeat or the volume changed (MPRIS shows them; the Windows overlay does not).

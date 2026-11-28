@@ -330,7 +330,7 @@ export struct ListenGenre {
     other: bool,
 }
 
-export enum Page { home, albums, album, artist, search, playlists, playlist, now-playing, settings, shelves, shelf, artists, genres, labels, tracks, smart, smart-edit, listening }
+export enum Page { home, albums, album, artist, search, playlists, playlist, now-playing, settings, shelves, shelf, artists, genres, labels, tracks, smart, smart-edit, listening, radio }
 
 // An entry of the sidebar (chrome.slint, `SidebarEntries`).
 export struct SidebarEntry {
@@ -346,3 +346,26 @@ export struct SidebarEntry {
     // Settings > Home: where else the page opens from.
     hint: string,
 }
+// A radio station (radio/mod.rs): one of your stations, or a directory result.
+export struct StationRow {
+    // Your station's number (-1: not one of yours), and where it is in its list.
+    id: int,
+    index: int,
+    name: string,
+    // "indie, pop · DE"
+    tags: string,
+    // "MP3 · 128 kbps"
+    format: string,
+    // Why it cannot be played ("HE-AAC"), or "".
+    unplayable: string,
+    votes: string,
+    clicks: string,
+    // The logo, or (none) the tile drawn from the name: its hue and initials.
+    logo: image,
+    has-logo: bool,
+    hue: float,
+    initials: string,
+    saved: bool,
+    on-air: bool,
+}
+

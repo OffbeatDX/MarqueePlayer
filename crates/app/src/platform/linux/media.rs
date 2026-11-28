@@ -37,7 +37,8 @@ pub struct Now<'a> {
     pub artist: &'a str,
     pub album: &'a str,
     pub art: Option<&'a Path>,
-    pub duration: Duration,
+    /// `None`: a live stream (a radio station), with no length and no position.
+    pub duration: Option<Duration>,
 }
 
 type OnEvent = Arc<dyn Fn(MediaEvent) + Send + Sync>;
@@ -50,6 +51,8 @@ struct Track {
     album: String,
     art: Option<String>,
     length_us: i64,
+    /// A live stream: no length, no position, no seeking.
+    live: bool,
 }
 
 struct Shared {
@@ -64,6 +67,9 @@ struct Shared {
 
 impl Shared {
     fn position(&self) -> i64 {
+        if self.live() {
+            return 0;
+        }
         let ran = if self.playing == Some(true) { self.at.elapsed().as_micros() as i64 } else { 0 };
         let p = self.position_us + ran;
         match &self.track {
@@ -84,7 +90,11 @@ impl Shared {
     /// a stale request), and within it when its length is known (the specification: past the
     /// end, nothing happens).
     fn takes_position(&self, track_id: &str, position: i64) -> bool {
-        track_id == self.track_id().as_str() && position >= 0 && self.track.as_ref().is_none_or(|t| t.length_us <= 0 || position <= t.length_us)
+        !self.live() && track_id == self.track_id().as_str() && position >= 0 && self.track.as_ref().is_none_or(|t| t.length_us <= 0 || position <= t.length_us)
+    }
+
+    fn live(&self) -> bool {
+        self.track.as_ref().is_some_and(|t| t.live)
     }
 }
 
@@ -281,7 +291,7 @@ impl Player {
     }
     #[zbus(property)]
     fn can_seek(&self) -> bool {
-        true
+        !self.shared.lock().unwrap().live()
     }
     #[zbus(property)]
     fn can_control(&self) -> bool {
@@ -363,21 +373,22 @@ impl Controls {
                     artist: n.artist.to_owned(),
                     album: n.album.to_owned(),
                     art: n.art.filter(|p| p.exists()).map(super::shell::file_uri),
-                    length_us: n.duration.as_micros() as i64,
+                    length_us: n.duration.map_or(0, |d| d.as_micros() as i64),
+                    live: n.duration.is_none(),
                 }
             });
             s.position_us = 0;
             s.at = Instant::now();
         }
-        self.changed(&["Metadata"]);
+        self.changed(&["Metadata", "CanSeek"]);
     }
 
-    /// Playing, paused or stopped (`None`), at `position` seconds.
-    pub fn set_playback(&mut self, playing: Option<bool>, position: f64) {
+    /// Playing, paused or stopped (`None`), at `position` seconds (`None`: a live stream).
+    pub fn set_playback(&mut self, playing: Option<bool>, position: Option<f64>) {
         {
             let mut s = self.shared.lock().unwrap();
             s.playing = playing;
-            s.position_us = (position.max(0.0) * 1e6) as i64;
+            s.position_us = (position.unwrap_or(0.0).max(0.0) * 1e6) as i64;
             s.at = Instant::now();
         }
         self.changed(&["PlaybackStatus"]);

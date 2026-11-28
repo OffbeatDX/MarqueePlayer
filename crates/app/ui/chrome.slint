@@ -1,7 +1,8 @@
 import { Theme } from "theme.slint";
 import { Page, SidebarEntry } from "types.slint";
-import { Nav, Player, Queue, Playlists, Backdrop, Actions, Chrome, Library, Server, Focus, Keys, Equalizer, Visualizer } from "stores.slint";
+import { Nav, Player, Queue, Playlists, Backdrop, Actions, Chrome, Library, Server, Focus, Keys, Equalizer, Visualizer, Radio } from "stores.slint";
 import { Icon, Icons, IconButton, Cover, Slider, ArtistLinks, LinkText, FocusRing, FocusTarget, MarqueeText } from "widgets.slint";
+import { StationLogo, LivePill, LiveCard } from "radio.slint";
 import { QueueList } from "lists.slint";
 import { AutoFlickable, AutoscrollBlock } from "autoscroll.slint";
 
@@ -127,6 +128,7 @@ export global SidebarEntries {
         { id: "genres", glyph: Icons.tag, text: "Genres", page: Page.genres, hint: "Genres and labels, each opening its albums. Left out, nothing else lists them." },
         { id: "search", glyph: Icons.search, text: "Search", page: Page.search, hint: "Left out, its key opens it (/ or Ctrl+F, Settings > Keys)." },
         { id: "playlists", glyph: Icons.playlist, text: "Playlists", page: Page.playlists, hint: "The Playlists page. Left out, your playlists stay listed under it in the sidebar." },
+        { id: "radio", glyph: Icons.radio, text: "Radio", page: Page.radio, hint: "Internet radio: your stations and the radio-browser.info directory. Left out, your stations stay listed under STATIONS in the sidebar." },
         { id: "listening", glyph: Icons.bar-chart, text: "Listening", page: Page.listening, hint: "Your listening, by week, month and year. Left out, nothing else opens it." },
         { id: "now_playing", glyph: Icons.expand, text: "Now playing", page: Page.now-playing, hint: "Left out, the player bar's cover, its expand button and its key (N) open it." },
         { id: "settings", glyph: Icons.settings, text: "Settings", page: Page.settings, fixed: true, hint: "Always in the sidebar: it is how to come back here." },
@@ -136,6 +138,56 @@ export global SidebarEntries {
     // The playlists listed under the entries (and the heading over them), or left out
     // (Settings > Home: `sidebar_hidden` has "playlists_list"; sidebar.rs).
     in-out property <bool> playlists-list: true;
+}
+
+// One of your stations in the sidebar: a click plays it; a red dot while it is on air.
+component StationItem inherits Rectangle {
+    in property <string> name;
+    in property <image> logo;
+    in property <bool> has-logo;
+    in property <float> hue;
+    in property <string> initials;
+    in property <bool> on-air;
+    in property <bool> tabbable: true;
+    callback clicked();
+    height: 40px;
+    border-radius: Theme.radius-control;
+    background: root.on-air ? Theme.accent.with-alpha(0.16) : ta.has-hover ? Theme.hover : transparent;
+    animate background { duration: Theme.dur-hover; }
+    accessible-role: button;
+    accessible-label: root.name + (root.on-air ? ", on air" : "") + ". Play";
+    accessible-action-default => { root.clicked(); }
+    fs := FocusTarget {
+        enabled: root.tabbable;
+        zone: "sidebar";
+        activated => { root.clicked(); }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+        HorizontalLayout {
+            padding-left: 8px;
+            padding-right: 12px;
+            spacing: 10px;
+            StationLogo { y: (parent.height - self.height) / 2; logo: root.logo; has-logo: root.has-logo; hue: root.hue; initials: root.initials; size: 24px; radius: 6px; }
+            MarqueeText {
+                text: root.name;
+                font-size: Theme.font-body;
+                font-weight: root.on-air ? 700 : 500;
+                text-color: root.on-air || ta.has-hover ? Theme.text : Theme.text-dim;
+                active: root.tabbable && (ta.has-hover || fs.has-focus);
+            }
+            if root.on-air: Rectangle {
+                horizontal-stretch: 0;
+                y: (parent.height - self.height) / 2;
+                width: 8px;
+                height: 8px;
+                border-radius: 4px;
+                background: #ff5a5f;
+            }
+        }
+    }
+    FocusRing { shown: fs.has-focus; radius: Theme.radius-control; inset: true; }
 }
 
 // The navigation sidebar. It lives over the content (no reflow): hidden off the left
@@ -302,6 +354,34 @@ export component Sidebar inherits Rectangle {
                             clicked => { Nav.sidebar-forced = false; Actions.open-playlist(p.id); }
                             context-requested(x, y) => { Actions.menu-request("playlist", "", 0, p.id, x, y); }
                         }
+                        // Your radio stations, under the playlists (sharing their scroll).
+                        HorizontalLayout {
+                            padding-left: 10px;
+                            padding-right: 2px;
+                            padding-top: 14px;
+                            height: 46px;
+                            Text { text: "STATIONS"; font-size: Theme.font-small; font-weight: 700; color: Theme.text-dim; letter-spacing: 1px; vertical-alignment: center; }
+                            IconButton {
+                                horizontal-stretch: 0;
+                                glyph: Icons.plus;
+                                size: 28px;
+                                icon-size: 16px;
+                                tabbable: root.open;
+                                zone: "sidebar";
+                                tooltip: "Add a stream URL";
+                                clicked => { Nav.sidebar-forced = false; Radio.open-add(); }
+                            }
+                        }
+                        for s in Radio.stations: StationItem {
+                            name: s.name;
+                            logo: s.logo;
+                            has-logo: s.has-logo;
+                            hue: s.hue;
+                            initials: s.initials;
+                            on-air: s.on-air;
+                            tabbable: root.open;
+                            clicked => { Radio.play-station(s.id); }
+                        }
                     }
                 }
                 if !SidebarEntries.playlists-list: Rectangle { vertical-stretch: 1; }
@@ -423,7 +503,7 @@ export component PlayerBar inherits Rectangle {
         HorizontalLayout {
             width: 30%;
             spacing: 14px;
-            Cover {
+            if !Radio.on-air: Cover {
                 y: (parent.height - self.height) / 2;
                 size: 60px;
                 radius: 6px;
@@ -435,7 +515,32 @@ export component PlayerBar inherits Rectangle {
                 accessible-action-default => { Nav.go(Page.now-playing); }
                 TouchArea { mouse-cursor: pointer; clicked => { Nav.go(Page.now-playing); } }
             }
-            VerticalLayout {
+            // A station: its logo, the title it sends, and the station.
+            if Radio.on-air: StationLogo {
+                y: (parent.height - self.height) / 2;
+                logo: Radio.logo;
+                has-logo: Radio.has-logo;
+                hue: Radio.hue;
+                initials: Radio.initials;
+                size: 60px;
+                radius: 6px;
+                accessible-role: button;
+                accessible-label: "Now playing";
+                accessible-action-default => { Nav.go(Page.now-playing); }
+                TouchArea { mouse-cursor: pointer; clicked => { Nav.go(Page.now-playing); } }
+            }
+            if Radio.on-air: VerticalLayout {
+                alignment: center;
+                spacing: 2px;
+                Text { text: Radio.title != "" ? Radio.title : Radio.name; font-size: Theme.font-body; font-weight: 600; color: Theme.text; overflow: elide; }
+                Text {
+                    text: Radio.title != "" ? (Radio.artist != "" ? Radio.artist + " · " + Radio.name : Radio.name) : Radio.state != "" ? Radio.state : "Live radio";
+                    font-size: Theme.font-body;
+                    color: Radio.failed && Radio.title == "" ? Theme.accent : Theme.text-dim;
+                    overflow: elide;
+                }
+            }
+            if !Radio.on-air: VerticalLayout {
                 alignment: center;
                 spacing: 2px;
                 HorizontalLayout {
@@ -462,13 +567,14 @@ export component PlayerBar inherits Rectangle {
             }
             IconButton {
                 y: (parent.height - self.height) / 2;
-                visible: Player.has-track;
-                glyph: Player.favourite ? Icons.heart : Icons.heart-outline;
-                active: Player.favourite;
+                visible: Player.has-track || Radio.on-air;
+                glyph: (Radio.on-air ? Radio.saved : Player.favourite) ? Icons.heart : Icons.heart-outline;
+                active: Radio.on-air ? Radio.saved : Player.favourite;
                 size: 32px;
                 icon-size: 18px;
                 zone: "bar";
-                label: Keys.with-key(Player.favourite ? "Remove the playing track from favourites" : "Add the playing track to favourites", Keys.favourite);
+                label: Radio.on-air ? Keys.with-key(Radio.saved ? "Remove the station from your stations" : "Add the station to your stations", Keys.favourite)
+                    : Keys.with-key(Player.favourite ? "Remove the playing track from favourites" : "Add the playing track to favourites", Keys.favourite);
                 clicked => { Actions.toggle-favourite-current(); }
             }
         }
@@ -479,12 +585,14 @@ export component PlayerBar inherits Rectangle {
             HorizontalLayout {
                 alignment: center;
                 spacing: 10px;
-                IconButton { y: 4px; glyph: Icons.shuffle; size: 32px; icon-size: 18px; active: Player.shuffle; zone: "bar"; label: Keys.with-key(Player.shuffle ? "Shuffle on" : "Shuffle off", Keys.shuffle); clicked => { Actions.toggle-shuffle(); } }
-                IconButton { y: 2px; glyph: Icons.prev; zone: "bar"; label: Keys.with-key("Previous track", Keys.previous); clicked => { Actions.previous(); } }
+                if !Radio.on-air: IconButton { y: 4px; glyph: Icons.shuffle; size: 32px; icon-size: 18px; active: Player.shuffle; zone: "bar"; label: Keys.with-key(Player.shuffle ? "Shuffle on" : "Shuffle off", Keys.shuffle); clicked => { Actions.toggle-shuffle(); } }
+                IconButton { y: 2px; glyph: Icons.prev; zone: "bar"; label: Keys.with-key(Radio.on-air ? "Previous station" : "Previous track", Keys.previous); clicked => { Actions.previous(); } }
                 Rectangle {
                     width: 40px;
                     height: 40px;
-                    IconButton { glyph: Player.playing ? Icons.pause : Icons.play; primary: true; size: 40px; icon-size: 24px; zone: "bar"; label: (Player.buffering ? "Loading from the server. " : "") + Keys.with-key(Player.playing ? "Pause" : "Play", Keys.play-pause); clicked => { Actions.toggle-play(); } }
+                    if !Radio.on-air: IconButton { glyph: Player.playing ? Icons.pause : Icons.play; primary: true; size: 40px; icon-size: 24px; zone: "bar"; label: (Player.buffering ? "Loading from the server. " : "") + Keys.with-key(Player.playing ? "Pause" : "Play", Keys.play-pause); clicked => { Actions.toggle-play(); } }
+                    // A station: Stop, and Play rejoins it live.
+                    if Radio.on-air: IconButton { glyph: Radio.live ? Icons.stop : Icons.play; primary: true; size: 40px; icon-size: 24px; zone: "bar"; label: Keys.with-key(Radio.live ? "Stop the station" : "Play the station live", Keys.play-pause); clicked => { Actions.toggle-play(); } }
                     // A server track loading (playback.rs): a ring that breathes around the
                     // button, only while it lasts (no frame is drawn for it otherwise).
                     if Player.buffering: Rectangle {
@@ -498,8 +606,8 @@ export component PlayerBar inherits Rectangle {
                         border-color: Theme.accent.with-alpha(0.25 + 0.55 * (0.5 - 0.5 * cos(self.phase * 360deg)));
                     }
                 }
-                IconButton { y: 2px; glyph: Icons.next; zone: "bar"; label: Keys.with-key("Next track", Keys.next); clicked => { Actions.next(); } }
-                IconButton {
+                IconButton { y: 2px; glyph: Icons.next; zone: "bar"; label: Keys.with-key(Radio.on-air ? "Next station" : "Next track", Keys.next); clicked => { Actions.next(); } }
+                if !Radio.on-air: IconButton {
                     y: 4px;
                     glyph: Player.repeat == 2 ? Icons.repeat-one : Icons.repeat;
                     active: Player.repeat != 0;
@@ -510,40 +618,67 @@ export component PlayerBar inherits Rectangle {
                     clicked => { Actions.cycle-repeat(); }
                 }
             }
-            HorizontalLayout {
-                spacing: 10px;
-                Text {
-                    width: 44px;
-                    // While dragging and until the seek lands: the target, not the old position.
-                    text: seek.active ? floor(seek.shown-value * Player.duration / 60) + ":" + (mod(floor(seek.shown-value * Player.duration), 60) < 10 ? "0" : "") + mod(floor(seek.shown-value * Player.duration), 60) : Player.position-text;
-                    horizontal-alignment: right;
-                    vertical-alignment: center;
-                    font-size: Theme.font-small;
-                    color: Theme.text-dim;
+            // A station has no length: LIVE, how long it has been heard, and its format.
+            // The seek row keeps its room (a station takes it over), and `seek` stays reachable.
+            Rectangle {
+                height: seek-row.preferred-height;
+                seek-row := HorizontalLayout {
+                    visible: !Radio.on-air;
+                    spacing: 10px;
+                    Text {
+                        width: 44px;
+                        // While dragging and until the seek lands: the target, not the old position.
+                        text: seek.active ? floor(seek.shown-value * Player.duration / 60) + ":" + (mod(floor(seek.shown-value * Player.duration), 60) < 10 ? "0" : "") + mod(floor(seek.shown-value * Player.duration), 60) : Player.position-text;
+                        horizontal-alignment: right;
+                        vertical-alignment: center;
+                        font-size: Theme.font-small;
+                        color: Theme.text-dim;
+                    }
+                    // Live scrub: audio follows the thumb while dragging (throttled in Rust).
+                    seek := Slider {
+                        enabled: Player.has-track && Player.duration > 0;
+                        value: Player.duration > 0 ? Player.position / Player.duration : 0;
+                        // Arrived when within 0.4 s of the target.
+                        settle: Player.duration > 0 ? 0.4 / Player.duration : 0.01;
+                        // The arrow keys seek 5 s while it has the focus.
+                        step: Player.duration > 0 ? 5 / Player.duration : 0.05;
+                        label: "Seek";
+                        value-text: Player.position-text + " of " + Player.duration-text;
+                        zone: "bar";
+                        changed(v) => { Actions.scrub(v * Player.duration); }
+                        released(v) => { Actions.seek(v * Player.duration); }
+                        keyed(v) => { Actions.seek(v * Player.duration); }
+                        init => { Player.seek-width = self.width; }
+                        changed width => { Player.seek-width = self.width; }
+                    }
+                    Text {
+                        width: 44px;
+                        text: Player.duration-text;
+                        vertical-alignment: center;
+                        font-size: Theme.font-small;
+                        color: Theme.text-dim;
+                    }
                 }
-                // Live scrub: audio follows the thumb while dragging (throttled in Rust).
-                seek := Slider {
-                    enabled: Player.has-track && Player.duration > 0;
-                    value: Player.duration > 0 ? Player.position / Player.duration : 0;
-                    // Arrived when within 0.4 s of the target.
-                    settle: Player.duration > 0 ? 0.4 / Player.duration : 0.01;
-                    // The arrow keys seek 5 s while it has the focus.
-                    step: Player.duration > 0 ? 5 / Player.duration : 0.05;
-                    label: "Seek";
-                    value-text: Player.position-text + " of " + Player.duration-text;
-                    zone: "bar";
-                    changed(v) => { Actions.scrub(v * Player.duration); }
-                    released(v) => { Actions.seek(v * Player.duration); }
-                    keyed(v) => { Actions.seek(v * Player.duration); }
-                    init => { Player.seek-width = self.width; }
-                    changed width => { Player.seek-width = self.width; }
-                }
-                Text {
-                    width: 44px;
-                    text: Player.duration-text;
-                    vertical-alignment: center;
-                    font-size: Theme.font-small;
-                    color: Theme.text-dim;
+                if Radio.on-air: HorizontalLayout {
+                    spacing: 12px;
+                    alignment: center;
+                    if Radio.live: LivePill { y: 0; moving: Radio.state == ""; }
+                    Text {
+                        text: Radio.state != "" ? Radio.state : Radio.listening;
+                        font-size: Theme.font-small;
+                        color: Radio.failed ? Theme.accent : Theme.text-dim;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    Rectangle {
+                        y: (parent.height - self.height) / 2;
+                        max-width: 420px;
+                        height: 2px;
+                        border-radius: 1px;
+                        background: @linear-gradient(90deg, #ff5a5f00 0%, #ff5a5f80 20%, #ff5a5f80 80%, #ff5a5f00 100%);
+                        opacity: Radio.live ? 1 : 0.3;
+                    }
+                    Text { text: Radio.format; font-size: Theme.font-small; color: Theme.text-faint; vertical-alignment: center; horizontal-stretch: 0; }
                 }
             }
         }
@@ -567,7 +702,7 @@ export component PlayerBar inherits Rectangle {
             Rectangle {
                 width: 52px;
                 Text {
-                    text: Player.gain-mode == "Off" ? "RG off" : "RG " + Player.gain-mode;
+                    text: Radio.on-air ? "RG n/a" : Player.gain-mode == "Off" ? "RG off" : "RG " + Player.gain-mode;
                     font-size: Theme.font-small;
                     color: gain-ta.has-hover || gain-fs.has-focus ? Theme.text : Theme.text-dim;
                     accessible-role: button;
@@ -764,6 +899,8 @@ export component QueueSidebar inherits Rectangle {
                         clicked => { Nav.queue-pinned = !Nav.queue-pinned; Nav.pins-changed(); }
                     }
                 }
+                // A station on air: the queue waits under it, its place kept.
+                if Radio.on-air: LiveCard { tabbable: root.open; zone: "queue"; }
                 list := QueueList { vertical-stretch: 1; zone: "queue"; enabled: root.open; autoscroll-layer: 2; }
             }
         }
