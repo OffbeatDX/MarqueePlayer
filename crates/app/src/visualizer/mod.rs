@@ -6,8 +6,8 @@
 //! Visualizer. It runs only while that stage is on screen (the visualizer on, Now playing
 //! shown with that placement, or the Settings section shown), the window is shown, not
 //! minimized and not covered (`ticker::shown`: behind other windows or on another Space on
-//! macOS), and music plays: then a timer at the display's refresh rate (at most 60 a
-//! second, or 30 when asked) reads the engine's tap (`player_core::spectrum::Tap`: the
+//! macOS), and music plays: then a timer every whole number of the display's refreshes (at
+//! most 60 a second, or 30 when asked: `look::frame_interval`) reads the engine's tap (`player_core::spectrum::Tap`: the
 //! samples being heard, after ReplayGain, the equalizer and the limiter, before volume),
 //! analyses them (`Analyzer`, the spectrum) and draws. Paused
 //! or stopped, it falls to rest, and then the timer, the tap and the analysis all stop;
@@ -199,6 +199,10 @@ struct Viz {
     /// it (seconds) and when: another track, or a seek, starts the beat afresh (`jumped`).
     heard_at: Option<(u64, f64, Instant)>,
     last: Option<Instant>,
+    /// The time between two frames (`interval`), and when the next one is due: the timer is
+    /// set each frame for that moment (`frame`), so the frames keep the display's cadence.
+    every: std::time::Duration,
+    due: Option<Instant>,
     brushes: Option<BrushKey>,
     /// The playing art's stem, and its palette once worked out (for Cover colours).
     art: Option<String>,
@@ -226,6 +230,8 @@ pub fn install(st: &Rc<State>) {
             beat: crate::visualizer::beat::Tracker::default(),
             heard_at: None,
             last: None,
+            every: std::time::Duration::ZERO,
+            due: None,
             brushes: None,
             art: None,
             palette: Vec::new(),
@@ -739,6 +745,8 @@ pub fn wake(st: &Rc<State>) {
                 z.tap.set_active(true);
                 z.last = None;
                 let every = interval(st, &app);
+                z.every = every;
+                z.due = Some(Instant::now() + every);
                 z.timer.start(TimerMode::Repeated, every, || state::with(frame).unwrap_or(()));
             }
             Some(Where::Preview) if !play && !z.timer.running() => still = true,
@@ -754,10 +762,10 @@ pub fn wake(st: &Rc<State>) {
     }
 }
 
-/// The time between two frames: the display's refresh period, at the rate in effect (the
-/// user's, or under Auto the power's: `look::fps_in_effect`).
+/// The time between two frames: a whole number of the display's refreshes, at the rate in
+/// effect (the user's, or under Auto the power's: `look::fps_in_effect`; `look::frame_interval`).
 fn interval(st: &State, app: &AppWindow) -> std::time::Duration {
-    let refresh = app.window().with_winit_window(|w| w.current_monitor().and_then(|m| m.refresh_rate_millihertz())).flatten().map(|mhz| (mhz + 500) / 1000);
+    let refresh = app.window().with_winit_window(|w| w.current_monitor().and_then(|m| m.refresh_rate_millihertz())).flatten();
     look::frame_interval(look::fps_in_effect(settings(st).chosen_fps(), crate::platform::system::power()), refresh)
 }
 
@@ -768,12 +776,14 @@ fn interval(st: &State, app: &AppWindow) -> std::time::Duration {
 pub fn power_changed(st: &Rc<State>) {
     let Some(app) = st.app.upgrade() else { return };
     let every = interval(st, &app);
-    log::info!("power: {:?}; the visualizer's frames {} ms apart", crate::platform::system::power(), every.as_millis());
+    log::info!("power: {:?}; the visualizer's frames {:.2} ms apart", crate::platform::system::power(), every.as_secs_f64() * 1000.0);
     VIZ.with(|v| {
-        if let Some(z) = v.borrow().as_ref()
+        if let Some(z) = v.borrow_mut().as_mut()
             && z.timer.running()
-            && z.timer.interval() != every
+            && z.every != every
         {
+            z.every = every;
+            z.due = Some(Instant::now() + every);
             z.timer.set_interval(every);
         }
     });
@@ -787,6 +797,7 @@ fn stop(z: &mut Viz, app: &AppWindow) {
         z.brushes = None;
     }
     z.timer.stop();
+    z.due = None;
     z.tap.set_active(false);
     z.analyzer.reset();
     z.last = None;
@@ -1062,6 +1073,15 @@ fn frame(st: &Rc<State>) {
         #[cfg(feature = "bench")]
         let dt = crate::bench::perf::frame_dt(dt);
         z.last = Some(started);
+        // The next frame an interval after this one was due, not after it came: re-armed from
+        // when it fires (as Slint's timer is), each interval would gain the timer's lateness
+        // and the frames drift against the display's refreshes. A frame a whole interval late
+        // (the event loop held up) counts afresh from now.
+        if let Some(due) = z.due {
+            let next = if started.saturating_duration_since(due) >= z.every { started + z.every } else { due + z.every };
+            z.due = Some(next);
+            z.timer.set_interval(next.saturating_duration_since(Instant::now()));
+        }
         // Another track, or a seek: the tempo and the beat of what was heard are not this
         // music's (held, they would keep the looks still until the meter let go of them).
         if let Some(token) = status.token {

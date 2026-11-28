@@ -850,17 +850,30 @@ pub fn analysis(look: &Look) -> player_core::spectrum::Config {
     player_core::spectrum::Config { min_db: d.min_db - s, max_db: d.max_db - s, attack, decay, peak_hold: hold, peak_fall: fall, auto_level: true, ..d }
 }
 
-/// The frame interval: the display's refresh period, at most 60 a second (or 30).
-pub fn frame_interval(fps: Fps, refresh_hz: Option<u32>) -> std::time::Duration {
-    let cap = match fps {
-        Fps::Full => 60,
-        Fps::Half => 30,
+/// The frame interval: a whole number of the display's refreshes, the fewest that keep the rate
+/// at most 60 a second (or 30), so every frame stays on screen as many refreshes as the one
+/// before: 60 Hz draws at every refresh, 59.94 Hz at 59.94, 120 Hz at every second one (60),
+/// 144 Hz every third (48), 165 Hz every third (55), 240 Hz every fourth (60); at 30, every
+/// second, fifth, sixth refresh of those. Half a percent over the cap counts as the cap (60.001
+/// Hz draws at every refresh). Where that would fall under three quarters of the cap (75 Hz:
+/// 37.5, 85 Hz: 42.5), the cap itself, unevenly over the refreshes (a frame held for two in
+/// four): fewer frames there would cost more smoothness than the unevenness does. A refresh
+/// not reported, or under 24 Hz or over 1000 Hz, counts as 60 Hz. `refresh_mhz` in millihertz,
+/// the interval to the nanosecond (whole milliseconds, 16, drew 62.5 a second).
+pub fn frame_interval(fps: Fps, refresh_mhz: Option<u32>) -> std::time::Duration {
+    let cap: u64 = match fps {
+        Fps::Full => 60_000,
+        Fps::Half => 30_000,
     };
-    let hz = refresh_hz.filter(|h| (24..=1000).contains(h)).unwrap_or(60).min(cap);
-    // Whole milliseconds, rounded down: a timer a hair early lines up with the next vsync
-    // rather than missing it.
-    std::time::Duration::from_millis((1000 / u64::from(hz)).max(1))
+    let hz = refresh_mhz.filter(|m| (24_000..=1_000_000).contains(m)).map_or(60_000, u64::from);
+    // The fewest refreshes a frame for at most the cap and half a percent: hz / n <= cap * 1.005.
+    let n = (hz * 200).div_ceil(cap * 201).max(1);
+    if n > 1 && hz * 4 < n * cap * 3 {
+        return std::time::Duration::from_nanos((1_000_000_000_000 + cap / 2) / cap);
+    }
+    std::time::Duration::from_nanos((n * 1_000_000_000_000 + hz / 2) / hz)
 }
+
 
 #[cfg(test)]
 mod tests {
@@ -1188,11 +1201,56 @@ mod tests {
     #[test]
     fn frames_follow_the_display_up_to_the_cap() {
         use std::time::Duration;
-        assert_eq!(frame_interval(Fps::Full, Some(60)), Duration::from_millis(16));
-        assert_eq!(frame_interval(Fps::Full, Some(144)), Duration::from_millis(16), "never past 60");
-        assert_eq!(frame_interval(Fps::Full, Some(50)), Duration::from_millis(20));
-        assert_eq!(frame_interval(Fps::Half, Some(144)), Duration::from_millis(33));
-        assert_eq!(frame_interval(Fps::Full, None), Duration::from_millis(16));
-        assert_eq!(frame_interval(Fps::Full, Some(1)), Duration::from_millis(16), "nonsense is ignored");
+        // (rate, refresh in millihertz, frames a second, refreshes a frame: 0 for the cap spread unevenly)
+        let table: &[(Fps, Option<u32>, f64, u32)] = &[
+            (Fps::Full, Some(60_000), 60.0, 1),
+            (Fps::Full, Some(59_940), 59.94, 1),
+            (Fps::Full, Some(60_001), 60.001, 1),
+            (Fps::Full, Some(50_000), 50.0, 1),
+            (Fps::Full, Some(30_000), 30.0, 1),
+            (Fps::Full, Some(24_000), 24.0, 1),
+            (Fps::Full, Some(90_000), 45.0, 2),
+            (Fps::Full, Some(100_000), 50.0, 2),
+            (Fps::Full, Some(119_880), 59.94, 2),
+            (Fps::Full, Some(120_000), 60.0, 2),
+            (Fps::Full, Some(144_000), 48.0, 3),
+            (Fps::Full, Some(165_000), 55.0, 3),
+            (Fps::Full, Some(240_000), 60.0, 4),
+            (Fps::Full, Some(360_000), 60.0, 6),
+            (Fps::Full, Some(75_000), 60.0, 0),
+            (Fps::Full, Some(85_000), 60.0, 0),
+            (Fps::Full, Some(60_500), 60.0, 0),
+            (Fps::Full, None, 60.0, 1),
+            (Fps::Full, Some(1_000), 60.0, 1),
+            (Fps::Full, Some(2_000_000), 60.0, 1),
+            (Fps::Half, Some(60_000), 30.0, 2),
+            (Fps::Half, Some(59_940), 29.97, 2),
+            (Fps::Half, Some(50_000), 25.0, 2),
+            (Fps::Half, Some(75_000), 25.0, 3),
+            (Fps::Half, Some(90_000), 30.0, 3),
+            (Fps::Half, Some(120_000), 30.0, 4),
+            (Fps::Half, Some(144_000), 28.8, 5),
+            (Fps::Half, Some(165_000), 27.5, 6),
+            (Fps::Half, Some(24_000), 24.0, 1),
+            (Fps::Half, None, 30.0, 2),
+        ];
+        for &(fps, mhz, rate, n) in table {
+            let every = frame_interval(fps, mhz);
+            assert!((1.0 / every.as_secs_f64() - rate).abs() < 1e-3, "{fps:?} at {mhz:?} mHz: {every:?}");
+            if n > 0 {
+                let hz = mhz.filter(|m| (24_000..=1_000_000).contains(m)).unwrap_or(60_000);
+                assert!((every.as_secs_f64() * f64::from(hz) / 1000.0 - f64::from(n)).abs() < 1e-6, "{fps:?} at {mhz:?} mHz: {n} refreshes");
+            }
+        }
+        assert_eq!(frame_interval(Fps::Full, Some(60_000)), Duration::from_nanos(16_666_667), "to the nanosecond");
+        // Never over the cap (and its half a percent), and never under three quarters of it
+        // but for a display slower than that.
+        for mhz in (24_000..400_000).step_by(37) {
+            for (fps, cap) in [(Fps::Full, 60.0), (Fps::Half, 30.0)] {
+                let rate = 1.0 / frame_interval(fps, Some(mhz)).as_secs_f64();
+                assert!(rate <= cap * 1.005 + 1e-6, "{fps:?} at {mhz} mHz: {rate}");
+                assert!(rate >= (0.75 * cap).min(f64::from(mhz) / 1000.0) - 1e-6, "{fps:?} at {mhz} mHz: {rate}");
+            }
+        }
     }
 }

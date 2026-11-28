@@ -252,9 +252,15 @@ smoothing is by elapsed time, so it moves the same at any frame rate.
 
 **When it runs.** Only while its stage is on screen: the visualizer on and Now playing shown
 with that placement (the panel's tab chosen, for the panel), or Settings > Visualizer shown;
-the window shown and not minimized; music playing. Then a timer at the display's refresh rate,
-at most 60 a second (or 30, Settings > Frame rate; on macOS, Auto, the default, is 30 on the
-battery and in Low Power Mode and follows the power as it changes: [macOS](../macos.md#what-is-different-on-macos)) reads the tap, analyses and draws; for a
+the window shown and not minimized; music playing. Then a timer, at most 60 a second (or 30,
+Settings > Frame rate; on macOS, Auto, the default, is 30 on the battery and in Low Power Mode
+and follows the power as it changes: [macOS](../macos.md#what-is-different-on-macos)), every
+whole number of the display's refreshes, the fewest under that (`look::frame_interval`: 60 Hz
+and 120 Hz draw 60 a second, 144 Hz 48, 165 Hz 55, every third refresh), so each frame stays on
+screen as long as the one before; where that would be under three quarters of the cap (75 Hz:
+37.5) it draws at the cap, unevenly, as before. Each frame is due an interval after the last
+one was due, not after it came, so the timer's lateness does not add up. It reads the tap,
+analyses and draws; for a
 look that hears the beat (all but bars and the line with Smooth motion) the beat tracker and
 its meter listen to the same samples. They start afresh when another track starts (the
 engine's token for the track heard changes: a gapless one of the same album too) and when the
