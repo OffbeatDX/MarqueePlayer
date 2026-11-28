@@ -874,6 +874,23 @@ pub fn frame_interval(fps: Fps, refresh_mhz: Option<u32>) -> std::time::Duration
     std::time::Duration::from_nanos((n * 1_000_000_000_000 + hz / 2) / hz)
 }
 
+/// The frame interval where the display's refreshes are not told (`crate::platform::VBlanks`:
+/// macOS, Linux, or Windows when they cannot be read), with the timer re-armed from when it
+/// fires: the refresh period in whole milliseconds, rounded down, at most 60 a second (or 30).
+/// A hair early, a frame lines up with the next refresh rather than missing it, and the phase
+/// keeps moving against the refreshes. Kept to the drawable timing `frame_interval` does not
+/// suit there: frames a refresh apart on a fixed phase, on macOS (2 drawables, display sync
+/// on), waited in `nextDrawable` for most of each refresh when that phase fell where none was
+/// free.
+pub fn timer_interval(fps: Fps, refresh_mhz: Option<u32>) -> std::time::Duration {
+    let cap = match fps {
+        Fps::Full => 60,
+        Fps::Half => 30,
+    };
+    let hz = refresh_mhz.map(|m| (m + 500) / 1000).filter(|h| (24..=1000).contains(h)).unwrap_or(60).min(cap);
+    std::time::Duration::from_millis((1000 / u64::from(hz)).max(1))
+}
+
 /// How far into a refresh a frame is started (`on_refresh`), as a share of it: a frame started
 /// just after a refresh began (half a millisecond) reached the compositor as it took its
 /// picture and was by turns shown or held back a refresh (Windows, a 60 Hz display beside a
@@ -1225,6 +1242,18 @@ mod tests {
         l.sensitivity = 6;
         let s = analysis(&l);
         assert_eq!((s.min_db, s.max_db), (normal.min_db - 6.0, normal.max_db - 6.0));
+    }
+
+    #[test]
+    fn the_timer_alone_runs_a_hair_fast() {
+        use std::time::Duration;
+        assert_eq!(timer_interval(Fps::Full, Some(60_000)), Duration::from_millis(16));
+        assert_eq!(timer_interval(Fps::Full, Some(59_940)), Duration::from_millis(16));
+        assert_eq!(timer_interval(Fps::Full, Some(144_000)), Duration::from_millis(16), "never past 60");
+        assert_eq!(timer_interval(Fps::Full, Some(50_000)), Duration::from_millis(20));
+        assert_eq!(timer_interval(Fps::Half, Some(144_000)), Duration::from_millis(33));
+        assert_eq!(timer_interval(Fps::Full, None), Duration::from_millis(16));
+        assert_eq!(timer_interval(Fps::Full, Some(1_000)), Duration::from_millis(16), "nonsense is ignored");
     }
 
     #[test]

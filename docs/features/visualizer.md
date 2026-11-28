@@ -233,17 +233,22 @@ smoothing is by elapsed time, so it moves the same at any frame rate.
 with that placement (the panel's tab chosen, for the panel), or Settings > Visualizer shown;
 the window shown and not minimized; music playing. Then a timer, at most 60 a second (or 30,
 Settings > Frame rate; on macOS, Auto, the default, is 30 on the battery and in Low Power Mode
-and follows the power as it changes: [macOS](../macos.md#what-is-different-on-macos)), every
-whole number of the display's refreshes, the fewest under that (`look::frame_interval`: 60 Hz
-and 120 Hz draw 60 a second, 144 Hz 48, 165 Hz 55, every third refresh), so each frame stays on
-screen as long as the one before; where that would be under three quarters of the cap (75 Hz:
-37.5) it draws at the cap, unevenly, as before. Each frame is due an interval after the last
-one was due, not after it came, so the timer's lateness does not add up. On Windows the
-graphics kernel tells the window's display's refreshes (`platform::system::vblanks`, a thread
-that waits for one four times a second): each frame is then moved a quarter of a refresh
-into the nearest one (`look::on_refresh`), so it does not sit where the compositor takes its
-picture and come by turns a refresh early or late, and the refresh is the one measured, not
-the one reported (Windows reports whole hertz: 165 for 164.83). It reads the tap,
+and follows the power as it changes: [macOS](../macos.md#what-is-different-on-macos)). On
+Windows the graphics kernel tells the window's display's refreshes (`platform::system::vblanks`,
+a thread that waits for one four times a second), and the timer is then every whole number of
+them, the fewest under the cap (`look::frame_interval`: 60 Hz and 120 Hz draw 60 a second,
+144 Hz 48, 165 Hz 55, every third refresh), so each frame stays on screen as long as the one
+before; where that would be under three quarters of the cap (75 Hz: 37.5) it draws at the
+cap, unevenly. Each frame is due an interval after the last one was due, not after it came,
+so the timer's lateness does not add up, and is moved a quarter of a refresh into the nearest
+one (`look::on_refresh`), so it does not sit where the compositor takes its picture and come
+by turns a refresh early or late; the refresh is the one measured, not the one reported
+(Windows reports whole hertz: 165 for 164.83). Where the refreshes are not told (macOS,
+Linux, or Windows when they cannot be read) the timer repeats on its own every refresh period
+in whole milliseconds, rounded down (`look::timer_interval`: 16 ms at 60 Hz), so its phase
+keeps moving against the refreshes: on a fixed phase, frames a refresh apart on macOS waited
+in Metal's `nextDrawable` for most of each refresh when that phase fell where no drawable was
+free (13 ms of every 16.7 measured, the UI thread held up). It reads the tap,
 analyses and draws; for a
 look that hears the beat (all but bars and the line with Smooth motion) the beat tracker
 listens to the same samples. They start afresh when another track starts (the

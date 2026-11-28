@@ -6,8 +6,9 @@
 //! Visualizer. It runs only while that stage is on screen (the visualizer on, Now playing
 //! shown with that placement, or the Settings section shown), the window is shown, not
 //! minimized and not covered (`ticker::shown`: behind other windows or on another Space on
-//! macOS), and music plays: then a timer every whole number of the display's refreshes (at
-//! most 60 a second, or 30 when asked: `look::frame_interval`) reads the engine's tap (`player_core::spectrum::Tap`: the
+//! macOS), and music plays: then a timer at most 60 a second, or 30 when asked (every whole
+//! number of the display's refreshes where they are told, `look::frame_interval`; otherwise
+//! `look::timer_interval`) reads the engine's tap (`player_core::spectrum::Tap`: the
 //! samples being heard, after ReplayGain, the equalizer and the limiter, before volume),
 //! analyses them (`Analyzer`, the spectrum) and draws. Paused
 //! or stopped, it falls to rest, and then the timer, the tap and the analysis all stop;
@@ -748,10 +749,13 @@ pub fn wake(st: &Rc<State>) {
             Some(_) if play && !z.timer.running() => {
                 z.tap.set_active(true);
                 z.last = None;
-                let every = interval(st, &app);
-                z.every = every;
-                z.due = Some(Instant::now() + every);
                 z.vblanks = vblanks(&app);
+                let paced = z.vblanks.is_some();
+                let every = interval(st, &app, paced);
+                z.every = every;
+                // Each frame set for its moment only where the refreshes are told (`frame`);
+                // elsewhere the timer repeats on its own, as Slint's does.
+                z.due = paced.then(|| Instant::now() + every);
                 z.timer.start(TimerMode::Repeated, every, || state::with(frame).unwrap_or(()));
             }
             Some(Where::Preview) if !play && !z.timer.running() => still = true,
@@ -767,11 +771,14 @@ pub fn wake(st: &Rc<State>) {
     }
 }
 
-/// The time between two frames: a whole number of the display's refreshes, at the rate in
-/// effect (the user's, or under Auto the power's: `look::fps_in_effect`; `look::frame_interval`).
-fn interval(st: &State, app: &AppWindow) -> std::time::Duration {
+/// The time between two frames, at the rate in effect (the user's, or under Auto the power's:
+/// `look::fps_in_effect`): `paced` (the display's refreshes told, each frame set just after
+/// one), a whole number of refreshes (`look::frame_interval`); otherwise the timer's own
+/// interval (`look::timer_interval`).
+fn interval(st: &State, app: &AppWindow, paced: bool) -> std::time::Duration {
     let refresh = app.window().with_winit_window(|w| w.current_monitor().and_then(|m| m.refresh_rate_millihertz())).flatten();
-    look::frame_interval(look::fps_in_effect(settings(st).chosen_fps(), crate::platform::system::power()), refresh)
+    let fps = look::fps_in_effect(settings(st).chosen_fps(), crate::platform::system::power());
+    if paced { look::frame_interval(fps, refresh) } else { look::timer_interval(fps, refresh) }
 }
 
 /// The refreshes of the display the window is on, where the system tells them
@@ -788,7 +795,8 @@ fn vblanks(app: &AppWindow) -> Option<Arc<crate::platform::VBlanks>> {
 /// does not stop or jump. Settings says the rate and why.
 pub fn power_changed(st: &Rc<State>) {
     let Some(app) = st.app.upgrade() else { return };
-    let every = interval(st, &app);
+    let paced = VIZ.with(|v| v.borrow().as_ref().is_some_and(|z| z.vblanks.is_some()));
+    let every = interval(st, &app, paced);
     log::info!("power: {:?}; the visualizer's frames {:.2} ms apart", crate::platform::system::power(), every.as_secs_f64() * 1000.0);
     VIZ.with(|v| {
         if let Some(z) = v.borrow_mut().as_mut()
@@ -796,7 +804,7 @@ pub fn power_changed(st: &Rc<State>) {
             && z.every != every
         {
             z.every = every;
-            z.due = Some(Instant::now() + every);
+            z.due = paced.then(|| Instant::now() + every);
             z.timer.set_interval(every);
         }
     });
@@ -1089,8 +1097,9 @@ fn frame(st: &Rc<State>) {
         // The next frame an interval after this one was due, not after it came: re-armed from
         // when it fires (as Slint's timer is), each interval would gain the timer's lateness
         // and the frames drift against the display's refreshes. A frame a whole interval late
-        // (the event loop held up) counts afresh from now. Where the display's refreshes are
-        // told, just after the nearest one (`look::on_refresh`).
+        // (the event loop held up) counts afresh from now, just after the nearest refresh
+        // (`look::on_refresh`). Only where the refreshes are told (`due` is None elsewhere:
+        // `wake`, `look::timer_interval`).
         if let Some(due) = z.due {
             let next = if started.saturating_duration_since(due) >= z.every { started + z.every } else { due + z.every };
             let next = match z.vblanks.as_ref().and_then(|v| v.latest()) {
