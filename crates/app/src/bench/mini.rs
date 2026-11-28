@@ -24,6 +24,11 @@
 //!   spot on no monitor goes to the primary's corner: `mini::spot`'s unit tests, not here, where
 //!   the primary monitor is the owner's);
 //! - the tray menu's "Mini player" (its handler) in and out;
+//! - the system asking for the window: on Windows the minimize command the taskbar sends the
+//!   strip in front (through the window procedure: the full window, maximized as it was, not
+//!   minimized), and everywhere the frame's `Reopen` event (an activation from the taskbar, the
+//!   Dock's reopen, a focus from the task list): the full window; not in the first second of
+//!   the strip, nor with the full window shown;
 //! - CPU: the process's over `MP_BENCH_MINI_SECS` (default 8) a round, the full window on Home
 //!   and the strip in turn, twice while playing, once paused, with the frames drawn
 //!   (`wakes::REDRAWS`);
@@ -449,6 +454,63 @@ pub fn run() {
         check(r, "and the strip again", crate::mini::active() && is_strip(app), format!("{:?}", size(app)));
     });
 
+    // ---- the system asking for the window: the taskbar button, the Dock icon, the task list ------
+    // Through the frame's own paths: on Windows the minimize command the taskbar sends the
+    // window in front, through its window procedure; everywhere the event the platform raises
+    // (`FrameEvent::Reopen`: an activation from the taskbar, the Dock's reopen, a focus from
+    // the task list).
+    step!(300, |st, _app, _r| crate::mini::leave(st));
+    step!(1200, |st, _app, _r| {
+        // Just after the strip came (the system activating the window it just showed): kept.
+        crate::mini::enter(st);
+        crate::platform::window::simulate_reopen();
+    });
+    step!(800, |_st, app, r| {
+        check(r, "asked for the window as the strip comes: the strip kept", crate::mini::active() && is_strip(app), format!("{:?}", size(app)));
+    });
+    step!(500, |st, _app, r| {
+        // REOPEN_AFTER (1 s) since the strip came.
+        let minimize = crate::platform::window::simulate_taskbar_minimize(st.hwnd.get());
+        TASKBAR.with(|t| t.set(minimize));
+        if !minimize {
+            line(r, "(no taskbar minimize command on this system)".into());
+        }
+    });
+    step!(1000, |st, app, r| {
+        if TASKBAR.with(Cell::get) {
+            let full = FULL.with(Cell::get);
+            let now = placement(st, app);
+            check(
+                r,
+                "the taskbar button with the strip in front: the full window, maximized as it was, not minimized",
+                !crate::mini::active() && !app.window().is_minimized() && full.is_some_and(|(p, _)| now == Some(p)),
+                format!("mini {}, minimized {}, {now:?}", crate::mini::active(), app.window().is_minimized()),
+            );
+            crate::mini::enter(st);
+        }
+    });
+    step!(1200, |_st, _app, _r| crate::platform::window::simulate_reopen());
+    step!(1000, |st, app, r| {
+        let full = FULL.with(Cell::get);
+        let now = placement(st, app);
+        check(
+            r,
+            "the system asks for the window (taskbar button, Dock icon, task list): the full window, as it was",
+            !crate::mini::active() && full.is_some_and(|(p, _)| now == Some(p)) && app.global::<Chrome>().get_maximized(),
+            format!("mini {}, {now:?}", crate::mini::active()),
+        );
+        // Asked again with the full window shown: nothing changes.
+        crate::platform::window::simulate_reopen();
+    });
+    step!(500, |st, app, r| {
+        let full = FULL.with(Cell::get);
+        check(r, "asked with the full window shown: it stays", !crate::mini::active() && full.is_some_and(|(p, _)| placement(st, app) == Some(p)), format!("{:?}", placement(st, app)));
+        crate::mini::enter(st);
+    });
+    step!(800, |_st, app, r| {
+        check(r, "the strip again, for the CPU rounds", crate::mini::active() && is_strip(app), format!("{:?}", size(app)));
+    });
+
     // ---- CPU: the full window on Home and the strip in turn, playing, then paused ---------------
     // Two rounds of each while playing (alternating, so a drift of the machine weighs on both),
     // one of each paused; each settles 1.5 s first.
@@ -526,6 +588,8 @@ fn hover_strip(app: &AppWindow, on: bool) {
 }
 
 thread_local! {
+    /// Whether this system has the taskbar's minimize command (Windows).
+    static TASKBAR: Cell<bool> = const { Cell::new(false) };
     /// The track's own title and artist, put back after the geometry cases.
     static TEXT: RefCell<(String, String)> = const { RefCell::new((String::new(), String::new())) };
     /// Each geometry case: what, hovered, `Chrome.mini-geometry`.

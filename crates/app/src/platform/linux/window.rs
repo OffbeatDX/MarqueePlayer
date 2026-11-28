@@ -182,6 +182,15 @@ pub fn winit_event(_app: &AppWindow, window: &slint::Window, event: &WindowEvent
             }
             false
         }
+        // The strip given the focus with the pointer away from it and no button held: from the
+        // task list, a dock or the window switcher (the window system does not say which): the
+        // full window. A click on the strip has the pointer on it first.
+        WindowEvent::Focused(true) => {
+            if MINI.with(Cell::get) && POINTER.with(Cell::get).is_none() && HELD.with(Cell::get) == 0 {
+                emit(FrameEvent::Reopen);
+            }
+            false
+        }
         WindowEvent::ModifiersChanged(m) => {
             MODS.with(|c| c.set(m.state()));
             false
@@ -334,6 +343,18 @@ pub fn set_mini(app: &AppWindow, on: bool) {
         }
         w.set_min_inner_size(if on { None } else { Some(min) });
     });
+}
+
+/// Bench: the taskbar's minimize command: none here (false).
+#[cfg(feature = "bench")]
+pub fn simulate_taskbar_minimize(_hwnd: isize) -> bool {
+    false
+}
+
+/// Bench: the system asking for the window (the task list): the frame's own event.
+#[cfg(feature = "bench")]
+pub fn simulate_reopen() {
+    emit(FrameEvent::Reopen);
 }
 
 /// Bench: whether the window is kept on top now: not told here.

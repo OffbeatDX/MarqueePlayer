@@ -166,6 +166,8 @@ pub unsafe fn handle(hwnd: windows_sys::Win32::Foundation::HWND, msg: u32, wpara
     const WM_WINDOWPOSCHANGING: u32 = 0x0046;
     const WM_EXITSIZEMOVE: u32 = 0x0232;
     const WM_SYSCOMMAND: u32 = 0x0112;
+    const WM_ACTIVATE: u32 = 0x0006;
+    const WA_ACTIVE: usize = 1;
     const WM_GETMINMAXINFO: u32 = 0x0024;
     const WM_NCCALCSIZE: u32 = 0x0083;
     const WM_NCHITTEST: u32 = 0x0084;
@@ -337,9 +339,23 @@ pub unsafe fn handle(hwnd: windows_sys::Win32::Foundation::HWND, msg: u32, wpara
                 None
             }
             WM_SYSCOMMAND if MINI.with(Cell::get).is_some() => {
-                use windows_sys::Win32::UI::WindowsAndMessaging::{SC_MAXIMIZE, SC_SIZE};
-                // The strip neither maximizes nor resizes (the window menu, a double click).
-                if matches!((wparam & 0xFFF0) as u32, SC_MAXIMIZE | SC_SIZE) { Some(0) } else { None }
+                use windows_sys::Win32::UI::WindowsAndMessaging::IsIconic;
+                let (taken, reopen) = strip_command((wparam & 0xFFF0) as u32, IsIconic(hwnd) != 0);
+                if reopen {
+                    emit(FrameEvent::Reopen);
+                }
+                taken
+            }
+            WM_ACTIVATE if MINI.with(Cell::get).is_some() => {
+                // Activated, not by a click on the strip (WA_CLICKACTIVE) and not out of the
+                // minimized state, with the pointer on the taskbar: its button (or its
+                // thumbnail) clicked while the strip was not in front. Alt+Tab and a window
+                // closing in front of it activate it too, with the pointer elsewhere: the
+                // strip stays.
+                if wparam & 0xFFFF == WA_ACTIVE && (wparam >> 16) & 0xFFFF == 0 && pointer_on_taskbar() {
+                    emit(FrameEvent::Reopen);
+                }
+                None
             }
             WM_SIZE => {
                 match wparam {
@@ -352,6 +368,64 @@ pub unsafe fn handle(hwnd: windows_sys::Win32::Foundation::HWND, msg: u32, wpara
             _ => None,
         }
     }
+}
+
+/// What a system command does to the strip: (the window procedure's answer when it is taken
+/// here, whether the full window comes back). The strip neither maximizes nor resizes (the
+/// window menu, a double click). Its taskbar button clicked while it is in front sends a
+/// minimize, as do Win+Down and the window menu: the full window comes back instead of a strip
+/// minimized out of sight. A strip minimized anyway (Win+M) whose button is clicked is
+/// restored, then the full window comes back.
+fn strip_command(cmd: u32, iconic: bool) -> (Option<isize>, bool) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{SC_MAXIMIZE, SC_MINIMIZE, SC_RESTORE, SC_SIZE};
+    match cmd {
+        SC_MAXIMIZE | SC_SIZE => (Some(0), false),
+        SC_MINIMIZE => (Some(0), true),
+        SC_RESTORE if iconic => (None, true),
+        _ => (None, false),
+    }
+}
+
+/// The windows of the taskbar: on the main monitor and the others, and the thumbnails its
+/// buttons show (Windows 10's, and Windows 11's host for its flyouts).
+fn is_taskbar_class(class: &str) -> bool {
+    matches!(class, "Shell_TrayWnd" | "Shell_SecondaryTrayWnd" | "TaskListThumbnailWnd" | "XamlExplorerHostIslandWindow")
+}
+
+/// Whether the pointer is on the taskbar (or a thumbnail of it) now.
+fn pointer_on_taskbar() -> bool {
+    use windows_sys::Win32::Foundation::POINT;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GA_ROOT, GetAncestor, GetClassNameW, GetCursorPos, WindowFromPoint};
+    // SAFETY: queries into locals; the class name is read into a buffer of the length given.
+    unsafe {
+        let mut pt = POINT { x: 0, y: 0 };
+        if GetCursorPos(&mut pt) == 0 {
+            return false;
+        }
+        let under = WindowFromPoint(pt);
+        if under.is_null() {
+            return false;
+        }
+        let root = GetAncestor(under, GA_ROOT);
+        let mut buf = [0u16; 64];
+        let n = GetClassNameW(if root.is_null() { under } else { root }, buf.as_mut_ptr(), buf.len() as i32);
+        n > 0 && is_taskbar_class(&String::from_utf16_lossy(&buf[..n as usize]))
+    }
+}
+
+/// Bench: a system command to the window, through its window procedure (as the taskbar sends
+/// it).
+#[cfg(feature = "bench")]
+pub fn send_command(hwnd: isize, cmd: u32) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{SendMessageW, WM_SYSCOMMAND};
+    // SAFETY: a message to our own window, on its UI thread.
+    unsafe { SendMessageW(hwnd as _, WM_SYSCOMMAND, cmd as usize, 0) };
+}
+
+/// Bench: as the system asking for the window would (`FrameEvent::Reopen`).
+#[cfg(feature = "bench")]
+pub fn simulate_reopen() {
+    emit(FrameEvent::Reopen);
 }
 
 /// The strip dragged and let go: to the work area's nearest corner or edge's middle, when it
@@ -443,6 +517,21 @@ pub fn system_menu(x: f32, y: f32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_strip_takes_the_taskbars_commands() {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{SC_CLOSE, SC_MAXIMIZE, SC_MINIMIZE, SC_MOVE, SC_RESTORE, SC_SIZE};
+        assert_eq!(strip_command(SC_MINIMIZE, false), (Some(0), true), "its taskbar button, in front: the full window, not minimized");
+        assert_eq!(strip_command(SC_RESTORE, true), (None, true), "minimized anyway: restored, then the full window");
+        assert_eq!(strip_command(SC_RESTORE, false), (None, false));
+        assert_eq!(strip_command(SC_MAXIMIZE, false), (Some(0), false), "no maximizing");
+        assert_eq!(strip_command(SC_SIZE, false), (Some(0), false), "no resizing");
+        assert_eq!(strip_command(SC_MOVE, false), (None, false), "moved as any window");
+        assert_eq!(strip_command(SC_CLOSE, false), (None, false));
+        assert!(is_taskbar_class("Shell_TrayWnd") && is_taskbar_class("Shell_SecondaryTrayWnd") && is_taskbar_class("TaskListThumbnailWnd"));
+        assert!(!is_taskbar_class("Progman") && !is_taskbar_class("WorkerW"), "the desktop is not the taskbar");
+        assert!(!is_taskbar_class("Winit Thread Event Target"));
+    }
 
     #[test]
     fn top_band_resizes_with_corners() {

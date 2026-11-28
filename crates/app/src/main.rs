@@ -682,7 +682,8 @@ fn on_nav_input(what: String, nav: Option<platform::NavInput>) {
 }
 
 /// The frame (`platform::window`) reporting the maximize button's hover and press, the
-/// pointer near the caption buttons, and the maximized state, for the app-drawn caption.
+/// pointer near the caption buttons, and the maximized state, for the app-drawn caption; and
+/// the system asking for the window while the mini player's strip shows.
 fn on_frame_event(e: platform::FrameEvent) {
     state::with(|st| {
         let Some(app) = st.app.upgrade() else { return };
@@ -692,6 +693,11 @@ fn on_frame_event(e: platform::FrameEvent) {
             platform::FrameEvent::MaxPressed(v) => c.set_max_pressed(v),
             platform::FrameEvent::Maximized(v) => c.set_maximized(v),
             platform::FrameEvent::CaptionZone(v) => c.set_caption_zone(v),
+            // Out of the system's event (an Apple event, a focus change): the window changes
+            // shape and place.
+            platform::FrameEvent::Reopen => Timer::single_shot(std::time::Duration::ZERO, || {
+                state::with(crate::mini::reopen);
+            }),
         }
     });
 }

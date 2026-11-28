@@ -6,7 +6,9 @@
 //!
 //! Ways in: the player bar's button, the shortcut (`Action::MiniPlayer`, Ctrl+M by default;
 //! Option+Cmd+M on macOS, where Cmd+M minimizes), the tray menu's "Mini player". Ways out: the strip's expand button, the shortcut again, Esc,
-//! a double click on the strip, the tray menu's "Show Marquee Player" (or its "Mini player").
+//! a double click on the strip, the tray menu's "Show Marquee Player" (or its "Mini player"),
+//! and the system asking for the app (`reopen`: its taskbar button, its Dock icon, the task
+//! list; on Windows also the minimize a taskbar click sends the strip in front).
 //! The strip's close button does what the window's does (to the tray, or quit).
 //!
 //! Coming back puts the full window exactly where it was: the placement read as the strip
@@ -31,7 +33,7 @@
 
 use std::cell::Cell;
 use std::rc::Rc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use slint::ComponentHandle;
 use slint::winit_030::WinitWindowAccessor;
@@ -49,6 +51,8 @@ pub const MARGIN: f32 = 16.0;
 
 thread_local! {
     static ACTIVE: Cell<bool> = const { Cell::new(false) };
+    /// When the strip last came (`reopen`).
+    static ENTERED: Cell<Option<Instant>> = const { Cell::new(None) };
     /// The full window as it was when the strip came, to put back.
     static FULL: Cell<Option<WindowPlacement>> = const { Cell::new(None) };
     /// Until the full window has grown back (`release_full`).
@@ -156,6 +160,7 @@ pub fn enter(st: &Rc<State>) {
     chrome.set_full_height(size.height.max(1.0));
     chrome.set_hold_full(true);
     ACTIVE.with(|a| a.set(true));
+    ENTERED.with(|e| e.set(Some(Instant::now())));
     chrome.set_mini(true);
     crate::platform::window::set_mini(&app, true);
     let saved = st.settings.borrow().mini.position.map(|[x, y]| (x, y));
@@ -174,6 +179,25 @@ pub fn enter(st: &Rc<State>) {
     log::info!("mini player: the strip at {placed:?}; the full window kept as {full:?}");
     after_change(st, &app);
 }
+
+/// The system asks for the app's window while the strip shows (`FrameEvent::Reopen`: its
+/// taskbar button, its Dock icon, the task list): the full window, as the expand button
+/// brings it. Not in the first second of the strip: the system activating the window the strip
+/// just became (from the tray, at start) is no one asking.
+pub fn reopen(st: &Rc<State>) {
+    if !active() {
+        return;
+    }
+    if ENTERED.with(Cell::get).is_some_and(|t| t.elapsed() < REOPEN_AFTER) {
+        log::info!("mini player: the system asked for the window as the strip came: kept");
+        return;
+    }
+    log::info!("mini player: the system asked for the window (taskbar, Dock, task list): back to the full window");
+    leave(st);
+}
+
+/// How long after the strip comes a request for the window is the strip's own showing.
+pub const REOPEN_AFTER: Duration = Duration::from_secs(1);
 
 /// Back to the full window, where and as it was.
 pub fn leave(st: &Rc<State>) {

@@ -3,9 +3,10 @@
 //! starts no second process with arguments: AppKit sends the running app (or the one it has
 //! just launched) an open-documents event (`kAEOpenDocuments`) with the files' URLs. Clicking
 //! the Dock icon while the window is hidden in the menu bar sends a reopen event
-//! (`kAEReopenApplication`). winit passes neither on, so this module takes both from the
-//! Apple event manager: the files go where a second launch's go, and both show the window
-//! (`instance::hand_over`).
+//! (`kAEReopenApplication`; sent on every click of the icon of the running app). winit passes
+//! neither on, so this module takes both from the Apple event manager: the files go where a
+//! second launch's go, and both show the window (`instance::hand_over`); a reopen also brings
+//! the full window back from the mini player's strip (`window::reopened`).
 //!
 //! The handlers are put in when AppKit is about to finish launching
 //! (`NSApplicationWillFinishLaunchingNotification`), as Apple asks: AppKit installs its own
@@ -52,6 +53,10 @@ fn handle(event: &NSAppleEventDescriptor) {
     let id: u32 = unsafe { msg_send![event, eventID] };
     let paths = if id == OPEN_DOCUMENTS { file_paths(event) } else { Vec::new() };
     log::info!("{} from the Finder or the Dock ({} file(s))", if id == OPEN_DOCUMENTS { "open documents" } else { "reopen" }, paths.len());
+    if id == REOPEN_APPLICATION {
+        // The Dock icon clicked: the full window, when the mini player's strip shows.
+        super::window::reopened();
+    }
     crate::platform::unix::instance::hand_over(paths);
 }
 

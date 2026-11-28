@@ -59,6 +59,21 @@ pub fn set_mini(app: &AppWindow, on: bool) {
     });
 }
 
+/// Bench: the strip's taskbar button clicked while it is in front: the minimize command the
+/// taskbar sends, through the window procedure. True where there is such a command.
+#[cfg(feature = "bench")]
+pub fn simulate_taskbar_minimize(hwnd: isize) -> bool {
+    frame::send_command(hwnd, windows_sys::Win32::UI::WindowsAndMessaging::SC_MINIMIZE);
+    true
+}
+
+/// Bench: the system asking for the window (the taskbar button clicked with the strip not in
+/// front): the frame's own event.
+#[cfg(feature = "bench")]
+pub fn simulate_reopen() {
+    frame::simulate_reopen();
+}
+
 /// Bench: whether the window is kept on top now (`WS_EX_TOPMOST`).
 #[cfg(feature = "bench")]
 pub fn is_on_top(app: &AppWindow) -> Option<bool> {

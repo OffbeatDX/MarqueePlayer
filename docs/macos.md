@@ -160,7 +160,9 @@ The owner's decisions for the port, and how the code carries them out:
 - **The tray is a menu-bar status item** (`platform/macos/tray.rs`, Slint's `SystemTrayIcon`):
   a click opens its menu, as every status item's does, with the same menu as on the other
   systems; there is no click-to-play, middle button or wheel on it. Closing the window keeps
-  the app in the menu bar when that is set; clicking the Dock icon brings the window back.
+  the app in the menu bar when that is set; clicking the Dock icon brings the window back, and
+  the full window back from the mini player's strip (the reopen Apple event, sent on every
+  click of a running app's icon: `platform/macos/appleevents.rs`).
 - **Open at login through a LaunchAgent** (`platform/macos/integration.rs`):
   `~/Library/LaunchAgents/app.marqueeplayer.MarqueePlayer.plist`, which starts the bundle's
   executable in the menu bar. System Settings > General > Login Items lists it as a background

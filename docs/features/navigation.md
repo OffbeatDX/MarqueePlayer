@@ -568,9 +568,15 @@ the strip says the new volume where the time goes, as it says the other notes th
 Ways in: the player bar's button between the queue and Now playing (its tooltip names the key),
 `Ctrl+M` (`Option+Cmd+M` on macOS; remappable), and the tray menu's "Mini player", which also
 works while the window is hidden in the tray. Ways out: the strip's expand button, the same key
-again, `Esc`, a double click
-anywhere on the strip but its buttons, and the tray menu's "Show Marquee Player" or "Mini
-player". The full window comes back exactly where and as it was: its size, its position,
+again, `Esc`, a double click anywhere on the strip but its buttons, the tray menu's "Show
+Marquee Player" or "Mini player", and asking the system for the app: its taskbar button on
+Windows, its Dock icon on macOS, the task list or the dock on Linux. A click on the taskbar
+button that would minimize the window (the strip in front) brings the full window back
+instead, so the strip never ends up minimized out of sight; Win+Down and the window menu's
+Minimize do the same, and a strip minimized anyway (Win+M) comes back as the full window when
+its button is clicked. Alt+Tab to the strip keeps it on Windows and macOS (only the taskbar
+button and the Dock icon bring the full window), and in the first second of the strip the
+system's own activation of it does not count. The full window comes back exactly where and as it was: its size, its position,
 maximized if it was, and its pages, sidebars and scroll as they were left (they stay behind the
 strip at the full window's size, hidden, so nothing lays out again). The strip's close button
 does what the window's does: to the tray, or quit when Settings > Window says so.
@@ -608,7 +614,10 @@ a frame, and both stay within a step of nothing (0 to 16 ms in 10 s).
 Elsewhere: on macOS the strip hides the window's traffic lights (it has its own expand and close
 buttons) and floats above other windows; it first opens in the top right corner of its screen,
 below the menu bar. On Linux under X11 the same, kept on top as the window manager allows
-(`_NET_WM_STATE_ABOVE`; a few tiling window managers ignore it). Wayland lets no app keep its
+(`_NET_WM_STATE_ABOVE`; a few tiling window managers ignore it). Linux does not tell an app
+what gave it the focus: the strip given the focus with the pointer away from it (a task list,
+a dock, the window switcher, or the focus passing to it as another window closes) brings the
+full window back; a click on the strip does not. Wayland lets no app keep its
 window on top or place it: there the strip has no pin, the compositor decides where it goes, and
 the desktop's own window menu (GNOME's "Always on Top", a KDE window rule) keeps it on top.
 

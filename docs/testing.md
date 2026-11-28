@@ -169,7 +169,11 @@ The runner (`crates/bench-runner`, never shipped):
   at its exact placement and size and keeps the strip's spot, where it opens again. Then from a
   maximized window by the player bar's button and the strip's own, maximized again at the same
   placement; a spot half off its monitor moved just inside; the tray menu's "Mini player" both
-  ways. Then the CPU: the full window on Home and the strip in turn, twice while playing and once
+  ways. The system asking for the window: on Windows the minimize command the taskbar sends the
+  strip in front, through the window procedure (the full window back, maximized as it was, not
+  minimized), and everywhere the frame's `Reopen` event the platforms raise (an activation from
+  the taskbar, the Dock's reopen, a focus from the task list): the full window; not in the strip's
+  first second, nor with the full window shown. Then the CPU: the full window on Home and the strip in turn, twice while playing and once
   paused, `MP_BENCH_MINI_SECS` each (the runner: 4), with the frames drawn. Snapshots
   `mini-strip.png`, `mini-strip-lit.png` (the keyboard on it), `mini-strip-hover.png`,
   `mini-strip-short.png` and `mini-strip-short-hover.png` (a short title and artist, at rest and

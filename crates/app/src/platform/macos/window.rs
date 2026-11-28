@@ -224,6 +224,24 @@ pub fn set_mini(app: &AppWindow, on: bool) {
     });
 }
 
+/// The Dock's reopen event (`appleevents`): while the mini player's strip shows, the full
+/// window.
+pub fn reopened() {
+    emit(FrameEvent::Reopen);
+}
+
+/// Bench: the taskbar's minimize command: none here (false).
+#[cfg(feature = "bench")]
+pub fn simulate_taskbar_minimize(_hwnd: isize) -> bool {
+    false
+}
+
+/// Bench: the Dock's reopen event, as `appleevents` passes it on.
+#[cfg(feature = "bench")]
+pub fn simulate_reopen() {
+    reopened();
+}
+
 /// Bench: whether the window is kept on top now: not told here.
 #[cfg(feature = "bench")]
 pub fn is_on_top(_app: &AppWindow) -> Option<bool> {

@@ -78,8 +78,8 @@ pub const BUTTON_W: f32 = 46.0;
 #[cfg_attr(target_os = "macos", allow(dead_code))]
 pub const BUTTON_H: f32 = 32.0;
 
-/// What the frame tells the UI. macOS sends `Maximized` only: its caption buttons are the
-/// system's.
+/// What the frame tells the UI. macOS sends `Maximized` and `Reopen` only: its caption
+/// buttons are the system's.
 #[derive(Clone, Copy, Debug)]
 #[cfg_attr(target_os = "macos", allow(dead_code))]
 pub enum FrameEvent {
@@ -88,6 +88,10 @@ pub enum FrameEvent {
     Maximized(bool),
     /// The pointer is near the caption buttons (they show only then).
     CaptionZone(bool),
+    /// The system asks for the app's window while the mini player's strip shows: its taskbar
+    /// button clicked (Windows), its Dock icon (macOS), the task list or a dock (Linux). The
+    /// full window comes back (`crate::mini::reopen`).
+    Reopen,
 }
 
 /// Where the caption buttons appear on hover: the top-right corner, a little wider and
