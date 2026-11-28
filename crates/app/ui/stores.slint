@@ -1,6 +1,6 @@
 // One global per area. Pages bind to these directly; Rust fills them
 // (`app.global::<X>()`) and handles every callback in `Actions`.
-import { AlbumCard, TrackRow, ShelfView, QueueRow, PlaylistRow, NamedCount, ShelfEdit, Page, ShelfLayout, MenuItemData, KeyHelp, KeyRow, LyricLine, SettingHit, MetaRow, AboutFile, AboutCredit, ArtistLink, SmartRow, EqBandRow, EqSliderPoint, EqNote, VizPresetRow, StationRow } from "types.slint";
+import { AlbumCard, TrackRow, ShelfView, QueueRow, PlaylistRow, NamedCount, ShelfEdit, Page, ShelfLayout, MenuItemData, KeyHelp, KeyRow, LyricLine, SettingHit, MetaRow, AboutFile, AboutCredit, ArtistLink, SmartRow, EqBandRow, EqSliderPoint, EqNote, VizPresetRow, StationRow, SoundChoice } from "types.slint";
 import { ListenTile, ListenBar, ListenRank, ListenCell, ListenGenre } from "types.slint";
 
 // The open context menu (menu.slint). Rust fills the entries and runs the chosen one.
@@ -510,8 +510,19 @@ export global Sound {
     // Closed, and fading out for a moment (not under reduced motion): it is still drawn.
     in-out property <bool> leaving;
     // Which of its controls has the keyboard (for the details bench): 0 levelling, 1 the
-    // equalizer's preset, 2 its switch, 3 the output; -1 none.
+    // equalizer's preset, 2 its switch, 3 the output, 4 the list of presets, 5 the list of
+    // devices; -1 none.
     in-out property <int> focused: -1;
+    // The list open in the card: 0 none, 1 the equalizer's presets, 2 the output devices
+    // (sound.rs fills them as they open, and while they are open).
+    in-out property <int> list;
+    // Their rows, and the one chosen in each (-1 none).
+    in-out property <[SoundChoice]> presets;
+    in-out property <int> presets-checked: -1;
+    in-out property <[SoundChoice]> devices;
+    in-out property <int> devices-checked: -1;
+    // The card's top in the window (for the details bench: it fits with a list open).
+    in-out property <length> card-top;
     // Volume levelling: at the right of its label, the gain on the song playing ("−6.2 dB",
     // `level-gain` true: in the accent), "Off" or "no tags" (quiet), "" with nothing known;
     // one short line under the choice ("Every song at the same loudness."); all of it in
@@ -1219,6 +1230,11 @@ export global Actions {
     callback open-equalizer();
     // The Sound panel opened: fill what it says (metadata/details.rs, `sound`).
     callback sound-opened();
+    // One of its lists opened (`Sound.list`: fill it; the devices are listed again), and a
+    // row of it chosen (sound.rs).
+    callback sound-list-opened();
+    callback sound-preset(int);
+    callback sound-device(int);
     // Settings > Output: the device menu, under its button; exclusive mode on or off.
     callback output-menu(length, length);
     callback toggle-exclusive();

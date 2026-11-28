@@ -1,5 +1,5 @@
 import { Theme } from "theme.slint";
-import { Page, SidebarEntry } from "types.slint";
+import { Page, SidebarEntry, SoundChoice } from "types.slint";
 import { Nav, Player, Queue, Playlists, Backdrop, Actions, Chrome, Library, Server, Focus, Keys, Equalizer, Visualizer, Radio, Sound, Output } from "stores.slint";
 import { Icon, Icons, IconButton, Cover, Slider, ArtistLinks, LinkText, FocusRing, FocusTarget, MarqueeText, TipAbove, TextButton, Segmented, Switch } from "widgets.slint";
 import { StationLogo, LivePill, LiveCard } from "radio.slint";
@@ -548,6 +548,7 @@ component SoundButton inherits Rectangle {
     public function focus-button() { fs.focus(); }
     function show(keys: bool) {
         Sound.from-keys = keys;
+        Sound.list = 0;
         Sound.leaving = false;
         Sound.open = true;
     }
@@ -710,43 +711,298 @@ component EqThumb inherits Rectangle {
     }
 }
 
-// A quiet link of the Sound panel: its words and "›"; Enter or a click opens where it says.
+// A quiet trigger of the Sound panel: its words and a chevron, down while the list it opens
+// under it is closed and up while it is open; Enter, Space or a click opens or closes it.
 component SoundLink inherits Rectangle {
     in property <string> text;
     in property <string> label;
-    callback clicked();
+    in property <bool> expanded;
+    // `true`: from the keyboard.
+    callback toggled(bool);
     public function focus-link() { fs.focus(); }
     out property <bool> focused: fs.has-focus;
-    height: t.preferred-height;
-    preferred-width: t.preferred-width;
+    height: lay.preferred-height;
+    preferred-width: lay.preferred-width;
     min-width: 0px;
     accessible-role: button;
     accessible-label: root.label;
-    accessible-action-default => { root.clicked(); }
-    fs := FocusTarget {
-        zone: "sound";
-        activated => { root.clicked(); }
+    accessible-expandable: true;
+    accessible-expanded: root.expanded;
+    accessible-action-default => { root.toggled(false); }
+    accessible-action-expand => { if !root.expanded { root.toggled(false); } }
+    fs := FocusScope {
+        focus-on-click: false;
+        key-pressed(ev) => {
+            if (ev.text == Key.Return || ev.text == " ") && !ev.modifiers.control && !ev.modifiers.alt {
+                root.toggled(true);
+                return accept;
+            }
+            reject
+        }
+        focus-gained => { Focus.zone = "sound"; }
+        focus-lost => {
+            if Focus.zone == "sound" { Focus.zone = ""; }
+        }
     }
     ta := TouchArea {
         mouse-cursor: pointer;
-        clicked => { root.clicked(); }
+        clicked => { root.toggled(false); }
     }
-    t := Text {
-        width: parent.width;
-        text: root.text + " \u{203a}";
-        font-size: 12px;
-        color: ta.has-hover || fs.has-focus ? Theme.text : Theme.text-dim;
-        overflow: elide;
-        accessible-role: none;
+    lay := HorizontalLayout {
+        spacing: 2px;
+        Text {
+            min-width: 0px;
+            vertical-alignment: center;
+            text: root.text;
+            font-size: 12px;
+            color: ta.has-hover || fs.has-focus || root.expanded ? Theme.text : Theme.text-dim;
+            overflow: elide;
+            accessible-role: none;
+        }
+        Icon {
+            y: (parent.height - self.height) / 2;
+            glyph: root.expanded ? Icons.expand : Icons.collapse;
+            width: 14px;
+            height: 14px;
+            color: ta.has-hover || fs.has-focus || root.expanded ? Theme.text : Theme.text-dim;
+        }
     }
     FocusRing { shown: fs.has-focus; radius: 4px; }
 }
 
+// A row of a list of the Sound panel (`SoundList`): a check at the left while it is the one
+// chosen, a preset's curve small, its name, a quiet note ("not connected", greyed with it);
+// or (`link`) the list's last row, which opens the page where the rest is, with a "›".
+component SoundRow inherits Rectangle {
+    in property <SoundChoice> choice;
+    in property <bool> thumb;
+    in property <bool> link;
+    // Under the list's keyboard cursor (while the list has the focus), or the pointer.
+    in property <bool> current;
+    in property <int> index;
+    callback clicked();
+    callback hovered();
+    height: 30px;
+    accessible-role: list-item;
+    accessible-label: root.choice.label + (root.choice.note != "" ? ", " + root.choice.note : "");
+    accessible-item-index: root.index;
+    accessible-item-selectable: !root.link;
+    accessible-item-selected: root.choice.checked;
+    accessible-checkable: !root.link;
+    accessible-checked: root.choice.checked;
+    accessible-action-default => { root.clicked(); }
+    Rectangle {
+        x: 6px;
+        width: parent.width - 12px;
+        border-radius: 7px;
+        background: root.current || ta.has-hover ? Theme.hover : transparent;
+        animate background { duration: Theme.dur-hover; }
+    }
+    // The user's presets after the built-in ones.
+    if root.choice.gap: Rectangle {
+        x: 14px;
+        y: 0;
+        width: parent.width - 28px;
+        height: 1px;
+        background: Theme.border;
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        changed has-hover => {
+            if self.has-hover { root.hovered(); }
+        }
+        clicked => { root.clicked(); }
+    }
+    if root.choice.checked: Icon {
+        x: 14px;
+        y: (parent.height - self.height) / 2;
+        width: 16px;
+        height: 16px;
+        glyph: Icons.check;
+        color: Theme.accent;
+    }
+    if root.thumb && root.choice.curve != "": Rectangle {
+        x: 38px;
+        y: (parent.height - self.height) / 2;
+        width: 28px;
+        height: 16px;
+        border-radius: 3px;
+        background: Theme.bg;
+        clip: true;
+        accessible-role: none;
+        Path {
+            x: 2px;
+            width: parent.width - 4px;
+            height: parent.height;
+            // ±10 dB of the curve's ±15 dB, as `EqThumb`.
+            viewbox-width: 1000;
+            viewbox-y: 40;
+            viewbox-height: 160;
+            fit: fill;
+            commands: root.choice.curve;
+            stroke: root.choice.checked ? Theme.accent : Theme.text-dim;
+            stroke-width: 1.5px;
+            stroke-line-cap: round;
+            fill: transparent;
+        }
+    }
+    HorizontalLayout {
+        x: root.link ? 16px : root.thumb ? 74px : 38px;
+        width: parent.width - self.x - (root.link ? 34px : 16px);
+        spacing: 6px;
+        // With a note, the shorter one keeps its room: the name of a device away gives way
+        // to "not connected", the device after "System default" to that.
+        Text {
+            min-width: root.choice.note != "" && !root.choice.away ? self.preferred-width : 0px;
+            vertical-alignment: center;
+            text: root.choice.label;
+            font-size: 12px;
+            color: root.choice.away ? Theme.text-faint : root.link && !(root.current || ta.has-hover) ? Theme.text-dim : Theme.text;
+            overflow: elide;
+            accessible-role: none;
+        }
+        if root.choice.note != "": Text {
+            min-width: root.choice.away ? self.preferred-width : 0px;
+            horizontal-stretch: 1;
+            vertical-alignment: center;
+            text: root.choice.note;
+            font-size: 11px;
+            color: Theme.text-faint;
+            overflow: elide;
+            accessible-role: none;
+        }
+    }
+    if root.link: Icon {
+        x: parent.width - 30px;
+        y: (parent.height - self.height) / 2;
+        width: 16px;
+        height: 16px;
+        glyph: Icons.chevron-right;
+        color: root.current || ta.has-hover ? Theme.text : Theme.text-dim;
+    }
+}
+
+// A list the Sound panel opens inside its card, an accordion (one at a time: the equalizer's
+// presets under its row, the output devices over the foot): its rows, the chosen one checked,
+// at most six shown (fewer when the window has no room for them) and the rest scrolled; then
+// one more row, which opens where the rest is ("Edit equalizer…"). It grows out of its place
+// as it opens and back as it closes, at once under reduced motion; nothing of it is drawn or
+// spoken while it is closed. One stop of the panel's Tab: Up / Down, Home / End move its
+// cursor (from the one chosen), Enter chooses; Esc and Tab are the panel's.
+component SoundList inherits Rectangle {
+    in property <[SoundChoice]> rows;
+    // The one chosen (the cursor starts there), or -1.
+    in property <int> checked: -1;
+    in property <bool> shown;
+    in property <bool> thumbs;
+    // Its last row, and what the list is for a screen reader.
+    in property <string> action;
+    in property <string> label;
+    // The height it may take in the window.
+    in property <length> room: 1000px;
+    // A row chosen, or (`rows.length`) the last one; `true`: from the keyboard.
+    callback chosen(int, bool);
+    out property <bool> focused: fs.has-focus;
+    public function focus-list() {
+        root.cursor = root.checked >= 0 ? root.checked : 0;
+        root.reveal();
+        fs.focus();
+    }
+    private property <length> row-h: 30px;
+    private property <int> count: root.rows.length + 1;
+    private property <int> cursor;
+    private property <int> fits: max(2, min(6, floor((root.room - 9px) / root.row-h) - 1));
+    private property <int> seen: min(root.rows.length, root.fits);
+    private property <length> full: root.seen * root.row-h + root.row-h + 9px;
+    height: root.shown ? root.full : 0px;
+    animate height {
+        duration: Theme.reduced-motion ? 0ms : 160ms;
+        easing: ease-out;
+    }
+    visible: root.shown || self.height > 0;
+    background: Theme.surface.mix(Theme.bg, 0.7);
+    accessible-role: list;
+    accessible-label: root.label;
+    accessible-item-count: root.count;
+    accessible-delegate-focus: root.cursor;
+    // The cursor's row in view.
+    function reveal() {
+        if root.cursor >= root.rows.length { return; }
+        let top = root.cursor * root.row-h;
+        if top < -flick.content-y {
+            flick.content-y = -top;
+        } else if top + root.row-h > -flick.content-y + flick.height {
+            flick.content-y = flick.height - top - root.row-h;
+        }
+    }
+    function move(i: int) {
+        root.cursor = max(0, min(root.count - 1, i));
+        root.reveal();
+    }
+    fs := FocusScope {
+        focus-on-click: false;
+        focus-on-tab-navigation: false;
+        key-pressed(ev) => {
+            if ev.modifiers.control || ev.modifiers.alt || ev.modifiers.shift { return reject; }
+            let at = min(root.cursor, root.count - 1);
+            if ev.text == Key.DownArrow { root.move(at + 1); return accept; }
+            if ev.text == Key.UpArrow { root.move(at - 1); return accept; }
+            if ev.text == Key.Home { root.move(0); return accept; }
+            if ev.text == Key.End { root.move(root.count - 1); return accept; }
+            if ev.text == Key.Return { root.chosen(at, true); return accept; }
+            reject
+        }
+        focus-gained => { Focus.zone = "sound"; }
+        focus-lost => {
+            if Focus.zone == "sound" { Focus.zone = ""; }
+        }
+    }
+    // The rows, clipped to the height it has grown to (the focus scope is not: Slint gives no
+    // focus to an item clipped away, as the list is the moment it opens).
+    Rectangle {
+        clip: true;
+        flick := Flickable {
+            y: 4px;
+            height: root.seen * root.row-h;
+            content-height: root.rows.length * root.row-h;
+            for c[i] in root.rows: SoundRow {
+                y: i * root.row-h;
+                width: flick.width;
+                choice: c;
+                thumb: root.thumbs;
+                index: i;
+                current: fs.has-focus && i == root.cursor;
+                hovered => { root.cursor = i; }
+                clicked => { root.chosen(i, false); }
+            }
+        }
+        Rectangle {
+            x: 14px;
+            y: flick.y + flick.height + 2px;
+            width: parent.width - 28px;
+            height: 1px;
+            background: Theme.border;
+        }
+        SoundRow {
+            y: flick.y + flick.height + 3px;
+            choice: { label: root.action };
+            link: true;
+            index: root.rows.length;
+            current: fs.has-focus && root.cursor == root.rows.length;
+            hovered => { root.cursor = root.rows.length; }
+            clicked => { root.chosen(root.rows.length, false); }
+        }
+    }
+}
+
 // The Sound panel's foot: where it plays ("Speakers · Focusrite USB") and what reaches the
 // device ("Shared 48 kHz · resampled from 44.1"), on a slightly darker ground; all of it
-// opens Settings > Output. Hovering it says both in full.
+// opens and closes the list of devices over it (Enter, Space or a click), its chevron up
+// while that is closed and down while it is open. Hovering it says both in full.
 component SoundFoot inherits Rectangle {
-    callback clicked();
+    in property <bool> expanded;
+    // `true`: from the keyboard.
+    callback toggled(bool);
     public function focus-foot() { fs.focus(); }
     out property <bool> focused: fs.has-focus;
     height: lay.preferred-height;
@@ -755,16 +1011,29 @@ component SoundFoot inherits Rectangle {
     background: ta.has-hover ? Theme.surface.mix(Theme.bg, 0.5).brighter(15%) : Theme.surface.mix(Theme.bg, 0.5);
     animate background { duration: Theme.dur-hover; }
     accessible-role: button;
-    accessible-label: "Output settings: " + Sound.output-device + ", " + Sound.output-line;
+    accessible-label: "Output device: " + Sound.output-device + ", " + Sound.output-line;
     accessible-description: Sound.output-spoken;
-    accessible-action-default => { root.clicked(); }
-    fs := FocusTarget {
-        zone: "sound";
-        activated => { root.clicked(); }
+    accessible-expandable: true;
+    accessible-expanded: root.expanded;
+    accessible-action-default => { root.toggled(false); }
+    accessible-action-expand => { if !root.expanded { root.toggled(false); } }
+    fs := FocusScope {
+        focus-on-click: false;
+        key-pressed(ev) => {
+            if (ev.text == Key.Return || ev.text == " ") && !ev.modifiers.control && !ev.modifiers.alt {
+                root.toggled(true);
+                return accept;
+            }
+            reject
+        }
+        focus-gained => { Focus.zone = "sound"; }
+        focus-lost => {
+            if Focus.zone == "sound" { Focus.zone = ""; }
+        }
     }
     ta := TouchArea {
         mouse-cursor: pointer;
-        clicked => { root.clicked(); }
+        clicked => { root.toggled(false); }
     }
     lay := HorizontalLayout {
         padding-left: 16px;
@@ -800,28 +1069,31 @@ component SoundFoot inherits Rectangle {
         }
         Icon {
             y: (parent.height - self.height) / 2;
-            glyph: Icons.chevron-right;
+            glyph: root.expanded ? Icons.collapse : Icons.expand;
             width: 16px;
             height: 16px;
-            color: ta.has-hover || fs.has-focus ? Theme.text : Theme.text-dim;
+            color: ta.has-hover || fs.has-focus || root.expanded ? Theme.text : Theme.text-dim;
         }
     }
     FocusRing { shown: fs.has-focus; radius: 6px; inset: true; }
-    TipAbove { text: Sound.output-spoken; hovered: ta.has-hover; align-right: true; }
+    TipAbove { text: Sound.output-spoken; hovered: ta.has-hover && !root.expanded; align-right: true; }
 }
 
 // The Sound panel, from the player bar's Sound button: a small card of what happens to the
 // sound, top to bottom as it goes. Volume levelling (the gain on the song playing at the
 // right of its label; Off / Track / Album across the card; one short line of what that
-// does), the equalizer (its curve small, its preset, which opens the full equalizer, a
-// switch), and at its foot the output (where it plays and what reaches the device; it opens
-// Settings > Output). Each changes the same settings Settings does and shows them as they
-// are, wherever they were changed. Above the bar, its right edge at the button's and a notch
-// pointing at it, inside the window (scrolling in a very small one). It fades in rising a few
-// pixels, and out the same way (still under reduced motion). Tab and Shift+Tab go round its
-// controls, Esc closes it and gives the focus back to the button, a click outside or the
-// wheel closes it; other keys stay the shortcuts (Space plays and pauses). Nothing of it
-// exists while it is closed.
+// does), the equalizer (its curve small, its preset, a switch), and at its foot the output
+// (where it plays and what reaches the device). The preset opens the list of presets under
+// it, the foot the list of devices over it (`SoundList`, one at a time; each ends with a row
+// to the full equalizer or Settings > Output); a row chosen there applies at once, the way
+// Settings does it, and the list closes. Each changes the same settings Settings does and
+// shows them as they are, wherever they were changed. Above the bar, its right edge at the
+// button's and a notch pointing at it, inside the window, growing upwards as a list opens.
+// It fades in rising a few pixels, and out the same way (still under reduced motion). Tab
+// and Shift+Tab go round its controls (an open list in its place among them), Esc closes the
+// open list and then the panel (the focus back to the button), a click or the wheel outside
+// closes it; other keys stay the shortcuts (Space plays and pauses). Nothing of it exists
+// while it is closed.
 export component SoundPanel inherits Rectangle {
     in property <length> window-width;
     in property <length> window-height;
@@ -855,29 +1127,61 @@ export component SoundPanel inherits Rectangle {
         if Sound.from-keys { level.focus-choice(); } else { keys.focus(); }
         Sound.focused = Sound.from-keys ? 0 : -1;
     }
+    // A list opened (1 the presets, 2 the devices; the other one closes) or closed (0). From
+    // the keyboard the focus goes into it; as it closes, back to what opened it.
+    function show-list(n: int, from-keys: bool) {
+        let back-to = plist.focused ? 1 : dlist.focused ? 2 : 0;
+        Sound.list = n;
+        if n != 0 {
+            Actions.sound-list-opened();
+            if from-keys {
+                if n == 1 { plist.focus-list(); } else { dlist.focus-list(); }
+            }
+        } else if back-to == 1 {
+            eq-open.focus-link();
+        } else if back-to == 2 {
+            out-open.focus-foot();
+        }
+    }
+    function toggle-list(n: int, from-keys: bool) {
+        root.show-list(Sound.list == n ? 0 : n, from-keys);
+    }
     // Closed: it fades out. Opened again while it fades out: back in, as on a fresh opening.
     changed leaving => {
         root.appear = self.leaving ? 0 : 1;
         if !self.leaving { root.opened(); }
     }
     // Which control has the keyboard (for the details bench): 0 levelling, 1 the equalizer's
-    // preset, 2 its switch, 3 the output; -1 none.
-    private property <int> at: level.focused ? 0 : eq-open.focused ? 1 : eq.focused ? 2 : out-open.focused ? 3 : -1;
+    // preset, 2 its switch, 3 the output, 4 the list of presets, 5 the list of devices; -1
+    // none.
+    private property <int> at: level.focused ? 0 : eq-open.focused ? 1 : eq.focused ? 2 : out-open.focused ? 3 : plist.focused ? 4 : dlist.focused ? 5 : -1;
     changed at => { Sound.focused = self.at; }
-    // Tab (1) and Shift+Tab (-1): round the four controls, in their order on the card; from
-    // the panel itself (opened by the pointer) to the first or the last.
+    // Its place in the card's order: levelling, the preset, its list, the switch, the list of
+    // devices, the output.
+    private property <int> place: root.at == 4 ? 2 : root.at == 2 ? 3 : root.at == 5 ? 4 : root.at == 3 ? 5 : root.at;
+    // Tab (1) and Shift+Tab (-1): round the controls in their order on the card, an open list
+    // among them; from the panel itself (opened by the pointer) to the first or the last.
     function cycle(d: int) {
-        let next = mod((root.at < 0 ? (d > 0 ? -1 : 0) : root.at) + d + 4, 4);
+        let first = mod((root.at < 0 ? (d > 0 ? -1 : 0) : root.place) + d + 6, 6);
+        // A closed list is passed over (the two are never next to each other).
+        let next = (first == 2 && Sound.list != 1) || (first == 4 && Sound.list != 2) ? mod(first + d + 6, 6) : first;
         if next == 0 {
             level.focus-choice();
         } else if next == 1 {
             eq-open.focus-link();
         } else if next == 2 {
+            plist.focus-list();
+        } else if next == 3 {
             eq.focus-switch();
+        } else if next == 4 {
+            dlist.focus-list();
         } else {
             out-open.focus-foot();
         }
     }
+    // The height a list may take: the window over the bar, less the card's other parts, its
+    // notch and a margin.
+    private property <length> list-room: root.anchor-bottom - 12px - 8px - levelling.preferred-height - eq-row.preferred-height - out-open.height - 2px;
     // Anywhere outside: closes it (the press goes no further), as the wheel does.
     TouchArea {
         enabled: !root.leaving;
@@ -893,7 +1197,10 @@ export component SoundPanel inherits Rectangle {
         focus-on-click: false;
         focus-on-tab-navigation: false;
         key-pressed(ev) => {
-            if ev.text == Key.Escape { root.close(true); return accept; }
+            if ev.text == Key.Escape {
+                if Sound.list != 0 { root.show-list(0, true); } else { root.close(true); }
+                return accept;
+            }
             if ev.text == Key.Tab { root.cycle(1); return accept; }
             if ev.text == Key.Backtab { root.cycle(-1); return accept; }
             reject
@@ -907,6 +1214,8 @@ export component SoundPanel inherits Rectangle {
             x: max(8px, min(root.anchor-right + 6px - self.width, root.window-width - self.width - 8px));
             // 12 px over the bar: room for the notch; a few pixels lower while it fades.
             y: root.anchor-bottom - self.height - 12px + (1 - root.appear) * 6px;
+            changed y => { Sound.card-top = self.y; }
+            init => { Sound.card-top = self.y; }
             opacity: root.appear;
             border-radius: 14px;
             background: Theme.surface;
@@ -917,11 +1226,14 @@ export component SoundPanel inherits Rectangle {
             drop-shadow-offset-y: 12px;
             accessible-role: groupbox;
             accessible-label: "Sound";
-            // Clicks on its empty parts stay here.
-            TouchArea { enabled: !root.leaving; }
+            // Clicks on its empty parts stay here, and so does the wheel (a list scrolls).
+            TouchArea {
+                enabled: !root.leaving;
+                scroll-event(ev) => { accept }
+            }
             lay := VerticalLayout {
                 // Volume levelling.
-                VerticalLayout {
+                levelling := VerticalLayout {
                     padding-left: 16px;
                     padding-right: 16px;
                     padding-top: 14px;
@@ -968,14 +1280,14 @@ export component SoundPanel inherits Rectangle {
                 }
                 Rectangle { height: 1px; background: Theme.border; }
                 // The equalizer.
-                HorizontalLayout {
+                eq-row := HorizontalLayout {
                     padding-left: 16px;
                     padding-right: 16px;
                     padding-top: 12px;
                     padding-bottom: 12px;
                     spacing: 12px;
-                    // The curve and the name open the equalizer too (the pointer's way;
-                    // the preset under it is the keyboard's).
+                    // The curve opens the list of presets too (the pointer's way; the preset
+                    // under the name is the keyboard's).
                     HorizontalLayout {
                         horizontal-stretch: 1;
                         spacing: 12px;
@@ -983,10 +1295,7 @@ export component SoundPanel inherits Rectangle {
                             y: (parent.height - self.height) / 2;
                             TouchArea {
                                 mouse-cursor: pointer;
-                                clicked => {
-                                    root.close(false);
-                                    Actions.open-equalizer();
-                                }
+                                clicked => { root.toggle-list(1, false); }
                             }
                         }
                         VerticalLayout {
@@ -1004,11 +1313,9 @@ export component SoundPanel inherits Rectangle {
                                 alignment: start;
                                 eq-open := SoundLink {
                                     text: Equalizer.on ? Equalizer.preset : "Off \u{b7} " + Equalizer.preset;
-                                    label: "Open the equalizer: " + (Equalizer.on ? Equalizer.preset + (Equalizer.preamp != "0 dB" ? ", preamp " + Equalizer.preamp : "") : "off, " + Equalizer.preset);
-                                    clicked => {
-                                        root.close(false);
-                                        Actions.open-equalizer();
-                                    }
+                                    label: "Equalizer preset: " + (Equalizer.on ? Equalizer.preset + (Equalizer.preamp != "0 dB" ? ", preamp " + Equalizer.preamp : "") : "off, " + Equalizer.preset);
+                                    expanded: Sound.list == 1;
+                                    toggled(k) => { root.toggle-list(1, k); }
                                 }
                             }
                         }
@@ -1021,13 +1328,48 @@ export component SoundPanel inherits Rectangle {
                         toggled => { Actions.eq-toggle(); }
                     }
                 }
+                // Its presets, opened from the preset.
+                plist := SoundList {
+                    rows: Sound.presets;
+                    checked: Sound.presets-checked;
+                    shown: Sound.list == 1;
+                    thumbs: true;
+                    action: "Edit equalizer\u{2026}";
+                    label: "Equalizer presets";
+                    room: root.list-room;
+                    chosen(i, k) => {
+                        if i >= self.rows.length {
+                            root.close(false);
+                            Actions.open-equalizer();
+                        } else {
+                            Actions.sound-preset(i);
+                            root.show-list(0, k);
+                        }
+                    }
+                }
                 Rectangle { height: 1px; background: Theme.border; }
+                // The output devices, opened from the foot.
+                dlist := SoundList {
+                    rows: Sound.devices;
+                    checked: Sound.devices-checked;
+                    shown: Sound.list == 2;
+                    action: "Output settings\u{2026}";
+                    label: "Output devices";
+                    room: root.list-room;
+                    chosen(i, k) => {
+                        if i >= self.rows.length {
+                            root.close(false);
+                            Actions.settings-section(3);
+                        } else {
+                            Actions.sound-device(i);
+                            root.show-list(0, k);
+                        }
+                    }
+                }
                 // The output, at its foot.
                 out-open := SoundFoot {
-                    clicked => {
-                        root.close(false);
-                        Actions.settings-section(3);
-                    }
+                    expanded: Sound.list == 2;
+                    toggled(k) => { root.toggle-list(2, k); }
                 }
             }
         }

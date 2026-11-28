@@ -50,28 +50,49 @@ card:
   all in full (`Volume levelling (ReplayGain): Track.`, `Every song plays at the same
   loudness.`, `−6.2 dB on this song.`), which is also what a screen reader hears.
 - **Equalizer**: its curve, small (the one Settings > Equalizer draws, from the same bands; in
-  the accent while it is on, faint while off), its preset under the name (`Bass boost ›`, `Off ·
-  Bass boost ›` while off), which opens Settings > Equalizer, as a click on the curve does, and
-  a switch.
+  the accent while it is on, faint while off), its preset under the name (`Bass boost ⌄`, `Off ·
+  Bass boost ⌄` while off), and a switch. The preset, or a click on the curve, opens the list of
+  presets inside the card, under the equalizer: the ones the preset picker of Settings >
+  Equalizer offers, in its order and by its names (the built-in ones, then yours after a line),
+  each with its curve small, the one playing checked; `Custom` first, checked, while the setting
+  is one of your own that no preset is. Choosing one applies it as the picker does (it turns the
+  equalizer on if it was off), the curve beside the name changes, and the list closes. Its last
+  row, `Edit equalizer…`, opens Settings > Equalizer.
 - **Output**, at its foot on a darker ground: where it plays (`Speakers · Focusrite USB`, the
   device's name with the kind Windows puts first set apart) and what reaches the device from the
   song playing, short: `Shared 48 kHz · resampled from 44.1`, `Shared 44.1 kHz · not
   resampled`, `Exclusive 24-bit / 96 kHz`, `PipeWire 96 kHz · bit-perfect rate`, with `·
   converted from 44.1` after a crossfade across rates and `· exclusive unavailable` when
   exclusive mode was asked for and not had (its icon then a warning); `Not playing` before
-  anything has. The whole foot opens Settings > Output; hovering it says Settings > Output's
-  line and the output line in full.
+  anything has. Hovering the foot says Settings > Output's line and the output line in full. The
+  whole foot opens the list of devices inside the card, over the foot: `System default` (and the
+  device that is now, quietly after it) and every device Settings > Output lists, by the same
+  names and in the same order, the one chosen checked; a chosen device that is not connected
+  stays in the list, greyed, `not connected`. The devices are listed again as the list opens,
+  as Settings > Output's menu lists them, and again while it is open whenever devices come or go.
+  Choosing one plays there exactly as choosing it in Settings > Output does (kept for the next
+  start, exclusive mode as set there), and the list closes. Its last row, `Output settings…`,
+  opens Settings > Output.
 
 These are the settings Settings changes, not copies: a change in either shows in the other at
 once. The card fades in rising a few pixels and fades out the same way (at once under reduced
-motion); nothing moves while it is open. It stays inside the window. A click on the icon, or
-Enter or Space with the keyboard focus on it, opens it; from the keyboard the focus goes to the
-levelling choice (Left and Right choose). Tab and Shift+Tab go round its controls in their order
-on the card (levelling, the equalizer's preset, its switch, the output), Esc closes it and gives
-the focus back to the icon, and a click outside it or the wheel closes it too; other keys stay
-the shortcuts. A screen reader hears the icon as `Sound: levelling Track, equalizer off`, and
-each control by its name. What the card says is worked out only while it is open, when it opens
-and when the track, the settings or the output change; nothing runs while it is closed.
+motion); nothing moves while it is open but a list opening or closing. One list is open at a
+time; the card grows upwards with it (a short animation, at once under reduced motion), up to
+six rows and the rest scrolled, fewer when the window has no room for six, so it stays inside
+the window down to its smallest size (960 x 620). A click on the icon, or Enter or Space with
+the keyboard focus on it, opens it; from the keyboard the focus goes to the levelling choice
+(Left and Right choose). Tab and Shift+Tab go round its controls in their order on the card
+(levelling, the equalizer's preset, its list when open, its switch, the list of devices when
+open, the output). Enter or Space on the preset or the output opens its list with the focus on
+the one checked; Up and Down (Home and End) move, Enter chooses (the focus back on the preset
+or the output), Tab leaves the list open. Esc closes an open list first, then the card, and
+gives the focus back to the icon; a click outside it or the wheel outside it closes it too
+(over the card the wheel scrolls a list); other keys stay the shortcuts. A screen reader hears
+the icon as `Sound: levelling Track, equalizer off`, each control by its name, the preset and
+the output as expanded or collapsed, and each list as a list of options with the one checked.
+What the card says is worked out only while it is open, when it opens and when the track, the
+settings or the output change; a list is filled only while it is open (the devices listed only
+as it opens); nothing runs while it is closed.
 
 ## ReplayGain
 
@@ -88,7 +109,7 @@ protection are in Settings > Playback (Preamp, Clipping protection), and in
 
 Settings > Equalizer (`app/src/eq.rs`, `ui/eq.slint`; the engine's `player_core::eq`), off
 by default. The player bar's [Sound panel](#the-sound-panel) shows its curve small, turns it on
-and off and opens it, and its icon is lit while it is on; the
+and off, chooses its preset and opens it, and its icon is lit while it is on; the
 technical details name it ("Output: 96 kHz, exclusive, 24-bit · Equalizer: Bass boost"), so
 the output line never reads as untouched when it is not.
 
@@ -521,7 +542,8 @@ resume after a pause; the conversion reported, then not).
 ## Output device and exclusive mode
 
 Settings > Output > Output device lists the active render devices (enumerating opens
-nothing). "System default" (the default choice) follows Windows' default, also when it
+nothing); the player bar's [Sound panel](#the-sound-panel) lists the same and chooses the same
+way. "System default" (the default choice) follows Windows' default, also when it
 changes while playing. A chosen device is remembered by its id (`output_device` in
 `settings.json`, with its name to show while it is away). If it is not connected at start,
 or goes away while playing, the system default plays meanwhile and the pill and Settings

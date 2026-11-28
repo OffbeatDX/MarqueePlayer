@@ -221,25 +221,64 @@ pub fn refresh(st: &Rc<State>) {
     o.set_exclusive(s.exclusive);
     o.set_attention(attention);
     drop(s);
-    // The player bar's Sound panel says where it plays too (only while it is open).
+    // The player bar's Sound panel says where it plays too, and lists the devices (only while
+    // it is open).
     crate::metadata::details::sound(st);
+    crate::sound::devices_changed(st);
 }
 
-/// The device menu: the system default, then every active device; the choice checked.
-pub fn entries(s: &Settings, devices: &[DeviceInfo]) -> Vec<Entry> {
-    let pick = |label: String, act: Act, on: bool| if on { Entry::Checked { label, act } } else { Entry::Item { label, act } };
-    let default = devices.iter().find(|d| d.default).map_or("System default".to_owned(), |d| format!("System default ({})", d.name));
-    let mut v = vec![pick(default, Act::SetOutput(None), s.output_device.is_none()), Entry::Separator];
-    for d in devices {
-        v.push(pick(d.name.clone(), Act::SetOutput(Some(d.id.clone())), s.output_device.as_deref() == Some(d.id.as_str())));
+/// A device that can be chosen: its name, its id (`None`: the system default, `device` the
+/// one that is now), whether it is the one chosen, and whether it is away (chosen, and not
+/// connected).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Choice {
+    pub label: String,
+    pub device: Option<String>,
+    pub id: Option<String>,
+    pub on: bool,
+    pub away: bool,
+}
+
+/// The devices to choose from: the system default, then every active device, then the chosen
+/// one if it is not connected (`devices`: as listed; `None` before the first listing, when
+/// the chosen one is not known to be away).
+pub fn choices(s: &Settings, devices: Option<&[DeviceInfo]>) -> Vec<Choice> {
+    let list = devices.unwrap_or_default();
+    let device = list.iter().find(|d| d.default).map(|d| d.name.clone());
+    let mut v = vec![Choice { label: "System default".into(), device, id: None, on: s.output_device.is_none(), away: false }];
+    for d in list {
+        v.push(Choice { label: d.name.clone(), device: None, id: Some(d.id.clone()), on: s.output_device.as_deref() == Some(d.id.as_str()), away: false });
     }
     if let Some(id) = &s.output_device
-        && !devices.iter().any(|d| &d.id == id)
+        && !list.iter().any(|d| &d.id == id)
     {
-        let name = s.output_device_name.clone().unwrap_or_else(|| "Chosen device".into());
-        v.push(Entry::Checked { label: format!("{name} (not connected)"), act: Act::SetOutput(Some(id.clone())) });
+        let label = s.output_device_name.clone().unwrap_or_else(|| "Chosen device".into());
+        v.push(Choice { label, device: None, id: Some(id.clone()), on: true, away: devices.is_some() });
     }
     v
+}
+
+/// The device menu (Settings > Output): `choices`, the system default apart.
+pub fn entries(s: &Settings, devices: &[DeviceInfo]) -> Vec<Entry> {
+    let mut v = Vec::new();
+    for (i, c) in choices(s, Some(devices)).into_iter().enumerate() {
+        let label = match (&c.device, c.away) {
+            (Some(d), _) => format!("{} ({d})", c.label),
+            (None, true) => format!("{} (not connected)", c.label),
+            (None, false) => c.label,
+        };
+        let act = Act::SetOutput(c.id);
+        v.push(if c.on { Entry::Checked { label, act } } else { Entry::Item { label, act } });
+        if i == 0 {
+            v.push(Entry::Separator);
+        }
+    }
+    v
+}
+
+/// The devices as last listed, to choose from (the Sound panel's list).
+pub fn listed_choices(s: &Settings) -> Vec<Choice> {
+    DEVICES.with(|d| choices(s, d.borrow().as_deref()))
 }
 
 pub fn open_menu(x: f32, y: f32) {
@@ -305,6 +344,17 @@ mod tests {
         assert_eq!(labels(&entries(&s, &devices)), ["System default (Speakers)", "-", "✓Headphones", "Speakers"]);
         let s = Settings { output_device: Some("dac".into()), output_device_name: Some("USB DAC".into()), ..Settings::default() };
         assert_eq!(labels(&entries(&s, &devices)), ["System default (Speakers)", "-", "Headphones", "Speakers", "✓USB DAC (not connected)"]);
+    }
+
+    #[test]
+    fn before_the_first_listing_the_chosen_device_is_not_said_to_be_away() {
+        let s = Settings { output_device: Some("dac".into()), output_device_name: Some("USB DAC".into()), ..Settings::default() };
+        let c = choices(&s, None);
+        assert_eq!(c.len(), 2);
+        assert_eq!((c[0].label.as_str(), c[0].on), ("System default", false));
+        assert_eq!((c[1].label.as_str(), c[1].on, c[1].away), ("USB DAC", true, false));
+        let c = choices(&s, Some(&[dev("b", "Speakers", true)]));
+        assert_eq!((c[2].label.as_str(), c[2].on, c[2].away), ("USB DAC", true, true));
     }
 
     #[test]

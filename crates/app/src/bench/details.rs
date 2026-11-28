@@ -9,7 +9,8 @@
 //! aside). The player bar's states, at the minimum size and maximized (`bar_steps`): its
 //! line for each kind of format, hovered for its tip, and the Sound panel on a tagged and an
 //! untagged song (opened with Enter and Space, levelling and the equalizer changed from it
-//! and from Settings, Tab round it, closed with Esc and by a click outside). Then the name
+//! and from Settings, Tab round it, closed with Esc and by a click outside), and its lists of
+//! presets and devices (a preset and a device chosen in them). Then the name
 //! prompt of "New playlist…": with no playlists yet, from a track
 //! and from an album by the pointer, from a track list by the keyboard (Menu, the arrows,
 //! Right, Enter), cancelled with Esc, an empty name, a name in use (and adding to it),
@@ -462,8 +463,8 @@ fn sound_state(st: &State, app: &AppWindow) -> String {
 /// Enter on it, the levelling choice moved with the arrows, Tab to the equalizer's preset,
 /// its switch and Enter on it, Tab on to the output and round, Esc (the focus back on the
 /// button), Space on the button, the setting changed the way Settings changes it while the
-/// panel is open, a click outside; then Enter on the preset (the equalizer page) and on the
-/// output (Settings > Output). Each checked against the settings and the line's tip.
+/// panel is open, a click outside; then its two lists (`list_steps`). Each checked against
+/// the settings and the line's tip.
 fn bar_steps(steps: &mut Vec<Step>, r: &Report, at: &'static str) {
     macro_rules! step {
         ($ms:expr, $f:expr) => {{
@@ -651,41 +652,241 @@ fn bar_steps(steps: &mut Vec<Step>, r: &Report, at: &'static str) {
             check(r, &format!("[sound {at} {name}] a click outside closes it"), !app.global::<Sound>().get_open() && app.global::<Nav>().get_page() == Page::Home, sound_state(st, app));
         });
     }
-    // Its two ways on: Enter on the preset opens the equalizer, Enter on the foot Settings >
-    // Output; each closes the panel.
-    step!(300, move |_st, app, _r| {
+    list_steps(steps, r, at);
+    step!(300, move |st, app, r| {
+        playback::set_paused(st, true);
+        park(app);
+        line(r, format!("[bar {at}] done: gain {:?}", st.settings.borrow().gain));
+    });
+}
+
+/// A list of the Sound panel as it is: its rows ("✓" the checked one, "(away)" one greyed),
+/// the index checked, and the card's top in the window.
+fn list_state(app: &AppWindow, devices: bool) -> String {
+    let s = app.global::<Sound>();
+    let (rows, checked) = if devices { (s.get_devices(), s.get_devices_checked()) } else { (s.get_presets(), s.get_presets_checked()) };
+    let rows: Vec<String> = rows.iter().map(|c| format!("{}{}{}", if c.checked { "\u{2713}" } else { "" }, c.label, if c.away { " (away)" } else { "" })).collect();
+    format!("list {} focus {} checked {checked} card-top {} | {}", s.get_list(), s.get_focused(), s.get_card_top(), rows.join(", "))
+}
+
+/// The Sound panel's two lists, from the keyboard (`at`: the window as it is): the presets
+/// opened with Enter on the preset, in the picker's order with the one playing checked, the
+/// card still inside the window; Down and Enter choose the next one (the equalizer on again,
+/// as the picker turns it on, the curve and the thumbnail changed, the list closed and the
+/// focus back on the preset). Tab leaves the open list for the switch, then (the closed list
+/// of devices passed over) the output; Enter there opens the devices and closes the presets.
+/// The devices as Settings > Output lists them (listed again on opening), the system default
+/// checked: the system default device chosen by its own row and the system default again
+/// (the same device either way, so nothing is played elsewhere; never exclusive mode). Then
+/// an edited setting: "Custom" first and checked; Esc closes the list, Esc again the panel.
+/// Last, each list's last row: "Edit equalizer…" opens the equalizer page and "Output
+/// settings…" Settings > Output, each closing the panel.
+fn list_steps(steps: &mut Vec<Step>, r: &Report, at: &'static str) {
+    macro_rules! step {
+        ($ms:expr, $f:expr) => {{
+            let r = r.clone();
+            let f: Box<dyn FnOnce(&Rc<State>, &AppWindow, &Report)> = Box::new($f);
+            steps.push(($ms, Box::new(move |st: &Rc<State>, app: &AppWindow| f(st, app, &r))));
+        }};
+    }
+    fn check(r: &Report, what: &str, ok: bool, detail: String) {
+        log::info!("details bench: {what}: {ok}");
+        crate::bench::verdict(&mut r.borrow_mut(), what, ok, detail);
+    }
+    // The card's top must stay this far inside the window.
+    const MARGIN: f32 = 8.0;
+    let before: Rc<RefCell<String>> = Rc::default();
+    let target: Rc<RefCell<Option<(usize, String)>>> = Rc::default();
+    // Bass boost, but off; the panel opened from the keyboard, Tab to the preset, Enter.
+    step!(300, move |st, app, _r| {
+        crate::eq::choose(st, "Bass boost");
+        crate::eq::toggle(st);
         app.invoke_focus_sound();
         press(app, Key::Return, &[]);
     });
     step!(300, move |_st, app, _r| press(app, Key::Tab, &[]));
     step!(300, move |_st, app, _r| press(app, Key::Return, &[]));
+    let b = before.clone();
+    step!(500, move |st, app, r| {
+        let s = app.global::<Sound>();
+        let names: Vec<String> = crate::eq::preset_names(&st.settings.borrow()).into_iter().map(|(n, _)| n).collect();
+        let listed: Vec<String> = s.get_presets().iter().map(|c| c.label.to_string()).collect();
+        let checked = s.get_presets_checked();
+        check(r, &format!("[lists {at}] Enter on the preset opens its list, the focus in it"), s.get_list() == 1 && s.get_focused() == 4 && s.get_open(), list_state(app, false));
+        check(
+            r,
+            &format!("[lists {at}] the presets are the picker's, in its order, Bass boost checked"),
+            listed == names && checked >= 0 && listed.get(checked as usize).map(String::as_str) == Some("Bass boost") && s.get_presets().iter().filter(|c| c.checked).count() == 1,
+            format!("picker {names:?} | {}", list_state(app, false)),
+        );
+        check(r, &format!("[lists {at}] each preset with its curve"), s.get_presets().iter().all(|c| c.curve.starts_with('M')), list_state(app, false));
+        check(r, &format!("[lists {at}] the card fits in the window with the presets open"), s.get_card_top() >= MARGIN, list_state(app, false));
+        *b.borrow_mut() = app.global::<crate::Equalizer>().get_curve().to_string();
+        snapshot(app, &format!("d-bar-{at}-sound-presets"));
+        // The next one down, chosen.
+        press(app, Key::DownArrow, &[]);
+        press(app, Key::Return, &[]);
+    });
+    let b = before.clone();
+    step!(500, move |st, app, r| {
+        let names: Vec<String> = crate::eq::preset_names(&st.settings.borrow()).into_iter().map(|(n, _)| n).collect();
+        let next = names.iter().position(|n| n == "Bass boost").and_then(|i| names.get(i + 1)).cloned().unwrap_or_default();
+        let s = app.global::<Sound>();
+        let e = app.global::<crate::Equalizer>();
+        let set = crate::eq::current(&st.settings.borrow()).clone();
+        check(
+            r,
+            &format!("[lists {at}] Down and Enter: {next:?}, the equalizer on, in the settings"),
+            set.preset.as_deref() == Some(next.as_str()) && set.enabled && e.get_on() && e.get_preset() == next.as_str(),
+            format!("setting {:?} on {}, {}", set.preset, set.enabled, list_state(app, false)),
+        );
+        check(r, &format!("[lists {at}] the curve (and its thumbnail) changed"), *b.borrow() != e.get_curve().as_str(), String::new());
+        check(r, &format!("[lists {at}] the list closed, the focus back on the preset"), s.get_list() == 0 && s.get_focused() == 1 && s.get_open(), list_state(app, false));
+        snapshot(app, &format!("d-bar-{at}-sound-preset-chosen"));
+        // Open again; Tab leaves it (for the switch), the list stays open.
+        press(app, Key::Return, &[]);
+        press(app, Key::Tab, &[]);
+    });
+    step!(400, move |_st, app, r| {
+        let s = app.global::<Sound>();
+        check(r, &format!("[lists {at}] Tab leaves the list for the switch"), s.get_list() == 1 && s.get_focused() == 2, list_state(app, false));
+        // On to the output (the closed list of devices passed over), Enter: the devices.
+        press(app, Key::Tab, &[]);
+    });
+    step!(300, move |_st, app, r| {
+        check(r, &format!("[lists {at}] Tab: the output, past the closed list"), app.global::<Sound>().get_focused() == 3, list_state(app, false));
+        press(app, Key::Return, &[]);
+    });
+    let t = target.clone();
+    // Long enough for the devices to be listed again.
+    step!(1200, move |st, app, r| {
+        let s = app.global::<Sound>();
+        let set = st.settings.borrow();
+        let listed = crate::output::devices();
+        let want: Vec<String> = crate::output::choices(&set, listed.as_deref()).into_iter().map(|c| c.label).collect();
+        let rows: Vec<String> = s.get_devices().iter().map(|c| c.label.to_string()).collect();
+        check(r, &format!("[lists {at}] Enter on the output opens the devices, and closes the presets"), s.get_list() == 2 && s.get_focused() == 5, list_state(app, true));
+        check(
+            r,
+            &format!("[lists {at}] the devices are Settings > Output's, the system default checked"),
+            listed.is_some() && rows == want && rows.first().is_some_and(|l| l.starts_with("System default")) && s.get_devices_checked() == 0 && set.output_device.is_none(),
+            format!("Settings {want:?} | {}", list_state(app, true)),
+        );
+        check(r, &format!("[lists {at}] the card fits in the window with the devices open"), s.get_card_top() >= MARGIN, list_state(app, true));
+        snapshot(app, &format!("d-bar-{at}-sound-devices"));
+        // The system default device by its own row: the same device, so nothing plays elsewhere.
+        let default = listed.as_ref().and_then(|l| l.iter().find(|d| d.default)).map(|d| d.id.clone());
+        let row = default.as_ref().and_then(|id| crate::output::choices(&set, listed.as_deref()).iter().position(|c| c.id.as_ref() == Some(id)));
+        drop(set);
+        match (row, default) {
+            (Some(row), Some(id)) => {
+                for _ in 0..row {
+                    press(app, Key::DownArrow, &[]);
+                }
+                press(app, Key::Return, &[]);
+                *t.borrow_mut() = Some((row, id));
+            }
+            _ => line(r, format!("[lists {at}] no default device listed: the device is not changed")),
+        }
+    });
+    let t = target.clone();
+    step!(1000, move |st, app, r| {
+        let Some((row, id)) = t.borrow().clone() else { return };
+        let s = app.global::<Sound>();
+        let set = st.settings.borrow();
+        check(
+            r,
+            &format!("[lists {at}] the default device chosen by its row, as Settings > Output does, never exclusive"),
+            set.output_device.as_deref() == Some(id.as_str()) && set.output_device_name.is_some() && !set.exclusive && app.global::<Output>().get_device_label() != "System default",
+            format!("setting {:?} exclusive {}, {}", set.output_device_name, set.exclusive, list_state(app, true)),
+        );
+        check(r, &format!("[lists {at}] the list closed, the focus back on the output"), s.get_list() == 0 && s.get_focused() == 3, list_state(app, true));
+        drop(set);
+        press(app, Key::Return, &[]);
+        line(r, format!("[lists {at}] open again: {} (row {row})", list_state(app, true)));
+    });
+    let t = target.clone();
+    step!(600, move |_st, app, r| {
+        let Some((row, _)) = t.borrow().clone() else { return };
+        check(r, &format!("[lists {at}] open again, that device checked"), app.global::<Sound>().get_devices_checked() == row as i32, list_state(app, true));
+        // Home, Enter: the system default again.
+        press(app, Key::Home, &[]);
+        press(app, Key::Return, &[]);
+    });
+    step!(1000, move |st, app, r| {
+        let set = st.settings.borrow();
+        check(
+            r,
+            &format!("[lists {at}] Home and Enter: the system default again"),
+            set.output_device.is_none() && !set.exclusive && app.global::<Output>().get_device_label() == "System default" && app.global::<Sound>().get_list() == 0,
+            format!("setting {:?}, {}", set.output_device, list_state(app, true)),
+        );
+        drop(set);
+        // An edited setting: Shift+Tab (the closed lists passed over) to the preset, Enter.
+        crate::eq::set_gain(st, 0, 5.5);
+        press(app, Key::Backtab, &[Key::Shift]);
+        press(app, Key::Backtab, &[Key::Shift]);
+    });
+    step!(300, move |_st, app, r| {
+        check(r, &format!("[lists {at}] Shift+Tab twice: the preset"), app.global::<Sound>().get_focused() == 1, list_state(app, false));
+        press(app, Key::Return, &[]);
+    });
+    step!(500, move |st, app, r| {
+        let s = app.global::<Sound>();
+        let first = s.get_presets().row_data(0);
+        check(
+            r,
+            &format!("[lists {at}] an edited setting: \"Custom\" first, checked"),
+            crate::eq::preset_now(&st.settings.borrow()).is_none() && first.is_some_and(|c| c.label == "Custom" && c.checked) && s.get_presets_checked() == 0,
+            list_state(app, false),
+        );
+        snapshot(app, &format!("d-bar-{at}-sound-presets-custom"));
+        press(app, Key::Escape, &[]);
+    });
+    step!(400, move |_st, app, r| {
+        let s = app.global::<Sound>();
+        check(r, &format!("[lists {at}] Esc closes the list first, the focus on the preset"), s.get_open() && s.get_list() == 0 && s.get_focused() == 1, list_state(app, false));
+        press(app, Key::Escape, &[]);
+    });
+    step!(500, move |_st, app, r| {
+        let zone = app.global::<crate::Focus>().get_zone().to_string();
+        check(r, &format!("[lists {at}] Esc again closes the panel"), !app.global::<Sound>().get_open() && zone == "bar", format!("zone {zone:?}"));
+        // The last row of the presets: the equalizer page.
+        press(app, Key::Return, &[]);
+    });
+    step!(300, move |_st, app, _r| press(app, Key::Tab, &[]));
+    step!(300, move |_st, app, _r| press(app, Key::Return, &[]));
+    step!(300, move |_st, app, _r| {
+        press(app, Key::End, &[]);
+        press(app, Key::Return, &[]);
+    });
     step!(800, move |st, app, r| {
         let section = app.global::<crate::SettingsView>().get_section();
         check(
             r,
-            &format!("[sound {at}] Enter on the preset: the equalizer, the panel closed"),
+            &format!("[lists {at}] \"Edit equalizer\u{2026}\": the equalizer, the panel closed"),
             app.global::<Nav>().get_page() == Page::Settings && section == settings::nav::EQUALIZER as i32 && !app.global::<Sound>().get_open(),
             format!("section {section}, {}", sound_state(st, app)),
         );
         app.invoke_focus_sound();
         press(app, Key::Return, &[]);
     });
+    // The last row of the devices: Settings > Output.
     step!(300, move |_st, app, _r| press(app, Key::Backtab, &[Key::Shift]));
     step!(300, move |_st, app, _r| press(app, Key::Return, &[]));
+    step!(600, move |_st, app, _r| {
+        press(app, Key::End, &[]);
+        press(app, Key::Return, &[]);
+    });
     step!(800, move |st, app, r| {
         let section = app.global::<crate::SettingsView>().get_section();
         check(
             r,
-            &format!("[sound {at}] Enter on the output: Settings > Output, the panel closed"),
-            app.global::<Nav>().get_page() == Page::Settings && section == settings::nav::OUTPUT as i32 && !app.global::<Sound>().get_open(),
+            &format!("[lists {at}] \"Output settings\u{2026}\": Settings > Output, the panel closed"),
+            app.global::<Nav>().get_page() == Page::Settings && section == settings::nav::OUTPUT as i32 && !app.global::<Sound>().get_open() && st.settings.borrow().output_device.is_none(),
             format!("section {section}, {}", sound_state(st, app)),
         );
         views::go(st, Page::Home);
-    });
-    step!(300, move |st, app, r| {
-        playback::set_paused(st, true);
-        park(app);
-        line(r, format!("[bar {at}] done: gain {:?}", st.settings.borrow().gain));
     });
 }
 

@@ -45,6 +45,7 @@ mod server;
 mod session;
 mod settings;
 mod sidebar;
+mod sound;
 mod state;
 mod stats;
 mod theme;
@@ -1336,6 +1337,15 @@ fn wire(app: &AppWindow) {
     });
     a.on_sound_opened(|| {
         state::with(metadata::details::sound);
+    });
+    a.on_sound_list_opened(|| {
+        state::with(sound::list_opened);
+    });
+    a.on_sound_preset(|i| {
+        state::with(|st| sound::choose_preset(st, i));
+    });
+    a.on_sound_device(|i| {
+        state::with(|st| sound::choose_device(st, i));
     });
     a.on_cycle_repeat(|| {
         state::with(playback::cycle_repeat);

@@ -368,3 +368,19 @@ export struct StationRow {
     saved: bool,
     on-air: bool,
 }
+
+// A row of a list the player bar's Sound panel opens (sound.rs): an equalizer preset or an
+// output device.
+export struct SoundChoice {
+    label: string,
+    // After the name, quiet ("not connected"), or "".
+    note: string,
+    // The one chosen (checked).
+    checked: bool,
+    // Not there now (the chosen device, not connected): greyed.
+    away: bool,
+    // A line above it (the user's presets after the built-in ones).
+    gap: bool,
+    // The preset's curve (path commands, view box 1000 x 240, as `Equalizer.curve`), or "".
+    curve: string,
+}

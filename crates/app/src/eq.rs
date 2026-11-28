@@ -406,6 +406,9 @@ pub fn refresh(st: &Rc<State>) {
     e.set_rate_note(if rate == 48_000 { SharedString::new() } else { format!("Drawn for {} kHz, the rate playing", library::audio::khz(rate)).into() });
     e.set_custom(c.preset.is_none());
     e.set_is_user(c.preset.as_ref().is_some_and(|n| s.equalizer.presets.iter().any(|p| &p.name == n)));
+    drop(s);
+    // The Sound panel's list of presets, while it is open.
+    crate::sound::presets_changed(st);
 }
 
 /// The bands' rows (or the sliders' points). As many as shown: changed in place, so the band
@@ -983,6 +986,30 @@ pub fn choose(st: &Rc<State>, name: &str) {
     changed(st);
 }
 
+/// The presets the picker offers, in its order: the built-in ones, then the user's (`true`).
+/// The player bar's Sound panel lists the same (sound.rs).
+pub fn preset_names(s: &Settings) -> Vec<(String, bool)> {
+    BUILT_IN.iter().map(|p| (p.name.to_owned(), false)).chain(s.equalizer.presets.iter().map(|p| (p.name.clone(), true))).collect()
+}
+
+/// A preset's curve as path commands (as `Equalizer.curve`, at the rate it is drawn for), or
+/// that of the setting playing (`None`); for the Sound panel's list of presets.
+pub fn preset_curve(s: &Settings, name: Option<&str>) -> String {
+    let bands: Vec<Band> = match name {
+        None => bands_of(current(s)),
+        Some(name) => match presets::built_in(name) {
+            Some(p) => p.bands(),
+            None => s.equalizer.presets.iter().find(|p| p.name == name).map(|p| p.bands.iter().map(to_band).collect()).unwrap_or_default(),
+        },
+    };
+    curve_paths(&bands, rate_shown(), 0.0).0
+}
+
+/// The preset playing (`None`: a setting of its own, "Custom").
+pub fn preset_now(s: &Settings) -> Option<String> {
+    current(s).preset.clone()
+}
+
 /// The preset picker's menu: the built-in presets, the user's, then what can be done.
 pub fn menu_entries(s: &Settings) -> Vec<crate::menus::Entry> {
     use crate::menus::{Act, Entry};
@@ -991,10 +1018,14 @@ pub fn menu_entries(s: &Settings) -> Vec<crate::menus::Entry> {
         let act = Act::EqPreset(name.to_owned());
         if c.preset.as_deref() == Some(name) { Entry::Checked { label: name.to_owned(), act } } else { Entry::Item { label: name.to_owned(), act } }
     };
-    let mut v: Vec<Entry> = BUILT_IN.iter().map(|p| pick(p.name)).collect();
-    if !s.equalizer.presets.is_empty() {
-        v.push(Entry::Separator);
-        v.extend(s.equalizer.presets.iter().map(|p| pick(&p.name)));
+    let mut v: Vec<Entry> = Vec::new();
+    let mut was_user = false;
+    for (name, user) in preset_names(s) {
+        if user && !was_user {
+            v.push(Entry::Separator);
+        }
+        was_user = user;
+        v.push(pick(&name));
     }
     v.push(Entry::Separator);
     v.push(Entry::Item { label: "Save as preset\u{2026}".into(), act: Act::EqSave });
