@@ -329,7 +329,7 @@ pub fn run() {
     shots(&mut steps, "q-12-bar-off");
     step!(300, |st, app, r| {
         app.global::<Actions>().invoke_open_equalizer();
-        check(r, "the player bar's button opens Settings > Equalizer", st.history.borrow().current == crate::nav::Route::Settings(settings::nav::EQUALIZER), format!("{:?}", st.history.borrow().current));
+        check(r, "the Sound panel's button opens Settings > Equalizer", st.history.borrow().current == crate::nav::Route::Settings(settings::nav::EQUALIZER), format!("{:?}", st.history.borrow().current));
         crate::eq::toggle(st);
     });
 

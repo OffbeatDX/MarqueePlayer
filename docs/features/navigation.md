@@ -14,7 +14,7 @@ Settings > Window > Auto-hide player bar slides the bar away while music plays a
 back when the pointer reaches the bottom of the window (the strip where the bar sits). It
 stays while the pointer is anywhere on it, its buttons and sliders included, while a slider
 of it is being dragged, while one of its controls has the keyboard focus (Tab brings it
-back), and while a menu is open. Once nothing holds it, it
+back), while its [Sound panel](playback.md#the-sound-panel) is open, and while a menu is open. Once nothing holds it, it
 lingers for `[motion] bar_linger` in `theme.toml` (600 ms) before going, also when the
 pointer leaves the window. Paused, stopped or on Now playing it stays. While it is away
 the sidebars and the queue reach the bottom of the window; they give the bar its room back

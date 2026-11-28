@@ -1,7 +1,7 @@
 import { Theme } from "theme.slint";
 import { Page, SidebarEntry } from "types.slint";
-import { Nav, Player, Queue, Playlists, Backdrop, Actions, Chrome, Library, Server, Focus, Keys, Equalizer, Visualizer, Radio } from "stores.slint";
-import { Icon, Icons, IconButton, Cover, Slider, ArtistLinks, LinkText, FocusRing, FocusTarget, MarqueeText } from "widgets.slint";
+import { Nav, Player, Queue, Playlists, Backdrop, Actions, Chrome, Library, Server, Focus, Keys, Equalizer, Visualizer, Radio, Sound, Output } from "stores.slint";
+import { Icon, Icons, IconButton, Cover, Slider, ArtistLinks, LinkText, FocusRing, FocusTarget, MarqueeText, TipAbove, TextButton, Segmented, Switch } from "widgets.slint";
 import { StationLogo, LivePill, LiveCard } from "radio.slint";
 import { QueueList } from "lists.slint";
 import { AutoFlickable, AutoscrollBlock } from "autoscroll.slint";
@@ -473,11 +473,609 @@ export component Sidebar inherits Rectangle {
     }
 }
 
+// The playing track's format under the artist (Settings > Window > Show technical details),
+// with its units: "Opus · 157 kbps", "FLAC · 24-bit / 96 kHz" with a quiet HI-RES mark, a
+// cloud after a server track's. Where the words do not fit, the narrow form ("FLAC · 24/96"),
+// and where even that does not, the narrow form without the mark. Hovering it says it all:
+// the file in full, then what reaches the device, a line each.
+component QualityLine inherits Rectangle {
+    // As wide as the column, never asking for more: the form is chosen to fit it.
+    min-width: 0px;
+    preferred-width: 0px;
+    height: wide.preferred-height;
+    // What each form needs (measured, never drawn).
+    wide := Text { visible: false; text: Player.details-short; font-size: Theme.font-small; }
+    narrow := Text { visible: false; text: Player.details-narrow; font-size: Theme.font-small; }
+    mark := Text { visible: false; text: "HI-RES"; font-size: 10px; font-weight: 800; letter-spacing: 0.6px; }
+    private property <length> gap: 6px;
+    private property <length> badge: mark.preferred-width + 10px;
+    private property <length> badge-room: Player.details-hires ? root.badge + root.gap : 0px;
+    private property <length> cloud-room: Player.details-remote ? 14px + root.gap : 0px;
+    // 0: the words, 1: the numbers, 2: the numbers without the mark (the text elides past that).
+    private property <int> form: wide.preferred-width + root.badge-room + root.cloud-room <= root.width ? 0
+        : narrow.preferred-width + root.badge-room + root.cloud-room <= root.width ? 1 : 2;
+    ta := TouchArea { }
+    // Placed, not sized from: what it shows depends on the width it gets.
+    HorizontalLayout {
+        x: 0px;
+        y: 0px;
+        width: root.width;
+        height: root.height;
+        spacing: root.gap;
+        alignment: start;
+        Text {
+            text: root.form == 0 ? Player.details-short : Player.details-narrow;
+            font-size: Theme.font-small;
+            color: ta.has-hover ? Theme.text-dim : Theme.text-faint;
+            overflow: elide;
+            vertical-alignment: center;
+            accessible-label: Player.details-spoken;
+        }
+        if Player.details-hires && root.form < 2: Rectangle {
+            y: (parent.height - self.height) / 2;
+            width: root.badge;
+            height: 16px;
+            border-radius: 4px;
+            border-width: 1px;
+            border-color: Theme.accent.with-alpha(0.55);
+            accessible-role: none;
+            Text {
+                text: "HI-RES";
+                font-size: 10px;
+                font-weight: 800;
+                letter-spacing: 0.6px;
+                color: Theme.accent;
+                accessible-role: none;
+            }
+        }
+        if Player.details-remote: Icon {
+            y: (parent.height - self.height) / 2;
+            glyph: Icons.cloud;
+            width: 14px;
+            height: 14px;
+            color: Theme.text-faint;
+        }
+    }
+    TipAbove { text: Player.details-tip; hovered: ta.has-hover; }
+}
+
+// The Sound button: the equalizer icon, which opens the Sound panel above it (`SoundPanel`).
+// Lit, with a dot, while volume levelling or the equalizer is on (each changes what plays);
+// pressed while the panel is open. A click, Enter or Space opens it (Space plays and pauses
+// everywhere else); Esc in the panel brings the focus back here.
+component SoundButton inherits Rectangle {
+    private property <bool> lit: Equalizer.on || Player.gain-mode != "Off";
+    public function focus-button() { fs.focus(); }
+    function show(keys: bool) {
+        Sound.from-keys = keys;
+        Sound.leaving = false;
+        Sound.open = true;
+    }
+    width: 32px;
+    height: 32px;
+    border-radius: self.width / 2;
+    background: Sound.open || ta.pressed ? Theme.press : ta.has-hover ? Theme.hover : transparent;
+    animate background { duration: Theme.dur-hover; }
+    accessible-role: button;
+    accessible-label: "Sound: levelling " + Player.gain-mode + ", equalizer " + (Equalizer.on ? Equalizer.preset : "off");
+    accessible-description: "Opens the Sound panel: volume levelling, equalizer, output";
+    accessible-expandable: true;
+    accessible-expanded: Sound.open;
+    accessible-action-default => { root.show(false); }
+    accessible-action-expand => { root.show(false); }
+    fs := FocusScope {
+        focus-on-click: false;
+        key-pressed(ev) => {
+            if (ev.text == Key.Return || ev.text == " ") && !ev.modifiers.control && !ev.modifiers.alt {
+                root.show(true);
+                return accept;
+            }
+            reject
+        }
+        focus-gained => { Focus.zone = "bar"; }
+        focus-lost => {
+            if Focus.zone == "bar" { Focus.zone = ""; }
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.show(false); }
+    }
+    Icon {
+        glyph: Icons.graphic-eq;
+        width: 18px;
+        height: 18px;
+        color: root.lit ? Theme.accent : ta.has-hover || fs.has-focus || Sound.open ? Theme.text : Theme.text-dim;
+    }
+    if root.lit: Rectangle {
+        x: parent.width - self.width - 5px;
+        y: 5px;
+        width: 7px;
+        height: 7px;
+        border-radius: self.width / 2;
+        background: Theme.accent;
+        accessible-role: none;
+    }
+    FocusRing { shown: fs.has-focus; radius: root.width / 2; }
+    TipAbove { text: "Sound: levelling, equalizer, output"; hovered: ta.has-hover && !Sound.open; align-right: true; }
+}
+
+/// Volume levelling's choice in the Sound panel: Off, Track and Album side by side across the
+// card, the chosen one filled with the accent. One Tab stop: Left / Right (or Up / Down,
+// Home / End) choose the neighbour at once, like radio buttons; a click chooses that one.
+component LevelChoice inherits Rectangle {
+    in property <int> selected;
+    callback chosen(int);
+    public function focus-choice() { fs.focus(); }
+    out property <bool> focused: fs.has-focus;
+    private property <[string]> options: ["Off", "Track", "Album"];
+    function pick(i: int) {
+        if i >= 0 && i < 3 && i != root.selected { root.chosen(i); }
+    }
+    height: 36px;
+    border-radius: 10px;
+    background: Theme.bg;
+    accessible-role: radio-group;
+    accessible-label: "Volume levelling (ReplayGain)";
+    accessible-value: root.selected >= 0 && root.selected < 3 ? root.options[root.selected] : "";
+    accessible-description: Sound.level-spoken;
+    accessible-action-increment => { root.pick(root.selected + 1); }
+    accessible-action-decrement => { root.pick(root.selected - 1); }
+    fs := FocusScope {
+        focus-on-click: false;
+        key-pressed(ev) => {
+            if ev.modifiers.control || ev.modifiers.alt || ev.modifiers.shift { return reject; }
+            if ev.text == Key.RightArrow || ev.text == Key.DownArrow { root.pick(root.selected + 1); return accept; }
+            if ev.text == Key.LeftArrow || ev.text == Key.UpArrow { root.pick(root.selected - 1); return accept; }
+            if ev.text == Key.Home { root.pick(0); return accept; }
+            if ev.text == Key.End { root.pick(2); return accept; }
+            reject
+        }
+        focus-gained => { Focus.zone = "sound"; }
+        focus-lost => {
+            if Focus.zone == "sound" { Focus.zone = ""; }
+        }
+    }
+    HorizontalLayout {
+        padding: 3px;
+        spacing: 2px;
+        for o[i] in root.options: Rectangle {
+            property <bool> on: i == root.selected;
+            horizontal-stretch: 1;
+            border-radius: 8px;
+            background: self.on ? Theme.accent : sta.has-hover ? Theme.hover : transparent;
+            animate background { duration: Theme.dur-hover; }
+            accessible-role: radio-button;
+            accessible-label: o;
+            accessible-checkable: true;
+            accessible-checked: self.on;
+            accessible-action-default => { root.pick(i); }
+            sta := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.pick(i); }
+            }
+            Text {
+                text: o;
+                font-size: Theme.font-small;
+                font-weight: 600;
+                color: parent.on ? Theme.accent-text : sta.has-hover ? Theme.text : Theme.text-dim;
+                accessible-role: none;
+            }
+        }
+    }
+    FocusRing { shown: fs.has-focus; radius: root.border-radius; }
+}
+
+// The equalizer's curve, small: the one Settings > Equalizer draws (the bands combined,
+// `Equalizer.curve`, and the area under it to 0 dB), ±10 dB of it, in the accent while it is
+// on and faint while off.
+component EqThumb inherits Rectangle {
+    width: 56px;
+    height: 30px;
+    border-radius: 6px;
+    background: Theme.bg;
+    clip: true;
+    accessible-role: none;
+    Rectangle {
+        y: parent.height / 2;
+        height: 1px;
+        background: Theme.border;
+    }
+    Path {
+        x: 3px;
+        width: parent.width - 6px;
+        height: parent.height;
+        viewbox-width: 1000;
+        viewbox-y: 40;
+        viewbox-height: 160;
+        fit: fill;
+        commands: Equalizer.curve-fill;
+        fill: Equalizer.on ? Theme.accent.with-alpha(0.18) : Theme.text-faint.with-alpha(0.08);
+        stroke-width: 0;
+    }
+    Path {
+        x: 3px;
+        width: parent.width - 6px;
+        height: parent.height;
+        // The curve's view box is 1000 x 240 for ±15 dB: the middle 160 of it is ±10 dB.
+        viewbox-width: 1000;
+        viewbox-y: 40;
+        viewbox-height: 160;
+        fit: fill;
+        commands: Equalizer.curve;
+        stroke: Equalizer.on ? Theme.accent : Theme.text-faint.with-alpha(0.5);
+        stroke-width: 2px;
+        stroke-line-cap: round;
+        fill: transparent;
+    }
+}
+
+// A quiet link of the Sound panel: its words and "›"; Enter or a click opens where it says.
+component SoundLink inherits Rectangle {
+    in property <string> text;
+    in property <string> label;
+    callback clicked();
+    public function focus-link() { fs.focus(); }
+    out property <bool> focused: fs.has-focus;
+    height: t.preferred-height;
+    preferred-width: t.preferred-width;
+    min-width: 0px;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+    fs := FocusTarget {
+        zone: "sound";
+        activated => { root.clicked(); }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+    t := Text {
+        width: parent.width;
+        text: root.text + " \u{203a}";
+        font-size: 12px;
+        color: ta.has-hover || fs.has-focus ? Theme.text : Theme.text-dim;
+        overflow: elide;
+        accessible-role: none;
+    }
+    FocusRing { shown: fs.has-focus; radius: 4px; }
+}
+
+// The Sound panel's foot: where it plays ("Speakers · Focusrite USB") and what reaches the
+// device ("Shared 48 kHz · resampled from 44.1"), on a slightly darker ground; all of it
+// opens Settings > Output. Hovering it says both in full.
+component SoundFoot inherits Rectangle {
+    callback clicked();
+    public function focus-foot() { fs.focus(); }
+    out property <bool> focused: fs.has-focus;
+    height: lay.preferred-height;
+    border-bottom-left-radius: 13px;
+    border-bottom-right-radius: 13px;
+    background: ta.has-hover ? Theme.surface.mix(Theme.bg, 0.5).brighter(15%) : Theme.surface.mix(Theme.bg, 0.5);
+    animate background { duration: Theme.dur-hover; }
+    accessible-role: button;
+    accessible-label: "Output settings: " + Sound.output-device + ", " + Sound.output-line;
+    accessible-description: Sound.output-spoken;
+    accessible-action-default => { root.clicked(); }
+    fs := FocusTarget {
+        zone: "sound";
+        activated => { root.clicked(); }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+    lay := HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 14px;
+        padding-top: 11px;
+        padding-bottom: 13px;
+        spacing: 10px;
+        Icon {
+            y: (parent.height - self.height) / 2;
+            glyph: Output.attention ? Icons.warning : Icons.speaker;
+            width: 16px;
+            height: 16px;
+            color: Output.attention ? Theme.accent : Theme.text-dim;
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 1px;
+            Text {
+                text: Sound.output-device;
+                font-size: 12px;
+                color: Theme.text;
+                overflow: elide;
+                accessible-role: none;
+            }
+            Text {
+                text: Sound.output-line;
+                font-size: 11px;
+                color: Theme.text-faint;
+                overflow: elide;
+                accessible-role: none;
+            }
+        }
+        Icon {
+            y: (parent.height - self.height) / 2;
+            glyph: Icons.chevron-right;
+            width: 16px;
+            height: 16px;
+            color: ta.has-hover || fs.has-focus ? Theme.text : Theme.text-dim;
+        }
+    }
+    FocusRing { shown: fs.has-focus; radius: 6px; inset: true; }
+    TipAbove { text: Sound.output-spoken; hovered: ta.has-hover; align-right: true; }
+}
+
+// The Sound panel, from the player bar's Sound button: a small card of what happens to the
+// sound, top to bottom as it goes. Volume levelling (the gain on the song playing at the
+// right of its label; Off / Track / Album across the card; one short line of what that
+// does), the equalizer (its curve small, its preset, which opens the full equalizer, a
+// switch), and at its foot the output (where it plays and what reaches the device; it opens
+// Settings > Output). Each changes the same settings Settings does and shows them as they
+// are, wherever they were changed. Above the bar, its right edge at the button's and a notch
+// pointing at it, inside the window (scrolling in a very small one). It fades in rising a few
+// pixels, and out the same way (still under reduced motion). Tab and Shift+Tab go round its
+// controls, Esc closes it and gives the focus back to the button, a click outside or the
+// wheel closes it; other keys stay the shortcuts (Space plays and pauses). Nothing of it
+// exists while it is closed.
+export component SoundPanel inherits Rectangle {
+    in property <length> window-width;
+    in property <length> window-height;
+    // The button's right edge, and the bar's top, in the window.
+    in property <length> anchor-right;
+    in property <length> anchor-bottom;
+    // Closed, and fading out (app.slint keeps it a moment for that): it takes no clicks.
+    in property <bool> leaving;
+    // Closed: by Esc (`true`: the focus goes back to the button), or otherwise.
+    callback closed(bool);
+    x: 0;
+    y: 0;
+    width: window-width;
+    height: window-height;
+    // 0 to 1 as it fades in, back to 0 as it fades out. Set rather than bound, so its first
+    // change (in `init`) is animated too.
+    private property <float> appear: 0;
+    animate appear {
+        duration: Theme.reduced-motion ? 0ms : 140ms;
+        easing: ease-out;
+    }
+    function close(esc: bool) {
+        root.closed(esc);
+        Sound.focused = -1;
+        // Set with `open`, so the panel stays without a moment's gap (app.slint ends it).
+        Sound.leaving = !Theme.reduced-motion;
+        Sound.open = false;
+    }
+    function opened() {
+        Actions.sound-opened();
+        if Sound.from-keys { level.focus-choice(); } else { keys.focus(); }
+        Sound.focused = Sound.from-keys ? 0 : -1;
+    }
+    // Closed: it fades out. Opened again while it fades out: back in, as on a fresh opening.
+    changed leaving => {
+        root.appear = self.leaving ? 0 : 1;
+        if !self.leaving { root.opened(); }
+    }
+    // Which control has the keyboard (for the details bench): 0 levelling, 1 the equalizer's
+    // preset, 2 its switch, 3 the output; -1 none.
+    private property <int> at: level.focused ? 0 : eq-open.focused ? 1 : eq.focused ? 2 : out-open.focused ? 3 : -1;
+    changed at => { Sound.focused = self.at; }
+    // Tab (1) and Shift+Tab (-1): round the four controls, in their order on the card; from
+    // the panel itself (opened by the pointer) to the first or the last.
+    function cycle(d: int) {
+        let next = mod((root.at < 0 ? (d > 0 ? -1 : 0) : root.at) + d + 4, 4);
+        if next == 0 {
+            level.focus-choice();
+        } else if next == 1 {
+            eq-open.focus-link();
+        } else if next == 2 {
+            eq.focus-switch();
+        } else {
+            out-open.focus-foot();
+        }
+    }
+    // Anywhere outside: closes it (the press goes no further), as the wheel does.
+    TouchArea {
+        enabled: !root.leaving;
+        pointer-event(ev) => {
+            if ev.kind == PointerEventKind.down { root.close(false); }
+        }
+        scroll-event(ev) => {
+            root.close(false);
+            accept
+        }
+    }
+    keys := FocusScope {
+        focus-on-click: false;
+        focus-on-tab-navigation: false;
+        key-pressed(ev) => {
+            if ev.text == Key.Escape { root.close(true); return accept; }
+            if ev.text == Key.Tab { root.cycle(1); return accept; }
+            if ev.text == Key.Backtab { root.cycle(-1); return accept; }
+            reject
+        }
+        focus-gained => { Focus.zone = "sound"; }
+        card := Rectangle {
+            width: min(304px, root.window-width - 16px);
+            height: lay.preferred-height;
+            // Its right edge 6 px past the button's, so the notch can point at the button's
+            // middle clear of the card's corner.
+            x: max(8px, min(root.anchor-right + 6px - self.width, root.window-width - self.width - 8px));
+            // 12 px over the bar: room for the notch; a few pixels lower while it fades.
+            y: root.anchor-bottom - self.height - 12px + (1 - root.appear) * 6px;
+            opacity: root.appear;
+            border-radius: 14px;
+            background: Theme.surface;
+            border-width: 1px;
+            border-color: Theme.border;
+            drop-shadow-blur: 32px;
+            drop-shadow-color: #00000090;
+            drop-shadow-offset-y: 12px;
+            accessible-role: groupbox;
+            accessible-label: "Sound";
+            // Clicks on its empty parts stay here.
+            TouchArea { enabled: !root.leaving; }
+            lay := VerticalLayout {
+                // Volume levelling.
+                VerticalLayout {
+                    padding-left: 16px;
+                    padding-right: 16px;
+                    padding-top: 14px;
+                    padding-bottom: 12px;
+                    spacing: 10px;
+                    // Hovering it says all of it (the mode, what it does, the gain on this song).
+                    Rectangle {
+                        height: 26px;
+                        hta := TouchArea { }
+                        TipAbove { text: Sound.level-spoken; hovered: hta.has-hover; align-right: true; }
+                        HorizontalLayout {
+                            Text {
+                                vertical-alignment: center;
+                                text: "LEVELLING";
+                                font-size: 12px;
+                                font-weight: 600;
+                                letter-spacing: 0.6px;
+                                color: Theme.text-dim;
+                                accessible-role: none;
+                            }
+                            Text {
+                                horizontal-stretch: 1;
+                                horizontal-alignment: right;
+                                vertical-alignment: center;
+                                text: Sound.level-value;
+                                font-size: Sound.level-gain ? 20px : 14px;
+                                font-weight: Sound.level-gain ? 700 : 600;
+                                color: Sound.level-gain ? Theme.accent : Theme.text-faint;
+                                accessible-role: none;
+                            }
+                        }
+                    }
+                    level := LevelChoice {
+                        selected: Player.gain-mode == "Off" ? 0 : Player.gain-mode == "Album" ? 2 : 1;
+                        chosen(i) => { Actions.set-gain-mode(i); }
+                    }
+                    Text {
+                        text: Sound.level-line;
+                        font-size: 12px;
+                        color: Theme.text-faint;
+                        wrap: word-wrap;
+                        accessible-role: none;
+                    }
+                }
+                Rectangle { height: 1px; background: Theme.border; }
+                // The equalizer.
+                HorizontalLayout {
+                    padding-left: 16px;
+                    padding-right: 16px;
+                    padding-top: 12px;
+                    padding-bottom: 12px;
+                    spacing: 12px;
+                    // The curve and the name open the equalizer too (the pointer's way;
+                    // the preset under it is the keyboard's).
+                    HorizontalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 12px;
+                        EqThumb {
+                            y: (parent.height - self.height) / 2;
+                            TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => {
+                                    root.close(false);
+                                    Actions.open-equalizer();
+                                }
+                            }
+                        }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            spacing: 1px;
+                            Text {
+                                text: "Equalizer";
+                                font-size: Theme.font-body;
+                                font-weight: 600;
+                                color: Theme.text;
+                                accessible-role: none;
+                            }
+                            HorizontalLayout {
+                                alignment: start;
+                                eq-open := SoundLink {
+                                    text: Equalizer.on ? Equalizer.preset : "Off \u{b7} " + Equalizer.preset;
+                                    label: "Open the equalizer: " + (Equalizer.on ? Equalizer.preset + (Equalizer.preamp != "0 dB" ? ", preamp " + Equalizer.preamp : "") : "off, " + Equalizer.preset);
+                                    clicked => {
+                                        root.close(false);
+                                        Actions.open-equalizer();
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    eq := Switch {
+                        y: (parent.height - self.height) / 2;
+                        label: "Equalizer";
+                        checked: Equalizer.on;
+                        zone: "sound";
+                        toggled => { Actions.eq-toggle(); }
+                    }
+                }
+                Rectangle { height: 1px; background: Theme.border; }
+                // The output, at its foot.
+                out-open := SoundFoot {
+                    clicked => {
+                        root.close(false);
+                        Actions.settings-section(3);
+                    }
+                }
+            }
+        }
+        // The notch, under the card, pointing at the button (its middle, 16 px in from its
+        // right edge), kept clear of the card's corners.
+        Path {
+            x: card.x + clamp(root.anchor-right - 16px - card.x, 22px, card.width - 22px) - 7px;
+            y: card.y + card.height - 1px;
+            width: 14px;
+            height: 8px;
+            opacity: root.appear;
+            viewbox-width: 14;
+            viewbox-height: 8;
+            commands: "M0 0 L7 7 L14 0 Z";
+            fill: out-open.background;
+            stroke-width: 0;
+            accessible-role: none;
+        }
+        Path {
+            x: card.x + clamp(root.anchor-right - 16px - card.x, 22px, card.width - 22px) - 7px;
+            y: card.y + card.height - 1px;
+            width: 14px;
+            height: 8px;
+            opacity: root.appear;
+            viewbox-width: 14;
+            viewbox-height: 8;
+            commands: "M0 0 L7 7 L14 0";
+            fill: transparent;
+            stroke: Theme.border;
+            stroke-width: 1px;
+            accessible-role: none;
+        }
+    }
+    init => {
+        root.appear = 1;
+        root.opened();
+    }
+}
+
 // Always-visible transport at the bottom, over the blurred art.
 export component PlayerBar inherits Rectangle {
     height: Theme.bar-height;
     // The seek or volume slider is being dragged (or has not caught up with its release).
     out property <bool> dragging: seek.active || volume.active;
+    // The Sound button's right edge in the window (the Sound panel opens above it), and the
+    // focus back on it (Esc in the panel).
+    out property <length> sound-right: snd.absolute-position.x + snd.width;
+    public function focus-sound() { snd.focus-button(); }
     // With glass, the bar blurs the page scrolling under it. Without (glass-blur = 0 or
     // no Skia), it falls back to the pre-blurred album art. While the macOS Metal visualizer
     // underlay is active, keep the translucent tint over the live visualizer without a live
@@ -500,8 +1098,10 @@ export component PlayerBar inherits Rectangle {
         padding-left: 18px;
         padding-right: 18px;
         spacing: 18px;
-        // Now playing.
+        // Now playing. Drawn after the transport (z), so the quality line's tip, above the
+        // bar, stays over it.
         HorizontalLayout {
+            z: 1;
             width: 30%;
             spacing: 14px;
             if !Radio.on-air: Cover {
@@ -552,14 +1152,8 @@ export component PlayerBar inherits Rectangle {
                         }
                     }
                     ArtistLinks { text: Player.artist; ref-id: Player.track-id; tabbable: Player.has-track; zone: "bar"; }
-                    // Technical details (Settings > Window): short, quiet, under the artist.
-                    if Player.show-details && Player.has-track && Player.details-short != "": Text {
-                        text: Player.details-short;
-                        font-size: Theme.font-small;
-                        color: Theme.text-faint;
-                        overflow: elide;
-                        accessible-label: Player.details-spoken;
-                    }
+                    // Technical details (Settings > Window): quiet, under the artist.
+                    if Player.show-details && Player.has-track && Player.details-short != "": QualityLine { }
                 }
                 if Radio.on-air: VerticalLayout {
                     width: parent.width;
@@ -692,37 +1286,14 @@ export component PlayerBar inherits Rectangle {
                 }
             }
         }
-        // Volume, gain, queue, now playing.
+        // Sound, volume, queue, now playing. Drawn after the transport too (the Sound tip).
         HorizontalLayout {
+            z: 1;
             width: 30%;
             alignment: end;
             spacing: 6px;
-            // The equalizer: lit while it is on; opens Settings > Equalizer.
-            IconButton {
-                y: (parent.height - self.height) / 2;
-                glyph: Icons.graphic-eq;
-                active: Equalizer.on;
-                size: 32px;
-                icon-size: 18px;
-                zone: "bar";
-                tooltip: Equalizer.on ? "Equalizer: " + Equalizer.preset : "Equalizer off";
-                label: (Equalizer.on ? "Equalizer on, " + Equalizer.preset : "Equalizer off") + ". Open the equalizer";
-                clicked => { Actions.open-equalizer(); }
-            }
-            Rectangle {
-                width: 52px;
-                Text {
-                    text: Radio.on-air ? "RG n/a" : Player.gain-mode == "Off" ? "RG off" : "RG " + Player.gain-mode;
-                    font-size: Theme.font-small;
-                    color: gain-ta.has-hover || gain-fs.has-focus ? Theme.text : Theme.text-dim;
-                    accessible-role: button;
-                    accessible-label: "ReplayGain: " + Player.gain-mode;
-                    accessible-action-default => { Actions.cycle-gain(); }
-                    gain-fs := FocusTarget { zone: "bar"; activated => { Actions.cycle-gain(); } }
-                    gain-ta := TouchArea { mouse-cursor: pointer; clicked => { Actions.cycle-gain(); } }
-                    FocusRing { shown: gain-fs.has-focus; radius: 4px; }
-                }
-            }
+            // Sound: volume levelling, the equalizer and the output, in a panel above it.
+            snd := SoundButton { y: (parent.height - self.height) / 2; }
             // Click to mute and unmute; the slider keeps the volume to come back to.
             IconButton {
                 y: (parent.height - self.height) / 2;

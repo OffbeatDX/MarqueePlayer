@@ -7,8 +7,16 @@ Technical details, View metadata and the tag editor.
 Settings > Window > Show technical details (off by default) shows what the music is, quietly,
 beside it:
 
-- The player bar, under the artist: the playing track short, `FLAC 24/96`, `MP3 320`,
-  `Opus 128`, with the channels when not stereo (`AAC 256 · 5.1`, `FLAC 16/44.1 · mono`).
+- The player bar, under the artist: the playing track with its units, `Opus · 157 kbps`,
+  `MP3 · 320 kbps`, `FLAC · 16-bit / 44.1 kHz`, with the channels when not stereo
+  (`AAC · 256 kbps · 5.1`, `FLAC · 16-bit / 44.1 kHz · mono`); the format alone when its
+  bitrate is not known (`Vorbis`), never a bare number. A lossless track of 24 bits at
+  88.2 kHz or more gets a quiet `HI-RES` mark, a track from the server a small cloud. Where the
+  bar is too narrow for the words (a small window) a lossless track's depth and rate become
+  numbers, `FLAC · 24/96`, and past that the mark steps aside before the text is cut.
+  Hovering the line shows it all, a line each: the file in full, what reaches the device,
+  the equalizer and the ReplayGain adjustment (the lines below). A screen reader says the
+  line in words (`FLAC, 24-bit, 96 kHz, 2,915 kbps, hi-res, from the server`).
 - Now playing, under artist and album: in full, `FLAC · 24-bit / 96 kHz · 2,915 kbps`,
   `Opus · 128 kbps`, `AAC · 256 kbps · 5.1` (lossless formats by bit depth and sample rate,
   lossy ones by bitrate, the average for a variable one); and under it what reaches the
@@ -17,11 +25,12 @@ beside it:
   `Output: shared, 48 kHz (Windows resamples from 96 kHz)` (the device's mix format, asked
   of Windows), then `Converted from 44.1 kHz since the crossfade (a pause returns to 44.1 kHz)`
   when a crossfade brought the track in at another rate and the engine converts it (see
-  [Crossfade](playback.md#crossfade); "not resampled" is then left out, and the player bar reads `FLAC 16/44.1 → 48`),
+  [Crossfade](playback.md#crossfade); "not resampled" is then left out, and the player bar reads `FLAC · 16-bit / 44.1 kHz → 48 kHz`),
   then `ReplayGain −6.2 dB, track` (the tag gain with the preamp and clipping
   protection, without the Opus header gain; `album` when that is the tag used, `No
   ReplayGain tags` when there are none). Settings > Output shows the output line under where
-  it plays.
+  it plays, and the player bar's [Sound panel](playback.md#the-sound-panel) what reaches the
+  device and the gain on the song, whatever this setting.
 - Album pages: the album's format under its info (`FLAC · 16-bit / 44.1 kHz`; a lossy album's
   average bitrate, or its range when its tracks were encoded very differently). An album of
   one format has no column; a mixed one says `Mixed formats` (`, mostly FLAC · 16-bit /

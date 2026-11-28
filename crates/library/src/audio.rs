@@ -17,7 +17,7 @@
 //!   the header's nominal one, which is only the encoder's target. AAC (in MP4): the `esds` average bitrate when
 //!   the encoder wrote one, else the media data over the duration. No bit depth for either.
 //!
-//! All formatting is here (`full`, `compact`, `khz`, `kbps_text`, `album_summary`), so
+//! All formatting is here (`full`, `bar_line`, `compact`, `khz`, `kbps_text`, `album_summary`), so
 //! every view says it the same way.
 
 use std::collections::HashMap;
@@ -225,13 +225,44 @@ pub fn compact(info: &AudioInfo) -> String {
     }
 }
 
-/// `compact`, with the channels when they are not stereo ("AAC 256 · 5.1"): the player bar.
-pub fn compact_channels(info: &AudioInfo) -> String {
-    let c = compact(info);
-    match info.channels.and_then(channels_text) {
-        Some(ch) if !c.is_empty() => format!("{c} · {ch}"),
-        _ => c,
+/// The player bar's line, with its units: "Opus · 157 kbps", "FLAC · 24-bit / 96 kHz",
+/// "AAC · 256 kbps · 5.1"; the format alone when nothing more is known ("Vorbis"). A lossless
+/// file's bitrate is left out (its depth and rate describe it), as in `full` a lossy file's
+/// sample rate. "" when the format is not known.
+pub fn bar_line(info: &AudioInfo) -> String {
+    if !info.is_known() {
+        return String::new();
     }
+    let mut parts: Vec<String> = vec![info.codec.name().to_owned()];
+    if info.codec.lossless() {
+        parts.extend(depth_rate(info));
+    } else {
+        parts.extend(info.bitrate.map(kbps_text));
+    }
+    parts.extend(info.channels.and_then(channels_text));
+    parts.join(" · ")
+}
+
+/// `bar_line` for a narrow bar, where the words do not fit: a lossless file's depth and
+/// rate as numbers ("FLAC · 24/96", "WAV · 48"); a lossy file's line as it is.
+pub fn bar_narrow(info: &AudioInfo) -> String {
+    if !info.codec.lossless() {
+        return bar_line(info);
+    }
+    let mut parts: Vec<String> = vec![info.codec.name().to_owned()];
+    match (info.bit_depth, info.sample_rate) {
+        (Some(b), Some(r)) => parts.push(format!("{b}/{}", khz(r))),
+        (None, Some(r)) => parts.push(khz(r)),
+        _ => {}
+    }
+    parts.extend(info.channels.and_then(channels_text));
+    parts.join(" · ")
+}
+
+/// High resolution: a lossless file of 24 bits or more at 88.2 kHz or more (the player bar's
+/// HI-RES mark).
+pub fn hi_res(info: &AudioInfo) -> bool {
+    info.codec.lossless() && info.bit_depth.is_some_and(|b| b >= 24) && info.sample_rate.is_some_and(|r| r >= 88_200)
 }
 
 /// What a screen reader says for `full`: "FLAC, 24-bit, 96 kHz, 2,915 kbps".
@@ -413,8 +444,37 @@ mod tests {
         assert_eq!(compact(&lossy(Codec::Opus, 128)), "Opus 128");
         assert_eq!(compact(&AudioInfo { bit_depth: None, ..lossless(Codec::Wav, 0, 48_000, 0) }), "WAV 48");
         assert_eq!(compact(&AudioInfo::default()), "");
-        assert_eq!(compact_channels(&AudioInfo { channels: Some(6), ..lossy(Codec::Aac, 384) }), "AAC 384 · 5.1");
-        assert_eq!(compact_channels(&lossy(Codec::Aac, 256)), "AAC 256");
+    }
+
+    #[test]
+    fn the_player_bar_line_has_its_units() {
+        assert_eq!(bar_line(&lossy(Codec::Opus, 157)), "Opus · 157 kbps");
+        assert_eq!(bar_line(&lossy(Codec::Mp3, 245)), "MP3 · 245 kbps");
+        assert_eq!(bar_line(&lossless(Codec::Flac, 16, 44_100, 900)), "FLAC · 16-bit / 44.1 kHz");
+        assert_eq!(bar_line(&lossless(Codec::Flac, 24, 96_000, 2_915)), "FLAC · 24-bit / 96 kHz");
+        assert_eq!(bar_line(&AudioInfo { channels: Some(6), ..lossy(Codec::Aac, 384) }), "AAC · 384 kbps · 5.1");
+        assert_eq!(bar_line(&AudioInfo { channels: Some(1), ..lossless(Codec::Flac, 16, 44_100, 500) }), "FLAC · 16-bit / 44.1 kHz · mono");
+        assert_eq!(bar_line(&AudioInfo { bit_depth: None, ..lossless(Codec::Wav, 0, 48_000, 0) }), "WAV · 48 kHz");
+        // An unknown bitrate: the format alone, never a bare number or "0 kbps".
+        assert_eq!(bar_line(&AudioInfo { bitrate: None, ..lossy(Codec::Vorbis, 0) }), "Vorbis");
+        assert_eq!(bar_line(&AudioInfo::default()), "");
+        // Narrow: lossless as numbers, lossy unchanged.
+        assert_eq!(bar_narrow(&lossless(Codec::Flac, 24, 96_000, 2_915)), "FLAC · 24/96");
+        assert_eq!(bar_narrow(&AudioInfo { channels: Some(6), ..lossless(Codec::Flac, 16, 48_000, 2_000) }), "FLAC · 16/48 · 5.1");
+        assert_eq!(bar_narrow(&AudioInfo { bit_depth: None, ..lossless(Codec::Wav, 0, 48_000, 0) }), "WAV · 48");
+        assert_eq!(bar_narrow(&lossy(Codec::Opus, 128)), "Opus · 128 kbps");
+        assert_eq!(bar_narrow(&AudioInfo::default()), "");
+    }
+
+    #[test]
+    fn hi_res_starts_at_24_bit_and_88_2_khz() {
+        assert!(hi_res(&lossless(Codec::Flac, 24, 96_000, 2_915)));
+        assert!(hi_res(&lossless(Codec::Flac, 24, 88_200, 2_500)));
+        assert!(hi_res(&lossless(Codec::Alac, 32, 192_000, 9_000)));
+        assert!(!hi_res(&lossless(Codec::Flac, 24, 48_000, 1_800)), "24-bit at 48 kHz");
+        assert!(!hi_res(&lossless(Codec::Flac, 16, 96_000, 1_800)), "16-bit at 96 kHz");
+        assert!(!hi_res(&AudioInfo { bit_depth: None, ..lossless(Codec::Wav, 0, 96_000, 0) }), "depth not known");
+        assert!(!hi_res(&AudioInfo { bit_depth: Some(24), sample_rate: Some(96_000), ..lossy(Codec::Opus, 128) }), "lossy");
     }
 
     #[test]

@@ -31,9 +31,52 @@ opens on the primary one. A track from the server resumes the same way: the engi
 loading, for the bytes at the saved position, which are asked for there (a range request; an
 MP3 waits until its download gets there: see [Streaming](lyrics.md#streaming)).
 
+## The Sound panel
+
+The player bar's equalizer icon opens the Sound panel (`SoundPanel` in `ui/chrome.slint`), a
+small card above the bar with a notch pointing at the icon: what happens to the sound, top to
+bottom as it goes. The icon is lit, with a dot, while volume levelling or the equalizer is on
+(each changes what plays), and its tooltip says `Sound: levelling, equalizer, output`. In the
+card:
+
+- **Levelling** (ReplayGain): at the right of its label, the gain on the song playing, large in
+  the accent colour (`−6.2 dB`: the gain with the preamp and clipping protection); `Off`, quiet,
+  with levelling off, and `no tags` on a song without ReplayGain tags. Under it Off, Track and
+  Album across the card, and one short line of what that does: `Songs play as mastered.`,
+  `Every song at the same loudness.`, `Albums keep their own dynamics.`; or what it does to this
+  song when that is not the usual: `No album tag: this song's track gain.` (album mode on a
+  song tagged per track only), `Same loudness, lowered to this song's peak.` (clipping
+  protection capped it), `No ReplayGain tags: it plays as mastered.`. Hovering the gain says it
+  all in full (`Volume levelling (ReplayGain): Track.`, `Every song plays at the same
+  loudness.`, `−6.2 dB on this song.`), which is also what a screen reader hears.
+- **Equalizer**: its curve, small (the one Settings > Equalizer draws, from the same bands; in
+  the accent while it is on, faint while off), its preset under the name (`Bass boost ›`, `Off ·
+  Bass boost ›` while off), which opens Settings > Equalizer, as a click on the curve does, and
+  a switch.
+- **Output**, at its foot on a darker ground: where it plays (`Speakers · Focusrite USB`, the
+  device's name with the kind Windows puts first set apart) and what reaches the device from the
+  song playing, short: `Shared 48 kHz · resampled from 44.1`, `Shared 44.1 kHz · not
+  resampled`, `Exclusive 24-bit / 96 kHz`, `PipeWire 96 kHz · bit-perfect rate`, with `·
+  converted from 44.1` after a crossfade across rates and `· exclusive unavailable` when
+  exclusive mode was asked for and not had (its icon then a warning); `Not playing` before
+  anything has. The whole foot opens Settings > Output; hovering it says Settings > Output's
+  line and the output line in full.
+
+These are the settings Settings changes, not copies: a change in either shows in the other at
+once. The card fades in rising a few pixels and fades out the same way (at once under reduced
+motion); nothing moves while it is open. It stays inside the window. A click on the icon, or
+Enter or Space with the keyboard focus on it, opens it; from the keyboard the focus goes to the
+levelling choice (Left and Right choose). Tab and Shift+Tab go round its controls in their order
+on the card (levelling, the equalizer's preset, its switch, the output), Esc closes it and gives
+the focus back to the icon, and a click outside it or the wheel closes it too; other keys stay
+the shortcuts. A screen reader hears the icon as `Sound: levelling Track, equalizer off`, and
+each control by its name. What the card says is worked out only while it is open, when it opens
+and when the track, the settings or the output change; nothing runs while it is closed.
+
 ## ReplayGain
 
-Track, album or off (player bar, or Settings). Opus files use `R128_*_GAIN` (Q7.8 dB,
+Track, album or off (the player bar's [Sound panel](#the-sound-panel), or Settings > Playback).
+Opus files use `R128_*_GAIN` (Q7.8 dB,
 relative to the OpusHead output gain, -23 LUFS) plus 5 dB, so they match
 `REPLAYGAIN_*` files (-18 LUFS). The Opus header gain always applies. The matching peak
 tag (`REPLAYGAIN_TRACK_PEAK` for a track gain, `REPLAYGAIN_ALBUM_PEAK` for an album gain)
@@ -44,7 +87,8 @@ protection are in Settings > Playback (Preamp, Clipping protection), and in
 ## Equalizer
 
 Settings > Equalizer (`app/src/eq.rs`, `ui/eq.slint`; the engine's `player_core::eq`), off
-by default. The player bar's equalizer button opens it and is lit while it is on; the
+by default. The player bar's [Sound panel](#the-sound-panel) shows its curve small, turns it on
+and off and opens it, and its icon is lit while it is on; the
 technical details name it ("Output: 96 kHz, exclusive, 24-bit · Equalizer: Bass boost"), so
 the output line never reads as untouched when it is not.
 
@@ -379,7 +423,7 @@ at the incoming track's own rate when the stream is next cut. Nothing else is ev
 with crossfade off, and for every track not reached through a crossfade across rates, the
 samples are bit-identical to before (the sample-exact tests pass unchanged). The technical
 details say when it happens: `Output: 48 kHz, exclusive, 24-bit · Converted from 44.1 kHz since
-the crossfade (a pause returns to 44.1 kHz)`, the player bar `FLAC 16/44.1 → 48`, and "not
+the crossfade (a pause returns to 44.1 kHz)`, the player bar `FLAC · 16-bit / 44.1 kHz → 48 kHz`, and "not
 resampled" is left out of the line while it is so (`OutputInfo::converted_from`, reported when
 it changes). Exclusive mode mixes in f32 before the format conversion, as for same-rate tracks.
 A pair of rates with no converter (an odd rate: below) keeps the old fallback, the outgoing

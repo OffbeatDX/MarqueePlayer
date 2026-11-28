@@ -240,6 +240,7 @@ feature (`--features bench`) or a test build; the rest work in every build:
 | `MP_BENCH_EDITION=installed\|installed-all` | Bench builds only: act as the installed edition (for you, for everyone) without any registration: the installer's mutex and quit event, the Default apps button, About's line |
 | `MP_BENCH_DETAILS=off` | With `details`: the same views with the setting off (`off-*` snapshots), and no name prompts |
 | `MP_BENCH_MINI_SECS=<s>` | With `mini`: how long each CPU round lasts, the full window and the strip in turn (default 8, from 2 to 120) |
+| `MP_BENCH_DETAILS=bar` | With `details`: only the player bar's line (each kind of format, hovered for its tip) and its Sound panel on a tagged and an untagged song, with the equalizer on Bass boost but off (opened with Enter and Space, half way through its fade in and out, the gain and the short line, its foot, levelling and the equalizer changed from it and from Settings, Tab round it in the card's order, Esc, a click outside, Enter on the equalizer's preset and on the foot; checked against the settings and the line's tip), at 960 x 620 and maximized (`bench-details-bar.txt`, `d-bar-*` snapshots, a count of failed checks) |
 | `MP_BENCH_TRAY_SECS=<s>` | How long `tray` plays with the tray animation off, then on (default 30 each) |
 | `MP_VIZ_DRAW=none\|minimal` | Measurement only: analyse without drawing, or redraw a 1 px rectangle per frame instead of the bars |
 | `MP_VIZ_AA=all\|fills\|strokes\|passes\|none` | Measurement and comparison only: which of the visualizer's paths ARE anti-aliased (`all` the drawing on Windows, Linux and 1x; `passes` only the line and its glow, smoothed in passes of strokes without Skia's anti-aliasing, the macOS policy at a scale factor of 2 or more; `strokes` the same by Skia's anti-aliasing, the macOS policy before; `fills` the fills and the ripples; `none`). Unset: the policy (`visualizer::aa_policy`). Bars stay without anti-aliasing either way. Works in every build |
@@ -447,7 +448,7 @@ sliders, Right, Up, Page Up, Home, Delete), the parametric view, an AutoEq file 
 preview, then applied) and a file of IIR coefficients refused, the preset menu, "Save as
 preset…" typed, export as Equalizer APO text and as this app's own file read back, a track
 playing at volume 0 (the details naming the equalizer, a device's own setting on and off), the
-player bar's indicator on and off and its button, the curve's points driven by pointer events
+player bar's Sound icon on and off and the Sound panel's equalizer button, the curve's points driven by pointer events
 (the curve found by moving the pointer over the window; a point hovered, dragged an octave and
 4 dB, with Shift, the wheel over it and over no point, a double-click, a high-pass dragged
 sideways only, a click on no point; settings.json not written mid-drag but after it; what one

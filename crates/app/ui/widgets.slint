@@ -42,8 +42,11 @@ export global Icons {
     // Settings' sections.
     out property <string> keyboard: "M20 5H4c-1.1 0-1.99.9-1.99 2L2 17c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm-9 3h2v2h-2V8zm0 3h2v2h-2v-2zM8 8h2v2H8V8zm0 3h2v2H8v-2zm-1 2H5v-2h2v2zm0-3H5V8h2v2zm9 7H8v-2h8v2zm0-4h-2v-2h2v2zm0-3h-2V8h2v2zm3 3h-2v-2h2v2zm0-3h-2V8h2v2z";
     out property <string> equalizer: "M10 20h4V4h-4v16zm-6 0h4v-8H4v8zM16 9v11h4V9h-4z";
-    // Material "graphic_eq": the equalizer (its section, the player bar's button).
+    // Material "graphic_eq": the equalizer (its section, the player bar's Sound button).
     out property <string> graphic-eq: "M7 18h2V6H7v12zm4 4h2V2h-2v20zm-8-8h2v-4H3v4zm12 4h2V6h-2v12zm4-8v4h2v-4h-2z";
+    // Material "vertical_align_center": arrows meeting a line, songs brought to one level
+    // (volume levelling, in the Sound panel).
+    out property <string> level: "M8 19h3v3h2v-3h3l-4-4-4 4zm8-15h-3V1h-2v3H8l4 4 4-4zM4 9v2h16V9H4z";
     out property <string> desktop: "M21 2H3c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h7v2H8v2h8v-2h-2v-2h7c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H3V4h18v12z";
     out property <string> speaker: "M17 2H7c-1.1 0-2 .9-2 2v16c0 1.1.9 1.99 2 1.99L17 22c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-5 2c1.1 0 2 .9 2 2s-.9 2-2 2c-1.11 0-2-.9-2-2s.89-2 2-2zm0 16c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z";
     out property <string> info: "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z";
@@ -143,11 +146,11 @@ export component Icon inherits Path {
 }
 
 // A tooltip's look (inside Slint's `Tooltip`, which shows it after a short hover and takes no
-// input: what is under it keeps its clicks).
+// input: what is under it keeps its clicks). One line, or several ("\n" between them).
 export component TipBubble inherits Rectangle {
     in property <string> text;
     width: tip.preferred-width + 20px;
-    height: 28px;
+    height: max(28px, tip.preferred-height + 10px);
     border-radius: 6px;
     background: Theme.surface-hi;
     border-width: 1px;
@@ -158,6 +161,33 @@ export component TipBubble inherits Rectangle {
         text: root.text;
         font-size: Theme.font-small;
         color: Theme.text;
+    }
+}
+
+// A tooltip above its control, drawn by the control, rather than Slint's `Tooltip` at the
+// pointer: for the player bar at the window's foot, where one at the pointer runs off the
+// window (Slint never moves a tooltip back in). It fills its control and shows after the same
+// short hover; its timer runs only while the pointer rests on the control and the tip is not
+// up yet. It takes no input. Whoever places it keeps it over what is drawn later (z).
+export component TipAbove inherits Rectangle {
+    in property <string> text;
+    // The pointer is on the control.
+    in property <bool> hovered;
+    // Its right edge on the control's (a control at the window's right side); else its left edge.
+    in property <bool> align-right;
+    private property <bool> up;
+    changed hovered => {
+        if !self.hovered { self.up = false; }
+    }
+    Timer {
+        interval: 500ms;
+        running: root.hovered && !root.up && root.text != "";
+        triggered => { root.up = true; }
+    }
+    if root.up && root.hovered && root.text != "": TipBubble {
+        x: root.align-right ? root.width - self.width : 0px;
+        y: -self.height - 8px;
+        text: root.text;
     }
 }
 
@@ -1015,6 +1045,9 @@ export component Switch inherits Rectangle {
     // The row around it is hovered (the whole row toggles it).
     in property <bool> hovered;
     callback toggled();
+    // For a panel that moves the focus itself (chrome.slint, the Sound panel).
+    public function focus-switch() { fs.focus(); }
+    out property <bool> focused: fs.has-focus;
     width: 44px;
     height: 24px;
     border-radius: self.height / 2;
@@ -1062,6 +1095,9 @@ export component Segmented inherits Rectangle {
     in property <string> label;
     in property <string> zone;
     callback chosen(int);
+    // For a panel that moves the focus itself (chrome.slint, the Sound panel).
+    public function focus-choice() { fs.focus(); }
+    out property <bool> focused: fs.has-focus;
     height: 32px;
     width: lay.preferred-width;
     border-radius: self.height / 2;

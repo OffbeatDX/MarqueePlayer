@@ -12,13 +12,13 @@ import { SettingsPage } from "pages/settings/settings.slint";
 import { ShelvesPage } from "pages/shelves.slint";
 import { ListeningPage } from "pages/listening.slint";
 import { RadioPage } from "pages/radio.slint";
-import { Sidebar, PlayerBar, QueueSidebar, NavPill, CaptionButtons, SidebarEntries } from "chrome.slint";
+import { Sidebar, PlayerBar, QueueSidebar, NavPill, CaptionButtons, SidebarEntries, SoundPanel } from "chrome.slint";
 import { AppMenu } from "menu.slint";
 import { NamePrompt, ClashPrompt } from "dialogs.slint";
 import { MetadataPanel } from "metaview.slint";
 import { EqPreviewPanel } from "eq.slint";
 import { SmartEditorPage, SmartPlaylistPage, SmartPicker } from "smart.slint";
-import { Activity, MenuStore, Chrome, ShelfPage, Focus, Keys, Browse, TrackPage, Output, LastFm, ListenBrainz, Server, Discord, Lyrics, Visualizer, SettingsView, Dialog, Meta, AboutView, SmartList, SmartEdit, Picker, Equalizer, EqPreview, PlatformWords, Radio } from "stores.slint";
+import { Activity, MenuStore, Chrome, ShelfPage, Focus, Keys, Browse, TrackPage, Output, LastFm, ListenBrainz, Server, Discord, Lyrics, Visualizer, SettingsView, Dialog, Meta, AboutView, SmartList, SmartEdit, Picker, Equalizer, EqPreview, PlatformWords, Radio, Sound } from "stores.slint";
 import { Icons } from "widgets.slint";
 import { Autoscroll } from "stores.slint";
 import { AutoscrollMark, AutoscrollBlock } from "autoscroll.slint";
@@ -27,7 +27,7 @@ import { MiniStrip } from "mini.slint";
 export { Theme, Nav, Home, Grid, AlbumPage, ArtistPage, Search, Playlists, Player, Queue, Library, ShelfEditor, Backdrop, Actions, Icons, StageBounds, SidebarEntries }
 export { Page, AlbumCard, TrackRow, ShelfView, ShelfLayout, QueueRow, PlaylistRow, NamedCount, ShelfEdit }
 export { SidebarEntry } from "types.slint";
-export { Activity, MenuStore, Chrome, ShelfPage, Focus, Keys, Browse, TrackPage, Output, LastFm, ListenBrainz, Server, Discord, Lyrics, Visualizer, SettingsView, Autoscroll, Dialog, Meta, AboutView, SmartList, SmartEdit, Picker, Equalizer, EqPreview, PlatformWords, Radio }
+export { Activity, MenuStore, Chrome, ShelfPage, Focus, Keys, Browse, TrackPage, Output, LastFm, ListenBrainz, Server, Discord, Lyrics, Visualizer, SettingsView, Autoscroll, Dialog, Meta, AboutView, SmartList, SmartEdit, Picker, Equalizer, EqPreview, PlatformWords, Radio, Sound }
 export { MenuItemData, KeyHelp, KeyRow, LyricLine, SettingHit, MetaRow, AboutFile, AboutCredit, SmartRow, SmartSlot, EqBandRow, EqSliderPoint, EqNote, VizPresetRow, StationRow } from "types.slint";
 export { ListenStats } from "stores.slint";
 export { ListenTile, ListenBar, ListenRank, ListenCell, ListenGenre } from "types.slint";
@@ -61,10 +61,10 @@ export component AppWindow inherits Window {
     // when the pointer reaches the bottom of the window. The pointer anywhere on the bar
     // (on its buttons and sliders too: `bar-area` is their parent, so it sees the events
     // they take), a slider of it being dragged, or the keyboard focus on one of its
-    // controls holds it up. Once nothing does, it stays for Theme.bar-linger, and also
-    // while a menu is open; then it goes.
+    // controls holds it up, as the Sound panel open above it does. Once nothing does, it
+    // stays for Theme.bar-linger, and also while a menu is open; then it goes.
     private property <bool> bar-held: !Player.bar-autohide || !Player.playing || Nav.page == Page.now-playing
-        || bar-area.has-hover || bar-reveal.has-hover || player-bar.dragging || Focus.zone == "bar";
+        || bar-area.has-hover || bar-reveal.has-hover || player-bar.dragging || Focus.zone == "bar" || Sound.open;
     changed bar-held => {
         if self.bar-held { Player.bar-up = true; }
     }
@@ -88,6 +88,15 @@ export component AppWindow inherits Window {
     out property <length> bar-top: bar-area.y;
     out property <length> bar-height: bar-area.height;
     out property <length> bar-min-width: player-bar.min-width;
+    // The Sound panel fading out after it closed: gone once its fade is over (SoundPanel).
+    Timer {
+        interval: 160ms;
+        running: Sound.leaving;
+        triggered => { Sound.leaving = false; }
+    }
+    // The Sound button's right edge, and the keyboard focus on it (for the details bench).
+    out property <length> sound-right: player-bar.sound-right;
+    public function focus-sound() { player-bar.focus-sound(); }
     out property <length> caption-left: caption.x;
     out property <length> caption-height: caption.height;
 
@@ -308,6 +317,19 @@ export component AppWindow inherits Window {
                 x: full.width - self.width;
                 y: 0;
                 visible: !Chrome.native-caption;
+            }
+
+            // The player bar's Sound panel, above the bar (menus open over it). Kept a moment
+            // after it closes, to fade out (not under reduced motion).
+            if Sound.open || Sound.leaving: SoundPanel {
+                leaving: !Sound.open;
+                window-width: full.width;
+                window-height: full.height;
+                anchor-right: player-bar.sound-right;
+                anchor-bottom: bar-area.y;
+                closed(esc) => {
+                    if esc { player-bar.focus-sound(); } else { keys.focus(); }
+                }
             }
 
             AppMenu {

@@ -39,6 +39,20 @@ pub fn device_name(id: &str) -> Option<String> {
     DEVICES.with(|d| d.borrow().as_ref()?.iter().find(|d| d.id == id).map(|d| d.name.clone()))
 }
 
+/// The device that would play while nothing has been opened yet: the chosen one (by its
+/// listed name, else the name it was chosen by), else the system default as last listed.
+pub fn chosen_device_name(s: &Settings) -> Option<String> {
+    match &s.output_device {
+        Some(id) => device_name(id).or_else(|| s.output_device_name.clone()),
+        None => DEVICES.with(|d| d.borrow().as_ref()?.iter().find(|d| d.default).map(|d| d.name.clone())),
+    }
+}
+
+/// No device can be opened now (`on_no_output`).
+pub fn failing() -> bool {
+    NO_OUTPUT.with(|n| n.borrow().is_some())
+}
+
 #[cfg(feature = "bench")]
 /// The devices as last listed (`None` before the first listing).
 pub fn devices() -> Option<Vec<DeviceInfo>> {
@@ -206,6 +220,9 @@ pub fn refresh(st: &Rc<State>) {
     o.set_status(text.into());
     o.set_exclusive(s.exclusive);
     o.set_attention(attention);
+    drop(s);
+    // The player bar's Sound panel says where it plays too (only while it is open).
+    crate::metadata::details::sound(st);
 }
 
 /// The device menu: the system default, then every active device; the choice checked.

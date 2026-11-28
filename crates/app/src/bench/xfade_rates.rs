@@ -6,7 +6,7 @@
 //! - crossfade on (1 s), technical details shown;
 //! - after the overlap's middle the 44.1 kHz track is current, and the device was not reopened:
 //!   the output line, Settings > Output's line and the player bar say it is converted from
-//!   44.1 kHz ("→ 48"), and the engine reports it;
+//!   44.1 kHz ("→ 48 kHz"), and the engine reports it;
 //! - the album's next track follows gaplessly, still converted (no reopen inside an album);
 //! - a pause and a resume: the track plays at its own 44.1 kHz again, and the details say so;
 //! - nothing runs while paused is the `idle-paused` bench's business; this one only checks the
@@ -114,7 +114,9 @@ pub fn run() {
         check(r, "the device stayed at 48 kHz, the track converted from 44.1", o.as_ref().is_some_and(|o| o.rate == 48_000 && o.converted_from == Some(44_100)), state(st, app));
         check(r, "the details say so", out.contains("Converted from 44.1 kHz since the crossfade") && !out.contains("not resampled"), out);
         check(r, "Settings > Output's line too", settings.contains("Converted from 44.1 kHz"), settings);
-        check(r, "the player bar: FLAC 16/44.1 → 48", bar.contains("44.1") && bar.ends_with("\u{2192} 48"), bar);
+        check(r, "the player bar: FLAC · 16-bit / 44.1 kHz → 48 kHz", bar.contains("44.1 kHz") && bar.ends_with("\u{2192} 48 kHz"), bar);
+        let narrow = p.get_details_narrow().to_string();
+        check(r, "narrow: FLAC · 16/44.1 → 48", narrow.contains("16/44.1") && narrow.ends_with("\u{2192} 48"), narrow);
         // Played to its end (a seek would play it at its own rate again): the album's next
         // follows gaplessly, still converted.
     });

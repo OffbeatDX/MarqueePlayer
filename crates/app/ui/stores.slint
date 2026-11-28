@@ -419,11 +419,18 @@ export global Player {
     // Whether the player bar is up (app.slint decides; the sidebars leave it room).
     in-out property <bool> bar-up: true;
     // Settings > Window > Show technical details, and the playing track's (metadata/details.rs):
-    // short for the player bar ("FLAC 24/96"), in full for now playing ("FLAC · 24-bit /
-    // 96 kHz · 2,915 kbps"), as a screen reader says it, and what reaches the device with
-    // the ReplayGain adjustment ("Output: 96 kHz, exclusive, 24-bit · ReplayGain -6.2 dB, track").
+    // for the player bar with their units ("FLAC · 24-bit / 96 kHz", "Opus · 157 kbps"), and
+    // narrow where those do not fit ("FLAC · 24/96"), with its HI-RES and server marks and
+    // its tooltip (the full line, then what reaches the device, a line each); in full for now
+    // playing ("FLAC · 24-bit / 96 kHz · 2,915 kbps"), as a screen reader says it, and what
+    // reaches the device with the ReplayGain adjustment ("Output: 96 kHz, exclusive, 24-bit
+    // · ReplayGain -6.2 dB, track").
     in-out property <bool> show-details;
     in-out property <string> details-short;
+    in-out property <string> details-narrow;
+    in-out property <bool> details-hires;
+    in-out property <bool> details-remote;
+    in-out property <string> details-tip;
     in-out property <string> details-full;
     in-out property <string> details-spoken;
     in-out property <string> details-output;
@@ -489,6 +496,36 @@ export global Equalizer {
     in-out property <int> dragging: -1;
     in-out property <int> hover: -1;
     in-out property <int> reveal;
+}
+
+// The player bar's Sound panel (chrome.slint, `SoundPanel`), opened by its equalizer icon:
+// volume levelling, the equalizer and the output in one place, each changing the same
+// settings Settings does. What it says is filled only while it is open (metadata/details.rs,
+// `sound`).
+export global Sound {
+    in-out property <bool> open;
+    // Opened from the keyboard: the focus goes to its first control (else to the panel, so
+    // Esc and Tab work at once), and back to the icon when Esc closes it.
+    in-out property <bool> from-keys;
+    // Closed, and fading out for a moment (not under reduced motion): it is still drawn.
+    in-out property <bool> leaving;
+    // Which of its controls has the keyboard (for the details bench): 0 levelling, 1 the
+    // equalizer's preset, 2 its switch, 3 the output; -1 none.
+    in-out property <int> focused: -1;
+    // Volume levelling: at the right of its label, the gain on the song playing ("−6.2 dB",
+    // `level-gain` true: in the accent), "Off" or "no tags" (quiet), "" with nothing known;
+    // one short line under the choice ("Every song at the same loudness."); all of it in
+    // full for a screen reader and the tooltip.
+    in-out property <string> level-value;
+    in-out property <bool> level-gain;
+    in-out property <string> level-line: "Every song at the same loudness.";
+    in-out property <string> level-spoken;
+    // Its foot: where it plays ("Speakers · Focusrite USB"), what reaches the device, short
+    // ("Shared 48 kHz · resampled from 44.1"; "Not playing"), and both in full (Settings >
+    // Output's status, then "Shared, 48 kHz (Windows resamples from 96 kHz)").
+    in-out property <string> output-device;
+    in-out property <string> output-line;
+    in-out property <string> output-spoken;
 }
 
 // What pasted or imported equalizer settings would do, before they apply (eq.rs).
@@ -1131,8 +1168,7 @@ export global Actions {
     callback seek-by(float);
     callback set-volume(float);
     callback toggle-mute();
-    callback cycle-gain();
-    // ReplayGain set directly: 0 off, 1 track, 2 album (Settings' segmented control).
+    // ReplayGain set: 0 off, 1 track, 2 album (Settings' segmented control, the Sound panel's).
     callback set-gain-mode(int);
     callback preamp-step(int /* dB, +1 or -1 */);
     callback toggle-limit-peaks();
@@ -1179,8 +1215,10 @@ export global Actions {
     callback eq-curve-release();
     callback eq-curve-zero();
     callback eq-curve-wheel(int, length, length, bool);
-    // The player bar's button: Settings > Equalizer.
+    // Settings > Equalizer (the Sound panel's button).
     callback open-equalizer();
+    // The Sound panel opened: fill what it says (metadata/details.rs, `sound`).
+    callback sound-opened();
     // Settings > Output: the device menu, under its button; exclusive mode on or off.
     callback output-menu(length, length);
     callback toggle-exclusive();

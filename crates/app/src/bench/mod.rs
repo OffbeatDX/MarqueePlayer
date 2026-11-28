@@ -66,7 +66,8 @@
 //!   (`bench/visualizer.rs`).
 //!
 //! - `MP_BENCH=details`: technical details and "New playlist…" (`bench/details.rs`; with
-//!   `MP_BENCH_DETAILS=off`, the same views with the setting off).
+//!   `MP_BENCH_DETAILS=off`, the same views with the setting off; `=bar`, only the player
+//!   bar's line and its Sound panel).
 //! - `MP_BENCH=metadata`: "View metadata" (`bench/metadata.rs`), on the fixtures of
 //!   `cargo run -p library --example meta_fixtures`.
 //! - `MP_BENCH=settings`: the Settings page (`bench/settings.rs`): every section, the states its

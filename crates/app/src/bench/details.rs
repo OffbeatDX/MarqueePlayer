@@ -6,14 +6,19 @@
 //! exclusive mode is never opened here), the artist's top tracks, search and its "See
 //! all" page, a playlist, Settings > Output and > Window, "View metadata", and the
 //! minimum window size with and without the sidebar pinned (where the column steps
-//! aside). Then the name prompt of "New playlist…": with no playlists yet, from a track
+//! aside). The player bar's states, at the minimum size and maximized (`bar_steps`): its
+//! line for each kind of format, hovered for its tip, and the Sound panel on a tagged and an
+//! untagged song (opened with Enter and Space, levelling and the equalizer changed from it
+//! and from Settings, Tab round it, closed with Esc and by a click outside). Then the name
+//! prompt of "New playlist…": with no playlists yet, from a track
 //! and from an album by the pointer, from a track list by the keyboard (Menu, the arrows,
 //! Right, Enter), cancelled with Esc, an empty name, a name in use (and adding to it),
 //! typing that must not reach the shortcuts, where the focus goes after it, and a drop on
 //! the sidebar's Playlists heading.
 //!
 //! `MP_BENCH_DETAILS=off`: the same views with the setting off (`off-*` snapshots), to
-//! compare with a build without the feature. Needs `MP_MUSIC` with the format fixtures.
+//! compare with a build without the feature. `MP_BENCH_DETAILS=bar`: only the player bar's
+//! states (`bench-details-bar.txt`). Needs `MP_MUSIC` with the format fixtures.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -24,7 +29,7 @@ use slint::{ComponentHandle, Model};
 
 use crate::bench::{Step, menu_labels, press, run_steps, snapshot, tabs, type_text, write_report};
 use crate::state::State;
-use crate::{AlbumPage, AppWindow, Dialog, MenuStore, Nav, Output, Page, Player, playback, settings, views};
+use crate::{AlbumPage, AppWindow, Dialog, MenuStore, Nav, Output, Page, Player, Sound, playback, settings, views};
 
 type Report = Rc<RefCell<String>>;
 
@@ -76,7 +81,11 @@ fn sub_labels(app: &AppWindow) -> Vec<String> {
 const ALBUMS: [&str; 9] = ["Lossless 16", "Hi-Res", "MP3 CBR", "MP3 VBR", "Mixed Bag", "Mostly FLAC", "Channels", "PCM Album", "ミックス盤"];
 
 pub fn run() {
-    let on = std::env::var("MP_BENCH_DETAILS").as_deref() != Ok("off");
+    let mode = std::env::var("MP_BENCH_DETAILS").unwrap_or_default();
+    if mode == "bar" {
+        return run_bar();
+    }
+    let on = mode != "off";
     let p: &'static str = if on { "d" } else { "off" };
     let r: Report = Rc::default();
     let mut steps: Vec<Step> = Vec::new();
@@ -329,7 +338,13 @@ pub fn run() {
     step!(900, move |_st, app, _r| {
         snapshot(app, &format!("{p}-min-tracks-page"));
     });
+    if on {
+        bar_steps(&mut steps, &r, "min");
+    }
     step!(300, |st, _app, _r| crate::platform::devwindow::maximize(st.hwnd.get() as *mut std::ffi::c_void));
+    if on {
+        bar_steps(&mut steps, &r, "wide");
+    }
     step!(1200, |st, _app, _r| {
         if let Some(id) = album_id(st, "Lossless 16") {
             views::open_album(st, id);
@@ -345,6 +360,349 @@ pub fn run() {
         let _ = slint::quit_event_loop();
     });
     run_steps(steps);
+}
+
+/// `MP_BENCH_DETAILS=bar`: only the player bar's line and its Sound panel, at the minimum
+/// window size (960 x 620) and maximized (`bench-details-bar.txt`, `d-bar-*` snapshots).
+fn run_bar() {
+    let r: Report = Rc::default();
+    let mut steps: Vec<Step> = Vec::new();
+    let r0 = r.clone();
+    steps.push((
+        500,
+        Box::new(move |st: &Rc<State>, app: &AppWindow| {
+            if !st.settings.borrow().show_details {
+                crate::metadata::details::toggle(st);
+            }
+            line(&r0, format!("setting on: {}, Player.show-details {}", st.settings.borrow().show_details, app.global::<Player>().get_show_details()));
+            crate::platform::devwindow::resize_client(st.hwnd.get(), 960, 620);
+        }),
+    ));
+    bar_steps(&mut steps, &r, "min");
+    steps.push((300, Box::new(|st: &Rc<State>, _app: &AppWindow| crate::platform::devwindow::maximize(st.hwnd.get() as *mut std::ffi::c_void))));
+    bar_steps(&mut steps, &r, "wide");
+    steps.push((
+        500,
+        Box::new(move |_st: &Rc<State>, _app: &AppWindow| {
+            write_report("details-bar", &r.borrow());
+            let _ = slint::quit_event_loop();
+        }),
+    ));
+    run_steps(steps);
+}
+
+/// The pointer over a point, through Slint's own dispatch (the real pointer never moves),
+/// coming from the window's top left corner so the tooltip under it starts afresh.
+fn hover(app: &AppWindow, x: f32, y: f32) {
+    use slint::platform::WindowEvent;
+    let w = app.window();
+    w.dispatch_event(WindowEvent::PointerMoved { position: slint::LogicalPosition::new(4.0, 4.0) });
+    w.dispatch_event(WindowEvent::PointerMoved { position: slint::LogicalPosition::new(x, y) });
+}
+
+/// The window's size in logical pixels.
+fn window_size(app: &AppWindow) -> (f32, f32) {
+    let s = app.window().size().to_logical(app.window().scale_factor());
+    (s.width, s.height)
+}
+
+/// The bar's quality line, from its layout (chrome.slint: 18 px padding, the line after the
+/// 60 px cover and 14 px, in the bar's lower third).
+fn quality_line_at(app: &AppWindow) -> (f32, f32) {
+    let (_, h) = window_size(app);
+    (112.0, h - 23.0)
+}
+
+/// The middle of the Sound button (its right edge from the bar, 32 px wide).
+fn sound_button_at(app: &AppWindow) -> (f32, f32) {
+    (app.get_sound_right() - 16.0, app.get_bar_top() + app.get_bar_height() / 2.0)
+}
+
+fn bar_state(app: &AppWindow) -> String {
+    let p = app.global::<Player>();
+    format!(
+        "line {:?} | narrow {:?} | hi-res {} | server {} | spoken {:?} | tip {:?}",
+        p.get_details_short().to_string(),
+        p.get_details_narrow().to_string(),
+        p.get_details_hires(),
+        p.get_details_remote(),
+        p.get_details_spoken().to_string(),
+        p.get_details_tip().to_string()
+    )
+}
+
+/// The Sound panel and the settings it changes, as they are.
+fn sound_state(st: &State, app: &AppWindow) -> String {
+    let s = app.global::<Sound>();
+    let e = app.global::<crate::Equalizer>();
+    let set = st.settings.borrow();
+    format!(
+        "open {} (keys {}), focus {} zone {:?} | levelling {} (setting {:?}): {:?} (gain {}) {:?} | equalizer {} {:?} (setting {}) | output {:?} {:?}",
+        s.get_open(),
+        s.get_from_keys(),
+        s.get_focused(),
+        app.global::<crate::Focus>().get_zone().to_string(),
+        app.global::<Player>().get_gain_mode(),
+        set.gain,
+        s.get_level_value().to_string(),
+        s.get_level_gain(),
+        s.get_level_line().to_string(),
+        e.get_on(),
+        e.get_preset().to_string(),
+        crate::eq::current(&set).enabled,
+        s.get_output_device().to_string(),
+        s.get_output_line().to_string()
+    )
+}
+
+/// The player bar's states (`at`: "min" or "wide", the window as it is): the quality line of
+/// each kind of format (lossless, hi-res, lossy, surround, ReplayGain tags or none) hovered
+/// for its tooltip; then the Sound panel on a tagged song and an untagged one, with the
+/// equalizer on Bass boost but off (its curve drawn faint): the button hovered (its tip),
+/// Enter on it, the levelling choice moved with the arrows, Tab to the equalizer's preset,
+/// its switch and Enter on it, Tab on to the output and round, Esc (the focus back on the
+/// button), Space on the button, the setting changed the way Settings changes it while the
+/// panel is open, a click outside; then Enter on the preset (the equalizer page) and on the
+/// output (Settings > Output). Each checked against the settings and the line's tip.
+fn bar_steps(steps: &mut Vec<Step>, r: &Report, at: &'static str) {
+    macro_rules! step {
+        ($ms:expr, $f:expr) => {{
+            let r = r.clone();
+            let f: Box<dyn FnOnce(&Rc<State>, &AppWindow, &Report)> = Box::new($f);
+            steps.push(($ms, Box::new(move |st: &Rc<State>, app: &AppWindow| f(st, app, &r))));
+        }};
+    }
+    // Counted (the run's exit code) and written to the report as `[ok]` or `[FAIL]`.
+    fn check(r: &Report, what: &str, ok: bool, detail: String) {
+        log::info!("details bench: {what}: {ok}");
+        crate::bench::verdict(&mut r.borrow_mut(), what, ok, detail);
+    }
+    step!(300, move |st, app, r| {
+        let (w, h) = window_size(app);
+        line(r, format!("[bar {at}] window {w}x{h}"));
+        views::go(st, Page::Home);
+    });
+    for (album, i, name) in [("Hi-Res", 0usize, "hires"), ("Mixed Bag", 0, "flac-tagged"), ("Mixed Bag", 1, "mp3-untagged"), ("Mixed Bag", 2, "opus"), ("Channels", 1, "surround")] {
+        step!(300, move |st, _app, _r| {
+            if let Some(id) = album_id(st, album) {
+                playback::play_tracks(st, query::album_tracks(&st.db, id).unwrap_or_default(), i);
+            }
+        });
+        step!(1800, move |_st, app, r| {
+            line(r, format!("[bar {at} {name}] {}", bar_state(app)));
+            let (x, y) = quality_line_at(app);
+            hover(app, x, y);
+        });
+        step!(1600, move |_st, app, _r| {
+            snapshot(app, &format!("d-bar-{at}-{name}-line"));
+        });
+    }
+    // The equalizer on a curve, then off: the panel draws it faint.
+    step!(300, move |st, _app, _r| {
+        crate::eq::choose(st, "Bass boost");
+        crate::eq::toggle(st);
+    });
+    // The Sound panel, on the tagged FLAC and the untagged MP3.
+    for (i, name) in [(0usize, "tagged"), (1, "untagged")] {
+        step!(300, move |st, _app, _r| {
+            if let Some(id) = album_id(st, "Mixed Bag") {
+                playback::play_tracks(st, query::album_tracks(&st.db, id).unwrap_or_default(), i);
+            }
+        });
+        step!(1800, move |st, app, r| {
+            // Paused, so the short fixture song stays the one the panel speaks of.
+            playback::set_paused(st, true);
+            line(r, format!("[sound {at} {name}] closed: {}", sound_state(st, app)));
+            let (x, y) = sound_button_at(app);
+            hover(app, x, y);
+        });
+        // Its tooltip, then Enter on it: open, the focus on the levelling choice.
+        step!(1600, move |st, app, r| {
+            snapshot(app, &format!("d-bar-{at}-sound-{name}-tip"));
+            park(app);
+            app.invoke_focus_sound();
+            press(app, Key::Return, &[]);
+            let s = app.global::<Sound>();
+            check(r, &format!("[sound {at} {name}] Enter opens it from the keyboard"), s.get_open() && s.get_from_keys(), sound_state(st, app));
+        });
+        // Half way through its fade in.
+        step!(60, move |_st, app, _r| {
+            snapshot(app, &format!("d-bar-{at}-sound-{name}-opening"));
+        });
+        step!(640, move |st, app, r| {
+            let s = app.global::<Sound>();
+            let (value, line_now) = (s.get_level_value().to_string(), s.get_level_line().to_string());
+            let said = if name == "tagged" {
+                value.ends_with(" dB") && s.get_level_gain() && line_now == "Every song at the same loudness."
+            } else {
+                value == "no tags" && !s.get_level_gain() && line_now == "No ReplayGain tags: it plays as mastered." && s.get_level_spoken().contains("No ReplayGain tags on this song")
+            };
+            check(r, &format!("[sound {at} {name}] it says the gain on this song, short"), said, sound_state(st, app));
+            let out = s.get_output_line().to_string();
+            check(
+                r,
+                &format!("[sound {at} {name}] its foot says where it plays and what reaches the device"),
+                !s.get_output_device().is_empty() && !out.is_empty() && out != "Not playing" && s.get_output_spoken().contains(app.global::<Output>().get_status().as_str()),
+                sound_state(st, app),
+            );
+            check(r, &format!("[sound {at} {name}] the focus on the levelling choice"), s.get_focused() == 0, sound_state(st, app));
+            snapshot(app, &format!("d-bar-{at}-sound-{name}-open"));
+            // Right on the levelling choice: Track to Album.
+            press(app, Key::RightArrow, &[]);
+        });
+        step!(700, move |st, app, r| {
+            let album = st.settings.borrow().gain == settings::GainSetting::Album;
+            let tip = app.global::<Player>().get_details_tip().to_string();
+            check(r, &format!("[sound {at} {name}] Right chose Album, in the settings"), album && app.global::<Player>().get_gain_mode() == "Album", sound_state(st, app));
+            // The tagged song has track tags only: album mode takes its track gain, and says so.
+            let s = app.global::<Sound>();
+            let line_now = s.get_level_line().to_string();
+            check(
+                r,
+                &format!("[sound {at} {name}] the panel says album, the line's tip the gain"),
+                if name == "tagged" { line_now == "No album tag: this song's track gain." && tip.contains("ReplayGain \u{2212}6.2 dB, track") } else { s.get_level_value() == "no tags" },
+                format!("line {line_now:?}, tip {tip:?}"),
+            );
+            snapshot(app, &format!("d-bar-{at}-sound-{name}-album"));
+            // Tab to the equalizer's preset.
+            press(app, Key::Tab, &[]);
+        });
+        step!(300, move |st, app, r| {
+            check(r, &format!("[sound {at} {name}] Tab: the equalizer's preset"), app.global::<Sound>().get_focused() == 1, sound_state(st, app));
+            // Tab to its switch, Enter on it.
+            press(app, Key::Tab, &[]);
+        });
+        step!(300, move |st, app, r| {
+            check(r, &format!("[sound {at} {name}] Tab: the equalizer's switch"), app.global::<Sound>().get_focused() == 2, sound_state(st, app));
+            press(app, Key::Return, &[]);
+        });
+        step!(700, move |st, app, r| {
+            let on = crate::eq::current(&st.settings.borrow()).enabled;
+            check(r, &format!("[sound {at} {name}] Enter: the equalizer on, in the settings"), on && app.global::<crate::Equalizer>().get_on(), sound_state(st, app));
+            snapshot(app, &format!("d-bar-{at}-sound-{name}-eq"));
+            press(app, Key::Tab, &[]);
+        });
+        step!(300, move |st, app, r| {
+            check(r, &format!("[sound {at} {name}] Tab: the output"), app.global::<Sound>().get_focused() == 3, sound_state(st, app));
+            // Round: Tab comes back to the levelling choice (Left there goes back to Track).
+            press(app, Key::Tab, &[]);
+            press(app, Key::LeftArrow, &[]);
+        });
+        step!(500, move |st, app, r| {
+            let track = st.settings.borrow().gain == settings::GainSetting::Track;
+            check(r, &format!("[sound {at} {name}] Tab goes round it (Left on the levelling choice: Track)"), track && app.global::<Sound>().get_open() && app.global::<Sound>().get_focused() == 0, sound_state(st, app));
+            // Shift+Tab to the last control, Tab again to the first, Left: Off.
+            press(app, Key::Backtab, &[Key::Shift]);
+        });
+        step!(300, move |st, app, r| {
+            check(r, &format!("[sound {at} {name}] Shift+Tab: back to the output"), app.global::<Sound>().get_focused() == 3, sound_state(st, app));
+            press(app, Key::Tab, &[]);
+            press(app, Key::LeftArrow, &[]);
+        });
+        step!(500, move |st, app, r| {
+            let off = st.settings.borrow().gain == settings::GainSetting::Off;
+            let s = app.global::<Sound>();
+            check(
+                r,
+                &format!("[sound {at} {name}] Tab: the levelling choice again (Left: Off)"),
+                off && s.get_level_value() == "Off" && !s.get_level_gain() && s.get_level_line() == "Songs play as mastered.",
+                sound_state(st, app),
+            );
+            let tip = app.global::<Player>().get_details_tip().to_string();
+            check(r, &format!("[sound {at} {name}] off: the line's tip has no ReplayGain line"), !tip.contains("ReplayGain"), format!("tip {tip:?}"));
+            snapshot(app, &format!("d-bar-{at}-sound-{name}-off"));
+            press(app, Key::Escape, &[]);
+        });
+        // Half way through its fade out.
+        step!(60, move |_st, app, _r| {
+            snapshot(app, &format!("d-bar-{at}-sound-{name}-closing"));
+        });
+        step!(440, move |st, app, r| {
+            let zone = app.global::<crate::Focus>().get_zone().to_string();
+            check(r, &format!("[sound {at} {name}] Esc closes it, the focus back on the button"), !app.global::<Sound>().get_open() && zone == "bar", sound_state(st, app));
+            snapshot(app, &format!("d-bar-{at}-sound-{name}-closed"));
+            // Space on the button opens it too, and does not play (it stays paused).
+            type_text(app, " ");
+        });
+        step!(500, move |st, app, r| {
+            check(
+                r,
+                &format!("[sound {at} {name}] Space on the button opens it, and does not play"),
+                app.global::<Sound>().get_open() && !app.global::<Player>().get_playing(),
+                sound_state(st, app),
+            );
+            // Settings' own control, while the panel is open: the panel follows.
+            app.global::<crate::Actions>().invoke_set_gain_mode(1);
+            app.global::<crate::Actions>().invoke_eq_toggle();
+        });
+        step!(500, move |st, app, r| {
+            let s = app.global::<Sound>();
+            check(
+                r,
+                &format!("[sound {at} {name}] Settings' changes show in it at once"),
+                app.global::<Player>().get_gain_mode() == "Track" && s.get_level_line() != "Songs play as mastered." && s.get_level_value() != "Off" && !app.global::<crate::Equalizer>().get_on(),
+                sound_state(st, app),
+            );
+            snapshot(app, &format!("d-bar-{at}-sound-{name}-from-settings"));
+            // A click outside it, on the page at the left (the panel is at the right).
+            click(app, 40.0, 300.0);
+        });
+        step!(500, move |st, app, r| {
+            check(r, &format!("[sound {at} {name}] a click outside closes it"), !app.global::<Sound>().get_open() && app.global::<Nav>().get_page() == Page::Home, sound_state(st, app));
+        });
+    }
+    // Its two ways on: Enter on the preset opens the equalizer, Enter on the foot Settings >
+    // Output; each closes the panel.
+    step!(300, move |_st, app, _r| {
+        app.invoke_focus_sound();
+        press(app, Key::Return, &[]);
+    });
+    step!(300, move |_st, app, _r| press(app, Key::Tab, &[]));
+    step!(300, move |_st, app, _r| press(app, Key::Return, &[]));
+    step!(800, move |st, app, r| {
+        let section = app.global::<crate::SettingsView>().get_section();
+        check(
+            r,
+            &format!("[sound {at}] Enter on the preset: the equalizer, the panel closed"),
+            app.global::<Nav>().get_page() == Page::Settings && section == settings::nav::EQUALIZER as i32 && !app.global::<Sound>().get_open(),
+            format!("section {section}, {}", sound_state(st, app)),
+        );
+        app.invoke_focus_sound();
+        press(app, Key::Return, &[]);
+    });
+    step!(300, move |_st, app, _r| press(app, Key::Backtab, &[Key::Shift]));
+    step!(300, move |_st, app, _r| press(app, Key::Return, &[]));
+    step!(800, move |st, app, r| {
+        let section = app.global::<crate::SettingsView>().get_section();
+        check(
+            r,
+            &format!("[sound {at}] Enter on the output: Settings > Output, the panel closed"),
+            app.global::<Nav>().get_page() == Page::Settings && section == settings::nav::OUTPUT as i32 && !app.global::<Sound>().get_open(),
+            format!("section {section}, {}", sound_state(st, app)),
+        );
+        views::go(st, Page::Home);
+    });
+    step!(300, move |st, app, r| {
+        playback::set_paused(st, true);
+        park(app);
+        line(r, format!("[bar {at}] done: gain {:?}", st.settings.borrow().gain));
+    });
+}
+
+/// The pointer away from the bar and the window's edges (the corner opens the sidebar).
+fn park(app: &AppWindow) {
+    let (w, _) = window_size(app);
+    hover(app, w / 2.0, 60.0);
+}
+
+/// A click through Slint's own dispatch (press, release); the real pointer never moves.
+fn click(app: &AppWindow, x: f32, y: f32) {
+    use slint::platform::{PointerEventButton, WindowEvent};
+    let w = app.window();
+    let position = slint::LogicalPosition::new(x, y);
+    w.dispatch_event(WindowEvent::PointerMoved { position });
+    w.dispatch_event(WindowEvent::PointerPressed { position, button: PointerEventButton::Left });
+    w.dispatch_event(WindowEvent::PointerReleased { position, button: PointerEventButton::Left });
 }
 
 /// The name prompt of "New playlist…", every way in and out.

@@ -1,13 +1,19 @@
 //! Settings > Window > Show technical details, and the file details of "View metadata".
 //!
 //! With the setting on (off by default): the player bar shows the playing track's details
-//! short ("FLAC 24/96"), now playing in full ("FLAC · 24-bit / 96 kHz · 2,915 kbps") and,
-//! under it, what reaches the device and the ReplayGain adjustment ("Output: 96 kHz,
+//! with their units ("Opus · 157 kbps", "FLAC · 24-bit / 96 kHz", a HI-RES mark from 24-bit
+//! / 88.2 kHz up; "FLAC · 24/96" where the bar is too narrow for the words), and hovering
+//! them says it all; now playing shows them in full ("FLAC · 24-bit / 96 kHz · 2,915 kbps")
+//! and, under it, what reaches the device and the ReplayGain adjustment ("Output: 96 kHz,
 //! exclusive, 24-bit · ReplayGain −6.2 dB, track"), which Settings > Output shows too. With
 //! the equalizer changing the sound it says so ("· Equalizer: Bass boost"), so the line
 //! never reads as untouched when it is not.
 //! Track lists get a quiet column (`rows.rs`), album pages a summary line (`views.rs`).
 //! With it off, nothing of it is drawn, nothing is formatted, and the views are as before.
+//!
+//! The player bar's Sound panel (chrome.slint, `SoundPanel`) says what volume levelling does
+//! to the song playing and what reaches the device whatever the setting (`sound`), but only
+//! while it is open: nothing of it is formatted otherwise.
 //!
 //! The playing track's details are the library's (`tracks.codec` and its neighbours, read
 //! by the scan; for a file from outside the library, read when it was opened), with what
@@ -28,7 +34,7 @@ use player_core::{OutputInfo, StreamInfo};
 use slint::ComponentHandle;
 
 use crate::state::State;
-use crate::{Output, Player};
+use crate::{Output, Player, Sound};
 
 thread_local! {
     static SHOWN: Cell<bool> = const { Cell::new(false) };
@@ -141,10 +147,11 @@ pub fn conversion_text(out: &OutputInfo) -> String {
     }
 }
 
-/// The player bar's short details while converted: "FLAC 16/44.1 → 48".
-pub fn short_with_conversion(short: String, out: Option<&OutputInfo>) -> String {
+/// The player bar's line while converted: "FLAC · 16-bit / 44.1 kHz → 48 kHz", and in its
+/// narrow form (`unit` false) "FLAC · 16/44.1 → 48".
+pub fn short_with_conversion(short: String, out: Option<&OutputInfo>, unit: bool) -> String {
     match out.and_then(|o| converted(o).map(|_| o.rate)) {
-        Some(to) if !short.is_empty() => format!("{short} \u{2192} {}", audio::khz(to)),
+        Some(to) if !short.is_empty() => format!("{short} \u{2192} {}{}", audio::khz(to), if unit { " kHz" } else { "" }),
         _ => short,
     }
 }
@@ -155,23 +162,174 @@ pub fn eq_text(changes_sound: bool, preset: &str) -> String {
     if changes_sound { format!("Equalizer: {preset}") } else { String::new() }
 }
 
+/// "−6.2 dB", "+1.5 dB", "0.0 dB": a gain to a tenth, with a true minus sign.
+fn db_text(db: f32) -> String {
+    let db = (db * 10.0).round() / 10.0;
+    let sign = if db < 0.0 { "\u{2212}" } else if db > 0.0 { "+" } else { "" };
+    format!("{sign}{:.1} dB", db.abs())
+}
+
 /// "ReplayGain −6.2 dB, track", "ReplayGain +1.5 dB, album (lowered to its peak)";
 /// "No ReplayGain tags" with ReplayGain on and nothing tagged; "" with it off.
 pub fn gain_text(applied: Option<Applied>, on: bool) -> String {
     let Some(a) = applied else {
         return if on { "No ReplayGain tags".to_owned() } else { String::new() };
     };
-    let db = (a.db * 10.0).round() / 10.0;
-    let sign = if db < 0.0 { "\u{2212}" } else if db > 0.0 { "+" } else { "" };
     let source = match a.source {
         GainSource::Track => "track",
         GainSource::Album => "album",
     };
-    let mut t = format!("ReplayGain {sign}{:.1} dB, {source}", db.abs());
+    let mut t = format!("ReplayGain {}, {source}", db_text(a.db));
     if a.capped {
         t.push_str(" (lowered to its peak)");
     }
     t
+}
+
+/// What the Sound panel says of volume levelling (`levelling`).
+#[derive(Debug, Default, PartialEq)]
+pub struct Levelling {
+    /// At the right of its label: the gain on the song playing ("−6.2 dB"), "Off", or "no
+    /// tags"; "" with nothing known of the song (nothing playing, or not started yet).
+    pub value: String,
+    /// `value` is a gain (drawn in the accent; else quiet).
+    pub gain: bool,
+    /// One short line under the choice: what the mode does, or what it does to this song
+    /// when that is not the usual ("No album tag: this song's track gain.").
+    pub line: String,
+    /// All of it in full, a sentence a line: what a screen reader says, and the tooltip.
+    pub spoken: String,
+}
+
+/// What the Sound panel says of volume levelling. `applied` is `None` with nothing known of
+/// the playing track's tags (nothing playing, or not started yet).
+pub fn levelling(mode: player_core::GainMode, applied: Option<Option<Applied>>) -> Levelling {
+    use player_core::GainMode;
+    let (name, does, long) = match mode {
+        GainMode::Track => ("Track", "Every song at the same loudness.", "Every song plays at the same loudness."),
+        GainMode::Album => ("Album", "Albums keep their own dynamics.", "Albums keep their own quiet and loud songs."),
+        GainMode::Off => ("Off", "Songs play as mastered.", "Songs play as mastered, louder or quieter."),
+    };
+    let (value, gain, line, now) = match (mode, applied) {
+        (GainMode::Off, _) => ("Off".to_owned(), false, does, String::new()),
+        (_, None) => (String::new(), false, does, String::new()),
+        (_, Some(None)) => ("no tags".to_owned(), false, "No ReplayGain tags: it plays as mastered.", "No ReplayGain tags on this song: it plays as mastered.".to_owned()),
+        (_, Some(Some(a))) => {
+            // Album mode on a song tagged only per track takes the track's gain: say so.
+            let fallback = mode == GainMode::Album && a.source == GainSource::Track;
+            let (line, more) = match (fallback, a.capped) {
+                (true, true) => ("No album tag: its track gain, lowered to its peak.", " (its track gain: no album tag; lowered to its peak)"),
+                (true, false) => ("No album tag: this song's track gain.", " (its track gain: no album tag)"),
+                (false, true) if mode == GainMode::Album => ("Album gain, lowered to this song's peak.", " (lowered to its peak)"),
+                (false, true) => ("Same loudness, lowered to this song's peak.", " (lowered to its peak)"),
+                (false, false) => (does, ""),
+            };
+            (db_text(a.db), true, line, format!("{} on this song{more}.", db_text(a.db)))
+        }
+    };
+    let spoken = [format!("Volume levelling (ReplayGain): {name}."), long.to_owned(), now].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join("\n");
+    Levelling { value, gain, line: line.to_owned(), spoken }
+}
+
+/// What the Sound panel says reaches the device, in full: the output line without its
+/// "Output: " ("Shared, 48 kHz (Windows resamples from 96 kHz)"), then a crossfade's
+/// conversion; "" with nothing reaching it. Its foot's tooltip, and what a screen reader says.
+pub fn sound_output_text(out: &OutputInfo, source: &AudioInfo) -> String {
+    let line = output_line(out, source);
+    let line = line.strip_prefix("Output: ").unwrap_or(&line);
+    let mut c = line.chars();
+    let line: String = c.next().map(|f| f.to_uppercase().chain(c).collect()).unwrap_or_default();
+    [line, conversion_text(out)].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" \u{b7} ")
+}
+
+/// What reaches the device, short, for the Sound panel's foot: "Shared 48 kHz · resampled
+/// from 44.1", "Shared 44.1 kHz · not resampled", "Exclusive 24-bit / 96 kHz", "PipeWire 96
+/// kHz · bit-perfect rate"; a crossfade's conversion "· converted from 44.1"; exclusive mode
+/// asked for and not had, "· exclusive unavailable". "" with nothing reaching it.
+pub fn sound_format_text(out: &OutputInfo, source: &AudioInfo) -> String {
+    if out.rate == 0 {
+        return String::new();
+    }
+    let rate = audio::khz(out.rate);
+    let conv = converted(out).map(|r| format!(" \u{b7} converted from {}", audio::khz(r))).unwrap_or_default();
+    // "not resampled" by the system, unless the engine converts it (then that is said).
+    let untouched = if conv.is_empty() { " \u{b7} not resampled" } else { conv.as_str() };
+    let mut t = if let Some(server) = out.server {
+        match out.mix_rate {
+            Some(mix) if mix != out.rate => format!("{server} {} kHz \u{b7} resampled from {rate}{conv}", audio::khz(mix)),
+            Some(_) if out.exclusive.is_some() => format!("{server} {rate} kHz \u{b7} bit-perfect rate{conv}"),
+            Some(_) => format!("{server} {rate} kHz{untouched}"),
+            None => format!("{server} {rate} kHz{conv}"),
+        }
+    } else if let Some(format) = &out.format {
+        // 16-bit devices get a deeper source reduced, with TPDF dither (exclusive.rs).
+        let dither = if format == "16-bit" && source.bit_depth.is_some_and(|b| b > 16) { " \u{b7} dithered" } else { "" };
+        format!("Exclusive {format} / {rate} kHz{dither}{conv}")
+    } else {
+        match out.mix_rate {
+            Some(mix) if mix != out.rate => format!("Shared {} kHz \u{b7} resampled from {rate}{conv}", audio::khz(mix)),
+            Some(_) => format!("Shared {rate} kHz{untouched}"),
+            None => format!("Shared {rate} kHz{conv}"),
+        }
+    };
+    if out.exclusive.is_none() && out.note.is_some() {
+        t.push_str(if out.server.is_some() { " \u{b7} bit-perfect unavailable" } else { " \u{b7} exclusive unavailable" });
+    }
+    t
+}
+
+/// A device's name as the Sound panel's foot shows it: "Speakers (Focusrite USB)" as
+/// "Speakers · Focusrite USB" (Windows names an output by its kind, then the device).
+pub fn device_text(name: &str) -> String {
+    match name.strip_suffix(')').and_then(|n| n.split_once(" (")) {
+        Some((kind, what)) if !kind.trim().is_empty() && !what.trim().is_empty() => format!("{kind} \u{b7} {what}"),
+        _ => name.to_owned(),
+    }
+}
+
+/// Fill the Sound panel's words for what plays now, while it is open (on opening it, from
+/// `now_playing` whenever what it says may have changed, and from the output's own refresh).
+pub fn sound(st: &Rc<State>) {
+    let Some(app) = st.app.upgrade() else { return };
+    let s = app.global::<Sound>();
+    if !s.get_open() {
+        return;
+    }
+    let library = st.queue.borrow().current().map(|i| i.track.audio);
+    let stream = current_stream(st);
+    let cfg = st.settings.borrow().gain_config();
+    let l = levelling(cfg.mode, stream.as_ref().map(|s| player_core::replaygain::applied(&s.gain_tags, &cfg)));
+    s.set_level_value(l.value.into());
+    s.set_level_gain(l.gain);
+    s.set_level_line(l.line.into());
+    s.set_level_spoken(l.spoken.into());
+    // Where it plays and what reaches the device: the format only once the engine plays this
+    // track.
+    let info = crate::output::info();
+    let source = library.map(|library| merged(library, stream.as_ref()));
+    let (short, long) = match (&source, &stream, &info) {
+        (Some(source), Some(_), Some(out)) => (sound_format_text(out, source), sound_output_text(out, source)),
+        _ => (String::new(), String::new()),
+    };
+    let failing = crate::output::failing();
+    let device = match &info {
+        _ if failing => "No sound".to_owned(),
+        Some(i) => i.device.clone(),
+        None => crate::output::chosen_device_name(&st.settings.borrow()).unwrap_or_else(|| "System default".to_owned()),
+    };
+    let line = if failing {
+        "The device cannot be opened".to_owned()
+    } else if info.as_ref().is_some_and(|i| i.missing) {
+        "The chosen device is not connected".to_owned()
+    } else if short.is_empty() {
+        "Not playing".to_owned()
+    } else {
+        short
+    };
+    s.set_output_device(device_text(&device).into());
+    s.set_output_line(line.into());
+    let status = app.global::<Output>().get_status().to_string();
+    s.set_output_spoken([status, long].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join("\n").into());
 }
 
 /// The engine started the track with this token (`playback::tick`).
@@ -203,24 +361,38 @@ pub fn now_playing(st: &Rc<State>) {
     let o = app.global::<Output>();
     let current = st.queue.borrow().current().map(|i| (i.track.audio, i.track.is_remote()));
     let remote = current.is_some_and(|(_, r)| r);
+    // The Sound panel, whatever the setting (only while it is open).
+    sound(st);
+    let stream = current_stream(st);
+    let cfg = st.settings.borrow().gain_config();
     let (Some(library), true) = (current.map(|(a, _)| a), shown()) else {
         p.set_details_short("".into());
+        p.set_details_narrow("".into());
+        p.set_details_hires(false);
+        p.set_details_remote(false);
         p.set_details_full("".into());
         p.set_details_spoken("".into());
         p.set_details_output("".into());
+        p.set_details_tip("".into());
         o.set_stream("".into());
         return;
     };
-    let stream = current_stream(st);
     let info = merged(library, stream.as_ref());
     // The engine's conversion applies to this track only once it plays it.
     let out = stream.as_ref().and(crate::output::info());
-    p.set_details_short(short_with_conversion(audio::compact_channels(&info), out.as_ref()).into());
+    p.set_details_short(short_with_conversion(audio::bar_line(&info), out.as_ref(), true).into());
+    p.set_details_narrow(short_with_conversion(audio::bar_narrow(&info), out.as_ref(), false).into());
+    p.set_details_hires(audio::hi_res(&info));
+    p.set_details_remote(remote);
     // A server track's details are the library's (from the catalog) and the decoder's, as a
     // file's are; where it comes from is said quietly after them.
-    p.set_details_full(if remote { format!("{} \u{b7} from the server", audio::full(&info)) } else { audio::full(&info) }.into());
+    let full = if remote { format!("{} \u{b7} from the server", audio::full(&info)) } else { audio::full(&info) };
+    p.set_details_full(full.as_str().into());
     let conversion = out.as_ref().map(conversion_text).unwrap_or_default();
     let spoken = audio::spoken(&info);
+    // What the bar's marks show, said (the marks themselves are not read out).
+    let spoken = if audio::hi_res(&info) { format!("{spoken}, hi-res") } else { spoken };
+    let spoken = if remote && !spoken.is_empty() { format!("{spoken}, from the server") } else { spoken };
     // "..., converted from 44.1 kHz since the crossfade (...)": its first letter lowered.
     let said = conversion.get(..1).map(|c| format!("{}{}", c.to_lowercase(), &conversion[1..])).unwrap_or_default();
     p.set_details_spoken(if said.is_empty() { spoken } else { format!("{spoken}, {said}") }.into());
@@ -243,7 +415,6 @@ pub fn now_playing(st: &Rc<State>) {
         if !eq.is_empty() {
             parts.push(eq);
         }
-        let cfg = st.settings.borrow().gain_config();
         let g = gain_text(player_core::replaygain::applied(&s.gain_tags, &cfg), cfg.mode != player_core::GainMode::Off);
         if !g.is_empty() {
             parts.push(g);
@@ -252,6 +423,8 @@ pub fn now_playing(st: &Rc<State>) {
         o.set_stream("".into());
     }
     p.set_details_output(parts.join(" · ").into());
+    // Hovering the bar's line: the file in full, then what reaches the device, a line each.
+    p.set_details_tip(std::iter::once(full).chain(parts).filter(|t| !t.is_empty()).collect::<Vec<_>>().join("\n").into());
 }
 
 // ---- File details (View metadata) -----------------------------------------------------------------------
@@ -445,9 +618,85 @@ mod tests {
         let pw = OutputInfo { rate: 48_000, mix_rate: Some(48_000), server: Some("PipeWire"), exclusive: Some("48 kHz".into()), ..Default::default() };
         assert_eq!(output_line(&pw, &flac24()), "Output: PipeWire, 48 kHz, bit-perfect rate, not resampled");
         assert_eq!(output_line(&conv(pw), &flac24()), "Output: PipeWire, 48 kHz, bit-perfect rate");
-        assert_eq!(short_with_conversion("FLAC 16/44.1".into(), Some(&conv(shared.clone()))), "FLAC 16/44.1 \u{2192} 48");
-        assert_eq!(short_with_conversion("FLAC 16/44.1".into(), Some(&shared)), "FLAC 16/44.1");
-        assert_eq!(short_with_conversion("FLAC 16/44.1".into(), None), "FLAC 16/44.1");
+        assert_eq!(short_with_conversion("FLAC · 16-bit / 44.1 kHz".into(), Some(&conv(shared.clone())), true), "FLAC · 16-bit / 44.1 kHz \u{2192} 48 kHz");
+        assert_eq!(short_with_conversion("FLAC · 16/44.1".into(), Some(&conv(shared.clone())), false), "FLAC · 16/44.1 \u{2192} 48");
+        assert_eq!(short_with_conversion("FLAC · 16/44.1".into(), Some(&shared), false), "FLAC · 16/44.1");
+        assert_eq!(short_with_conversion("FLAC · 16/44.1".into(), None, true), "FLAC · 16/44.1");
+    }
+
+    #[test]
+    fn the_sound_panel_says_what_levelling_does_now() {
+        use player_core::GainMode;
+        let a = |db, source, capped| Some(Some(Applied { db, source, capped }));
+        let l = levelling(GainMode::Track, a(-6.2, GainSource::Track, false));
+        assert_eq!((l.value.as_str(), l.gain, l.line.as_str()), ("\u{2212}6.2 dB", true, "Every song at the same loudness."));
+        assert_eq!(l.spoken, "Volume levelling (ReplayGain): Track.\nEvery song plays at the same loudness.\n\u{2212}6.2 dB on this song.");
+        let l = levelling(GainMode::Track, a(2.0, GainSource::Track, true));
+        assert_eq!((l.value.as_str(), l.line.as_str()), ("+2.0 dB", "Same loudness, lowered to this song's peak."));
+        let l = levelling(GainMode::Album, a(-4.8, GainSource::Album, false));
+        assert_eq!((l.value.as_str(), l.line.as_str()), ("\u{2212}4.8 dB", "Albums keep their own dynamics."));
+        let l = levelling(GainMode::Album, a(-4.8, GainSource::Album, true));
+        assert_eq!(l.line, "Album gain, lowered to this song's peak.");
+        assert!(l.spoken.ends_with("\u{2212}4.8 dB on this song (lowered to its peak)."), "{}", l.spoken);
+        // Album mode on a song tagged per track only: the track's gain, said.
+        let l = levelling(GainMode::Album, a(-6.2, GainSource::Track, false));
+        assert_eq!(l.line, "No album tag: this song's track gain.");
+        assert!(l.spoken.ends_with("\u{2212}6.2 dB on this song (its track gain: no album tag)."), "{}", l.spoken);
+        let l = levelling(GainMode::Album, a(1.5, GainSource::Track, true));
+        assert_eq!(l.line, "No album tag: its track gain, lowered to its peak.");
+        // No tags on the song playing: said short at the right, in full for a screen reader.
+        let l = levelling(GainMode::Track, Some(None));
+        assert_eq!((l.value.as_str(), l.gain, l.line.as_str()), ("no tags", false, "No ReplayGain tags: it plays as mastered."));
+        assert!(l.spoken.ends_with("No ReplayGain tags on this song: it plays as mastered."), "{}", l.spoken);
+        // Off: no gain, whatever the tags.
+        let l = levelling(GainMode::Off, a(-6.2, GainSource::Track, false));
+        assert_eq!((l.value.as_str(), l.gain, l.line.as_str()), ("Off", false, "Songs play as mastered."));
+        assert_eq!(l.spoken, "Volume levelling (ReplayGain): Off.\nSongs play as mastered, louder or quieter.");
+        // Nothing playing (or not started yet): what the mode does alone.
+        let l = levelling(GainMode::Album, None);
+        assert_eq!((l.value.as_str(), l.line.as_str()), ("", "Albums keep their own dynamics."));
+        // Each short line fits the panel's one line (about 46 characters at its size).
+        for mode in [GainMode::Off, GainMode::Track, GainMode::Album] {
+            for applied in [None, Some(None), a(-6.2, GainSource::Track, false), a(-6.2, GainSource::Track, true), a(-6.2, GainSource::Album, true)] {
+                let l = levelling(mode, applied);
+                assert!(l.line.chars().count() <= 52, "{:?}", l.line);
+            }
+        }
+    }
+
+    #[test]
+    fn the_sound_panel_says_what_reaches_the_device() {
+        let shared = OutputInfo { rate: 96_000, mix_rate: Some(48_000), ..Default::default() };
+        assert_eq!(sound_output_text(&shared, &flac24()), "Shared, 48 kHz (Windows resamples from 96 kHz)");
+        assert_eq!(sound_format_text(&shared, &flac24()), "Shared 48 kHz \u{b7} resampled from 96");
+        let exclusive = OutputInfo { rate: 96_000, format: Some("24-bit".into()), exclusive: Some("24-bit / 96 kHz".into()), ..Default::default() };
+        assert_eq!(sound_output_text(&exclusive, &flac24()), "96 kHz, exclusive, 24-bit");
+        assert_eq!(sound_format_text(&exclusive, &flac24()), "Exclusive 24-bit / 96 kHz");
+        let sixteen = OutputInfo { rate: 96_000, format: Some("16-bit".into()), exclusive: Some("16-bit / 96 kHz".into()), ..Default::default() };
+        assert_eq!(sound_format_text(&sixteen, &flac24()), "Exclusive 16-bit / 96 kHz \u{b7} dithered");
+        let same = OutputInfo { rate: 44_100, mix_rate: Some(44_100), ..Default::default() };
+        assert_eq!(sound_format_text(&same, &flac24()), "Shared 44.1 kHz \u{b7} not resampled");
+        let crossfaded = OutputInfo { rate: 48_000, mix_rate: Some(48_000), converted_from: Some(44_100), ..Default::default() };
+        assert_eq!(sound_output_text(&crossfaded, &flac24()), "Shared, 48 kHz \u{b7} Converted from 44.1 kHz since the crossfade (a pause returns to 44.1 kHz)");
+        assert_eq!(sound_format_text(&crossfaded, &flac24()), "Shared 48 kHz \u{b7} converted from 44.1");
+        let fell_back = OutputInfo { rate: 48_000, mix_rate: Some(48_000), note: Some("The device is in use".into()), ..Default::default() };
+        assert_eq!(sound_format_text(&fell_back, &flac24()), "Shared 48 kHz \u{b7} not resampled \u{b7} exclusive unavailable");
+        let pw = OutputInfo { rate: 96_000, mix_rate: Some(96_000), server: Some("PipeWire"), exclusive: Some("96 kHz".into()), ..Default::default() };
+        assert_eq!(sound_format_text(&pw, &flac24()), "PipeWire 96 kHz \u{b7} bit-perfect rate");
+        let pw = OutputInfo { rate: 96_000, mix_rate: Some(48_000), server: Some("PipeWire"), ..Default::default() };
+        assert_eq!(sound_format_text(&pw, &flac24()), "PipeWire 48 kHz \u{b7} resampled from 96");
+        assert_eq!(sound_output_text(&OutputInfo::default(), &flac24()), "");
+        assert_eq!(sound_format_text(&OutputInfo::default(), &flac24()), "");
+    }
+
+    #[test]
+    fn the_sound_panel_names_the_device_by_its_kind() {
+        assert_eq!(device_text("Speakers (Focusrite USB)"), "Speakers \u{b7} Focusrite USB");
+        assert_eq!(device_text("Headphones (2- Realtek(R) Audio)"), "Headphones \u{b7} 2- Realtek(R) Audio");
+        assert_eq!(device_text("Built-in Audio Analog Stereo"), "Built-in Audio Analog Stereo");
+        assert_eq!(device_text("MacBook Pro Speakers"), "MacBook Pro Speakers");
+        assert_eq!(device_text("(odd)"), "(odd)");
+        assert_eq!(device_text(""), "");
     }
 
     #[test]

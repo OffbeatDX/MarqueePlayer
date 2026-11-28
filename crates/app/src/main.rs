@@ -541,7 +541,7 @@ pub fn dialog_allowed(what: &str) -> bool {
     true
 }
 
-/// ReplayGain off, track or album (the player bar's button cycles; Settings sets).
+/// ReplayGain off, track or album (Settings, or the player bar's Sound panel).
 fn set_gain(st: &Rc<State>, gain: GainSetting) {
     st.settings.borrow_mut().gain = gain;
     st.save_settings_soon();
@@ -1035,16 +1035,6 @@ fn wire(app: &AppWindow) {
     a.on_toggle_mute(|| {
         state::with(playback::toggle_mute);
     });
-    a.on_cycle_gain(|| {
-        state::with(|st| {
-            let next = match st.settings.borrow().gain {
-                GainSetting::Off => GainSetting::Track,
-                GainSetting::Track => GainSetting::Album,
-                GainSetting::Album => GainSetting::Off,
-            };
-            set_gain(st, next);
-        });
-    });
     a.on_set_gain_mode(|mode| {
         let gain = match mode {
             0 => GainSetting::Off,
@@ -1343,6 +1333,9 @@ fn wire(app: &AppWindow) {
     });
     a.on_open_equalizer(|| {
         state::with(eq::open_panel);
+    });
+    a.on_sound_opened(|| {
+        state::with(metadata::details::sound);
     });
     a.on_cycle_repeat(|| {
         state::with(playback::cycle_repeat);

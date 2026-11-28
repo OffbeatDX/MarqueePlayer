@@ -349,6 +349,14 @@ pub fn run() {
         c.check("the server's synced lyrics show", lines == 3 && l.get_synced(), format!("{lines} lines, synced {}", l.get_synced()));
         let full = app.global::<Player>().get_details_full().to_string();
         c.check("the details say it comes from the server", full.ends_with("from the server") && full.starts_with("FLAC"), format!("{full:?}"));
+        let p = app.global::<Player>();
+        let (bar, spoken, tip) = (p.get_details_short().to_string(), p.get_details_spoken().to_string(), p.get_details_tip().to_string());
+        c.check(
+            "the player bar: its units, the cloud, and said and hovered as from the server",
+            bar.starts_with("FLAC \u{b7} ") && bar.contains(" kHz") && p.get_details_remote() && spoken.ends_with("from the server") && tip.lines().next().is_some_and(|l| l.ends_with("from the server")),
+            format!("{bar:?}, cloud {}, spoken {spoken:?}, tip {tip:?}", p.get_details_remote()),
+        );
+        snapshot(app, "st-bar");
         crate::views::go(st, crate::Page::NowPlaying);
     }));
     tasks.push(wait(700));
