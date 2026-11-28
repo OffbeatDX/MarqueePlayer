@@ -109,7 +109,7 @@ fn he_aac_a_missing_stream_and_a_redirect() {
     r.wait("the failure", 10, |n| n.iter().any(|n| matches!(n, Note::Failed(w) if w.contains("not there"))));
 
     let r = connect(format!("{}/redirect", m.base));
-    r.wait("the stream", 10, |n| titles(n).len() >= 1);
+    r.wait("the stream", 10, |n| !titles(n).is_empty());
 }
 
 #[test]

@@ -171,7 +171,7 @@ fn new_on_air(station: Station, generation: u64, air: Air) -> OnAir {
 /// The callbacks of the `Radio` global.
 pub fn wire(app: &AppWindow) {
     let r = app.global::<RadioStore>();
-    r.on_search(|| state::with(|st| search(st)).unwrap_or(()));
+    r.on_search(|| state::with(search).unwrap_or(()));
     r.on_pick_tag(|t| {
         state::with(|st| {
             if let Some(app) = st.app.upgrade() {
@@ -187,7 +187,7 @@ pub fn wire(app: &AppWindow) {
             if let Some(app) = st.app.upgrade() {
                 app.global::<RadioStore>().set_playable_only(on);
             }
-            with(|r| filter_results(r));
+            with(filter_results);
             let note = with(|r| results_note(r)).unwrap_or_default();
             if let Some(app) = st.app.upgrade()
                 && with(|r| r.searched && !r.results.is_empty()).unwrap_or(false)
@@ -246,8 +246,8 @@ pub fn wire(app: &AppWindow) {
             refresh_stations(st);
         });
     });
-    r.on_toggle(|| state::with(|st| toggle(st)).unwrap_or(()));
-    r.on_back_to_queue(|| state::with(|st| back_to_queue(st)).unwrap_or(()));
+    r.on_toggle(|| state::with(toggle).unwrap_or(()));
+    r.on_back_to_queue(|| state::with(back_to_queue).unwrap_or(()));
     r.on_step(|d| state::with(|st| step(st, d)).unwrap_or(()));
     r.on_toggle_saved(|| {
         state::with(|st| {
@@ -867,7 +867,7 @@ fn group(n: u64) -> String {
     let s = n.to_string();
     let mut out = String::new();
     for (i, c) in s.chars().enumerate() {
-        if i > 0 && (s.len() - i) % 3 == 0 {
+        if i > 0 && (s.len() - i).is_multiple_of(3) {
             out.push(',');
         }
         out.push(c);

@@ -43,7 +43,9 @@ struct Servers {
 
 static OVERRIDE: Mutex<Option<String>> = Mutex::new(None);
 static SERVERS_KNOWN: Mutex<Option<Servers>> = Mutex::new(None);
-static ANSWERS: Mutex<Option<HashMap<String, (Instant, Vec<Station>)>>> = Mutex::new(None);
+/// Answers kept, by the URL asked: when, and what came.
+type Answers = HashMap<String, (Instant, Vec<Station>)>;
+static ANSWERS: Mutex<Option<Answers>> = Mutex::new(None);
 
 /// Ask this stand-in instead of the service (the bench).
 #[cfg(any(test, feature = "bench"))]
