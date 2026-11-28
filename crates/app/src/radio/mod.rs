@@ -20,7 +20,8 @@
 //! - `stations.rs`: a station, and `stations.json`.
 //! - `logos.rs`: the logos and the tile drawn without one.
 //! - `icy.rs`, `playlist.rs`: the stream's metadata, .pls and .m3u.
-//! - `mock.rs`: a stand-in directory and stations on 127.0.0.1 (tests and the bench).
+//! - `mock.rs`: a stand-in directory and stations on 127.0.0.1 (tests and the bench);
+//!   `mock_page.rs`: its realistic first page of a hundred stations and their logos.
 
 pub mod connect;
 pub mod directory;
@@ -28,6 +29,8 @@ pub mod icy;
 pub mod logos;
 #[cfg(any(test, feature = "bench"))]
 pub mod mock;
+#[cfg(any(test, feature = "bench"))]
+pub mod mock_page;
 pub mod playlist;
 pub mod stations;
 #[cfg(test)]
@@ -1136,6 +1139,12 @@ pub fn bench_state() -> Option<(String, String, String, bool)> {
         Some((air, title, artist, a.token.is_some()))
     })
     .flatten()
+}
+
+/// The directory not yet asked: the page asks it when it is next opened, as the first time.
+#[cfg(feature = "bench")]
+pub fn bench_forget_search() {
+    with(|r| r.searched = false);
 }
 
 /// The directory's stations shown, for the bench.

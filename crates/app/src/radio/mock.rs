@@ -16,6 +16,9 @@
 //! - `/redirect`: a 302 to `/stream.mp3`. `/missing`: a 404.
 //! - `/logo/big.png` (128 px), `/logo/small.png` (16 px: too small, the fallback is drawn).
 //!
+//! `Mock::start_page` starts one that lists instead a realistic first page of about a hundred
+//! stations, with logos of every kind (`mock_page.rs`); it has no audio.
+//!
 //! The audio is made with ffmpeg (`fixtures`), as the stream mock's is.
 
 use std::io::{BufRead, BufReader, Write};
@@ -38,6 +41,8 @@ pub struct Mock {
     clicks: Arc<Mutex<Vec<String>>>,
     connections: Arc<Mutex<Vec<String>>>,
     stop: Arc<AtomicBool>,
+    /// The realistic page's stations: (name, favicon, how each should look).
+    pub expect: Vec<(String, String, super::mock_page::Expect)>,
 }
 
 impl Drop for Mock {
@@ -93,10 +98,23 @@ fn directory(base: &str) -> Vec<serde_json::Value> {
 impl Mock {
     /// Start the server with these fixtures (`fixtures`).
     pub fn start(mp3: PathBuf, ogg: PathBuf) -> std::io::Result<Mock> {
+        Self::serve_with(Some((std::fs::read(mp3)?, std::fs::read(ogg)?)), None)
+    }
+
+    /// Start one that lists the realistic first page (`mock_page.rs`), its PNG logos from the
+    /// files in `real` when given. No audio.
+    pub fn start_page(real: Option<&Path>) -> std::io::Result<Mock> {
+        Self::serve_with(None, Some(real))
+    }
+
+    fn serve_with(audio: Option<(Vec<u8>, Vec<u8>)>, page: Option<Option<&Path>>) -> std::io::Result<Mock> {
         let listener = TcpListener::bind("127.0.0.1:0")?;
         let base = format!("http://{}", listener.local_addr()?);
-        let mock = Mock { base: base.clone(), clicks: Arc::default(), connections: Arc::default(), stop: Arc::default() };
-        let shared = Arc::new(Shared { base, mp3: std::fs::read(mp3)?, ogg: std::fs::read(ogg)?, clicks: mock.clicks.clone(), connections: mock.connections.clone(), drops: AtomicUsize::new(0), stop: mock.stop.clone() });
+        let page = page.map(|real| super::mock_page::build(&base, real));
+        let expect = page.as_ref().map(|p| p.expect.clone()).unwrap_or_default();
+        let mock = Mock { base: base.clone(), clicks: Arc::default(), connections: Arc::default(), stop: Arc::default(), expect };
+        let (mp3, ogg) = audio.unwrap_or_default();
+        let shared = Arc::new(Shared { base, mp3, ogg, page, clicks: mock.clicks.clone(), connections: mock.connections.clone(), drops: AtomicUsize::new(0), stop: mock.stop.clone() });
         std::thread::Builder::new().name("mp-radio-mock".into()).spawn(move || {
             for conn in listener.incoming() {
                 if shared.stop.load(Ordering::Acquire) {
@@ -127,6 +145,7 @@ struct Shared {
     base: String,
     mp3: Vec<u8>,
     ogg: Vec<u8>,
+    page: Option<super::mock_page::Page>,
     clicks: Arc<Mutex<Vec<String>>>,
     connections: Arc<Mutex<Vec<String>>>,
     drops: AtomicUsize,
@@ -217,6 +236,17 @@ fn serve(mut conn: TcpStream, sh: &Shared) -> std::io::Result<()> {
     let (path, query) = target.split_once('?').unwrap_or((&target, ""));
     sh.connections.lock().unwrap_or_else(|e| e.into_inner()).push(path.to_owned());
     let base = &sh.base;
+    if let Some(page) = &sh.page {
+        if path == "/json/stations/search" {
+            let name = query_value(query, "name").to_lowercase();
+            let list: Vec<&serde_json::Value> = page.stations.iter().filter(|s| name.is_empty() || s["name"].as_str().unwrap_or("").to_lowercase().contains(&name)).collect();
+            let body = serde_json::to_vec(&list).unwrap_or_default();
+            return respond(&mut conn, "200 OK", &[("Content-Type", "application/json".into())], &body);
+        }
+        if let Some(done) = super::mock_page::serve(page, path, &mut conn, &sh.stop, base) {
+            return done;
+        }
+    }
     match path {
         "/json/stations/search" => {
             let name = query_value(query, "name").to_lowercase();

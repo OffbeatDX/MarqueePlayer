@@ -17,6 +17,8 @@
 //! - Back to the queue: the same track, from where it waited.
 //! - What it costs: the process's CPU over `COST_SECS` playing the stand-in's MP3 from the disk,
 //!   then the same MP3 as a station.
+//! - Last, the page on a realistic first page of the directory, its logos of every kind
+//!   (`radio_page.rs`; alone with `MP_BENCH_RADIO=page`).
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -29,7 +31,7 @@ use crate::radio;
 use crate::state::State;
 use crate::{AppWindow, Nav, Page, Player, Radio, views};
 
-type Report = Rc<RefCell<String>>;
+pub(super) type Report = Rc<RefCell<String>>;
 
 /// Seconds each half of the CPU comparison plays.
 const COST_SECS: u64 = 15;
@@ -48,13 +50,13 @@ thread_local! {
     static LISTENED: Cell<f64> = const { Cell::new(0.0) };
 }
 
-fn line(r: &Report, text: String) {
+pub(super) fn line(r: &Report, text: String) {
     log::info!("radio bench: {text}");
     r.borrow_mut().push_str(&text);
     r.borrow_mut().push('\n');
 }
 
-fn check(r: &Report, what: &str, ok: bool, detail: String) {
+pub(super) fn check(r: &Report, what: &str, ok: bool, detail: String) {
     if !ok {
         FAILS.with(|f| f.set(f.get() + 1));
         crate::bench::count_fail();
@@ -108,6 +110,12 @@ pub fn run() {
             let f: Box<dyn FnOnce(&Rc<State>, &AppWindow, &Report)> = Box::new($f);
             steps.push(($ms, Box::new(move |st: &Rc<State>, app: &AppWindow| f(st, app, &r))));
         }};
+    }
+    if std::env::var("MP_BENCH_RADIO").is_ok_and(|v| v == "page") {
+        steps.extend(super::radio_page::steps(&r));
+        finish(&mut steps, &r);
+        run_steps(steps);
+        return;
     }
 
     // ---- the queue playing, the page -------------------------------------------------------
@@ -345,10 +353,23 @@ pub fn run() {
         check(r, "a station costs about what the same file does (within 1.5 points of a core, or 1.6 times)", live <= (local * 1.6).max(local + 1.5), format!("{live:.2}% against {local:.2}%"));
         crate::playback::stop(st);
         radio::directory::set_base(None);
-        let fails = FAILS.with(Cell::get);
-        line(r, if fails == 0 { "ALL OK".into() } else { format!("{fails} FAILED") });
-        write_report("radio", &r.borrow());
-        let _ = slint::quit_event_loop();
+        MOCK.with(|m| *m.borrow_mut() = None);
     });
+    steps.extend(super::radio_page::steps(&r));
+    finish(&mut steps, &r);
     run_steps(steps);
+}
+
+/// The verdict and the report, then quit.
+fn finish(steps: &mut Vec<Step>, r: &Report) {
+    let r = r.clone();
+    steps.push((
+        200,
+        Box::new(move |_st: &Rc<State>, _app: &AppWindow| {
+            let fails = FAILS.with(Cell::get);
+            line(&r, if fails == 0 { "ALL OK".into() } else { format!("{fails} FAILED") });
+            write_report("radio", &r.borrow());
+            let _ = slint::quit_event_loop();
+        }),
+    ));
 }

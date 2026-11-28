@@ -101,8 +101,19 @@ The runner (`crates/bench-runner`, never shipped):
   station saved by its heart (the sidebar and `stations.json`), a dropped connection made again,
   HE-AAC said from the directory and from the stream, Next and Previous through your stations,
   Stop and Play, Back to the queue (the same track, from where it waited); last, the process's
-  CPU playing the stand-in's MP3 from the disk and then as a station (`[cost]` lines).
-  Snapshots `radio-*.png`. Needs ffmpeg on PATH (it makes its fixtures in
+  CPU playing the stand-in's MP3 from the disk and then as a station (`[cost]` lines). Then the
+  page on a realistic first page of the directory (`radio::mock_page`: a hundred stations with long
+  and Unicode names, forty tags on one, and logos of every kind: PNG, JPEG and WebP of 80 to 2,400
+  px, an empty answer, a 404, a redirect, an `.ico`, an `.svg`, an HTML page, a PNG cut short, one
+  that claims 30,000 px, a 16 px icon, a slow answer, one that never ends, one URL three stations
+  share; each answer 15 to 74 ms late, as across the internet): while the logos come in the UI
+  thread is never held 250 ms (a 16 ms timer's longest wait) and frames take under 100 ms; 10 to
+  20 s after the page opened the process uses under 3% of a core; each logo URL is asked for once
+  at most, also when the page is opened and searched again; stations whose logo is empty, missing
+  or unreadable show the tile, the others their logo (`[page]` lines: the CPU second by second,
+  `radio-09-page-logos.png`). `MP_BENCH_RADIO=page` runs that part alone (no ffmpeg needed);
+  `MP_BENCH_RADIO_LOGOS=<folder>` serves the `.png` files of that folder as its logos instead of
+  drawn ones. Snapshots `radio-*.png`. Needs ffmpeg on PATH (it makes its fixtures in
   `%TEMP%\mp-radio-fixtures`).
 - **`streaming`** (`bench/streaming.rs`, no set): server-only tracks against a local mock of a Navidrome
   server inside the app (see [Measurement and test hooks](#measurement-and-test-hooks)).
@@ -199,6 +210,7 @@ feature (`--features bench`) or a test build; the rest work in every build:
 | `MP_LASTFM_API=<url>` | Bench and test builds only: send Last.fm calls to this API root instead (a local mock). A release build ignores it, so nothing in the environment can send the session key elsewhere |
 | `MP_LISTENBRAINZ_API=<url>` | Bench and test builds only: send every ListenBrainz request to this API root instead, whatever Settings' server address says (a local mock). A release build ignores it: the user's own "Server address" is the supported way to send elsewhere |
 | `MP_LRCLIB_API=<url>` | Bench and test builds only: send lyrics lookups to this API root instead of `https://lrclib.net` (a local mock) |
+| `MP_BENCH_RADIO=page`, `MP_BENCH_RADIO_LOGOS=<folder>` | With `MP_BENCH=radio`: run only its last part, the Radio page on a realistic directory and its logos; serve the `.png` files of that folder as the logos instead of drawn ones (a folder of logos fetched from the real directory, for a closer repro) |
 | `MP_RADIO_DIRECTORY=<url>` | Bench and test builds only: ask this stand-in (`http://127.0.0.1:<port>`, such as `radio::mock`) instead of radio-browser.info's servers for the Radio page's directory and its play counts. A release build ignores it. The `radio` bench and the tests set their own stand-in and need nothing |
 | `MP_BENCH_VIZ_SECS=<s>` | How long `viz-idle` lets the visualizer run before pausing and hiding (default 20; then `MP_BENCH_IDLE_SECS`, default 60) |
 | `MP_BENCH_EDITION=installed\|installed-all` | Bench builds only: act as the installed edition (for you, for everyone) without any registration: the installer's mutex and quit event, the Default apps button, About's line |

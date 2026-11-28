@@ -106,6 +106,7 @@ pub(crate) mod perf; // perf: the scenes `cargo xtask perf` compares two builds 
 mod player_bar; // cleanup: the auto-hiding player bar, the queue, sorting, the pill, Settings > Keys
 mod playlist; // playlist (second part): Shuffle and playlist name clashes
 mod radio; // radio: internet radio against a stand-in directory and stations
+mod radio_page; // radio (last part): the Radio page on a realistic directory and its logos
 mod row_hover; // row-hover: a track row's hover under its play button
 mod selection; // playlist (last part): the selection of track lists
 mod server; // server: a Navidrome server against a stand-in

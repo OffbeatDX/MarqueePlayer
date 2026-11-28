@@ -169,8 +169,9 @@ const MODES: &[Mode] = &[
     // the card's own server address.
     Mode { name: "listenbrainz", bench: "listenbrainz", sets: &["core"], limit: 180, env: &[], linux: true, alone: false, cold: false, mutates: false, kind: Kind::Plain },
     // Internet radio against a stand-in it starts itself; ends with a CPU comparison (a station
-    // against the same MP3 from the disk), so it runs alone.
-    Mode { name: "radio", bench: "radio", sets: &["core"], limit: 240, env: &[], linux: true, alone: true, cold: false, mutates: false, kind: Kind::Plain },
+    // against the same MP3 from the disk) and the page's CPU on a realistic directory, so it runs
+    // alone.
+    Mode { name: "radio", bench: "radio", sets: &["core"], limit: 300, env: &[], linux: true, alone: true, cold: false, mutates: false, kind: Kind::Plain },
     // Deletes and corrupts files in its own copy of `meta` after scanning.
     Mode { name: "metadata", bench: "metadata", sets: &["meta"], limit: 300, env: &[], linux: true, alone: false, cold: true, mutates: true, kind: Kind::Plain },
     // `messy_library.rs` polls for the start-up scan (cold scan is faster than its 5 s fallback).
@@ -239,6 +240,7 @@ const PATH_RULES: &[(&str, &[&str])] = &[
     ("crates/app/src/bench/home_shelves.rs", &["home-shelves"]),
     ("crates/app/src/bench/listenbrainz.rs", &["listenbrainz"]),
     ("crates/app/src/bench/radio.rs", &["radio"]),
+    ("crates/app/src/bench/radio_page.rs", &["radio"]),
     ("crates/app/src/radio/", &["radio"]),
     ("crates/player-core/src/live.rs", &["radio"]),
     ("crates/app/src/bench/lyrics.rs", &["lyrics"]),
