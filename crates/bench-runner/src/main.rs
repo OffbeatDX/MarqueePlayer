@@ -111,6 +111,17 @@ enum Scenario {
 /// by `--quick`, run by `--all` before a release.
 const LONG: &[&str] = &["soak", "bigscan", "slowscan"];
 
+/// Modes for macOS alone (marked `linux: true`, "off Windows"; skipped on Linux too).
+const MACOS_ONLY: &[&str] = &["mac-chrome"];
+
+/// Whether a mode runs on this system.
+fn runs_here(m: &Mode, windows: bool) -> bool {
+    if MACOS_ONLY.contains(&m.name) {
+        return cfg!(target_os = "macos");
+    }
+    windows || m.linux
+}
+
 const MODES: &[Mode] = &[
     Mode { name: "tour", bench: "tour", sets: &["core"], limit: 120, env: &[], linux: true, alone: false, cold: false, mutates: false, kind: Kind::Plain },
     // Measures scroll frame intervals and render times.
@@ -157,6 +168,9 @@ const MODES: &[Mode] = &[
     // The mini player: in and out, its keys and pin, the full window's placement back; CPU in
     // the strip against the full window (so alone); then the next start opening as the strip.
     Mode { name: "mini", bench: "mini", sets: &["core"], limit: 240, env: &[("MP_BENCH_MINI_SECS", "4")], linux: true, alone: true, cold: false, mutates: false, kind: Kind::Restart },
+    // macOS only (`MACOS_ONLY`): the title bar's row against the traffic lights, the status
+    // item, the menu bar and its keys; it captures its own window (`screencapture -l`).
+    Mode { name: "mac-chrome", bench: "mac-chrome", sets: &["core"], limit: 120, env: &[], linux: true, alone: false, cold: false, mutates: false, kind: Kind::Plain },
     // Measures visualizer active vs idle CPU % and wake-ups.
     Mode { name: "viz-idle", bench: "viz-idle", sets: &["viz"], limit: 120, env: &[("MP_BENCH_VIZ_SECS", "6"), ("MP_BENCH_IDLE_SECS", "10")], linux: true, alone: true, cold: false, mutates: false, kind: Kind::Plain },
     // Checks `visualizer::running()` across `resize_client` and captures 17 ms frame strips;
@@ -271,6 +285,11 @@ const PATH_RULES: &[(&str, &[&str])] = &[
     ("crates/app/ui/pages/listening.slint", &["stats"]),
     ("crates/library/src/stats.rs", &["stats"]),
     ("crates/app/src/bench/mini.rs", &["mini"]),
+    ("crates/app/src/bench/mac_chrome.rs", &["mac-chrome"]),
+    ("crates/app/src/platform/macos/menus.rs", &["mac-chrome"]),
+    ("crates/app/src/platform/macos/tray.rs", &["mac-chrome", "tray"]),
+    ("crates/app/src/platform/macos/window.rs", &["mac-chrome", "mini", "zoom"]),
+    ("crates/app/ui/platform/", &["mac-chrome"]),
     // Visualizer.
     ("crates/app/src/visualizer/", &["visualizer", "viz-idle", "viz-styles", "viz-cost", "viz-look"]),
     ("crates/app/ui/vizstage.slint", &["visualizer", "viz-idle", "viz-styles", "viz-cost", "viz-look"]),
@@ -1389,7 +1408,7 @@ fn schedule(modes: &[&'static Mode], windows: bool, jobs: usize) -> (Scheduled, 
     let mut parallel = Vec::new();
     let mut alone = Vec::new();
     for (idx, &m) in modes.iter().enumerate() {
-        if !windows && !m.linux {
+        if !runs_here(m, windows) {
             continue;
         }
         if jobs <= 1 || m.alone {
@@ -1479,7 +1498,9 @@ fn main() {
             "--list" => {
                 for m in MODES {
                     let mut tags = Vec::new();
-                    if !m.linux {
+                    if MACOS_ONLY.contains(&m.name) {
+                        tags.push("macOS only");
+                    } else if !m.linux {
                         tags.push("Windows only");
                     }
                     if LONG.contains(&m.name) {
@@ -1606,7 +1627,7 @@ fn main() {
     let ctx = ModeCtx { exe: &exe, fixtures: &fixtures, root: &root, templates: &templates, cold, keep };
     let slots: Vec<Mutex<Option<Outcome>>> = (0..modes.len()).map(|_| Mutex::new(None)).collect();
     for (i, m) in modes.iter().enumerate() {
-        if !cfg!(windows) && !m.linux {
+        if !runs_here(m, cfg!(windows)) {
             *slots[i].lock().unwrap() = Some(Outcome {
                 name: m.name.into(),
                 verdict: "n/a".into(),
@@ -1614,7 +1635,7 @@ fn main() {
                 secs: 0.0,
                 prep: 0.0,
                 scan: None,
-                note: "Windows only".into(),
+                note: if MACOS_ONLY.contains(&m.name) { "macOS only".into() } else { "Windows only".into() },
             });
         }
     }
@@ -1789,7 +1810,7 @@ mod tests {
         assert_eq!(picked.iter().map(|m| m.name).collect::<Vec<_>>(), vec!["soak"]);
         let quick = select_modes(&[], &[], true, None);
         assert!(quick.iter().all(|m| !LONG.contains(&m.name)));
-        assert_eq!(quick.iter().filter(|m| m.linux).count(), 55);
+        assert_eq!(quick.iter().filter(|m| m.linux).count(), 56);
     }
 
     #[test]

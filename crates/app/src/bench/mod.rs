@@ -61,6 +61,8 @@
 //!   (`bench/zoom.rs`).
 //! - `MP_BENCH=mini` / `mini-check`: the mini player, and the next start opening as it
 //!   (`bench/mini.rs`).
+//! - `MP_BENCH=mac-chrome` (macOS): the title bar's row against the traffic lights, the status
+//!   item, the menu bar and its keys (`bench/mac_chrome.rs`).
 //!
 //! - `MP_BENCH=visualizer` / `viz-idle`: the spectrum visualizer and the online lyrics
 //!   (`bench/visualizer.rs`).
@@ -101,6 +103,8 @@ mod eq_paste; // eq-paste: the equalizer's Copy and Paste
 mod home_shelves; // home-shelves: Home's hero and grid shelves, and the shelf editor's rows
 mod listenbrainz; // listenbrainz: Settings > Connections > ListenBrainz
 mod lyrics; // lyrics: the Lyrics tab's timing offset, Copy and Save
+#[cfg(target_os = "macos")]
+mod mac_chrome; // mac-chrome (macOS): the title bar's row, the status item, the menu bar
 mod messy_library; // home, library: several artists and genres per track, forgiving tags, the home page
 mod metadata; // metadata: View metadata
 mod mini; // mini, mini-check: the mini player
@@ -387,6 +391,8 @@ pub fn install(app: &AppWindow) {
             "zoom" => crate::bench::zoom::run(),
             "zoom-check" => crate::bench::zoom::run_check(),
             "mini" => crate::bench::mini::run(),
+            #[cfg(target_os = "macos")]
+            "mac-chrome" => crate::bench::mac_chrome::run(),
             "mini-check" => crate::bench::mini::run_check(),
             "output-default" => crate::bench::output_default::run(),
             "row-hover" => crate::bench::row_hover::run(),
