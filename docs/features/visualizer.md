@@ -314,8 +314,8 @@ where it took 47%, Bonfire 29% where 40%, Eclipse 30% where 43%, and the footpri
 where 556 MB; bars (Classic) are drawn without anti-aliasing anyway (`draw::crisp`) and did
 not change. So on macOS at a scale factor of 2 or more (the monitor's times the interface
 size) the filled paths (the area, caps, reflection, sparks and their discs of light, Saturn's
-grains in front of the cover) are drawn without it, and with them the ripples and the
-snare's rings (thin, faint strokes that never stand still); only the line and its glow keep
+grains in front of the cover) are drawn without it, and with them the ripples (thin, faint
+strokes that never stand still); only the line and its glow keep
 it: at 2x the stair steps of a soft fill or of a faint ripple on its way out are hard to see,
 those of the line, which is all a look draws, are not (`visualizer::aa_policy`, `Visualizer.fills-aa` and
 `strokes-aa`, `platform::system::VIZ_FILLS_ALIASED_AT_2X`; followed as the interface size or

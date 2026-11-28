@@ -359,7 +359,7 @@ fragment float4 fs_poly(
     return float4(c.rgb * a, a);
 }
 
-// ---- 4. Analytic-AA stroke ribbons (line, glow, ripples, snare rings) ----
+// ---- 4. Analytic-AA stroke ribbons (line, glow, ripples) ----
 struct StrokeVertex {
     float2 pos;
     float edge_dist;
@@ -749,14 +749,12 @@ struct GpuBrushes {
     refl: [BrushUniforms; STRIPS],
     bloom: BrushUniforms,
     ripples: BrushUniforms,
-    rings: BrushUniforms,
     sparks: BrushUniforms,
     sparks_old: BrushUniforms,
     sparks_glow: BrushUniforms,
     line_width: f32,
     glow_width: f32,
     ripple_width: f32,
-    ring_width: f32,
 }
 
 impl Default for GpuBrushes {
@@ -769,14 +767,12 @@ impl Default for GpuBrushes {
             refl: [BrushUniforms::default(); STRIPS],
             bloom: BrushUniforms::default(),
             ripples: BrushUniforms::default(),
-            rings: BrushUniforms::default(),
             sparks: BrushUniforms::default(),
             sparks_old: BrushUniforms::default(),
             sparks_glow: BrushUniforms::default(),
             line_width: 2.0,
             glow_width: 0.0,
             ripple_width: 1.5,
-            ring_width: 1.5,
         }
     }
 }
@@ -938,14 +934,12 @@ impl Presenter {
         }
         self.brushes.bloom = convert_brush(&b.bloom, full_box);
         self.brushes.ripples = convert_brush(&b.ripples, full_box);
-        self.brushes.rings = convert_brush(&b.rings, full_box);
         self.brushes.sparks = convert_brush(&b.sparks, full_box);
         self.brushes.sparks_old = convert_brush(&b.sparks_old, full_box);
         self.brushes.sparks_glow = convert_brush(&b.sparks_glow, full_box);
         self.brushes.line_width = b.line_width;
         self.brushes.glow_width = b.glow_width;
         self.brushes.ripple_width = b.ripple_width;
-        self.brushes.ring_width = b.ring_width;
     }
 
     pub(crate) fn remove(&mut self, app: &AppWindow) {
@@ -1805,30 +1799,12 @@ impl Presenter {
             }
         }
 
-        // 8. Snare rings
-        if r.look.style.around() && !r.frame.rings.is_empty() && self.brushes.ring_width > 0.0 {
-            self.staging.stroke_verts.clear();
-            let hw = self.brushes.ring_width * 0.5;
-            for rng in &r.frame.rings {
-                flatten_closed_curve(&mut self.staging.poly_pts, rng);
-                append_stroke_verts(&mut self.staging.stroke_verts, &self.staging.poly_pts, hw, aa_pad, true);
-            }
-            if !self.staging.stroke_verts.is_empty() {
-                let off = self.staging.push_stroke_verts();
-                cmds.push(DrawCmd::Stroke {
-                    offset: off,
-                    count: self.staging.stroke_verts.len(),
-                    brush: self.brushes.rings,
-                });
-            }
-        }
-
-        // 9. Sparks behind cover
+        // 8. Sparks behind cover
         push_dots(&mut self.staging, &mut cmds, &r.frame.sparks_glow, self.brushes.sparks_glow);
         push_dots(&mut self.staging, &mut cmds, &r.frame.sparks_old, self.brushes.sparks_old);
         push_dots(&mut self.staging, &mut cmds, &r.frame.sparks, self.brushes.sparks);
 
-        // 10. Ring cover shadow + cover image
+        // 9. Ring cover shadow + cover image
         if r.look.style.around() {
             let h = draw::halo(r.stage);
             let cover_scale = if r.look.cover_pulse {
@@ -1863,7 +1839,7 @@ impl Presenter {
             }));
         }
 
-        // 11. Front grains (Saturn near side, in front of the cover)
+        // 10. Front grains (Saturn near side, in front of the cover)
         push_dots(&mut self.staging, &mut cmds, &r.frame.front_glow, self.brushes.sparks_glow);
         push_dots(&mut self.staging, &mut cmds, &r.frame.front, self.brushes.sparks);
 

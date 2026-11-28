@@ -69,7 +69,7 @@ fn draw_mode() -> DrawMode {
 
 /// Which of the stage's paths are drawn anti-aliased, in two groups: `fills`, the filled ones
 /// (the area, the caps, the reflection's strips, the sparks' dots and discs, Saturn's grains
-/// in front of the cover) and with them the ring's ripples and the snare's rings, thin faint
+/// in front of the cover) and with them the ring's ripples, thin faint
 /// strokes that never stand still (`Visualizer.fills-aa`); `strokes`, the line and its glow,
 /// the one stroke that is a look's whole drawing (`Visualizer.strokes-aa`). Slint's Skia renderer has no MSAA, so each large
 /// or concave anti-aliased path is rasterised on the CPU into a mask the size of its bounds
@@ -102,7 +102,7 @@ const GLOW_PASSES: usize = 3;
 /// `MP_VIZ_AA` (measurement and comparison only, every build): which groups ARE drawn
 /// anti-aliased. "all" as on Windows, Linux and 1x displays, "passes" the line and its glow
 /// only, in passes (the macOS policy at 2x), "strokes" the same by Skia (the macOS policy
-/// before the passes), "fills" only the fills, the ripples and the rings, "none" nothing;
+/// before the passes), "fills" only the fills and the ripples, "none" nothing;
 /// unset (or anything else) the policy (`aa_policy`).
 fn parse_aa(v: &str) -> Option<Smoothing> {
     match v {
@@ -125,7 +125,7 @@ fn aa_forced() -> Option<Smoothing> {
 /// The anti-aliasing policy: `forced` (`MP_VIZ_AA`) when given; otherwise, where the system
 /// draws the fills without it at high density (`platform::system::VIZ_FILLS_ALIASED_AT_2X`,
 /// macOS) and the window's scale factor (the monitor's times the interface size) is 2 or
-/// more, the fills (and the ripples and rings with them) without and the line with (at 2x the
+/// more, the fills (and the ripples with them) without and the line with (at 2x the
 /// stair steps of a soft fill or of a faint ripple on its way out are hard to see, those of
 /// the line, which is all a look draws, are not); and where the system says so too
 /// (`platform::system::VIZ_LINES_IN_PASSES_AT_2X`, macOS) the line and its glow smoothed in
@@ -864,7 +864,6 @@ fn set_paths(g: &Visualizer, p: &draw::Paths) {
     g.set_top_h(p.top_h);
     g.set_refl_h(p.refl_h);
     set_path(g.get_ripples(), |s| g.set_ripples(s), &p.ripples);
-    set_path(g.get_rings(), |s| g.set_rings(s), &p.rings);
     set_path(g.get_sparks(), |s| g.set_sparks(s), &p.sparks);
     set_path(g.get_sparks_old(), |s| g.set_sparks_old(s), &p.sparks_old);
     set_path(g.get_sparks_glow(), |s| g.set_sparks_glow(s), &p.sparks_glow);
@@ -906,12 +905,10 @@ fn set_brushes(g: &Visualizer, b: &Brushes) {
     g.set_refl_brush5(b.refl[5].clone());
     g.set_bloom_brush(b.bloom.clone());
     g.set_ripples_brush(b.ripples.clone());
-    g.set_rings_brush(b.rings.clone());
     g.set_sparks_brush(b.sparks.clone());
     g.set_sparks_old_brush(b.sparks_old.clone());
     g.set_sparks_glow_brush(b.sparks_glow.clone());
     g.set_ripples_width(b.ripple_width);
-    g.set_rings_width(b.ring_width);
     g.set_line_width(b.line_width);
     g.set_glow_width(b.glow_width);
     set_passes(g);

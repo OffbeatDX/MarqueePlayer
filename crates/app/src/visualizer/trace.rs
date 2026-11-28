@@ -62,7 +62,6 @@ fn svg(id: usize, p: &Paths, b: &Brushes, g: &Halo) -> String {
     stroke("glow", &p.line, &b.glow, b.glow_width * (1.0 + p.glow), &mut defs, &mut body);
     stroke("line", &p.line, &b.line, b.line_width, &mut defs, &mut body);
     stroke("ripples", &p.ripples, &b.ripples, b.ripple_width, &mut defs, &mut body);
-    stroke("rings", &p.rings, &b.rings, b.ring_width, &mut defs, &mut body);
     fill("sparksglow", &p.sparks_glow, &b.sparks_glow, &mut defs, &mut body);
     fill("sparksold", &p.sparks_old, &b.sparks_old, &mut defs, &mut body);
     fill("sparks", &p.sparks, &b.sparks, &mut defs, &mut body);

@@ -178,9 +178,6 @@ pub struct Paths {
     pub light: f32,
     /// The ring's ripples: the contours that left the cover on a beat, on their way out.
     pub ripples: String,
-    /// The ring's snare rings: nothing draws them now, so always empty (the path and its
-    /// brush are kept).
-    pub rings: String,
     /// Sparks (the ring's, the bonfire's): the young ones' dots, the old ones' (fainter),
     /// and the soft discs of light round them.
     pub sparks: String,
@@ -265,7 +262,6 @@ pub struct NativeFrame {
     pub ring_contour: Vec<(f32, f32)>,
     pub corona_inner: Option<CoronaInner>,
     pub ripples: Vec<Vec<(f32, f32)>>,
-    pub rings: Vec<Vec<(f32, f32)>>,
     pub sparks: Vec<Dot>,
     pub sparks_old: Vec<Dot>,
     pub sparks_glow: Vec<Dot>,
@@ -286,7 +282,6 @@ impl NativeFrame {
         self.ring_contour.clear();
         self.corona_inner = None;
         self.ripples.clear();
-        self.rings.clear();
         self.sparks.clear();
         self.sparks_old.clear();
         self.sparks_glow.clear();
@@ -311,8 +306,6 @@ trait Sink {
     fn refl_curve(&mut self, strip: usize, pts: &[(f32, f32)], top_y: f32, lo: f32, hi: f32, stage_w: f32, smooth: bool);
     fn ring_contour(&mut self, edge: &[(f32, f32)], corona: Option<CoronaInner>);
     fn ripple(&mut self, pts: &[(f32, f32)]);
-    #[allow(dead_code)]
-    fn ring(&mut self, pts: &[(f32, f32)]);
     fn dot(&mut self, layer: DotLayer, x: f32, y: f32, r: f32);
 }
 
@@ -393,9 +386,6 @@ impl Sink for Paths {
     fn ripple(&mut self, pts: &[(f32, f32)]) {
         closed_curve(&mut self.ripples, pts);
     }
-    fn ring(&mut self, pts: &[(f32, f32)]) {
-        closed_curve(&mut self.rings, pts);
-    }
     fn dot(&mut self, layer: DotLayer, x: f32, y: f32, r: f32) {
         let out = match layer {
             DotLayer::Sparks => &mut self.sparks,
@@ -456,9 +446,6 @@ impl Sink for NativeFrame {
     }
     fn ripple(&mut self, pts: &[(f32, f32)]) {
         self.ripples.push(pts.to_vec());
-    }
-    fn ring(&mut self, pts: &[(f32, f32)]) {
-        self.rings.push(pts.to_vec());
     }
     fn dot(&mut self, layer: DotLayer, x: f32, y: f32, r: f32) {
         let out = match layer {
@@ -850,7 +837,6 @@ impl Draw {
         p.refl.iter_mut().for_each(String::clear);
         (p.pulse, p.punch, p.glow, p.swell, p.light) = (0.0, 0.0, 0.0, 0.0, 0.0);
         p.ripples.clear();
-        p.rings.clear();
         p.sparks.clear();
         p.sparks_old.clear();
         p.sparks_glow.clear();
@@ -1113,8 +1099,6 @@ const RIPPLE_TWIST: f32 = 0.34;
 const RIPPLE_SHAPE: f32 = 1.5;
 /// Where the ripples of a still frame are in their lives.
 const RIPPLE_STILL: [f32; 6] = [0.84, 0.68, 0.52, 0.38, 0.24, 0.1];
-/// Snare rings' brush reach (kept for `Brushes::rings`; no ring is drawn).
-const RING_REACH: f32 = 1.0;
 /// How fast a spark slows (per second): the ring's, thrown outward; the bonfire's, rising.
 const SPARK_DRAG: f32 = 1.1;
 const FIRE_DRAG: f32 = 0.9;
@@ -2160,9 +2144,6 @@ pub struct Brushes {
     /// The ring's ripples, and their line's width.
     pub ripples: Brush,
     pub ripple_width: f32,
-    /// The ring's snare rings, and their line's width.
-    pub rings: Brush,
-    pub ring_width: f32,
     /// Sparks: the young ones' dots, the old ones', the discs of light round them.
     pub sparks: Brush,
     pub sparks_old: Brush,
@@ -2270,12 +2251,6 @@ pub fn brushes(look: &Look, stage: &Stage, top_h: f32, refl_h: f32, stops: &[(f3
             // cannot fade by its age in one path: where it is says how old it is).
             b.ripples = radial(1.0, &|t| 0.95 * (1.0 - t.powf(1.5)).powf(0.9));
             b.ripple_width = (g.len * 0.022).clamp(1.25, 2.25);
-            // The snare's rings: the look's colours most of the way to white (they are to be
-            // told from the ripples at a glance), bright for most of their way and gone
-            // where it ends.
-            let glare: Vec<(f32, [u8; 3], f32)> = stops.iter().map(|&(t, c, al)| (t, c.map(|v| (f32::from(v) + (255.0 - f32::from(v)) * 0.7).round() as u8), al.max(0.75))).collect();
-            b.rings = radial_of(&glare, (g.hub + g.gap + RING_REACH * g.travel) / reach, &|t| 1.0 - t * t * t);
-            b.ring_width = b.ripple_width;
             // The sparks: as the ripples, fainter the farther out (and smaller the older).
             b.sparks = radial_of(&hot, 1.0, &|t| 0.95 * (1.0 - t).powf(0.6));
             b.sparks_old = radial_of(&hot, 1.0, &|t| 0.5 * (1.0 - t).powf(0.6));
@@ -3709,7 +3684,7 @@ mod tests {
 
     /// Every path of a frame.
     fn texts(p: &Paths) -> impl Iterator<Item = &str> {
-        [&p.fill, &p.caps, &p.line, &p.ripples, &p.rings, &p.sparks, &p.sparks_old, &p.sparks_glow, &p.front, &p.front_glow].into_iter().chain(&p.refl).map(String::as_str)
+        [&p.fill, &p.caps, &p.line, &p.ripples, &p.sparks, &p.sparks_old, &p.sparks_glow, &p.front, &p.front_glow].into_iter().chain(&p.refl).map(String::as_str)
     }
 
     /// Frames of music: levels that move, peaks above them, a kick on every beat (two a
