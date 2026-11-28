@@ -119,6 +119,20 @@ export component MiniStrip inherits Rectangle {
     changed focused => { Chrome.mini-focus = self.focused; }
     // The pointer is on the strip, or the keyboard in it: the extras show.
     out property <bool> lit: area.has-hover || root.focused != "";
+    // For the bench: the controls', the text's and the window buttons' places in the window.
+    pure function rect(x: length, y: length, w: length, h: length) -> string {
+        "\{x / 1px},\{y / 1px},\{w / 1px},\{h / 1px}"
+    }
+    out property <string> geometry: "lit=\{root.lit ? 1 : 0}"
+        + " prev=" + rect(prev.absolute-position.x, prev.absolute-position.y, prev.width, prev.height)
+        + " play=" + rect(play.absolute-position.x, play.absolute-position.y, play.width, play.height)
+        + " next=" + rect(next.absolute-position.x, next.absolute-position.y, next.width, next.height)
+        + " title=" + rect(title.absolute-position.x, title.absolute-position.y, title.width, title.height)
+        + " artist=" + rect(artist.absolute-position.x, artist.absolute-position.y, artist.width, artist.height)
+        + " time=" + rect(time.absolute-position.x, time.absolute-position.y, time.width, time.height)
+        + " buttons=" + rect(expand.absolute-position.x, expand.absolute-position.y, close.absolute-position.x + close.width - expand.absolute-position.x, expand.height);
+    changed geometry => { Chrome.mini-geometry = self.geometry; }
+    init => { Chrome.mini-geometry = self.geometry; }
     background: Theme.bg;
     clip: true;
     accessible-role: groupbox;
@@ -154,78 +168,85 @@ export component MiniStrip inherits Rectangle {
             }
         }
 
-        HorizontalLayout {
-            padding-left: 12px;
-            padding-right: 12px;
-            spacing: 12px;
-            Cover {
-                y: (parent.height - self.height) / 2;
-                size: 72px;
-                radius: 6px;
-                source: Player.cover;
-                has-cover: Player.has-cover;
+        // Each part in a place of its own, the same with the pointer on the strip or not and
+        // whatever the title, the artist or the line under them say: the cover on the left,
+        // the controls on the right, the text between them taking what is left and eliding.
+        Cover {
+            x: 12px;
+            y: (parent.height - self.height) / 2;
+            size: 72px;
+            radius: 6px;
+            source: Player.cover;
+            has-cover: Player.has-cover;
+            accessible-role: none;
+        }
+        VerticalLayout {
+            x: 96px;
+            width: max(0px, controls.x - 12px - self.x);
+            height: parent.height;
+            alignment: center;
+            spacing: 1px;
+            title := MarqueeText {
+                height: 20px;
+                text: Player.has-track ? Player.title : "Nothing playing";
+                font-size: Theme.font-body;
+                font-weight: 600;
+                text-color: Theme.text;
+                active: root.lit;
+            }
+            artist := Text {
+                text: Player.artist;
+                font-size: Theme.font-small;
+                color: Theme.text-dim;
+                overflow: elide;
                 accessible-role: none;
             }
-            VerticalLayout {
-                alignment: center;
-                spacing: 1px;
-                MarqueeText {
-                    height: 20px;
-                    text: Player.has-track ? Player.title : "Nothing playing";
-                    font-size: Theme.font-body;
-                    font-weight: 600;
-                    text-color: Theme.text;
-                    active: root.lit;
-                }
-                Text {
-                    text: Player.artist;
-                    font-size: Theme.font-small;
-                    color: Theme.text-dim;
-                    overflow: elide;
-                    accessible-role: none;
-                }
-                // The pill's notes ("Volume 60%", "Muted") while the pill is hidden with the
-                // full window; else the time, with the pointer on the strip.
-                Text {
-                    height: 16px;
-                    text: Nav.flash != "" ? Nav.flash : root.lit && Player.has-track ? Player.position-text + " / " + Player.duration-text : "";
-                    font-size: 12px;
-                    color: Theme.text-faint;
-                    overflow: elide;
-                    vertical-alignment: center;
-                }
+            // The pill's notes ("Volume 60%", "Muted") while the pill is hidden with the
+            // full window; else the time, with the pointer on the strip.
+            time := Text {
+                height: 16px;
+                text: Nav.flash != "" ? Nav.flash : root.lit && Player.has-track ? Player.position-text + " / " + Player.duration-text : "";
+                font-size: 12px;
+                color: Theme.text-faint;
+                overflow: elide;
+                vertical-alignment: center;
             }
-            HorizontalLayout {
-                alignment: center;
-                spacing: 2px;
-                prev := IconButton {
-                    y: (parent.height - self.height) / 2;
-                    glyph: Icons.prev;
-                    size: 30px;
-                    icon-size: 18px;
-                    zone: "mini";
-                    label: Keys.with-key("Previous track", Keys.previous);
-                    clicked => { Actions.previous(); }
-                }
-                play := IconButton {
-                    y: (parent.height - self.height) / 2;
-                    glyph: Player.playing ? Icons.pause : Icons.play;
-                    primary: true;
-                    size: 38px;
-                    icon-size: 22px;
-                    zone: "mini";
-                    label: (Player.buffering ? "Loading from the server. " : "") + Keys.with-key(Player.playing ? "Pause" : "Play", Keys.play-pause);
-                    clicked => { Actions.toggle-play(); }
-                }
-                next := IconButton {
-                    y: (parent.height - self.height) / 2;
-                    glyph: Icons.next;
-                    size: 30px;
-                    icon-size: 18px;
-                    zone: "mini";
-                    label: Keys.with-key("Next track", Keys.next);
-                    clicked => { Actions.next(); }
-                }
+        }
+        // 12 px from the right edge, and 3 px below the middle so that play clears the window
+        // buttons above it (they show over their corner without moving anything).
+        controls := HorizontalLayout {
+            x: parent.width - self.width - 12px;
+            y: (parent.height - self.height) / 2 + 3px;
+            width: self.preferred-width;
+            height: 38px;
+            spacing: 2px;
+            prev := IconButton {
+                y: (parent.height - self.height) / 2;
+                glyph: Icons.prev;
+                size: 30px;
+                icon-size: 18px;
+                zone: "mini";
+                label: Keys.with-key("Previous track", Keys.previous);
+                clicked => { Actions.previous(); }
+            }
+            play := IconButton {
+                y: (parent.height - self.height) / 2;
+                glyph: Player.playing ? Icons.pause : Icons.play;
+                primary: true;
+                size: 38px;
+                icon-size: 22px;
+                zone: "mini";
+                label: (Player.buffering ? "Loading from the server. " : "") + Keys.with-key(Player.playing ? "Pause" : "Play", Keys.play-pause);
+                clicked => { Actions.toggle-play(); }
+            }
+            next := IconButton {
+                y: (parent.height - self.height) / 2;
+                glyph: Icons.next;
+                size: 30px;
+                icon-size: 18px;
+                zone: "mini";
+                label: Keys.with-key("Next track", Keys.next);
+                clicked => { Actions.next(); }
             }
         }
 

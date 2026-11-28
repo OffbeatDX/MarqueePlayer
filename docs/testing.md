@@ -158,7 +158,12 @@ The runner (`crates/bench-runner`, never shipped):
   150% restored as the window comes up (`zoom-restored-150.png`).
 - **`mini`** (`bench/mini.rs`, the `core` set, two starts, alone): the mini player. From a window
   not maximized (1200 x 760), `Ctrl+M` through the window's key dispatch makes the strip: 360 x 96,
-  what plays, the visualizer stopped, on top (`WS_EX_TOPMOST` on Windows); Tab through its
+  what plays, the visualizer stopped, on top (`WS_EX_TOPMOST` on Windows). The controls in the
+  same place (their window coordinates, `Chrome.mini-geometry`) at rest and with the pointer on
+  the strip (a pointer move through the window's dispatch), with the track's title, a short
+  title and artist (where the time line once widened the text and pushed them), a long title
+  and artist, and a note where the time goes; the text ending before them, and play clear of
+  the window buttons above it. Tab through its
   controls in order and round, Enter on play, Space, the seek line's arrows, `Ctrl+B` waiting,
   the wheel's volume; the pin off and on (`settings.json` too); `Esc` puts the full window back
   at its exact placement and size and keeps the strip's spot, where it opens again. Then from a
@@ -166,7 +171,9 @@ The runner (`crates/bench-runner`, never shipped):
   placement; a spot half off its monitor moved just inside; the tray menu's "Mini player" both
   ways. Then the CPU: the full window on Home and the strip in turn, twice while playing and once
   paused, `MP_BENCH_MINI_SECS` each (the runner: 4), with the frames drawn. Snapshots
-  `mini-strip.png`, `mini-strip-lit.png` (the keyboard on it), `mini-back.png`. Then
+  `mini-strip.png`, `mini-strip-lit.png` (the keyboard on it), `mini-strip-hover.png`,
+  `mini-strip-short.png` and `mini-strip-short-hover.png` (a short title and artist, at rest and
+  hovered), `mini-strip-long.png`, `mini-back.png`. Then
   `mini-check`, the next start on the same data folder: the strip again at its spot, and
   `Ctrl+M` back to the full window (`mini-restored.png`).
 - **`home-shelves`** (`bench/home_shelves.rs`, the `core` set): Home's hero and grid shelves by the

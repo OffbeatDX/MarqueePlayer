@@ -5,6 +5,12 @@
 //!   the window's own key dispatch makes the strip: 360 x 96 logical, the title, the artist and
 //!   the cover of what plays, the visualizer stopped, on top (`mini-strip.png`, and with the
 //!   keyboard on it `mini-strip-lit.png`);
+//! - the controls in the same place (`Chrome.mini-geometry`, window coordinates) at rest and
+//!   with the pointer on the strip (moved there through the window's dispatch), with the
+//!   track's title, a short title and artist (where the time line widened the text and pushed
+//!   them before), a long title and artist, a note where the time goes; the text ends before
+//!   them and play clears the window buttons (`mini-strip-hover.png`, `mini-strip-short.png`,
+//!   `mini-strip-short-hover.png`, `mini-strip-long.png`);
 //! - Tab goes through its controls in order (previous, play, next, back to the full window,
 //!   keep on top, close, the seek line) and nothing else; Enter on play pauses and plays; the
 //!   arrows on the seek line seek; Space plays and pauses (the shortcuts as in the window);
@@ -172,6 +178,112 @@ pub fn run() {
         check(r, "kept on top (pin on by default)", app.global::<Chrome>().get_on_top() && top != Some(false), format!("{top:?}"));
         check(r, "the full window's placement is kept in the settings", st.settings.borrow().window == FULL.with(Cell::get).map(|f| f.0), format!("{:?}", st.settings.borrow().window));
         snapshot(app, "mini-strip");
+    });
+
+    // ---- the controls stay put: hovered or not, a long title or a short one, the time or not --
+    // The pointer through the window's own dispatch (the system's pointer does not move),
+    // paused so the track (and its title) does not change meanwhile.
+    step!(100, |st, app, _r| {
+        let p = app.global::<Player>();
+        TEXT.with(|t| *t.borrow_mut() = (p.get_title().to_string(), p.get_artist().to_string()));
+        if playing(st) {
+            playback::toggle_play(st);
+        }
+    });
+    // (what, title and artist, hovered, a note where the time goes). A short artist under a
+    // title that fits is the case the time line widened the text before: the controls moved.
+    let cases: [(&str, Option<(&str, &str)>, bool, &str); 9] = [
+        ("at rest", None, false, ""),
+        ("hovered", None, true, ""),
+        ("at rest, a short artist", Some(("Eureka", "Ado")), false, ""),
+        ("hovered, a short artist", Some(("Eureka", "Ado")), true, ""),
+        ("hovered, a long title and artist", Some((LONG_TITLE, LONG_ARTIST)), true, ""),
+        ("at rest, a long title and artist", Some((LONG_TITLE, LONG_ARTIST)), false, ""),
+        ("at rest, a short title", Some(("Eu", "Ado")), false, ""),
+        ("at rest, a note where the time goes", Some(("Eu", "Ado")), false, "Volume 60%"),
+        ("hovered, a short title", Some(("Eu", "Ado")), true, ""),
+    ];
+    for (i, (what, text, hover, note)) in cases.into_iter().enumerate() {
+        step!(if i == 0 { 300 } else { 400 }, move |_st, app, _r| {
+            if let Some((title, artist)) = text {
+                app.global::<Player>().set_title(title.into());
+                app.global::<Player>().set_artist(artist.into());
+            }
+            app.global::<Nav>().set_flash(note.into());
+            hover_strip(app, hover);
+        });
+        step!(100, move |_st, app, r| {
+            let g = app.global::<Chrome>().get_mini_geometry().to_string();
+            line(r, format!("[geometry] {what}: {g}"));
+            GEOMETRY.with(|v| v.borrow_mut().push((what.to_string(), hover, g)));
+            match i {
+                1 => {
+                    snapshot(app, "mini-strip-hover");
+                }
+                2 => {
+                    snapshot(app, "mini-strip-short");
+                }
+                3 => {
+                    snapshot(app, "mini-strip-short-hover");
+                }
+                4 => {
+                    snapshot(app, "mini-strip-long");
+                }
+                _ => {}
+            }
+        });
+    }
+    step!(100, |st, app, r| {
+        let rows = GEOMETRY.with(|v| v.borrow().clone());
+        let parsed: Vec<(String, bool, Geometry)> = rows.iter().map(|(w, h, g)| (w.clone(), *h, parse_geometry(g))).collect();
+        let lit_ok = parsed.iter().all(|(_, h, g)| g.get("lit").map(|v| v[0] == 1.0) == Some(*h));
+        check(r, "the strip lit with the pointer on it, not without", lit_ok, parsed.iter().map(|(w, _, g)| format!("{w}: {:?}", g.get("lit"))).collect::<Vec<_>>().join("; "));
+        let first = &parsed[0].2;
+        for name in ["prev", "play", "next"] {
+            let a = first.get(name).cloned().unwrap_or_default();
+            let moved: Vec<String> = parsed
+                .iter()
+                .filter(|(_, _, g)| g.get(name).is_none_or(|b| b.len() != 4 || b.iter().zip(&a).any(|(x, y)| (x - y).abs() > 0.5)))
+                .map(|(w, _, g)| format!("{w} {:?}", g.get(name)))
+                .collect();
+            check(r, &format!("{name} in the same place in every case"), a.len() == 4 && moved.is_empty(), format!("{a:?}; differs: {moved:?}"));
+        }
+        // Every case: the text ends before the controls, the controls inside the strip and
+        // clear of the window buttons (shown or not, they are where they would show).
+        let mut bad = Vec::new();
+        for (w, _, g) in &parsed {
+            let get = |n: &str| g.get(n).filter(|v| v.len() == 4);
+            let (Some(prev), Some(next), Some(play), Some(title), Some(artist), Some(time), Some(buttons)) =
+                (get("prev"), get("next"), get("play"), get("title"), get("artist"), get("time"), get("buttons"))
+            else {
+                bad.push(format!("{w}: missing"));
+                continue;
+            };
+            let text_end = [title, artist, time].iter().map(|t| t[0] + t[2]).fold(0.0, f32::max);
+            if text_end > prev[0] {
+                bad.push(format!("{w}: the text ends at {text_end}, the controls start at {}", prev[0]));
+            }
+            if next[0] + next[2] > crate::mini::STRIP_W {
+                bad.push(format!("{w}: the controls end at {}, past the strip", next[0] + next[2]));
+            }
+            let below = buttons[1] + buttons[3];
+            for (n, c) in [("prev", prev), ("play", play), ("next", next)] {
+                let across = c[0] < buttons[0] + buttons[2] && buttons[0] < c[0] + c[2];
+                if across && c[1] < below {
+                    bad.push(format!("{w}: {n} ({c:?}) under the window buttons ({buttons:?})"));
+                }
+            }
+        }
+        check(r, "the text ends before the controls, which sit inside the strip and clear of the window buttons", bad.is_empty(), format!("{bad:?}"));
+        // Back as it was: the track's own title and artist, no note, the pointer gone, playing.
+        let (title, artist) = TEXT.with(|t| t.borrow().clone());
+        app.global::<Player>().set_title(title.into());
+        app.global::<Player>().set_artist(artist.into());
+        app.global::<Nav>().set_flash("".into());
+        hover_strip(app, false);
+        if !playing(st) {
+            playback::toggle_play(st);
+        }
     });
 
     // ---- the keyboard ---------------------------------------------------------------------------
@@ -373,7 +485,36 @@ pub fn run() {
     run_steps(steps);
 }
 
+/// A title far too long for the strip.
+const LONG_TITLE: &str = "A title far too long for the strip, with more words than fit in it";
+const LONG_ARTIST: &str = "An artist whose name is far too long for the strip as well";
+
+/// The strip's geometry as `Chrome.mini-geometry` gives it: a name and its numbers.
+type Geometry = std::collections::BTreeMap<String, Vec<f32>>;
+
+fn parse_geometry(s: &str) -> Geometry {
+    s.split_whitespace()
+        .filter_map(|kv| kv.split_once('='))
+        .map(|(k, v)| (k.to_string(), v.split(',').filter_map(|n| n.parse().ok()).collect()))
+        .collect()
+}
+
+/// The pointer on the strip's text (not on a button), or off the window.
+fn hover_strip(app: &AppWindow, on: bool) {
+    use slint::platform::WindowEvent;
+    let w = app.window();
+    if on {
+        w.dispatch_event(WindowEvent::PointerMoved { position: slint::LogicalPosition::new(150.0, 60.0) });
+    } else {
+        w.dispatch_event(WindowEvent::PointerExited);
+    }
+}
+
 thread_local! {
+    /// The track's own title and artist, put back after the geometry cases.
+    static TEXT: RefCell<(String, String)> = const { RefCell::new((String::new(), String::new())) };
+    /// Each geometry case: what, hovered, `Chrome.mini-geometry`.
+    static GEOMETRY: RefCell<Vec<(String, bool, String)>> = const { RefCell::new(Vec::new()) };
     static SEEK_FROM: Cell<f64> = const { Cell::new(0.0) };
     /// The CPU rounds: (the strip, playing, % of one core, frames a second).
     static CPU: RefCell<Vec<(bool, bool, f64, f64)>> = const { RefCell::new(Vec::new()) };

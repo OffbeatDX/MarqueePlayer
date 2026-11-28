@@ -217,6 +217,9 @@ export global Chrome {
     in-out property <bool> on-top-offered: true;
     // Which of the strip's controls has the keyboard ("play", "expand"...; "" for none).
     in-out property <string> mini-focus;
+    // For the bench (bench/mini.rs): where the strip's controls, text and window buttons
+    // are, in window coordinates ("play=x,y,w,h ...").
+    in-out property <string> mini-geometry;
     // The player bar's button, the shortcut, the strip's own button and a double click on it.
     callback mini-toggle();
     callback toggle-on-top();

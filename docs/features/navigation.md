@@ -558,7 +558,10 @@ track has got, over the blurred cover as the player bar shows it. It is for work
 app with the music in a corner of the screen. With the pointer on it, the time shows under the
 artist, the line thickens into a seek bar (click or drag to seek), the title scrolls when it is
 too long for the strip, and three buttons fade in at the top right: back to the full window,
-keep on top, and close. The wheel over it changes the volume in the volume keys' 5% steps, and
+keep on top, and close. Nothing moves meanwhile: previous, play / pause and next keep one
+place at the right of the strip, with the pointer on it or not and whatever the title and
+artist say, which take the room left between the cover and the controls and end in "…" when
+they do not fit; the window buttons show over their corner, above the controls. The wheel over it changes the volume in the volume keys' 5% steps, and
 the strip says the new volume where the time goes, as it says the other notes the pill would
 (muted, shuffle on).
 
