@@ -594,10 +594,12 @@ bring the full window back and open it there; those whose effect is hidden with 
 
 While the strip shows, nothing behind it costs anything: the pages are not drawn, the visualizer
 stops (it runs only on a stage that is shown), and the line along the bottom is set no more
-often than it moves a pixel of the strip. Measured (`MP_BENCH=mini`, playing, 10 s rounds, the
-full window maximized at 1920 x 1032 on its monitor): the strip 0.70% of one core and 2.4 frames a
-second, the full window on Home 1.02% and 4.6 frames a second; paused, the strip 0.00% and no frame
-at all, the full window 0.16%.
+often than it moves a pixel of the strip. Measured (`MP_BENCH=mini`, playing, two runs of two
+10 s rounds each, the full window maximized at 1920 x 1032 on Home against the strip): both about
+1% of one core (0.70% to 1.02% for the strip, 1.02% to 1.17% for the full window: mostly the
+audio itself, and Windows counts process time in steps of 15.6 ms, so these differ by a step or
+two), the strip drawing 2.4 frames a second against the full window's 4.7; paused, neither draws
+a frame, and both stay within a step of nothing (0 to 16 ms in 10 s).
 
 Elsewhere: on macOS the strip hides the window's traffic lights (it has its own expand and close
 buttons) and floats above other windows; it first opens in the top right corner of its screen,
