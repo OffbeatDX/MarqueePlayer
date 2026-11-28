@@ -65,8 +65,18 @@ A station's logo is the favicon the directory names (a stream added by its URL h
 the tile), fetched once and kept in the cache folder (`stations`, safe to delete). A
 favicon smaller than 64 pixels is not used: the station gets a tile drawn from its name instead,
 a colour from a hash of the name (the same station always gets the same colours) with its
-initials and a small radio mark, so a list never shows a broken image. The accent follows the
-logo, or the tile's colour, while the station plays, as it follows a cover.
+initials and a small radio mark, so a list never shows a broken image. So does a favicon that
+cannot be had or read: an empty answer, a missing page, an `.ico` or `.svg` file, a web page in its
+place, a picture cut short or one too big to read (over 8,192 pixels a side, or over 4 MB). Such a
+logo is not asked for again for a day, and in one session no logo is asked for twice, however often
+the page is opened or searched. The accent follows the logo, or the tile's colour, while the
+station plays, as it follows a cover.
+
+Logos are fetched, read and scaled away from the window, four at a time, so the page scrolls and
+answers while they come in, and one slow station's site (each has 15 seconds at most) holds up only
+its own logo. The list shows a station's tile until its logo is in, and takes in the logos that
+have come in a few times a second rather than one by one: a page of a hundred stations settles
+within a second or two of their logos, and costs nothing once they are in.
 
 ## The stream
 

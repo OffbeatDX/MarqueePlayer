@@ -158,6 +158,7 @@ pub fn install(st: &Rc<State>) {
         PLAYABLE_ONLY.set(r.get_playable_only());
     }
     RADIO.with(|r| *r.borrow_mut() = Some(radio));
+    logos::on_arrived(|| state::with(logos_arrived).unwrap_or(()));
     if let Some(station) = restored {
         log::info!("radio: {:?} was on air; it is back, stopped", station.name);
         with(|r| r.on_air = Some(new_on_air(station, 0, Air::Stopped)));
@@ -677,7 +678,7 @@ fn listening_text(d: Duration) -> String {
 pub fn now(st: &Rc<State>) -> Option<(String, String, String, Option<PathBuf>)> {
     let (name, title, favicon) = with(|r| r.on_air.as_ref().map(|a| (a.station.name.clone(), a.title.clone(), a.station.favicon.clone()))).flatten()?;
     let dir = with(|r| r.logos.clone())?;
-    let logo = logos::get(&dir, &favicon, || {}).map(|l| l.path);
+    let logo = logos::get(&dir, &favicon).map(|l| l.path);
     let _ = st;
     Some(match title {
         Some((artist, t)) => (t, artist.unwrap_or_else(|| name.clone()), name, logo),
@@ -713,21 +714,22 @@ pub fn heard() -> bool {
 
 fn row_logo(r: &Radio, s: &Station) -> (slint::Image, bool, f32, String) {
     let (hue, initials) = logos::fallback(&s.name);
-    let url = s.favicon.clone();
-    match logos::get(&r.logos, &s.favicon, move || {
-        state::with(|st| logo_ready(st, &url));
-    }) {
+    match logos::get(&r.logos, &s.favicon) {
         Some(l) => (l.image, true, hue, initials),
         None => (slint::Image::default(), false, hue, initials),
     }
 }
 
-/// A logo came in: the rows, the bar and the accent that show it.
-fn logo_ready(st: &Rc<State>, url: &str) {
-    let on_air = with(|r| r.on_air.as_ref().is_some_and(|a| a.station.favicon == url)).unwrap_or(false);
+/// Logos came in (a batch of them, `logos::on_arrived`): the rows, and the bar and the accent
+/// when the station on air has its logo now. A row whose logo is not among them is left as it is
+/// (`set_rows`).
+fn logos_arrived(st: &Rc<State>) {
     refresh_stations(st);
     refresh_results(st);
-    if on_air {
+    let has = with(|r| r.on_air.as_ref().map(|a| logos::get(&r.logos, &a.station.favicon).is_some())).flatten();
+    if let (Some(has), Some(app)) = (has, st.app.upgrade())
+        && has != app.global::<RadioStore>().get_has_logo()
+    {
         show(st);
     }
 }
@@ -753,7 +755,7 @@ pub fn show(st: &Rc<State>) {
             }
             s.format()
         };
-        let logo_path = logos::get(&r.logos, &a.station.favicon, || {}).map(|l| (l.path, l.accent));
+        let logo_path = logos::get(&r.logos, &a.station.favicon).map(|l| (l.path, l.accent));
         Some((a.station.clone(), a.air.clone(), a.title.clone(), a.heard.clone(), a.token.is_some(), logo, saved, fmt, logo_path))
     })
     .flatten();
