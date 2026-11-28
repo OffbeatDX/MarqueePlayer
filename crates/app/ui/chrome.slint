@@ -330,9 +330,7 @@ export component Sidebar inherits Rectangle {
                     Text { text: "PLAYLISTS"; font-size: Theme.font-small; font-weight: 700; color: drop-new.has-drag ? Theme.accent : Theme.text-dim; letter-spacing: 1px; }
                 }
                 playlists := AutoFlickable {
-                    visible: SidebarEntries.playlists-list;
-                    max-height: SidebarEntries.playlists-list ? 100000px : 0px;
-                    vertical-stretch: SidebarEntries.playlists-list ? 1 : 0;
+                    vertical-stretch: 1;
                     autoscroll-layer: 2;
                     content-height: pl.preferred-height;
                     pl := VerticalLayout {
@@ -341,18 +339,22 @@ export component Sidebar inherits Rectangle {
                         width: parent.width;
                         alignment: start;
                         spacing: 2px;
-                        for p in Playlists.list: NavItem {
-                            glyph: p.smart ? Icons.smart : Icons.note;
-                            text: p.name;
-                            tabbable: root.open;
-                            // A smart playlist takes no drops: its tracks come from its rules.
-                            drop-playlist: p.smart ? -1 : p.id;
-                            playable: true;
-                            play => { Actions.play-playlist(p.id, false); }
-                            shuffle => { Actions.play-playlist(p.id, true); }
-                            current: (Nav.page == Page.playlist || Nav.page == Page.smart || Nav.page == Page.smart-edit) && Playlists.current-id == p.id;
-                            clicked => { Nav.sidebar-forced = false; Actions.open-playlist(p.id); }
-                            context-requested(x, y) => { Actions.menu-request("playlist", "", 0, p.id, x, y); }
+                        // Left out (Settings > Home), the playlists go; the stations stay.
+                        if SidebarEntries.playlists-list: VerticalLayout {
+                            spacing: 2px;
+                            for p in Playlists.list: NavItem {
+                                glyph: p.smart ? Icons.smart : Icons.note;
+                                text: p.name;
+                                tabbable: root.open;
+                                // A smart playlist takes no drops: its tracks come from its rules.
+                                drop-playlist: p.smart ? -1 : p.id;
+                                playable: true;
+                                play => { Actions.play-playlist(p.id, false); }
+                                shuffle => { Actions.play-playlist(p.id, true); }
+                                current: (Nav.page == Page.playlist || Nav.page == Page.smart || Nav.page == Page.smart-edit) && Playlists.current-id == p.id;
+                                clicked => { Nav.sidebar-forced = false; Actions.open-playlist(p.id); }
+                                context-requested(x, y) => { Actions.menu-request("playlist", "", 0, p.id, x, y); }
+                            }
                         }
                         // Your radio stations, under the playlists (sharing their scroll).
                         HorizontalLayout {
@@ -384,7 +386,6 @@ export component Sidebar inherits Rectangle {
                         }
                     }
                 }
-                if !SidebarEntries.playlists-list: Rectangle { vertical-stretch: 1; }
                 // A sync with the server (no scan running): the same line (server/mod.rs).
                 if !Library.scanning && Server.busy: VerticalLayout {
                     padding-left: 10px;
