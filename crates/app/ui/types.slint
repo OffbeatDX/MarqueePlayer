@@ -230,6 +230,15 @@ export struct EqBandRow {
     number: int,
 }
 
+// A slider's point on the curve in the graphic view (eq.rs): where it sits (0..1 of the
+// curve's width and height, on the curve at the slider's centre) and its readout
+// ("1 kHz · +3.5 dB").
+export struct EqSliderPoint {
+    x: float,
+    y: float,
+    readout: string,
+}
+
 // A line of the equalizer preview (eq.rs): 0 read in a particular way (nothing lost),
 // 1 played approximately, 2 left out.
 export struct EqNote {

@@ -334,6 +334,20 @@ fn band_rows(bands: &[Band], rate: u32) -> Vec<crate::EqBandRow> {
         .collect()
 }
 
+/// The sliders' points on the curve: each at its centre, on the curve that is drawn (where
+/// its gain adds to its neighbours'), with its frequency and gain.
+fn slider_points(bands: &[Band], gains: &[f32; 10], rate: u32) -> Vec<crate::EqSliderPoint> {
+    GRAPHIC_FREQS
+        .iter()
+        .zip(gains)
+        .map(|(&f, &g)| crate::EqSliderPoint {
+            x: (x_of(f64::from(f)) / VIEW_W) as f32,
+            y: (y_of(peq::response_db(bands, rate, f64::from(f))) / VIEW_H) as f32,
+            readout: format!("{} \u{00b7} {}", freq_text(f), db_text(f64::from(g))).into(),
+        })
+        .collect()
+}
+
 /// Fill the panel (`Equalizer` in stores.slint).
 pub fn refresh(st: &Rc<State>) {
     let Some(app) = st.app.upgrade() else { return };
@@ -363,8 +377,13 @@ pub fn refresh(st: &Rc<State>) {
         String::new()
     };
     e.set_graphic_note(note.into());
-    set_rows(&e, band_rows(&bands, rate));
-    if e.get_selected() >= bands.len() as i32 {
+    if let Err(rows) = set_rows(&e.get_bands(), band_rows(&bands, rate)) {
+        e.set_bands(ModelRc::new(VecModel::from(rows)));
+    }
+    if let Err(rows) = set_rows(&e.get_slider_points(), slider_points(&bands, &gains, rate)) {
+        e.set_slider_points(ModelRc::new(VecModel::from(rows)));
+    }
+    if e.get_selected() >= if parametric { bands.len() } else { GRAPHIC_FREQS.len() } as i32 {
         e.set_selected(-1);
     }
     e.set_can_add(bands.len() < peq::MAX_BANDS);
@@ -389,12 +408,12 @@ pub fn refresh(st: &Rc<State>) {
     e.set_is_user(c.preset.as_ref().is_some_and(|n| s.equalizer.presets.iter().any(|p| &p.name == n)));
 }
 
-/// The bands' rows. As many as shown: changed in place, so the band editors and the curve's
-/// points stay as they are (a drag goes on, a stepper keeps the keyboard) and only what
-/// changed is drawn again. Another number of bands: a new list.
-fn set_rows(e: &Equalizer, rows: Vec<crate::EqBandRow>) {
-    let m = e.get_bands();
-    if let Some(vm) = m.as_any().downcast_ref::<VecModel<crate::EqBandRow>>()
+/// The bands' rows (or the sliders' points). As many as shown: changed in place, so the band
+/// editors and the curve's points stay as they are (a drag goes on, a stepper keeps the
+/// keyboard) and only what changed is drawn again. Another number of them: handed back, for
+/// a new list.
+fn set_rows<T: Clone + PartialEq + 'static>(m: &ModelRc<T>, rows: Vec<T>) -> Result<(), Vec<T>> {
+    if let Some(vm) = m.as_any().downcast_ref::<VecModel<T>>()
         && vm.row_count() == rows.len()
     {
         for (i, r) in rows.into_iter().enumerate() {
@@ -402,9 +421,9 @@ fn set_rows(e: &Equalizer, rows: Vec<crate::EqBandRow>) {
                 vm.set_row_data(i, r);
             }
         }
-        return;
+        return Ok(());
     }
-    e.set_bands(ModelRc::new(VecModel::from(rows)));
+    Err(rows)
 }
 
 /// Save, hand over, show.
@@ -464,6 +483,14 @@ pub fn set_gain(st: &Rc<State>, i: usize, db: f32) {
 /// as it is (they show the closest they come, and say so).
 pub fn set_mode(st: &Rc<State>, parametric: bool) {
     VIEW.with(|p| p.set(Some(parametric)));
+    // The other view's points: none chosen (a slider's number is not a band's).
+    if let Some(app) = st.app.upgrade() {
+        let e = app.global::<Equalizer>();
+        if e.get_graphic() == parametric {
+            e.set_selected(-1);
+            e.set_hover(-1);
+        }
+    }
     refresh(st);
 }
 
@@ -552,6 +579,11 @@ pub fn step_band(st: &Rc<State>, i: usize, field: &str, dir: i32) {
 // changes its width, a double-click puts its gain back at 0 dB; Shift makes either a tenth
 // as fine. Every change is an edit like the steppers' (`edit`): saved soon, handed to the
 // engine, the preset becoming "Custom".
+//
+// In the graphic view each slider has a point on the curve, at its centre: dragged up and
+// down it moves that slider (in the sliders' half dB within their range, Shift a tenth as
+// far), a double-click puts it back at 0 dB, and the wheel is left to the page (as over
+// the sliders). Each change is the slider's own (`set_gain`).
 
 /// A point's radius on the curve (px, as eq.slint draws it: kept this far inside the top and
 /// bottom), and how near the pointer must be to take one.
@@ -612,6 +644,9 @@ pub struct Drag {
     /// Up and down change the gain (peaks and shelves): dB of gain per dB the point rises (a
     /// shelf's point, at its midpoint, shows half its gain, so it moves twice as much).
     gain_per_db: Option<f64>,
+    /// A slider's point (the graphic view): its frequency stays, its gain is kept to the
+    /// sliders' half dB within their range.
+    pub slider: bool,
 }
 
 impl Drag {
@@ -621,7 +656,24 @@ impl Drag {
             Kind::LowShelf | Kind::HighShelf => Some(2.0),
             _ => None,
         };
-        Self { band, size: (w.max(1.0), h.max(1.0)), last: (x, y), from: (b.freq, b.gain_db), oct: f64::from(b.freq).log2(), gain: f64::from(b.gain_db), moved: (false, false), gain_per_db }
+        Self { band, size: (w.max(1.0), h.max(1.0)), last: (x, y), from: (b.freq, b.gain_db), oct: f64::from(b.freq).log2(), gain: f64::from(b.gain_db), moved: (false, false), gain_per_db, slider: false }
+    }
+
+    /// Slider `i`'s point, the slider at `gain` dB. Its point sits on the curve, where the
+    /// slider's own gain adds to its neighbours' share; a slider is a peak, whose gain is all
+    /// there at its centre, so the point rises a dB per dB of the slider's and stays under
+    /// the pointer (but for the half-dB steps).
+    pub fn slider(i: usize, gain: f32, x: f64, y: f64, w: f64, h: f64) -> Self {
+        let freq = GRAPHIC_FREQS[i.min(GRAPHIC_FREQS.len() - 1)];
+        let mut d = Self::start(i, &Band::new(Kind::Peak, freq, gain, presets::GRAPHIC_Q), x, y, w, h);
+        d.slider = true;
+        d
+    }
+
+    /// Whether a move is to be applied: a slider's point only once it went up or down (a
+    /// sideways move changes nothing, and a setting that is not the sliders stays as it is).
+    pub fn applies(&self) -> bool {
+        !self.slider || self.moved.1
     }
 
     /// The pointer moved to (`x`, `y`), a tenth as far with `fine`: the band's frequency and
@@ -630,7 +682,7 @@ impl Drag {
         let scale = if fine { FINE } else { 1.0 };
         let (dx, dy) = (x - self.last.0, y - self.last.1);
         self.last = (x, y);
-        if dx != 0.0 {
+        if dx != 0.0 && !self.slider {
             self.oct += dx / self.size.0 * CURVE_OCTAVES * scale;
             self.moved.0 = true;
         }
@@ -641,7 +693,13 @@ impl Drag {
             self.moved.1 = true;
         }
         let freq = if self.moved.0 { (round_sig(self.oct.exp2(), 3) as f32).clamp(peq::FREQ_MIN, DRAG_FREQ_MAX) } else { self.from.0 };
-        let gain = if self.moved.1 { (((self.gain * 10.0).round() / 10.0) as f32).clamp(-peq::GAIN_MAX, peq::GAIN_MAX) } else { self.from.1 };
+        let gain = if !self.moved.1 {
+            self.from.1
+        } else if self.slider {
+            (((self.gain * 2.0).round() / 2.0) as f32).clamp(-presets::GRAPHIC_MAX_DB, presets::GRAPHIC_MAX_DB)
+        } else {
+            (((self.gain * 10.0).round() / 10.0) as f32).clamp(-peq::GAIN_MAX, peq::GAIN_MAX)
+        };
         (freq, gain)
     }
 }
@@ -696,11 +754,29 @@ fn select(st: &Rc<State>, i: i32) {
     }
 }
 
-/// The points as drawn (their rows' shares of the curve).
+/// Whether the sliders are shown (their points on the curve, not the bands').
+fn graphic_shown(st: &Rc<State>) -> bool {
+    st.app.upgrade().is_some_and(|app| app.global::<Equalizer>().get_graphic())
+}
+
+/// The points as drawn (their rows' shares of the curve): the bands', or in the graphic view
+/// the sliders'.
 fn points(st: &Rc<State>) -> Vec<(f32, f32)> {
     let Some(app) = st.app.upgrade() else { return Vec::new() };
-    let m = app.global::<Equalizer>().get_bands();
+    let e = app.global::<Equalizer>();
+    if e.get_graphic() {
+        let m = e.get_slider_points();
+        return (0..m.row_count()).filter_map(|i| m.row_data(i)).map(|p| (p.x, p.y)).collect();
+    }
+    let m = e.get_bands();
     (0..m.row_count()).filter_map(|i| m.row_data(i)).map(|r| (r.x, r.y)).collect()
+}
+
+/// The sliders' gains as shown (dB).
+fn shown_gains(st: &Rc<State>) -> Vec<f32> {
+    let Some(app) = st.app.upgrade() else { return Vec::new() };
+    let m = app.global::<Equalizer>().get_gains();
+    (0..m.row_count()).filter_map(|i| m.row_data(i)).collect()
 }
 
 /// The point under the pointer (px on the curve `w` x `h`), or -1.
@@ -710,12 +786,19 @@ pub fn curve_pick(st: &Rc<State>, x: f32, y: f32, w: f32, h: f32) -> i32 {
 }
 
 /// The pointer went down on the curve: the band under it is chosen (and shown in the list)
-/// and follows the pointer until it is let go; elsewhere, none is chosen.
+/// and follows the pointer until it is let go; elsewhere, none is chosen. In the graphic
+/// view the same of a slider.
 pub fn curve_press(st: &Rc<State>, x: f32, y: f32, w: f32, h: f32) {
     let i = curve_pick(st, x, y, w, h);
     select(st, i);
-    let band = usize::try_from(i).ok().and_then(|i| current(&st.settings.borrow()).bands.get(i).map(to_band));
-    let drag = band.map(|b| Drag::start(i as usize, &b, f64::from(x), f64::from(y), f64::from(w), f64::from(h)));
+    let (px, py, pw, ph) = (f64::from(x), f64::from(y), f64::from(w), f64::from(h));
+    let drag = if graphic_shown(st) {
+        let gains = shown_gains(st);
+        usize::try_from(i).ok().filter(|&i| i < GRAPHIC_FREQS.len()).and_then(|i| gains.get(i).map(|&g| Drag::slider(i, g, px, py, pw, ph)))
+    } else {
+        let band = usize::try_from(i).ok().and_then(|i| current(&st.settings.borrow()).bands.get(i).map(to_band));
+        band.map(|b| Drag::start(i as usize, &b, px, py, pw, ph))
+    };
     DRAG.with(|d| *d.borrow_mut() = drag.map(|d| (d, None)));
     if let Some(app) = st.app.upgrade() {
         app.global::<Equalizer>().set_dragging(if drag.is_some() { i } else { -1 });
@@ -728,8 +811,11 @@ pub fn curve_drag(x: f32, y: f32, fine: bool) {
     let any = DRAG.with(|d| {
         let mut d = d.borrow_mut();
         let Some((drag, to)) = d.as_mut() else { return false };
-        *to = Some(drag.to(f64::from(x), f64::from(y), fine));
-        true
+        let at = drag.to(f64::from(x), f64::from(y), fine);
+        if drag.applies() {
+            *to = Some(at);
+        }
+        to.is_some()
     });
     if any && !DRAG_DUE.with(|d| d.replace(true)) {
         slint::Timer::single_shot(std::time::Duration::ZERO, || {
@@ -741,13 +827,16 @@ pub fn curve_drag(x: f32, y: f32, fine: bool) {
 /// Apply where the pointer last put the band.
 pub(crate) fn drag_due(st: &Rc<State>) {
     DRAG_DUE.with(|d| d.set(false));
-    let to = DRAG.with(|d| d.borrow_mut().as_mut().and_then(|(drag, to)| to.take().map(|t| (drag.band, t))));
-    if let Some((i, (freq, gain))) = to {
-        place_band(st, i, freq, gain);
+    let to = DRAG.with(|d| d.borrow_mut().as_mut().and_then(|(drag, to)| to.take().map(|t| (drag.band, drag.slider, t))));
+    match to {
+        Some((i, true, (_, gain))) => set_gain(st, i, gain),
+        Some((i, false, (freq, gain))) => place_band(st, i, freq, gain),
+        None => {}
     }
 }
 
-/// The pointer let go: the last move applied, the band's editor scrolled into view.
+/// The pointer let go: the last move applied, the band's editor (or the sliders) scrolled
+/// into view.
 pub fn curve_release(st: &Rc<State>) {
     drag_due(st);
     let had = DRAG.with(|d| d.borrow_mut().take()).is_some();
@@ -760,19 +849,28 @@ pub fn curve_release(st: &Rc<State>) {
     }
 }
 
-/// A double-click on a point: its gain back at 0 dB (as a slider's double-click).
+/// A double-click on a point: its gain back at 0 dB (as a slider's double-click; in the
+/// graphic view, that slider's).
 pub fn curve_zero(st: &Rc<State>) {
     let Some(app) = st.app.upgrade() else { return };
     let Ok(i) = usize::try_from(app.global::<Equalizer>().get_selected()) else { return };
+    if app.global::<Equalizer>().get_graphic() {
+        set_gain(st, i, 0.0);
+        return;
+    }
     let freq = current(&st.settings.borrow()).bands.get(i).filter(|b| kind_of(b.kind).has_gain()).map(|b| b.freq);
     if let Some(freq) = freq {
         place_band(st, i, freq, 0.0);
     }
 }
 
-/// The wheel over point `i` (px, as Slint gives them): its width, and it is chosen.
+/// The wheel over point `i` (px, as Slint gives them): its width, and it is chosen. (Not
+/// over a slider's point: the sliders have no width, and the page scrolls.)
 pub fn curve_wheel(st: &Rc<State>, i: i32, dx: f32, dy: f32, fine: bool) {
     let Ok(i) = usize::try_from(i) else { return };
+    if graphic_shown(st) {
+        return;
+    }
     let Some(band) = current(&st.settings.borrow()).bands.get(i).map(to_band) else { return };
     select(st, i as i32);
     let q = wheel_width(&band, wheel_notches(f64::from(dx), f64::from(dy)), fine);
@@ -1576,6 +1674,72 @@ mod tests {
         assert_eq!(d.to(px(2000.0), 150.0 - ten_db, true).1, 1.0);
         // Shift let go mid-drag: no jump, the next move counts in full.
         assert_eq!(d.to(px(2000.0), 150.0 - 2.0 * ten_db, false).1, 11.0);
+    }
+
+    /// A slider's point (the graphic view): up and down only, the sliders' half dB within
+    /// their range, Shift a tenth as far.
+    #[test]
+    fn a_slider_point_moves_its_gain_in_half_db() {
+        let (w, h) = (1000.0, 300.0);
+        let db_px = h / (2.0 * CURVE_DB);
+        let (x, y) = (500.0, 150.0);
+        let mut d = Drag::slider(5, 0.0, x, y, w, h);
+        assert!(d.slider && !d.applies(), "nothing to apply before it moves");
+        // Sideways: the frequency stays, and nothing is applied (a setting that is not the
+        // sliders would otherwise become them).
+        assert_eq!(d.to(x + 200.0, y, false), (1000.0, 0.0));
+        assert!(!d.applies());
+        // 3 dB up, then 3.2 (to the half dB: 3), then 3.3 (3.5).
+        assert_eq!(d.to(x + 200.0, y - 3.0 * db_px, false), (1000.0, 3.0));
+        assert!(d.applies());
+        assert_eq!(d.to(x, y - 3.2 * db_px, false).1, 3.0);
+        assert_eq!(d.to(x, y - 3.3 * db_px, false).1, 3.5);
+        // Past the sliders' range: held at 12 dB, and back only with the pointer.
+        assert_eq!(d.to(x, y - 30.0 * db_px, false).1, presets::GRAPHIC_MAX_DB);
+        assert_eq!(d.to(x, y - 20.0 * db_px, false).1, presets::GRAPHIC_MAX_DB);
+        assert_eq!(d.to(x, y + 4.0 * db_px, false).1, -4.0);
+        assert_eq!(d.to(x, y + 40.0 * db_px, false).1, -presets::GRAPHIC_MAX_DB);
+        // Shift: 10 dB of the pointer is 1 dB, still in half dB.
+        let mut d = Drag::slider(0, 2.0, x, y, w, h);
+        assert_eq!(d.to(x, y - 10.0 * db_px, true), (31.5, 3.0));
+        assert_eq!(d.to(x, y - 13.0 * db_px, true).1, 3.5, "3.3, to the half dB");
+        // From a gain the sliders only come close to (a setting that is not them): the first
+        // move puts it on the half dB.
+        let mut d = Drag::slider(9, 3.27, x, y, w, h);
+        assert_eq!(d.to(x, y - 0.1 * db_px, false), (16_000.0, 3.5));
+    }
+
+    /// The sliders' points sit on the drawn curve at each slider's centre, and a slider's
+    /// gain is all there (a peak's is, at its centre): a point dragged a dB rises a dB, so it
+    /// stays under the pointer.
+    #[test]
+    fn a_slider_point_stays_under_the_pointer() {
+        let mut g = [0.0f32; 10];
+        g[3] = 4.0;
+        g[4] = 6.0;
+        let pts = slider_points(&presets::graphic(&g), &g, 48_000);
+        assert_eq!(pts.len(), 10);
+        for (p, &f) in pts.iter().zip(&GRAPHIC_FREQS) {
+            assert_eq!(p.x, (x_of(f64::from(f)) / VIEW_W) as f32);
+        }
+        assert_eq!(pts[4].readout, "500 Hz \u{00b7} +6.0 dB");
+        assert_eq!(pts[0].readout, "31.5 Hz \u{00b7} 0 dB");
+        // Above the slider's own gain: its neighbour adds to it.
+        let db_at = |p: &crate::EqSliderPoint| CURVE_DB * (1.0 - 2.0 * f64::from(p.y));
+        assert!(db_at(&pts[4]) > 6.5, "{}", db_at(&pts[4]));
+        let (w, h) = (1000.0, 300.0);
+        let before = point_px(pts[4].x, pts[4].y, w, h);
+        let mut d = Drag::slider(4, 6.0, before.0, before.1, w, h);
+        let to = (before.0, before.1 - 2.0 * h / (2.0 * CURVE_DB));
+        let (_, gain) = d.to(to.0, to.1, false);
+        g[4] = gain;
+        let after = slider_points(&presets::graphic(&g), &g, 48_000);
+        let now = point_px(after[4].x, after[4].y, w, h);
+        assert_eq!(gain, 8.0);
+        assert!((now.1 - to.1).abs() < 0.01 && now.0 == to.0, "the point at {now:?}, the pointer at {to:?}");
+        // The pointer takes the slider's point (its neighbours' are an octave away).
+        let shares: Vec<(f32, f32)> = after.iter().map(|p| (p.x, p.y)).collect();
+        assert_eq!(point_at(&shares, now.0, now.1, w, h), Some(4));
     }
 
     #[test]

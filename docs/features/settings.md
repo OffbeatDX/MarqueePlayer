@@ -27,7 +27,7 @@ dot on their section in the list.
 A section can pin a card that stays in view while its column scrolls: Visualizer its preview,
 Equalizer its curve. With room right of the column (at least 320 px: a 1080p window, not a
 1280 px one), the card sits there, level with the section's first card, up to 560 px wide
-(the equalizer's curve, whose points are dragged, up to 900 px:
+(the equalizer's curve, whose points, a band's or a slider's, are dragged, up to 900 px:
 [Equalizer](playback.md#equalizer)).
 Otherwise it sits under the section's title and, once the column scrolls past it, is held at
 the column's top, the column cut 12 px under it so the settings scroll under it, not behind it

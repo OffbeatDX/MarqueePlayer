@@ -1,6 +1,6 @@
 // One global per area. Pages bind to these directly; Rust fills them
 // (`app.global::<X>()`) and handles every callback in `Actions`.
-import { AlbumCard, TrackRow, ShelfView, QueueRow, PlaylistRow, NamedCount, ShelfEdit, Page, ShelfLayout, MenuItemData, KeyHelp, KeyRow, LyricLine, SettingHit, MetaRow, AboutFile, AboutCredit, ArtistLink, SmartRow, EqBandRow, EqNote, VizPresetRow } from "types.slint";
+import { AlbumCard, TrackRow, ShelfView, QueueRow, PlaylistRow, NamedCount, ShelfEdit, Page, ShelfLayout, MenuItemData, KeyHelp, KeyRow, LyricLine, SettingHit, MetaRow, AboutFile, AboutCredit, ArtistLink, SmartRow, EqBandRow, EqSliderPoint, EqNote, VizPresetRow } from "types.slint";
 
 // The open context menu (menu.slint). Rust fills the entries and runs the chosen one.
 export global MenuStore {
@@ -433,6 +433,8 @@ export global Equalizer {
     // The sliders' gains (dB) and as text ("+4.5"); the closest ten when the curve is not them.
     in-out property <[float]> gains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
     in-out property <[string]> gain-texts: ["0", "0", "0", "0", "0", "0", "0", "0", "0", "0"];
+    // The sliders' points on the curve, dragged up and down in the graphic view.
+    in-out property <[EqSliderPoint]> slider-points;
     in-out property <[EqBandRow]> bands;
     in-out property <bool> can-add: true;
     in-out property <bool> auto-preamp: true;
@@ -455,9 +457,10 @@ export global Equalizer {
     // are the setting).
     in-out property <string> graphic-note;
     in-out property <int> max-bands: 32;
-    // The parametric curve's points (eq.rs, "The curve's points"): the band chosen on it
-    // (outlined there and in the list; -1 none), the one being dragged, the one under the
-    // pointer, and a count the chosen band's editor scrolls into view at.
+    // The curve's points (eq.rs, "The curve's points"): the band chosen on it (outlined there
+    // and in the list; -1 none), the one being dragged, the one under the pointer, and a count
+    // the chosen band's editor scrolls into view at. In the graphic view the same of the
+    // sliders (the chosen slider is outlined, and the sliders scroll into view).
     in-out property <int> selected: -1;
     in-out property <int> dragging: -1;
     in-out property <int> hover: -1;

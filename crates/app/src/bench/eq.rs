@@ -13,6 +13,10 @@
 //! - the curve's points by pointer events: hover, a drag (and its cost per applied move, and
 //!   settings.json written after it, not during it), Shift, the wheel, a double-click, a filter
 //!   without a gain, the small window's curve;
+//! - the graphic view's points: hover and readout, a drag up and down only (the half dB, the
+//!   point under the pointer, held at +12 dB, settings.json after it), Shift, the wheel doing
+//!   nothing, a double-click, a slider moved and its point following, a setting the sliders
+//!   cannot show (a sideways drag leaves it, an upward one makes it the sliders);
 //! - the crossfade settings, and the transitions the app hands the engine for an album in
 //!   order (gapless), the next album (crossfade) and repeat one (gapless).
 //!
@@ -134,6 +138,19 @@ fn point_xy(app: &AppWindow, c: Curve, i: usize) -> (f32, f32) {
     let r = app.global::<Equalizer>().get_bands().row_data(i).unwrap_or_default();
     let (x, y) = crate::eq::point_px(r.x, r.y, f64::from(c.w), f64::from(c.h));
     (c.x + x as f32, c.y + y as f32)
+}
+
+/// Slider `i`'s point in the window (the graphic view), as the curve draws it.
+fn slider_xy(app: &AppWindow, c: Curve, i: usize) -> (f32, f32) {
+    let p = app.global::<Equalizer>().get_slider_points().row_data(i).unwrap_or_default();
+    let (x, y) = crate::eq::point_px(p.x, p.y, f64::from(c.w), f64::from(c.h));
+    (c.x + x as f32, c.y + y as f32)
+}
+
+/// The setting that plays as the ten sliders' gains, if it is them.
+fn slider_setting(st: &State) -> Option<[f32; 10]> {
+    let bands: Vec<player_core::eq::Band> = crate::eq::params(crate::eq::current(&st.settings.borrow())).bands().to_vec();
+    player_core::eq::presets::as_graphic(&bands)
 }
 
 /// Band `i` of the setting that plays: frequency, gain, width.
@@ -444,6 +461,153 @@ pub fn run() {
             down(app, c.x + 4.0, c.y + c.h - 12.0);
             up(app, c.x + 4.0, c.y + c.h - 12.0);
             check(r, "a click on no point chooses none", app.global::<Equalizer>().get_selected() == -1, format!("selected {}", app.global::<Equalizer>().get_selected()));
+            move_to(app, 1.0, 1.0);
+            crate::eq::choose(st, "My cans");
+        });
+    }
+
+    // ---- the graphic view's points: one per slider, up and down only -------------------------
+    let file_before: Rc<RefCell<String>> = Rc::default();
+    step!(400, |st, app, r| {
+        crate::eq::choose(st, "Bass boost");
+        crate::eq::set_mode(st, false);
+        app.global::<crate::Nav>().set_page_scroll(0.0);
+        let e = app.global::<Equalizer>();
+        check(r, "graphic: ten points, none chosen", e.get_graphic() && e.get_slider_points().row_count() == 10 && e.get_selected() == -1, format!("graphic {}, points {}, selected {}", e.get_graphic(), e.get_slider_points().row_count(), e.get_selected()));
+    });
+    {
+        let (at, file_before) = (at.clone(), file_before.clone());
+        step!(400, move |st, app, r| {
+            let found = find_curve(app);
+            at.set(found);
+            check(r, "graphic: the curve is found under the pointer", found.is_some(), format!("{found:?}"));
+            let Some(c) = found else { return };
+            let (x, y) = slider_xy(app, c, 5);
+            move_to(app, x, y);
+            let e = app.global::<Equalizer>();
+            let tip = e.get_slider_points().row_data(5).unwrap_or_default().readout;
+            check(r, "the pointer over the 1 kHz slider's point takes it", e.get_hover() == 5 && tip == "1 kHz \u{00b7} 0 dB", format!("hover {}, readout {tip:?}", e.get_hover()));
+            st.flush_settings();
+            *file_before.borrow_mut() = std::fs::read_to_string(st.paths.settings()).unwrap_or_default();
+        });
+    }
+    shots(&mut steps, "q-21-graphic-hover");
+    {
+        let (at, held, file_before) = (at.clone(), held.clone(), file_before.clone());
+        step!(300, move |st, app, r| {
+            let Some(c) = at.get() else { return };
+            let (x, y) = slider_xy(app, c, 5);
+            down(app, x, y);
+            let e = app.global::<Equalizer>();
+            check(r, "pressed: the 1 kHz slider chosen and dragged", e.get_selected() == 5 && e.get_dragging() == 5, format!("selected {}, dragging {}", e.get_selected(), e.get_dragging()));
+            // 3.2 dB up (to the half dB: 3), and 40 px sideways, in ten moves.
+            let dy = -3.2 / 30.0 * c.h;
+            for k in 1..=10 {
+                move_to(app, x + 4.0 * k as f32, y + dy * k as f32 / 10.0);
+            }
+            held.set((x + 40.0, y + dy));
+            crate::eq::drag_due(st);
+            let file = std::fs::read_to_string(st.paths.settings()).unwrap_or_default();
+            check(r, "settings.json not written while dragging (saved soon after)", st.settings_dirty.get() && file == *file_before.borrow(), format!("dirty {}", st.settings_dirty.get()));
+        });
+    }
+    shots(&mut steps, "q-22-graphic-drag");
+    {
+        let (at, held) = (at.clone(), held.clone());
+        step!(300, move |st, app, r| {
+            let Some(c) = at.get() else { return };
+            let g = gains(app);
+            let graphic = slider_setting(st);
+            check(r, "dragged 3.2 dB up: the slider at +3 dB, the frequencies where they were", g[5] == 3.0 && graphic.is_some_and(|s| s[5] == 3.0 && s[0] == 5.4), format!("{g:?}; setting {graphic:?}"));
+            check(r, "edited: no longer the preset", app.global::<Equalizer>().get_preset() == "Custom", panel(app));
+            check(r, "the engine has it", engine_setting(st).contains("3.0"), engine_setting(st));
+            // The point under the pointer, but for the half-dB step (0.2 dB here) and the 40 px
+            // sideways it does not follow.
+            let (hx, hy) = held.get();
+            let (px, py) = slider_xy(app, c, 5);
+            let off_db = (py - hy) / c.h * 30.0;
+            check(r, "the point stays under the pointer (up and down)", (off_db - 0.2).abs() < 0.05 && (hx - px - 40.0).abs() < 0.5, format!("{off_db:.2} dB below it, {:.1} px left of it", hx - px));
+            // Past the sliders' range: held at +12 dB.
+            move_to(app, hx, hy - c.h);
+            crate::eq::drag_due(st);
+            check(r, "past +12 dB: held there", gains(app)[5] == 12.0, format!("{:?}", gains(app)));
+            move_to(app, hx, hy);
+            up(app, hx, hy);
+            let e = app.global::<Equalizer>();
+            check(r, "let go: still chosen, no longer dragged", e.get_selected() == 5 && e.get_dragging() == -1 && gains(app)[5] == 3.0, format!("selected {}, dragging {}, {:?}", e.get_selected(), e.get_dragging(), gains(app)));
+        });
+    }
+    shots(&mut steps, "q-23-graphic-chosen");
+    {
+        let at = at.clone();
+        step!(1600, move |st, app, r| {
+            let file = std::fs::read_to_string(st.paths.settings()).unwrap_or_default();
+            let saved = crate::eq::current(&settings::Settings::from_text(&file).0).bands.get(5).map(|b| b.gain);
+            check(r, "saved once the drag is over", !st.settings_dirty.get() && saved == Some(3.0), format!("dirty {}, saved {saved:?}", st.settings_dirty.get()));
+            let Some(c) = at.get() else { return };
+            // Shift: a tenth as far (10 dB of the pointer is 1 dB).
+            let (x, y) = slider_xy(app, c, 5);
+            down(app, x, y);
+            app.window().dispatch_event(WindowEvent::KeyPressed { text: Key::Shift.into() });
+            move_to(app, x, y - 10.0 / 30.0 * c.h);
+            app.window().dispatch_event(WindowEvent::KeyReleased { text: Key::Shift.into() });
+            up(app, x, y - 10.0 / 30.0 * c.h);
+            check(r, "Shift: a tenth as far, +3 to +4 dB", gains(app)[5] == 4.0, format!("{:?}", gains(app)));
+            // The wheel over a point: nothing (the page scrolls, as over the sliders).
+            let (x, y) = slider_xy(app, c, 5);
+            move_to(app, x, y);
+            let before = gains(app);
+            wheel(app, x, y, 60.0);
+            check(r, "the wheel over a slider's point changes nothing", gains(app) == before, format!("{:?}", gains(app)));
+            app.global::<crate::Nav>().set_page_scroll(0.0);
+            // A double-click: that slider back at 0 dB.
+            for _ in 0..2 {
+                down(app, x, y);
+                up(app, x, y);
+            }
+            check(r, "a double-click: 0 dB", gains(app)[5] == 0.0 && gains(app)[0] == 5.4, format!("{:?}", gains(app)));
+            // The slider moved (its own callback): the point and its readout follow.
+            let y0 = slider_xy(app, c, 5).1;
+            app.global::<Actions>().invoke_eq_gain(5, -6.0);
+            let (_, y1) = slider_xy(app, c, 5);
+            let tip = app.global::<Equalizer>().get_slider_points().row_data(5).unwrap_or_default().readout;
+            check(r, "the slider moved: its point follows", ((y1 - y0) / c.h * 30.0 - 6.0).abs() < 0.05 && tip == "1 kHz \u{00b7} \u{2212}6.0 dB", format!("{:.2} dB lower, {tip:?}", (y1 - y0) / c.h * 30.0));
+            move_to(app, 1.0, 1.0);
+        });
+    }
+    // A setting the sliders only come close to: a sideways drag leaves it, an upward one makes
+    // it the ten sliders (as moving a slider does).
+    step!(300, |st, app, _r| {
+        crate::eq::choose(st, "My cans");
+        crate::eq::set_mode(st, false);
+        app.global::<crate::Nav>().set_page_scroll(0.0);
+    });
+    {
+        let at = at.clone();
+        step!(300, move |st, app, r| {
+            let Some(c) = at.get() else { return };
+            let (x, y) = slider_xy(app, c, 2);
+            down(app, x, y);
+            move_to(app, x + 30.0, y);
+            up(app, x + 30.0, y);
+            check(r, "not the sliders: a sideways drag leaves the setting", slider_setting(st).is_none() && app.global::<Equalizer>().get_preset() == "My cans", panel(app));
+        });
+    }
+    {
+        let at = at.clone();
+        // Past the double-click's interval, so the next press is a press of its own.
+        step!(800, move |st, app, r| {
+            let Some(c) = at.get() else { return };
+            let (x, y) = slider_xy(app, c, 2);
+            let before = gains(app)[2];
+            down(app, x, y);
+            move_to(app, x, y - 2.0 / 30.0 * c.h);
+            up(app, x, y - 2.0 / 30.0 * c.h);
+            let want = ((before + 2.0) * 2.0).round() / 2.0;
+            check(r, "an upward drag: now the ten sliders, that one 2 dB up", slider_setting(st).is_some() && gains(app)[2] == want, format!("{before} to {:?}", gains(app)));
+            // Back to the parametric view: no band chosen by a slider's number.
+            crate::eq::set_mode(st, true);
+            check(r, "parametric again: none chosen", app.global::<Equalizer>().get_selected() == -1, format!("selected {}", app.global::<Equalizer>().get_selected()));
             move_to(app, 1.0, 1.0);
             crate::eq::choose(st, "My cans");
         });

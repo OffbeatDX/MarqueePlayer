@@ -93,10 +93,38 @@ the engine gets it and glides to it; settings.json is written about a second aft
 ends, not while it goes on. However many moves the pointer reports, the band is moved once per
 pass of the event loop, and the band rows change in place, so the list is not rebuilt (a
 stepper also keeps the keyboard after a step). The points are not Tab stops: the band editors
-are the keyboard's and the screen reader's way to the same values. The ten sliders' view
-draws no points, since its sliders sit right under the curve. Beside the column the card takes
-up to 900 px of the room right of it, half as high as wide (224 to 440 px, above the player
-bar on a short window); held at the column's top it is 160 to 220 px high.
+are the keyboard's and the screen reader's way to the same values. Beside the column the card
+takes up to 900 px of the room right of it, half as high as wide (224 to 440 px, above the
+player bar on a short window); held at the column's top it is 160 to 220 px high.
+
+**The sliders' points.** In the graphic view each of the ten sliders has a point on the curve,
+at its centre frequency, with no number on it (the sliders are named by frequency under them):
+
+- A point sits on the curve that is drawn, so where neighbouring sliders are raised it sits
+  above its own slider's gain. A slider is a peak, whose whole gain is there at its centre, so
+  a dB of the slider moves the curve there by exactly a dB: dragging a point up or down moves
+  its slider's gain by as much as the pointer moves on the dB axis, and the point stays under
+  the pointer. The frequency is fixed, and a sideways move does nothing; the cursor is an up and
+  down arrow.
+- The gain is kept to the sliders' half dB and their ±12 dB, as dragging the slider itself;
+  past a limit it is held there and comes back only with the pointer. **Shift** makes the drag
+  ten times finer (10 dB of the pointer is 1 dB), still in half-dB steps.
+- A double-click on a point puts its slider back at 0 dB. The wheel over a point does nothing
+  of its own: it scrolls the page, as it does over the sliders, which have no width to change.
+- Pressing a point chooses its slider. The point is outlined, the slider is outlined below and
+  its knob shows as held while the point is dragged, and the sliders scroll into view when the
+  point is let go; the arrow keys then move that slider once the sliders have the keyboard.
+  Pressing a slider chooses its point the same way. Under the pointer and while dragged, the
+  point shows its frequency and gain ("1 kHz · +3.5 dB").
+- Each move is the slider's own: the equalizer turns on, the setting becomes "Custom", moves
+  are applied once per pass of the event loop and settings.json is written about a second after
+  the drag ends, as above. On a setting the sliders cannot show, the points sit on that
+  setting's curve; a drag that goes up or down replaces the bands with the ten sliders, as
+  moving a slider does (and as the line under the sliders says), so the curve, and the point
+  with it, change to the sliders' closest fit at the first move. A sideways or still press
+  changes nothing.
+
+Switching between the graphic and the parametric view leaves no point chosen.
 
 **Copy and Paste.** **Copy** (beside the preset; `Ctrl+C` on the page, outside a text field,
 unless remapped) puts the setting on the clipboard as Equalizer APO text, the form APO, Peace,

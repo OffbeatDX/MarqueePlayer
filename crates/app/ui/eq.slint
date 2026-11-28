@@ -9,14 +9,78 @@
 // (unless remapped) copy and paste the setting anywhere on the page but in a text field.
 import { Theme } from "theme.slint";
 import { Equalizer, EqPreview, Actions, Focus, Keys, SettingsView } from "stores.slint";
-import { EqBandRow, EqNote } from "types.slint";
+import { EqBandRow, EqSliderPoint, EqNote } from "types.slint";
 import { Icon, Icons, IconButton, TextButton, FocusRing, Segmented, Stepper, SettingCard, SettingRow, SwitchRow, Hairline } from "widgets.slint";
 import { Panel } from "dialogs.slint";
 import { AutoFlickable } from "autoscroll.slint";
 
+// A point on the curve (EqCurve), centred where it is placed: ringed under the pointer or
+// while dragged, outlined when chosen, a band's number on it (none on a slider's).
+component EqCurvePoint inherits Rectangle {
+    in property <bool> lit;
+    in property <bool> chosen;
+    in property <string> label;
+    width: 30px;
+    height: 30px;
+    Rectangle {
+        border-radius: self.width / 2;
+        background: (Equalizer.on ? Theme.accent : Theme.text-faint).with-alpha(root.lit ? 0.3 : 0);
+        animate background { duration: Theme.dur-hover; }
+    }
+    if root.chosen: Rectangle {
+        x: 3px;
+        y: 3px;
+        width: 24px;
+        height: 24px;
+        border-radius: 12px;
+        border-width: 2px;
+        border-color: Theme.text;
+    }
+    Rectangle {
+        x: 6px;
+        y: 6px;
+        width: 18px;
+        height: 18px;
+        border-radius: 9px;
+        background: Equalizer.on ? Theme.accent : Theme.text-faint;
+        Text {
+            text: root.label;
+            font-size: 11px;
+            font-weight: 700;
+            color: Theme.accent-text;
+            accessible-role: none;
+        }
+    }
+}
+
+// A point's values by it on a curve `room` wide (the point at `px`, `py`): above it, below
+// when it is near the top.
+component EqPointTip inherits Rectangle {
+    in property <length> px;
+    in property <length> py;
+    in property <length> room;
+    in property <string> text;
+    x: clamp(root.px - self.width / 2, 4px, max(4px, root.room - self.width - 4px));
+    y: root.py > self.height + 22px ? root.py - self.height - 18px : root.py + 18px;
+    width: readout.preferred-width + 14px;
+    height: readout.preferred-height + 6px;
+    border-radius: 6px;
+    background: Theme.surface-hi.with-alpha(0.94);
+    border-width: 1px;
+    border-color: Theme.border;
+    readout := Text {
+        text: root.text;
+        font-size: 12px;
+        font-weight: 600;
+        color: Theme.text;
+        accessible-role: none;
+    }
+}
+
 // The frequency response: the bands combined (filled to 0 dB), with the preamp added (a
-// thin line), a grid at 0, +-6 and +-12 dB and at 100 Hz, 1 kHz and 10 kHz, and in the
-// parametric view each band's place, numbered. Ten octaves wide, centred on the sliders'.
+// thin line), a grid at 0, +-6 and +-12 dB and at 100 Hz, 1 kHz and 10 kHz, and a point for
+// each band (the parametric view, numbered) or each slider (the graphic view). Ten octaves
+// wide, centred on the sliders'.
 component EqCurve inherits Rectangle {
     height: 168px;
     border-radius: Theme.radius-control;
@@ -108,41 +172,12 @@ component EqCurve inherits Rectangle {
         // beside its point: that one, else the one under the pointer.
         private property <int> held: ta.pressed ? Equalizer.dragging : -1;
         private property <int> told: self.held >= 0 ? self.held : ta.has-hover ? Equalizer.hover : -1;
-        for b[i] in Equalizer.bands: pt := Rectangle {
-            private property <bool> lit: pts.held == i || (pts.held < 0 && ta.has-hover && Equalizer.hover == i);
+        for b[i] in Equalizer.bands: EqCurvePoint {
             x: b.x * root.width - self.width / 2;
             y: clamp(b.y * root.height, 9px, root.height - 9px) - self.height / 2;
-            width: 30px;
-            height: 30px;
-            Rectangle {
-                border-radius: self.width / 2;
-                background: (Equalizer.on ? Theme.accent : Theme.text-faint).with-alpha(pt.lit ? 0.3 : 0);
-                animate background { duration: Theme.dur-hover; }
-            }
-            if Equalizer.selected == i: Rectangle {
-                x: 3px;
-                y: 3px;
-                width: 24px;
-                height: 24px;
-                border-radius: 12px;
-                border-width: 2px;
-                border-color: Theme.text;
-            }
-            Rectangle {
-                x: 6px;
-                y: 6px;
-                width: 18px;
-                height: 18px;
-                border-radius: 9px;
-                background: Equalizer.on ? Theme.accent : Theme.text-faint;
-                Text {
-                    text: b.number;
-                    font-size: 11px;
-                    font-weight: 700;
-                    color: Theme.accent-text;
-                    accessible-role: none;
-                }
-            }
+            lit: pts.held == i || (pts.held < 0 && ta.has-hover && Equalizer.hover == i);
+            chosen: Equalizer.selected == i;
+            label: b.number;
         }
         ta := TouchArea {
             mouse-cursor: pts.held >= 0 ? MouseCursor.grabbing : self.has-hover && Equalizer.hover >= 0 ? MouseCursor.grab : MouseCursor.default;
@@ -173,25 +208,57 @@ component EqCurve inherits Rectangle {
             }
         }
         // "1.5 kHz · −2.3 dB · Q 1.80" by the point, above it (below when it is near the top).
-        if pts.told >= 0 && pts.told < Equalizer.bands.length: tip := Rectangle {
+        if pts.told >= 0 && pts.told < Equalizer.bands.length: tip := EqPointTip {
             private property <EqBandRow> band: Equalizer.bands[pts.told];
-            private property <length> px: self.band.x * root.width;
-            private property <length> py: clamp(self.band.y * root.height, 9px, root.height - 9px);
-            x: clamp(self.px - self.width / 2, 4px, max(4px, root.width - self.width - 4px));
-            y: self.py > self.height + 22px ? self.py - self.height - 18px : self.py + 18px;
-            width: readout.preferred-width + 14px;
-            height: readout.preferred-height + 6px;
-            border-radius: 6px;
-            background: Theme.surface-hi.with-alpha(0.94);
-            border-width: 1px;
-            border-color: Theme.border;
-            readout := Text {
-                text: tip.band.freq + (tip.band.has-gain ? " \u{00b7} " + tip.band.gain : "") + " \u{00b7} " + (tip.band.width-label == "Q" ? "Q " + tip.band.q : tip.band.q);
-                font-size: 12px;
-                font-weight: 600;
-                color: Theme.text;
-                accessible-role: none;
+            px: self.band.x * root.width;
+            py: clamp(self.band.y * root.height, 9px, root.height - 9px);
+            room: root.width;
+            text: tip.band.freq + (tip.band.has-gain ? " \u{00b7} " + tip.band.gain : "") + " \u{00b7} " + (tip.band.width-label == "Q" ? "Q " + tip.band.q : tip.band.q);
+        }
+    }
+    // The graphic view's points, one per slider at its centre, on the curve (where its gain
+    // adds to its neighbours'): dragged up and down a point moves its slider (in half-dB
+    // steps, Shift a tenth as far; the sliders' range), a double-click puts it back at 0 dB.
+    // Its slider is outlined while it is chosen. The wheel is left to the page, as over the
+    // sliders; the sliders are the keyboard's and the screen reader's way to the same.
+    if Equalizer.graphic: sps := Rectangle {
+        private property <int> held: sta.pressed ? Equalizer.dragging : -1;
+        private property <int> told: self.held >= 0 ? self.held : sta.has-hover ? Equalizer.hover : -1;
+        for p[i] in Equalizer.slider-points: EqCurvePoint {
+            x: p.x * root.width - self.width / 2;
+            y: clamp(p.y * root.height, 9px, root.height - 9px) - self.height / 2;
+            lit: sps.held == i || (sps.held < 0 && sta.has-hover && Equalizer.hover == i);
+            chosen: Equalizer.selected == i;
+            label: "";
+        }
+        sta := TouchArea {
+            mouse-cursor: sps.held >= 0 || (self.has-hover && Equalizer.hover >= 0) ? MouseCursor.ns-resize : MouseCursor.default;
+            changed has-hover => {
+                if !self.has-hover { Equalizer.hover = -1; }
             }
+            pointer-event(ev) => {
+                if ev.kind == PointerEventKind.move {
+                    if sps.held >= 0 {
+                        Actions.eq-curve-drag(self.mouse-x, self.mouse-y, ev.modifiers.shift);
+                    } else if !self.pressed {
+                        Equalizer.hover = Actions.eq-curve-pick(self.mouse-x, self.mouse-y, self.width, self.height);
+                    }
+                } else if ev.kind == PointerEventKind.down && ev.button == PointerEventButton.left {
+                    Actions.eq-curve-press(self.mouse-x, self.mouse-y, self.width, self.height);
+                } else if (ev.kind == PointerEventKind.up && ev.button == PointerEventButton.left) || ev.kind == PointerEventKind.cancel {
+                    Actions.eq-curve-release();
+                    Equalizer.hover = Actions.eq-curve-pick(self.mouse-x, self.mouse-y, self.width, self.height);
+                }
+            }
+            double-clicked => { Actions.eq-curve-zero(); }
+        }
+        // "1 kHz · +3.5 dB" by the point.
+        if sps.told >= 0 && sps.told < Equalizer.slider-points.length: stip := EqPointTip {
+            private property <EqSliderPoint> point: Equalizer.slider-points[sps.told];
+            px: self.point.x * root.width;
+            py: clamp(self.point.y * root.height, 9px, root.height - 9px);
+            room: root.width;
+            text: stip.point.readout;
         }
     }
     if Equalizer.curve-total != "": Text {
@@ -213,6 +280,10 @@ component EqSlider inherits Rectangle {
     in property <string> label;
     in property <string> spoken;
     in property <bool> focused;
+    // Its point on the curve chosen (outlined, as a chosen band's editor), and being dragged
+    // (the knob as if pressed).
+    in property <bool> chosen;
+    in property <bool> held;
     callback picked();
     private property <length> track-top: 22px;
     private property <length> track-h: self.height - 44px;
@@ -225,6 +296,14 @@ component EqSlider inherits Rectangle {
     accessible-value-step: 0.5;
     accessible-action-increment => { Actions.eq-gain(root.index, root.value + 0.5); }
     accessible-action-decrement => { Actions.eq-gain(root.index, root.value - 0.5); }
+    Rectangle {
+        x: 2px;
+        width: parent.width - 4px;
+        border-radius: Theme.radius-control;
+        background: root.chosen ? Theme.accent.with-alpha(0.08) : transparent;
+        border-width: 1px;
+        border-color: root.chosen ? Theme.accent.with-alpha(0.4) : transparent;
+    }
     Text {
         y: 0;
         height: 18px;
@@ -264,10 +343,10 @@ component EqSlider inherits Rectangle {
     Rectangle {
         x: (parent.width - self.width) / 2;
         y: root.track-top + root.track-h * (1 - root.share) - self.height / 2;
-        width: ta.has-hover || ta.pressed || root.focused ? 16px : 12px;
+        width: ta.has-hover || ta.pressed || root.held || root.focused ? 16px : 12px;
         height: self.width;
         border-radius: self.width / 2;
-        background: ta.pressed ? Theme.accent : Theme.text;
+        background: ta.pressed || root.held ? Theme.accent : Theme.text;
         animate width { duration: Theme.dur-hover; }
         FocusRing { shown: root.focused; radius: parent.border-radius; }
     }
@@ -305,6 +384,16 @@ component EqSliders inherits Rectangle {
     in property <[string]> labels: ["31", "63", "125", "250", "500", "1k", "2k", "4k", "8k", "16k"];
     in property <[string]> spoken: ["31 Hz", "63 Hz", "125 Hz", "250 Hz", "500 Hz", "1 kHz", "2 kHz", "4 kHz", "8 kHz", "16 kHz"];
     private property <int> cursor;
+    // A slider's point chosen on the curve: the keys move that slider, and the sliders are
+    // scrolled into view when the point is let go (eq.rs, "The curve's points").
+    private property <int> chosen: Equalizer.selected;
+    changed chosen => {
+        if root.chosen >= 0 && root.chosen < 10 { root.cursor = root.chosen; }
+    }
+    private property <int> reveal: Equalizer.reveal;
+    changed reveal => {
+        if root.chosen >= 0 { Actions.reveal(self.absolute-position.y, self.height); }
+    }
     accessible-role: groupbox;
     accessible-label: "Equalizer bands";
     accessible-description: "Left and Right choose a band, Up and Down change it";
@@ -341,7 +430,9 @@ component EqSliders inherits Rectangle {
             label: root.labels[i];
             spoken: root.spoken[i];
             focused: fs.has-focus && root.cursor == i;
-            picked => { root.cursor = i; }
+            chosen: Equalizer.selected == i;
+            held: Equalizer.dragging == i;
+            picked => { root.cursor = i; Equalizer.selected = i; }
         }
     }
 }

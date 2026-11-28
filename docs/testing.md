@@ -387,7 +387,12 @@ player bar's indicator on and off and its button, the curve's points driven by p
 (the curve found by moving the pointer over the window; a point hovered, dragged an octave and
 4 dB, with Shift, the wheel over it and over no point, a double-click, a high-pass dragged
 sideways only, a click on no point; settings.json not written mid-drag but after it; what one
-applied move costs; a drag on the small window's curve), the crossfade settings and the transitions
+applied move costs; a drag on the small window's curve), the graphic view's points (the 1 kHz
+slider's point hovered and its readout, dragged 3.2 dB up and sideways to +3 dB with the point
+still under the pointer, past +12 dB and held there, with Shift, the wheel doing nothing, a
+double-click to 0 dB, the slider moved and its point following, settings.json written after the
+drag; on a setting the sliders cannot show, a sideways drag changing nothing and an upward one
+making it the ten sliders; back in the parametric view, none chosen), the crossfade settings and the transitions
 handed to the engine (an album in order gapless, the next album crossfading, repeat one
 gapless); `q-*.png` at the window's size and at 960 x 620, and a count of failed checks at the
 end of `bench-eq.txt`. It writes its AutoEq fixture and export into `MP_BENCH_OUT`.
