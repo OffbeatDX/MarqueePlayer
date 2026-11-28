@@ -233,6 +233,8 @@ export component MiniStrip inherits Rectangle {
         HorizontalLayout {
             x: parent.width - self.width - 4px;
             y: 4px;
+            width: self.preferred-width;
+            height: 26px;
             spacing: 2px;
             opacity: root.lit ? 1 : 0;
             animate opacity { duration: 160ms; }

@@ -24,7 +24,8 @@
 //! strip's own buttons are there), no maximize or size command, and every size change but
 //! the system's for a new DPI turned back into the strip's size at the window's DPI
 //! (`WM_WINDOWPOSCHANGING`), so Aero Snap and Win+arrows move it at most. Its minimum is
-//! lifted (`WM_GETMINMAXINFO`): winit's is the full window's.
+//! lifted (`WM_GETMINMAXINFO`): winit's is the full window's. Dropped near a corner of the
+//! work area or the middle of an edge, it snaps there (`WM_EXITSIZEMOVE`, `crate::mini::snap`).
 
 use std::cell::Cell;
 
@@ -163,6 +164,7 @@ pub unsafe fn handle(hwnd: windows_sys::Win32::Foundation::HWND, msg: u32, wpara
 
     const WM_SIZE: u32 = 0x0005;
     const WM_WINDOWPOSCHANGING: u32 = 0x0046;
+    const WM_EXITSIZEMOVE: u32 = 0x0232;
     const WM_SYSCOMMAND: u32 = 0x0112;
     const WM_GETMINMAXINFO: u32 = 0x0024;
     const WM_NCCALCSIZE: u32 = 0x0083;
@@ -330,6 +332,10 @@ pub unsafe fn handle(hwnd: windows_sys::Win32::Foundation::HWND, msg: u32, wpara
                 }
                 None
             }
+            WM_EXITSIZEMOVE if MINI.with(Cell::get).is_some() => {
+                snap_strip(hwnd);
+                None
+            }
             WM_SYSCOMMAND if MINI.with(Cell::get).is_some() => {
                 use windows_sys::Win32::UI::WindowsAndMessaging::{SC_MAXIMIZE, SC_SIZE};
                 // The strip neither maximizes nor resizes (the window menu, a double click).
@@ -344,6 +350,35 @@ pub unsafe fn handle(hwnd: windows_sys::Win32::Foundation::HWND, msg: u32, wpara
                 None
             }
             _ => None,
+        }
+    }
+}
+
+/// The strip dragged and let go: to the work area's nearest corner or edge's middle, when it
+/// is near one (64 px), 16 px inside it.
+fn snap_strip(hwnd: windows_sys::Win32::Foundation::HWND) {
+    use windows_sys::Win32::Foundation::{POINT, RECT};
+    use windows_sys::Win32::Graphics::Gdi::{ClientToScreen, GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow};
+    use windows_sys::Win32::UI::HiDpi::GetDpiForWindow;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetClientRect, GetWindowRect, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, SetWindowPos};
+    // SAFETY: queries and a move of our own window, on its UI thread, into locals.
+    unsafe {
+        let mut rc: RECT = std::mem::zeroed();
+        let mut pt = POINT { x: 0, y: 0 };
+        let mut mi: MONITORINFO = std::mem::zeroed();
+        mi.cbSize = size_of::<MONITORINFO>() as u32;
+        if GetClientRect(hwnd, &mut rc) == 0 || ClientToScreen(hwnd, &mut pt) == 0 || GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &mut mi) == 0 {
+            return;
+        }
+        let scale = GetDpiForWindow(hwnd) as f32 / 96.0 * crate::zoom::factor();
+        let w = mi.rcWork;
+        let area = crate::mini::Area { left: w.left, top: w.top, right: w.right, bottom: w.bottom };
+        let margin = (crate::mini::MARGIN * scale).round() as i32;
+        let reach = (64.0 * scale).round() as i32;
+        let Some((x, y)) = crate::mini::snap((pt.x, pt.y), (rc.right - rc.left, rc.bottom - rc.top), area, margin, reach) else { return };
+        let mut wr: RECT = std::mem::zeroed();
+        if (x, y) != (pt.x, pt.y) && GetWindowRect(hwnd, &mut wr) != 0 {
+            SetWindowPos(hwnd, std::ptr::null_mut(), wr.left + x - pt.x, wr.top + y - pt.y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
         }
     }
 }

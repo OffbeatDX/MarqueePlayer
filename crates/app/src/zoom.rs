@@ -422,6 +422,11 @@ fn needs_giving<W: Copy + PartialEq>(last: &Cell<Option<(W, (u32, u32))>>, windo
 /// Change the zoom: applied, kept in the settings (`save`; a pinch saves when the fingers
 /// lift), said in the pill.
 pub fn set(st: &Rc<State>, pct: u32, save: bool) {
+    // The mini player's strip keeps its size (`mini.rs`): Ctrl and the wheel, or a pinch, over
+    // it change nothing.
+    if crate::mini::active() {
+        return;
+    }
     let pct = clamp(pct);
     let Some(app) = st.app.upgrade() else { return };
     let changed = {

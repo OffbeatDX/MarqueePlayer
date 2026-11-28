@@ -234,8 +234,8 @@ impl State {
         // The mini player: the full window's placement stays as it was when the strip came
         // (`mini.rs`); the strip's own spot is kept instead.
         if crate::mini::active() {
-            if now
-                && let Some(p) = crate::mini::position_now(self)
+            let _ = now;
+            if let Some(p) = crate::mini::position_now(self)
                 && self.settings.borrow().mini.position != Some(p)
             {
                 self.settings.borrow_mut().mini.position = Some(p);

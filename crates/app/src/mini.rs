@@ -15,6 +15,8 @@
 //! strip keeps a spot of its own (settings.json `mini.position`): it first opens in a corner of
 //! the work area of the monitor the window is on (`spot`), and later where it was left, unless
 //! that is no longer on a monitor (one unplugged): then in the primary monitor's corner. On
+//! Windows a strip dropped near a corner of the work area or the middle of one of its edges
+//! snaps there (`snap`, from the frame as the drag ends). On
 //! Wayland the compositor places windows: no spot is kept there, and no pin is offered (no
 //! client can keep its window on top; the desktop's own window menu can).
 //!
@@ -49,6 +51,8 @@ thread_local! {
     static ACTIVE: Cell<bool> = const { Cell::new(false) };
     /// The full window as it was when the strip came, to put back.
     static FULL: Cell<Option<WindowPlacement>> = const { Cell::new(None) };
+    /// Until the full window has grown back (`release_full`).
+    static HOLD: slint::Timer = slint::Timer::default();
 }
 
 /// The strip shows.
@@ -105,6 +109,29 @@ pub fn spot(saved: Option<(i32, i32)>, size: (i32, i32), areas: &[Area], here: O
         Corner::TopRight => (a.top + edge).min((a.bottom - h).max(a.top)),
     };
     Some((x, y))
+}
+
+/// Where a strip of `size` dropped at `at` (its top-left corner) snaps to: the nearest of the
+/// work area's eight spots (its corners and the middles of its edges, `margin` inside them)
+/// within `reach`, else nowhere (it stays where it was dropped).
+pub fn snap(at: (i32, i32), size: (i32, i32), area: Area, margin: i32, reach: i32) -> Option<(i32, i32)> {
+    let (w, h) = size;
+    let xs = [area.left + margin, (area.left + area.right - w) / 2, area.right - w - margin];
+    let ys = [area.top + margin, (area.top + area.bottom - h) / 2, area.bottom - h - margin];
+    let mut best: Option<((i32, i32), i64)> = None;
+    for (i, &x) in xs.iter().enumerate() {
+        for (j, &y) in ys.iter().enumerate() {
+            if i == 1 && j == 1 {
+                continue;
+            }
+            let (dx, dy) = (i64::from(x - at.0), i64::from(y - at.1));
+            let d = dx * dx + dy * dy;
+            if d <= i64::from(reach) * i64::from(reach) && best.is_none_or(|(_, b)| d < b) {
+                best = Some(((x, y), d));
+            }
+        }
+    }
+    best.map(|(p, _)| p)
 }
 
 /// Into the strip, or back to the full window.
@@ -178,7 +205,7 @@ pub fn leave(st: &Rc<State>) {
     }
     let Some(app) = st.app.upgrade() else { return };
     let hwnd = st.hwnd.get();
-    let at = crate::platform::placement::strip_position(&app, hwnd);
+    let at = position_now(st).map(|[x, y]| (x, y));
     let full = FULL.with(Cell::take).or(st.settings.borrow().window);
     ACTIVE.with(|a| a.set(false));
     let chrome = app.global::<Chrome>();
@@ -228,7 +255,13 @@ pub fn install(st: &Rc<State>) {
 /// the strip (not when it starts in the tray: it comes back as the full window from there).
 pub fn restore_at_start(st: &Rc<State>) {
     let Some(app) = st.app.upgrade() else { return };
-    if !st.settings.borrow().mini.active || !app.window().is_visible() {
+    if !st.settings.borrow().mini.active {
+        return;
+    }
+    if !app.window().is_visible() {
+        // Started in the tray: the full window it comes back as is what the next start opens.
+        st.settings.borrow_mut().mini.active = false;
+        st.save_settings_soon();
         return;
     }
     // Once the saved interface size and placement have applied.
@@ -241,8 +274,12 @@ pub fn restore_at_start(st: &Rc<State>) {
 }
 
 /// The strip's spot as it stands (kept with the settings, as the full window's placement is).
+/// None while it is minimized: the system puts a minimized window far off every screen.
 pub fn position_now(st: &State) -> Option<[i32; 2]> {
     let app = st.app.upgrade()?;
+    if app.window().is_minimized() {
+        return None;
+    }
     crate::platform::placement::strip_position(&app, st.hwnd.get()).map(|(x, y)| [x, y])
 }
 
@@ -260,27 +297,25 @@ fn after_change(st: &Rc<State>, app: &AppWindow) {
 /// hold too, after a second, and the full window lays out at what it has.
 fn release_full(app: &AppWindow) {
     let weak = app.as_weak();
-    let tries = Rc::new(Cell::new(0u32));
-    let timer = Rc::new(slint::Timer::default());
-    let t = timer.clone();
-    timer.start(slint::TimerMode::Repeated, Duration::from_millis(30), move || {
-        let Some(app) = weak.upgrade() else {
-            t.stop();
-            return;
-        };
-        let chrome = app.global::<Chrome>();
-        let size = app.window().size().to_logical(app.window().scale_factor());
-        let grown = (size.width - chrome.get_full_width()).abs() <= 2.0 && (size.height - chrome.get_full_height()).abs() <= 2.0;
-        tries.set(tries.get() + 1);
-        if active() || grown || tries.get() > 33 {
-            if !active() {
-                chrome.set_hold_full(false);
+    let tries = Cell::new(0u32);
+    HOLD.with(|t| {
+        t.start(slint::TimerMode::Repeated, Duration::from_millis(30), move || {
+            let done = weak.upgrade().is_none_or(|app| {
+                let chrome = app.global::<Chrome>();
+                let size = app.window().size().to_logical(app.window().scale_factor());
+                let grown = (size.width - chrome.get_full_width()).abs() <= 2.0 && (size.height - chrome.get_full_height()).abs() <= 2.0;
+                tries.set(tries.get() + 1);
+                let done = active() || grown || tries.get() > 33;
+                if done && !active() {
+                    chrome.set_hold_full(false);
+                }
+                done
+            });
+            if done {
+                HOLD.with(slint::Timer::stop);
             }
-            t.stop();
-        }
+        });
     });
-    // The timer holds itself through `t` until it stops.
-    std::mem::forget(timer);
 }
 
 #[cfg(test)]
@@ -323,6 +358,18 @@ mod tests {
         // the window is on.
         assert_eq!(spot(Some((-1500, 400)), STRIP, &[PRIMARY], Some(0), 16, 16, Corner::BottomRight), Some((2560 - 376, 1392 - 112)));
         assert_eq!(spot(Some((i32::MAX - 10, i32::MIN)), STRIP, &[PRIMARY, LEFT], Some(1), 16, 16, Corner::BottomRight), Some((2560 - 376, 1392 - 112)), "nonsense from a hand-edited file");
+    }
+
+    #[test]
+    fn a_drop_near_a_corner_or_an_edges_middle_snaps_there() {
+        let snap = |at| super::snap(at, STRIP, PRIMARY, 16, 64);
+        assert_eq!(snap((2150, 1250)), Some((2184, 1280)), "bottom right");
+        assert_eq!(snap((30, 10)), Some((16, 16)), "top left");
+        assert_eq!(snap((1080, 1270)), Some((1100, 1280)), "the bottom edge's middle");
+        assert_eq!(snap((2190, 640)), Some((2184, 648)), "the right edge's middle");
+        assert_eq!(snap((900, 500)), None, "the middle of the screen: where it was dropped");
+        assert_eq!(snap((2000, 1100)), None, "too far from any spot");
+        assert_eq!(super::snap((-1880, 20), STRIP, LEFT, 16, 64), Some((-1920 + 16, 16)), "on another monitor, its own spots");
     }
 
     #[test]

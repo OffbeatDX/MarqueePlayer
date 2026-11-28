@@ -156,6 +156,19 @@ The runner (`crates/bench-runner`, never shipped):
   handlers (the pinch's first finger pressing Back: not clicked), another monitor's scale factor,
   the minimum size at 200% and 100%; then `zoom-check`, the next start on the same data folder:
   150% restored as the window comes up (`zoom-restored-150.png`).
+- **`mini`** (`bench/mini.rs`, the `core` set, two starts, alone): the mini player. From a window
+  not maximized (1200 x 760), `Ctrl+M` through the window's key dispatch makes the strip: 360 x 96,
+  what plays, the visualizer stopped, on top (`WS_EX_TOPMOST` on Windows); Tab through its
+  controls in order and round, Enter on play, Space, the seek line's arrows, `Ctrl+B` waiting,
+  the wheel's volume; the pin off and on (`settings.json` too); `Esc` puts the full window back
+  at its exact placement and size and keeps the strip's spot, where it opens again. Then from a
+  maximized window by the player bar's button and the strip's own, maximized again at the same
+  placement; a spot half off its monitor moved just inside; the tray menu's "Mini player" both
+  ways. Then the CPU: the full window on Home and the strip in turn, twice while playing and once
+  paused, `MP_BENCH_MINI_SECS` each (the runner: 4), with the frames drawn. Snapshots
+  `mini-strip.png`, `mini-strip-lit.png` (the keyboard on it), `mini-back.png`. Then
+  `mini-check`, the next start on the same data folder: the strip again at its spot, and
+  `Ctrl+M` back to the full window (`mini-restored.png`).
 - **`home-shelves`** (`bench/home_shelves.rs`, the `core` set): Home's hero and grid shelves by the
   pointer and the keys through the window's dispatch. The hero's play button: not drawn without
   the pointer or with it elsewhere on the card, drawn with it on the cover and on every move
@@ -199,7 +212,7 @@ feature (`--features bench`) or a test build; the rest work in every build:
 | `MP_VOLUME=0` | Start at this volume |
 | `--minimized` (argument) | Start in the tray, the window made but not shown ("Start with Windows" passes it). Ignored without a tray |
 | `--version` (argument) | Print `Marquee Player <version>` and exit (the AppImage's launcher uses it to check the libraries load) |
-| `MP_BENCH=grid\|sidebar\|tour\|gapless\|theme\|skip\|session-save\|session-check\|guard\|idle-paused\|idle-stopped\|covers\|playlist\|phase4\|phase5\|cleanup\|visualizer\|viz-idle\|settings\|autoscroll\|tray\|details\|metadata\|about\|home\|home-shelves\|library\|editing\|smart\|stats\|eq\|eq-paste\|viz-styles\|viz-cost\|perf\|play-cost\|viz-look\|server\|listenbrainz\|radio\|soak\|bigscan\|xfade-rates\|streaming\|zoom\|zoom-check` | Run a scripted measurement, write results and PNG snapshots to `MP_BENCH_OUT`, then quit (see `bench/mod.rs`). The frame timings (`grid`, `sidebar`, `playlist`) come from Slint's rendering notifier, set for those three modes only (Skia draws a window with one without partial rendering, so they measure with it off and the other modes as the app draws without the bench); on Skia's wgpu surface (Metal, Direct3D 12, Vulkan) the notifier is called only with Slint's `unstable-wgpu-30` feature, which the `bench` feature turns on. `SLINT_BACKEND=winit-skia-opengl` with a build with `--features bench-opengl` times them on OpenGL instead. A run that saw no frame says so and why, rather than reporting zeros. Memory in the bench's reports (`soak`, `bigscan`, `viz-cost`) is the physical footprint on macOS (Activity Monitor's "Memory", GPU memory included on Apple silicon; its lifetime peak as the peak), private bytes on Windows, the resident size on Linux |
+| `MP_BENCH=grid\|sidebar\|tour\|gapless\|theme\|skip\|session-save\|session-check\|guard\|idle-paused\|idle-stopped\|covers\|playlist\|phase4\|phase5\|cleanup\|visualizer\|viz-idle\|settings\|autoscroll\|tray\|details\|metadata\|about\|home\|home-shelves\|library\|editing\|smart\|stats\|eq\|eq-paste\|viz-styles\|viz-cost\|perf\|play-cost\|viz-look\|server\|listenbrainz\|radio\|soak\|bigscan\|xfade-rates\|streaming\|zoom\|zoom-check\|mini\|mini-check` | Run a scripted measurement, write results and PNG snapshots to `MP_BENCH_OUT`, then quit (see `bench/mod.rs`). The frame timings (`grid`, `sidebar`, `playlist`) come from Slint's rendering notifier, set for those three modes only (Skia draws a window with one without partial rendering, so they measure with it off and the other modes as the app draws without the bench); on Skia's wgpu surface (Metal, Direct3D 12, Vulkan) the notifier is called only with Slint's `unstable-wgpu-30` feature, which the `bench` feature turns on. `SLINT_BACKEND=winit-skia-opengl` with a build with `--features bench-opengl` times them on OpenGL instead. A run that saw no frame says so and why, rather than reporting zeros. Memory in the bench's reports (`soak`, `bigscan`, `viz-cost`) is the physical footprint on macOS (Activity Monitor's "Memory", GPU memory included on Apple silicon; its lifetime peak as the peak), private bytes on Windows, the resident size on Linux |
 | `MP_BENCH_GRID_PAGE=genres` | With `grid`: scroll the Genres page instead of Albums (the same grid with other tiles, to compare; it needs a library with a few hundred genres to have anywhere to scroll) |
 | `MP_BENCH_GRID_SIZE=<w>x<h>` | With `grid`: resize the window's client area to this many physical pixels first (`2560x1392`: a maximized window on a 1440p monitor), for the columns and rows of a monitor larger than the one the bench's window opens on. The slow frames of a grid grow with the tiles on screen, so a stutter on a large window can be invisible at 1080p |
 | `MP_BENCH_IDLE_SECS=<s>` | How long `idle-paused` / `idle-stopped` stay idle, hidden, before quitting (default 90) |
@@ -215,6 +228,7 @@ feature (`--features bench`) or a test build; the rest work in every build:
 | `MP_BENCH_VIZ_SECS=<s>` | How long `viz-idle` lets the visualizer run before pausing and hiding (default 20; then `MP_BENCH_IDLE_SECS`, default 60) |
 | `MP_BENCH_EDITION=installed\|installed-all` | Bench builds only: act as the installed edition (for you, for everyone) without any registration: the installer's mutex and quit event, the Default apps button, About's line |
 | `MP_BENCH_DETAILS=off` | With `details`: the same views with the setting off (`off-*` snapshots), and no name prompts |
+| `MP_BENCH_MINI_SECS=<s>` | With `mini`: how long each CPU round lasts, the full window and the strip in turn (default 8, from 2 to 120) |
 | `MP_BENCH_TRAY_SECS=<s>` | How long `tray` plays with the tray animation off, then on (default 30 each) |
 | `MP_VIZ_DRAW=none\|minimal` | Measurement only: analyse without drawing, or redraw a 1 px rectangle per frame instead of the bars |
 | `MP_VIZ_AA=all\|fills\|strokes\|passes\|none` | Measurement and comparison only: which of the visualizer's paths ARE anti-aliased (`all` the drawing on Windows, Linux and 1x; `passes` only the line and its glow, smoothed in passes of strokes without Skia's anti-aliasing, the macOS policy at a scale factor of 2 or more; `strokes` the same by Skia's anti-aliasing, the macOS policy before; `fills` the fills and the ripples; `none`). Unset: the policy (`visualizer::aa_policy`). Bars stay without anti-aliasing either way. Works in every build |

@@ -1,6 +1,6 @@
 # Navigation and keys
 
-Moving around the app: the sidebars, browsing, search, playlists and their selection, smart playlists, the Listening page, the keys, middle-click scrolling, the tray icon and files opened from outside.
+Moving around the app: the sidebars, browsing, search, playlists and their selection, smart playlists, the Listening page, the keys, middle-click scrolling, the mini player, the tray icon and files opened from outside.
 
 The queue lives in a sidebar on the right, the left one's mirror: it slides in at the
 right window edge or on the player bar's queue button, and `Ctrl+Q` (unless remapped) pins or unpins it. Drag
@@ -482,12 +482,13 @@ Remappable, with their default keys:
 | `Ctrl+C` / `Ctrl+V` | Settings > Equalizer: copy the setting as Equalizer APO text / paste one (shown before it applies). Settings > Visualizer: copy the look as a line of text / paste a preset (shown before it is added). They act nowhere else, and never in a text field, which keeps its own copy and paste |
 | `G` / `H` | The playing track's synced lyrics 0.1 s earlier / later (hold for more; kept for the track; said in the pill). Plain lyrics: says they have no time stamps |
 | `Ctrl+=` and `Ctrl++` / `Ctrl+-` / `Ctrl+0` | Interface size a step larger / smaller / back to 100% (said in the pill; see [Interface size](settings.md#interface-size)). `Ctrl++` is the keypad's + or a layout's own; on a US keyboard `Ctrl+Shift+=` is that too. The keypad's - is `Ctrl+-` |
+| `Ctrl+M` | The [mini player](#mini-player), and back to the full window (Settings > Keys lists it under Window) |
 
 Fixed:
 
 | Key | Does |
 | --- | --- |
-| `Esc` | Clear the rows chosen in a list; else close a sidebar that slid in (by key, button or pointer), else back; cancel |
+| `Esc` | Clear the rows chosen in a list; else close a sidebar that slid in (by key, button or pointer), else back; cancel. In the mini player: back to the full window |
 | `Tab` / `Shift+Tab` | Move between buttons, links, fields, sliders and lists |
 | `Enter` | Press the focused button; in a list, open the album, artist or genre, or play the track |
 | `↑ ↓ ← →`, `Home`, `End`, `Page Up/Down` | Move in a list or grid of covers (a home shelf: ← →; a track list: ↑ ↓, as ← → seek, and the selection moves with the cursor); on a focused slider, change it |
@@ -549,6 +550,62 @@ sung line as for a manual scroll. Nothing runs while the mode is off, in the dea
 at an end. The input is taken in winit's event hook, before Slint sees it
 (`autoscroll::install`); each area claims a press in `ui/autoscroll.slint`.
 
+## Mini player
+
+The mini player is the window collapsed into a strip of 360 x 96: the cover, the title and
+artist, previous, play / pause and next, and a thin line along the bottom for how far the
+track has got, over the blurred cover as the player bar shows it. It is for working in another
+app with the music in a corner of the screen. With the pointer on it, the time shows under the
+artist, the line thickens into a seek bar (click or drag to seek), the title scrolls when it is
+too long for the strip, and three buttons fade in at the top right: back to the full window,
+keep on top, and close. The wheel over it changes the volume in the volume keys' 5% steps, and
+the strip says the new volume where the time goes, as it says the other notes the pill would
+(muted, shuffle on).
+
+Ways in: the player bar's button between the queue and Now playing (its tooltip names the key),
+`Ctrl+M` (remappable), and the tray menu's "Mini player", which also works while the window is
+hidden in the tray. Ways out: the strip's expand button, `Ctrl+M` again, `Esc`, a double click
+anywhere on the strip but its buttons, and the tray menu's "Show Marquee Player" or "Mini
+player". The full window comes back exactly where and as it was: its size, its position,
+maximized if it was, and its pages, sidebars and scroll as they were left (they stay behind the
+strip at the full window's size, hidden, so nothing lays out again). The strip's close button
+does what the window's does: to the tray, or quit when Settings > Window says so.
+
+The strip is dragged by anything but its buttons, and keeps its own spot: it opens where it was
+left. On Windows, let go near a corner of the work area or the middle of one of its edges (within
+64 px), it snaps there, 16 px from the edges; elsewhere it stays where it was dropped. The first time it opens in the bottom right corner of the screen the window is on, 16 px
+from the edges of the work area (above the taskbar). A spot partly off its monitor (a monitor's
+resolution lowered) moves just inside it; a spot on no monitor at all (one unplugged) goes to
+the primary monitor's corner. The strip cannot be resized or maximized, and Aero Snap and
+Win+arrows do not stretch it.
+
+It stays above other windows while its pin is on, which it is unless you turn it off; the
+choice is kept in `settings.json` (`"mini": { "on_top": false }`), with the strip's spot and
+whether the app was closed as the strip: it then opens as the strip again (not when it starts in
+the tray: it comes back from there as the full window). Full-screen games and video still cover
+it.
+
+The keys work in the strip as in the window for playback, the volume and favourites. Tab goes
+through the strip's controls in order (previous, play / pause, next, back to the full window,
+keep on top, close, the seek line), each with a label a screen reader says; Enter presses the
+focused button, and the arrows seek 5 s on the seek line. Keys that open a page (`N`, `Y`, `/`)
+bring the full window back and open it there; those whose effect is hidden with the full window
+(the sidebars' pins, the visualizer's keys, the interface size, Back and Forward) wait for it.
+
+While the strip shows, nothing behind it costs anything: the pages are not drawn, the visualizer
+stops (it runs only on a stage that is shown), and the line along the bottom is set no more
+often than it moves a pixel of the strip. Measured (`MP_BENCH=mini`, playing, 10 s rounds, the
+full window maximized at 1920 x 1032 on its monitor): the strip 0.70% of one core and 2.4 frames a
+second, the full window on Home 1.02% and 4.6 frames a second; paused, the strip 0.00% and no frame
+at all, the full window 0.16%.
+
+Elsewhere: on macOS the strip hides the window's traffic lights (it has its own expand and close
+buttons) and floats above other windows; it first opens in the top right corner of its screen,
+below the menu bar. On Linux under X11 the same, kept on top as the window manager allows
+(`_NET_WM_STATE_ABOVE`; a few tiling window managers ignore it). Wayland lets no app keep its
+window on top or place it: there the strip has no pin, the compositor decides where it goes, and
+the desktop's own window menu (GNOME's "Always on Top", a KDE window rule) keeps it on top.
+
 ## Tray icon
 
 While music plays, the tray icon's five bars bob like an equalizer, each on its own two slow
@@ -573,7 +630,7 @@ The mouse on the icon (`tray/mod.rs`):
 | Double click | Show the window (unminimized, in front), or hide it to the tray if it is shown |
 | Middle click | Next track |
 | Wheel | Volume, 5% a notch (the volume keys' step); the tooltip leads with "Volume 45%" for 3 s |
-| Right click | The menu, as before: Play/Pause, Next, Previous, Show Marquee Player, About, Quit |
+| Right click | The menu: Play/Pause, Next, Previous, Show Marquee Player, Mini player, About, Quit |
 
 A click waits the system's double-click time (Control Panel > Mouse; 500 ms by default)
 before it plays or pauses, so a double click never also plays or pauses: nothing to undo and

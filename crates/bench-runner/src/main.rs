@@ -70,8 +70,9 @@ struct Mode {
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Kind {
     Plain,
-    /// `zoom` (the interface size, left at 150%), then `zoom-check`: the next start keeps it.
-    Zoom,
+    /// The mode, then `<mode>-check` on the same data folder: the next start keeps what the first
+    /// left (`zoom`: the interface size at 150%; `mini`: the mini player's strip).
+    Restart,
     /// `session-save`, a folder moved, then `session-check` with a second folder to remove.
     Session,
     /// A first run scans, then nineteen in twenty files go: the guard must hold the tracks back.
@@ -152,7 +153,10 @@ const MODES: &[Mode] = &[
     // Writes a .lrc, a .txt and a tag into its own copy of the core set (marked for the editor).
     Mode { name: "lyrics", bench: "lyrics", sets: &["core"], limit: 120, env: &[], linux: true, alone: false, cold: true, mutates: true, kind: Kind::Plain },
     // The interface size, then the next start on the same data folder keeping it.
-    Mode { name: "zoom", bench: "zoom", sets: &["core"], limit: 180, env: &[], linux: true, alone: false, cold: false, mutates: false, kind: Kind::Zoom },
+    Mode { name: "zoom", bench: "zoom", sets: &["core"], limit: 180, env: &[], linux: true, alone: false, cold: false, mutates: false, kind: Kind::Restart },
+    // The mini player: in and out, its keys and pin, the full window's placement back; CPU in
+    // the strip against the full window (so alone); then the next start opening as the strip.
+    Mode { name: "mini", bench: "mini", sets: &["core"], limit: 240, env: &[("MP_BENCH_MINI_SECS", "4")], linux: true, alone: true, cold: false, mutates: false, kind: Kind::Restart },
     // Measures visualizer active vs idle CPU % and wake-ups.
     Mode { name: "viz-idle", bench: "viz-idle", sets: &["viz"], limit: 120, env: &[("MP_BENCH_VIZ_SECS", "6"), ("MP_BENCH_IDLE_SECS", "10")], linux: true, alone: true, cold: false, mutates: false, kind: Kind::Plain },
     // Checks `visualizer::running()` across `resize_client` and captures 17 ms frame strips;
@@ -266,6 +270,7 @@ const PATH_RULES: &[(&str, &[&str])] = &[
     ("crates/app/src/stats.rs", &["stats"]),
     ("crates/app/ui/pages/listening.slint", &["stats"]),
     ("crates/library/src/stats.rs", &["stats"]),
+    ("crates/app/src/bench/mini.rs", &["mini"]),
     // Visualizer.
     ("crates/app/src/visualizer/", &["visualizer", "viz-idle", "viz-styles", "viz-cost", "viz-look"]),
     ("crates/app/ui/vizstage.slint", &["visualizer", "viz-idle", "viz-styles", "viz-cost", "viz-look"]),
@@ -299,7 +304,10 @@ const PATH_RULES: &[(&str, &[&str])] = &[
     ("crates/app/src/autoscroll.rs", &["autoscroll"]),
     ("crates/app/ui/autoscroll.slint", &["autoscroll"]),
     ("crates/app/src/tray/", &["tray", "about", "idle-paused", "idle-stopped", "settings"]),
-    ("crates/app/src/zoom.rs", &["zoom", "row-hover-z70", "row-hover-z200", "home-shelves", "settings"]),
+    ("crates/app/src/zoom.rs", &["zoom", "row-hover-z70", "row-hover-z200", "home-shelves", "settings", "mini"]),
+    // The mini player.
+    ("crates/app/src/mini.rs", &["mini", "zoom", "cleanup"]),
+    ("crates/app/ui/mini.slint", &["mini"]),
     // Metadata, tag editing, technical details.
     ("crates/app/src/metadata/details.rs", &["details", "details-off", "xfade-rates", "streaming"]),
     ("crates/app/src/metadata/tagedit.rs", &["editing", "lyrics", "metadata", "data-files"]),
@@ -1220,13 +1228,13 @@ fn run_mode(ctx: &ModeCtx, m: &Mode, slot: Option<(usize, usize)>) -> Outcome {
                 (c2, s1 + s2)
             }
         }
-        Kind::Zoom => {
-            let (c1, s1) = run.launch("zoom", m.env, m.limit, &[]);
+        Kind::Restart => {
+            let (c1, s1) = run.launch(m.bench, m.env, m.limit, &[]);
             if c1 != Some(0) {
-                note = "zoom did not pass".into();
+                note = format!("{} did not pass", m.bench);
                 (c1, s1)
             } else {
-                let (c2, s2) = run.launch("zoom-check", m.env, m.limit, &[]);
+                let (c2, s2) = run.launch(&format!("{}-check", m.bench), m.env, m.limit, &[]);
                 (c2, s1 + s2)
             }
         }
@@ -1710,7 +1718,7 @@ mod tests {
             if m.sets.len() != 1 {
                 assert!(m.cold, "mode {} with {} sets must be cold", m.name, m.sets.len());
             }
-            if !matches!(m.kind, Kind::Plain | Kind::Zoom) {
+            if !matches!(m.kind, Kind::Plain | Kind::Restart) {
                 assert!(m.cold, "non-plain mode {} must be cold", m.name);
             }
             if LONG.contains(&m.name) {
@@ -1738,6 +1746,7 @@ mod tests {
             "viz-styles",
             "viz-cost",
             "viz-look",
+            "mini",
             "output-default",
             "soak",
             "xfade-rates",

@@ -252,17 +252,19 @@ pub fn run() {
         zoom_is(r, st, app, "and Ctrl+0: 100%", 100);
     });
 
-    // ---- Settings > Keys: listed last, remapped and reset ------------------------------------
+    // ---- Settings > Keys: after the lyrics keys, remapped and reset -------------------------
     step!(400, |st, app, r| {
         let rows = app.global::<crate::Keys>().get_rows();
         let n = rows.row_count();
-        let last: Vec<String> = (n.saturating_sub(3)..n).filter_map(|i| rows.row_data(i)).map(|k| format!("{} [{}{}]", k.what, k.key0, if k.key1.is_empty() { String::new() } else { format!(" / {}", k.key1) })).collect();
-        let heading = rows.row_data(n.saturating_sub(3)).map(|k| k.group.to_string()).unwrap_or_default();
+        // The interface size's three, after the lyrics keys (the mini player's after them).
+        let first = Action::ALL.iter().position(|a| *a == Action::ZoomIn).unwrap_or(0);
+        let last: Vec<String> = (first..(first + 3).min(n)).filter_map(|i| rows.row_data(i)).map(|k| format!("{} [{}{}]", k.what, k.key0, if k.key1.is_empty() { String::new() } else { format!(" / {}", k.key1) })).collect();
+        let heading = rows.row_data(first).map(|k| k.group.to_string()).unwrap_or_default();
         let ok = n == Action::ALL.len() && last.len() == 3 && last[0].starts_with("Interface size larger") && last[0].contains("Ctrl+=") && last[0].contains("Ctrl++") && last[1].contains("Ctrl+-") && last[2].contains("Ctrl+0") && heading == "Interface size";
-        check(r, "Settings > Keys lists the three last, under their heading", ok, format!("{n} rows; heading {heading:?}; {last:?}"));
+        check(r, "Settings > Keys lists the three after the lyrics keys, under their heading", ok, format!("{n} rows; heading {heading:?}; {last:?}"));
         // The lyrics keys keep their rows (the cleanup bench counts on them).
         let g = rows.row_data(Action::ALL.iter().position(|a| *a == Action::LyricsEarlier).unwrap_or(0)).map(|k| k.key0.to_string()).unwrap_or_default();
-        check(r, "the lyrics keys' rows did not move", g == "G" && Action::ALL[n - 5] == Action::LyricsEarlier, format!("row {} is {g:?}", n - 5));
+        check(r, "the lyrics keys' rows did not move", g == "G" && Action::ALL[first - 2] == Action::LyricsEarlier, format!("row {} is {g:?}", first - 2));
         // Ctrl+9 for smaller, by the editor's capture.
         let row = Action::ALL.iter().position(|a| *a == Action::ZoomOut).unwrap_or(0) as i32;
         crate::keys::edit::capture(st, row, 0);
