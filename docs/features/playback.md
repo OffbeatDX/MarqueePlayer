@@ -1,6 +1,23 @@
 # Playback
 
-Resuming, ReplayGain, the equalizer, crossfade and the output device.
+Shuffle and repeat, resuming, ReplayGain, the equalizer, crossfade and the output device.
+
+## Shuffle and repeat
+
+Shuffle is a mode of the queue (`Queue` in `queue.rs`). Turning it on remembers the order and
+shuffles what is still to come; the playing track keeps playing. Turning it off puts the
+remembered order back, and playback goes on from the playing track's place in it. An album's or
+a playlist's Shuffle (`playback::shuffle_tracks`) remembers the list's own order and starts on a
+random track (any as likely), the rest shuffled after it: shuffle off then gives the album's
+order, the tracks after the playing one still to come.
+
+Repeat is off, all or one. With repeat all and shuffle on, each pass through the queue is a new
+order. While the last track plays, the first of the next pass is already chosen (never the
+track playing, while the queue has another), so the engine goes into it gaplessly or with the
+crossfade. When it starts, the queue panel reorders: it at the top, the rest shuffled below it;
+during the last track the panel still shows the pass that is ending. Shuffle off after any
+number of passes gives the remembered order. Repeat one, and repeat all without shuffle, play
+the same order again.
 
 ## Resuming
 

@@ -150,7 +150,8 @@ long for the remaining width, lingering on it (or focusing it with the keyboard)
 the name to its end, pauses so the ending can be read, fades back to the start and repeats (under
 reduced motion it stays still and shows a tooltip instead). Shuffle is the album's
 (`playback::shuffle_tracks`): the queue becomes the playlist's tracks, shuffle turns on (the
-player bar's mode, see `Queue`), and play starts from a random one; a track that cannot be
+player bar's mode, see [Shuffle and repeat](playback.md#shuffle-and-repeat)), and play starts
+from a random one, the rest shuffled after it; shuffle off gives the playlist's order. A track that cannot be
 played, or whose file is gone, is skipped as in any queue. The page's button shuffles the
 list it shows, the menu's the playlist as stored: the same tracks.
 

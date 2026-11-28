@@ -447,6 +447,13 @@ pub fn toggle_shuffle(st: &Rc<State>) {
 
 pub fn set_shuffle(st: &Rc<State>, on: bool) {
     st.queue.borrow_mut().set_shuffle(on, seed());
+    show_shuffle(st, on);
+    sync_next(st);
+    refresh_queue(st);
+}
+
+/// The setting, the player bar's button and the media controls follow the queue's shuffle.
+fn show_shuffle(st: &Rc<State>, on: bool) {
     if st.settings.borrow().shuffle != on {
         st.settings.borrow_mut().shuffle = on;
         st.save_settings_soon();
@@ -454,20 +461,18 @@ pub fn set_shuffle(st: &Rc<State>, on: bool) {
     if let Some(app) = st.app.upgrade() {
         app.global::<Player>().set_shuffle(on);
     }
-    sync_next(st);
-    refresh_queue(st);
     crate::media::update_options(st);
 }
 
-/// Play an album shuffled: shuffle on, starting from a random track.
-pub fn shuffle_tracks(st: &Rc<State>, mut tracks: Vec<Track>) {
+/// Play an album shuffled (`Queue::replace_shuffled`): shuffle on, starting from a random
+/// track; shuffle off later gives the album's order.
+pub fn shuffle_tracks(st: &Rc<State>, tracks: Vec<Track>) {
     if tracks.is_empty() {
         return;
     }
-    let n = tracks.len();
-    tracks.rotate_left(crate::queue::below(seed(), n));
-    set_shuffle(st, true);
-    play_tracks(st, tracks, 0);
+    st.queue.borrow_mut().replace_shuffled(tracks, seed());
+    show_shuffle(st, true);
+    play_current(st);
 }
 
 /// Insert tracks so the first lands at `index` (a drop on the queue).
@@ -592,7 +597,8 @@ pub fn tick(st: &Rc<State>) {
             Event::TrackStarted { token } => {
                 // The gapless hand-over: the track before may have stopped well short of its
                 // length (`say_if_ended_early`).
-                if st.requested_next.get().map(|(t, _)| t) == Some(token) {
+                let handed_over = st.requested_next.get().map(|(t, _)| t) == Some(token);
+                if handed_over {
                     say_if_ended_early(st);
                 }
                 crate::metadata::details::track_started(token);
@@ -602,10 +608,13 @@ pub fn tick(st: &Rc<State>) {
                 STARTING.with(|s| s.set(None));
                 let uid = st.tokens.borrow().get(&token).copied();
                 if let Some(uid) = uid {
-                    st.queue.borrow_mut().set_current_uid(uid);
+                    // The next track `sync_next` handed over: the queue moves on to it as at
+                    // the end of a track (`Queue::moved_on_to`: a new shuffled pass).
+                    let mut q = st.queue.borrow_mut();
+                    if handed_over { q.moved_on_to(uid) } else { q.set_current_uid(uid) }
                 }
                 st.track_started(token);
-                if st.requested_next.get().map(|(t, _)| t) == Some(token) {
+                if handed_over {
                     // The gapless hand-over happened; the engine needs the one after.
                     st.requested_next.set(None);
                 }

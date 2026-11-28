@@ -38,7 +38,14 @@ pub struct Item {
 /// - Items moved by hand return to their original place when it is turned off: the
 ///   original order wins. Removed items stay removed.
 /// - A new queue (playing an album) is remembered as its own original order and
-///   shuffled, since the mode stays on.
+///   shuffled, since the mode stays on. `replace_shuffled` (an album's Shuffle) remembers
+///   the list's order too, and starts on a random item with the rest shuffled after it.
+/// - With Repeat All, each pass is a new order. On the last item, `peek_next` is a random
+///   other item (not the same track, when there is another), chosen ahead so the engine
+///   can go into it gaplessly. When it starts (`skip_next`, or `moved_on_to` for the
+///   engine's own hand-over), the queue is reordered: it first, the rest shuffled after
+///   it. Items added while shuffled join the order turned back to at that point, where
+///   turning shuffle off would have put them.
 #[derive(Debug, Default)]
 pub struct Queue {
     items: Vec<Item>,
@@ -150,6 +157,25 @@ impl Queue {
         self.current()
     }
 
+    /// Replace the queue under shuffle (turned on if it was off): the given order is the
+    /// one remembered, a random item (any as likely) is current and first, and the rest
+    /// are shuffled after it. `seed` varies both.
+    pub fn replace_shuffled(&mut self, tracks: Vec<Track>, seed: u64) -> Option<&Item> {
+        self.touch();
+        self.items = self.make(tracks);
+        self.original = Some(self.uids());
+        self.rng = seed;
+        let mut s = seed;
+        let first = below(splitmix(&mut s), self.items.len());
+        self.current = (first < self.items.len()).then_some(0);
+        if self.current.is_some() {
+            self.items[..=first].rotate_right(1);
+        }
+        let s = self.next_seed();
+        self.shuffle_upcoming(s);
+        self.current()
+    }
+
     fn uids(&self) -> Vec<u64> {
         self.items.iter().map(|i| i.uid).collect()
     }
@@ -163,7 +189,7 @@ impl Queue {
     }
 
     fn next_seed(&mut self) -> u64 {
-        self.rng = self.rng.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+        self.rng = seed_after(self.rng);
         self.rng
     }
 
@@ -187,9 +213,18 @@ impl Queue {
     }
 
     fn restore_original(&mut self) {
-        let Some(original) = self.original.take() else { return };
+        if self.original.is_none() {
+            return;
+        }
         let uid = self.current_uid();
-        let rank: std::collections::HashMap<u64, usize> = original.iter().enumerate().map(|(i, u)| (*u, i)).collect();
+        self.items = self.original_order();
+        self.original = None;
+        self.restore_current(uid);
+    }
+
+    /// The items in the order turning shuffle off gives (see the type's doc).
+    fn original_order(&self) -> Vec<Item> {
+        let rank: std::collections::HashMap<u64, usize> = self.original.iter().flatten().enumerate().map(|(i, u)| (*u, i)).collect();
         // Known items in their original order.
         let mut out: Vec<Item> = self.items.iter().filter(|i| rank.contains_key(&i.uid)).cloned().collect();
         out.sort_by_key(|i| rank[&i.uid]);
@@ -204,8 +239,43 @@ impl Queue {
             };
             out.insert(at, item.clone());
         }
-        self.items = out;
-        self.restore_current(uid);
+        out
+    }
+
+    /// Under shuffle with Repeat All, on the last of two or more items: the index of the
+    /// item the next pass starts with. Drawn from the random state without moving it, so
+    /// it stays the same until the queue changes. Never the playing item, nor another
+    /// entry of its track while there is any other track.
+    fn pass_start(&self) -> Option<usize> {
+        let c = self.current?;
+        if self.original.is_none() || self.repeat != Repeat::All || c == 0 || c + 1 != self.items.len() {
+            return None;
+        }
+        let playing = &self.items[c].track;
+        let other = |i: &usize| self.items[*i].track.id != playing.id || self.items[*i].track.path != playing.path;
+        let mut s = seed_after(self.rng);
+        let x = splitmix(&mut s);
+        match (0..c).filter(other).count() {
+            0 => Some(below(x, c)),
+            k => (0..c).filter(other).nth(below(x, k)),
+        }
+    }
+
+    /// Start the next pass at `first` (`pass_start`): the order turned back to takes in the
+    /// items added while shuffled, then `first` is current and first, and the rest (the
+    /// item just played among them) are shuffled after it.
+    fn new_pass(&mut self, first: usize) {
+        let uid = self.items[first].uid;
+        self.items = self.original_order();
+        self.original = Some(self.uids());
+        self.restore_current(Some(uid));
+        let at = self.current.unwrap_or(0);
+        self.items[..=at].rotate_right(1);
+        self.current = Some(0);
+        // The draw `pass_start` used, then a new one for the shuffle.
+        self.next_seed();
+        let s = self.next_seed();
+        self.shuffle_upcoming(s);
     }
 
     /// Insert at `index` (clamped to the end). The current item stays current.
@@ -316,6 +386,15 @@ impl Queue {
         self.current()
     }
 
+    /// The engine went on by itself to `uid`, the item `peek_next` handed it: it becomes
+    /// current as `skip_next` makes it (a new pass under shuffle with Repeat All).
+    pub fn moved_on_to(&mut self, uid: u64) {
+        match self.pass_start() {
+            Some(first) if self.items[first].uid == uid => self.new_pass(first),
+            _ => self.set_current_uid(uid),
+        }
+    }
+
     pub fn set_current_uid(&mut self, uid: u64) {
         if let Some(i) = self.items.iter().position(|it| it.uid == uid) {
             self.current = Some(i);
@@ -327,13 +406,18 @@ impl Queue {
         let c = self.current?;
         match self.repeat {
             Repeat::One => self.items.get(c),
-            Repeat::All if c + 1 >= self.items.len() => self.items.first(),
+            Repeat::All if c + 1 >= self.items.len() => self.pass_start().map_or(self.items.first(), |i| self.items.get(i)),
             _ => self.items.get(c + 1),
         }
     }
 
-    /// Move to the next item for a user skip. Repeat-one does not trap a skip.
+    /// Move to the next item for a user skip, or at the end of a track. Repeat-one does not
+    /// trap a skip.
     pub fn skip_next(&mut self) -> Option<&Item> {
+        if let Some(first) = self.pass_start() {
+            self.new_pass(first);
+            return self.current();
+        }
         let c = self.current?;
         let n = if c + 1 < self.items.len() {
             c + 1
@@ -364,17 +448,26 @@ impl Queue {
         self.touch();
         let start = self.current.map_or(0, |c| c + 1);
         let tail = &mut self.items[start..];
-        // Fisher-Yates: every order as likely as any other. The numbers are splitmix64's
-        // (good for any seed, zero or a small count included).
+        // Fisher-Yates: every order as likely as any other.
         let mut state = seed;
         for i in (1..tail.len()).rev() {
-            state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
-            let mut z = state;
-            z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-            z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-            tail.swap(i, below(z ^ (z >> 31), i + 1));
+            tail.swap(i, below(splitmix(&mut state), i + 1));
         }
     }
+}
+
+/// The queue's random state after `rng` (a step of an LCG); each step seeds one draw.
+fn seed_after(rng: u64) -> u64 {
+    rng.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407)
+}
+
+/// splitmix64's next number from `state`: good for any seed, zero or a small count included.
+fn splitmix(state: &mut u64) -> u64 {
+    *state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
+    let mut z = *state;
+    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    z ^ (z >> 31)
 }
 
 /// `x` (64 random bits) as an index below `n`: its high bits scaled, not a remainder
@@ -534,6 +627,185 @@ mod tests {
         assert_ne!(&ids(&q)[1..], &(12..=30).collect::<Vec<_>>()[..]);
         q.set_shuffle(false, 0);
         assert_eq!(ids(&q), (11..=30).collect::<Vec<_>>());
+    }
+
+    /// An album's Shuffle: the album's order is the one remembered, so shuffle off gives it
+    /// back with playback going on from the playing track's own place.
+    #[test]
+    fn an_album_shuffle_remembers_the_album_order() {
+        for seed in 0..50u64 {
+            let mut q = Queue::default();
+            q.replace_shuffled((1..=10).map(t).collect(), seed * 0x1234_5678);
+            assert!(q.shuffled());
+            assert_eq!(q.current_index(), Some(0), "the random start is first");
+            let mut sorted = ids(&q);
+            sorted.sort();
+            assert_eq!(sorted, (1..=10).collect::<Vec<_>>());
+            q.skip_next();
+            q.skip_next();
+            let playing = q.current().unwrap().track.id;
+            q.set_shuffle(false, 0);
+            assert_eq!(ids(&q), (1..=10).collect::<Vec<_>>());
+            assert_eq!(q.current().unwrap().track.id, playing);
+            assert_eq!(q.current_index(), Some(playing as usize - 1), "goes on from its own place, the tracks after it next");
+        }
+        let mut q = Queue::default();
+        assert!(q.replace_shuffled(Vec::new(), 1).is_none());
+        assert!(q.shuffled() && q.items().is_empty());
+    }
+
+    /// Seeds that differ little still start an album's Shuffle on any track as often, and
+    /// the rest after it in any order.
+    #[test]
+    fn an_album_shuffle_starts_anywhere_evenly() {
+        let mut starts = [0usize; 10];
+        let mut seconds = [0usize; 10];
+        for k in 0..20_000u64 {
+            let mut q = Queue::default();
+            q.replace_shuffled((1..=10).map(t).collect(), k * 100);
+            let v = ids(&q);
+            starts[v[0] as usize - 1] += 1;
+            seconds[v[1] as usize - 1] += 1;
+        }
+        assert!(starts.iter().all(|&n| (1800..2200).contains(&n)), "{starts:?}");
+        assert!(seconds.iter().all(|&n| (1800..2200).contains(&n)), "{seconds:?}");
+    }
+
+    /// Shuffle with Repeat All: on the last item `peek_next` is what plays next, the end of
+    /// the pass gives a new order starting with it, and never the track just played.
+    #[test]
+    fn repeat_all_reshuffles_each_pass() {
+        let mut q = Queue { repeat: Repeat::All, ..Default::default() };
+        q.replace_shuffled((1..=10).map(t).collect(), 77);
+        let mut orders = std::collections::HashSet::new();
+        for _ in 0..30 {
+            let order = ids(&q);
+            let mut sorted = order.clone();
+            sorted.sort();
+            assert_eq!(sorted, (1..=10).collect::<Vec<_>>());
+            orders.insert(order);
+            for _ in 0..9 {
+                let next = q.peek_next().unwrap().uid;
+                assert_eq!(q.skip_next().unwrap().uid, next);
+            }
+            assert_eq!(q.current_index(), Some(9));
+            let last = q.current().unwrap().track.id;
+            let next = q.peek_next().unwrap().uid;
+            assert_eq!(q.peek_next().unwrap().uid, next, "the same until the queue changes");
+            let r = q.revision();
+            assert_eq!(q.skip_next().unwrap().uid, next, "what peek_next said plays");
+            assert_eq!(q.current_index(), Some(0), "first of the new pass");
+            assert_ne!(q.current().unwrap().track.id, last, "not the track just played");
+            assert!(q.revision() > r, "the new order is saved");
+        }
+        assert!(orders.len() > 25, "a new order each pass: {}", orders.len());
+    }
+
+    /// The engine's own hand-over (`moved_on_to`) starts the new pass as a skip does; a track
+    /// started any other way only moves the current item.
+    #[test]
+    fn a_gapless_hand_over_starts_the_same_new_pass() {
+        let make = || {
+            let mut q = Queue { repeat: Repeat::All, ..Default::default() };
+            q.replace_shuffled((1..=6).map(t).collect(), 5);
+            q.jump(5);
+            q
+        };
+        let (mut a, mut b) = (make(), make());
+        let next = a.peek_next().unwrap().uid;
+        a.skip_next();
+        b.moved_on_to(next);
+        assert_eq!(ids(&a), ids(&b));
+        assert_eq!(b.current().unwrap().uid, next);
+        assert_eq!(b.current_index(), Some(0));
+        let mut c = make();
+        let before = ids(&c);
+        let other = c.items().iter().find(|i| i.uid != next && Some(i.uid) != c.current().map(|x| x.uid)).unwrap().uid;
+        c.moved_on_to(other);
+        assert_eq!(ids(&c), before, "not the next pass's first: no new pass");
+        assert_eq!(c.current().unwrap().uid, other);
+    }
+
+    /// Across the end of a pass, another track follows even with two items or the same
+    /// track queued twice.
+    #[test]
+    fn a_new_pass_never_starts_with_the_track_just_played() {
+        for seed in 0..200u64 {
+            let mut q = Queue { repeat: Repeat::All, ..Default::default() };
+            q.replace_shuffled(vec![t(1), t(2)], seed);
+            let last = q.items()[1].track.id;
+            q.skip_next();
+            assert_ne!(q.skip_next().unwrap().track.id, last);
+
+            let mut q = Queue { repeat: Repeat::All, ..Default::default() };
+            q.replace(vec![t(5), t(6), t(5)], 2);
+            q.set_shuffle(true, seed);
+            assert_eq!(q.peek_next().unwrap().track.id, 6, "the other entry of track 5 waits");
+        }
+        // Only one track, twice: the other entry.
+        let mut q = Queue { repeat: Repeat::All, ..Default::default() };
+        q.replace(vec![t(5), t(5)], 1);
+        q.set_shuffle(true, 3);
+        assert_eq!(q.peek_next().unwrap().uid, q.items()[0].uid);
+        // One item repeats itself.
+        let mut q = Queue { repeat: Repeat::All, ..Default::default() };
+        q.replace_shuffled(vec![t(1)], 3);
+        let r = q.revision();
+        assert_eq!(q.skip_next().unwrap().track.id, 1);
+        assert_eq!(q.revision(), r);
+    }
+
+    /// After passes in new orders, shuffle off still gives the order from before shuffle,
+    /// with an item added while shuffled after what it followed, and the playing track on.
+    #[test]
+    fn shuffle_off_after_new_passes_restores_the_original_order() {
+        let mut q = Queue { repeat: Repeat::All, ..Default::default() };
+        q.replace_shuffled((1..=8).map(t).collect(), 11);
+        q.skip_next();
+        q.insert_next(vec![t(50)]);
+        let before_50 = q.current().unwrap().track.id;
+        for _ in 0..7 {
+            q.skip_next();
+        }
+        assert_eq!(q.current_index(), Some(8));
+        q.skip_next(); // a new pass
+        q.skip_next();
+        q.skip_next(); // and on into it
+        let playing = q.current().unwrap().track.id;
+        // Saved and restored on the way.
+        let snap = q.snapshot();
+        assert!(snap.iter().all(|(_, r)| r.is_some()), "the added item has its place now");
+        let mut q = Queue::restore(snap.iter().map(|&(id, r)| (t(id), r)).collect(), q.current_index(), true, Repeat::All, 9);
+        q.set_shuffle(false, 0);
+        let v = ids(&q);
+        assert_eq!(v.iter().copied().filter(|x| *x < 50).collect::<Vec<_>>(), (1..=8).collect::<Vec<_>>());
+        let p = v.iter().position(|&x| x == 50).unwrap();
+        assert_eq!(v[p - 1], before_50, "the added item follows what it followed");
+        assert_eq!(q.current().unwrap().track.id, playing);
+    }
+
+    /// Repeat one and repeat off under shuffle, and repeat all without it, are as before.
+    #[test]
+    fn other_repeat_modes_keep_the_order_at_the_end() {
+        let mut q = Queue::default();
+        q.replace_shuffled((1..=5).map(t).collect(), 4);
+        q.jump(4);
+        let order = ids(&q);
+        q.repeat = Repeat::One;
+        assert_eq!(q.peek_next().unwrap().uid, q.current().unwrap().uid);
+        let first = q.items()[0].uid;
+        assert_eq!(q.skip_next().unwrap().uid, first);
+        assert_eq!(ids(&q), order);
+        q.jump(4);
+        q.repeat = Repeat::Off;
+        assert!(q.peek_next().is_none());
+        assert!(q.skip_next().is_none());
+        q.set_shuffle(false, 0);
+        q.jump(4);
+        q.repeat = Repeat::All;
+        assert_eq!(q.peek_next().unwrap().track.id, 1);
+        assert_eq!(q.skip_next().unwrap().track.id, 1);
+        assert_eq!(ids(&q), (1..=5).collect::<Vec<_>>());
     }
 
     #[test]
