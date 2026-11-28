@@ -16,7 +16,7 @@
 //! the work area of the monitor the window is on (`spot`), and later where it was left, unless
 //! that is no longer on a monitor (one unplugged): then in the primary monitor's corner. On
 //! Windows a strip dropped near a corner of the work area or the middle of one of its edges
-//! snaps there (`snap`, from the frame as the drag ends). On
+//! snaps there (`platform::snap`, from the frame as the drag ends). On
 //! Wayland the compositor places windows: no spot is kept there, and no pin is offered (no
 //! client can keep its window on top; the desktop's own window menu can).
 //!
@@ -109,29 +109,6 @@ pub fn spot(saved: Option<(i32, i32)>, size: (i32, i32), areas: &[Area], here: O
         Corner::TopRight => (a.top + edge).min((a.bottom - h).max(a.top)),
     };
     Some((x, y))
-}
-
-/// Where a strip of `size` dropped at `at` (its top-left corner) snaps to: the nearest of the
-/// work area's eight spots (its corners and the middles of its edges, `margin` inside them)
-/// within `reach`, else nowhere (it stays where it was dropped).
-pub fn snap(at: (i32, i32), size: (i32, i32), area: Area, margin: i32, reach: i32) -> Option<(i32, i32)> {
-    let (w, h) = size;
-    let xs = [area.left + margin, (area.left + area.right - w) / 2, area.right - w - margin];
-    let ys = [area.top + margin, (area.top + area.bottom - h) / 2, area.bottom - h - margin];
-    let mut best: Option<((i32, i32), i64)> = None;
-    for (i, &x) in xs.iter().enumerate() {
-        for (j, &y) in ys.iter().enumerate() {
-            if i == 1 && j == 1 {
-                continue;
-            }
-            let (dx, dy) = (i64::from(x - at.0), i64::from(y - at.1));
-            let d = dx * dx + dy * dy;
-            if d <= i64::from(reach) * i64::from(reach) && best.is_none_or(|(_, b)| d < b) {
-                best = Some(((x, y), d));
-            }
-        }
-    }
-    best.map(|(p, _)| p)
 }
 
 /// Into the strip, or back to the full window.
@@ -358,18 +335,6 @@ mod tests {
         // the window is on.
         assert_eq!(spot(Some((-1500, 400)), STRIP, &[PRIMARY], Some(0), 16, 16, Corner::BottomRight), Some((2560 - 376, 1392 - 112)));
         assert_eq!(spot(Some((i32::MAX - 10, i32::MIN)), STRIP, &[PRIMARY, LEFT], Some(1), 16, 16, Corner::BottomRight), Some((2560 - 376, 1392 - 112)), "nonsense from a hand-edited file");
-    }
-
-    #[test]
-    fn a_drop_near_a_corner_or_an_edges_middle_snaps_there() {
-        let snap = |at| super::snap(at, STRIP, PRIMARY, 16, 64);
-        assert_eq!(snap((2150, 1250)), Some((2184, 1280)), "bottom right");
-        assert_eq!(snap((30, 10)), Some((16, 16)), "top left");
-        assert_eq!(snap((1080, 1270)), Some((1100, 1280)), "the bottom edge's middle");
-        assert_eq!(snap((2190, 640)), Some((2184, 648)), "the right edge's middle");
-        assert_eq!(snap((900, 500)), None, "the middle of the screen: where it was dropped");
-        assert_eq!(snap((2000, 1100)), None, "too far from any spot");
-        assert_eq!(super::snap((-1880, 20), STRIP, LEFT, 16, 64), Some((-1920 + 16, 16)), "on another monitor, its own spots");
     }
 
     #[test]

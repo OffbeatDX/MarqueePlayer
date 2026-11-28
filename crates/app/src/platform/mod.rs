@@ -154,6 +154,31 @@ pub enum Corner {
     TopRight,
 }
 
+/// Where a strip of `size` dropped at `at` (its top-left corner) snaps to: the nearest of the
+/// work area's eight spots (its corners and the middles of its edges, `margin` inside them)
+/// within `reach`, else nowhere (it stays where it was dropped). Windows only: the end of a
+/// drag is the frame's `WM_EXITSIZEMOVE`; X11 and macOS tell the app no such moment.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn snap(at: (i32, i32), size: (i32, i32), area: crate::mini::Area, margin: i32, reach: i32) -> Option<(i32, i32)> {
+    let (w, h) = size;
+    let xs = [area.left + margin, (area.left + area.right - w) / 2, area.right - w - margin];
+    let ys = [area.top + margin, (area.top + area.bottom - h) / 2, area.bottom - h - margin];
+    let mut best: Option<((i32, i32), i64)> = None;
+    for (i, &x) in xs.iter().enumerate() {
+        for (j, &y) in ys.iter().enumerate() {
+            if i == 1 && j == 1 {
+                continue;
+            }
+            let (dx, dy) = (i64::from(x - at.0), i64::from(y - at.1));
+            let d = dx * dx + dy * dy;
+            if d <= i64::from(reach) * i64::from(reach) && best.is_none_or(|(_, b)| d < b) {
+                best = Some(((x, y), d));
+            }
+        }
+    }
+    best.map(|(p, _)| p)
+}
+
 /// What a mouse side button or browser key means for navigation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NavInput {
@@ -310,6 +335,22 @@ mod tests {
         assert!(in_caption_zone(1260.0, 40.0, 1440.0, 1.0));
         assert!(!in_caption_zone(1200.0, 5.0, 1440.0, 1.0));
         assert!(!in_caption_zone(1430.0, 60.0, 1440.0, 1.0));
+    }
+
+    const PRIMARY: crate::mini::Area = crate::mini::Area { left: 0, top: 0, right: 2560, bottom: 1392 };
+    const LEFT: crate::mini::Area = crate::mini::Area { left: -1920, top: 0, right: 0, bottom: 1040 };
+    const STRIP: (i32, i32) = (360, 96);
+
+    #[test]
+    fn a_drop_near_a_corner_or_an_edges_middle_snaps_there() {
+        let snap = |at| super::snap(at, STRIP, PRIMARY, 16, 64);
+        assert_eq!(snap((2150, 1250)), Some((2184, 1280)), "bottom right");
+        assert_eq!(snap((30, 10)), Some((16, 16)), "top left");
+        assert_eq!(snap((1080, 1270)), Some((1100, 1280)), "the bottom edge's middle");
+        assert_eq!(snap((2190, 640)), Some((2184, 648)), "the right edge's middle");
+        assert_eq!(snap((900, 500)), None, "the middle of the screen: where it was dropped");
+        assert_eq!(snap((2000, 1100)), None, "too far from any spot");
+        assert_eq!(super::snap((-1880, 20), STRIP, LEFT, 16, 64), Some((-1920 + 16, 16)), "on another monitor, its own spots");
     }
 
     #[test]

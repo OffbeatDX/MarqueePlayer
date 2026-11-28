@@ -25,7 +25,7 @@
 //! the system's for a new DPI turned back into the strip's size at the window's DPI
 //! (`WM_WINDOWPOSCHANGING`), so Aero Snap and Win+arrows move it at most. Its minimum is
 //! lifted (`WM_GETMINMAXINFO`): winit's is the full window's. Dropped near a corner of the
-//! work area or the middle of an edge, it snaps there (`WM_EXITSIZEMOVE`, `crate::mini::snap`).
+//! work area or the middle of an edge, it snaps there (`WM_EXITSIZEMOVE`, `platform::snap`).
 
 use std::cell::Cell;
 
@@ -375,7 +375,7 @@ fn snap_strip(hwnd: windows_sys::Win32::Foundation::HWND) {
         let area = crate::mini::Area { left: w.left, top: w.top, right: w.right, bottom: w.bottom };
         let margin = (crate::mini::MARGIN * scale).round() as i32;
         let reach = (64.0 * scale).round() as i32;
-        let Some((x, y)) = crate::mini::snap((pt.x, pt.y), (rc.right - rc.left, rc.bottom - rc.top), area, margin, reach) else { return };
+        let Some((x, y)) = crate::platform::snap((pt.x, pt.y), (rc.right - rc.left, rc.bottom - rc.top), area, margin, reach) else { return };
         let mut wr: RECT = std::mem::zeroed();
         if (x, y) != (pt.x, pt.y) && GetWindowRect(hwnd, &mut wr) != 0 {
             SetWindowPos(hwnd, std::ptr::null_mut(), wr.left + x - pt.x, wr.top + y - pt.y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
