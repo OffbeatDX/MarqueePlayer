@@ -10,6 +10,9 @@
 //!   keyboard, export as Equalizer APO text and as this app's own file, each read back;
 //! - a track playing (the volume at 0, as every bench run): the technical details naming
 //!   the equalizer, the device's own setting switched on and off;
+//! - the curve's points by pointer events: hover, a drag (and its cost per applied move, and
+//!   settings.json written after it, not during it), Shift, the wheel, a double-click, a filter
+//!   without a gain, the small window's curve;
 //! - the crossfade settings, and the transitions the app hands the engine for an album in
 //!   order (gapless), the next album (crossfade) and repeat one (gapless).
 //!
@@ -19,8 +22,8 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use library::query;
-use slint::platform::Key;
-use slint::{ComponentHandle, Model};
+use slint::platform::{Key, PointerEventButton, WindowEvent};
+use slint::{ComponentHandle, LogicalPosition, Model};
 
 use crate::bench::{Step, menu_labels, out_dir, press, run_steps, snapshot, tabs, type_text, write_report};
 use crate::state::State;
@@ -76,6 +79,66 @@ fn engine_setting(st: &State) -> String {
 
 fn size_window(st: &State, w: i32, h: i32) {
     crate::platform::devwindow::resize_client(st.hwnd.get(), w, h);
+}
+
+/// The equalizer's curve in the window (logical px).
+#[derive(Clone, Copy, Debug)]
+struct Curve {
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+}
+
+fn move_to(app: &AppWindow, x: f32, y: f32) {
+    app.window().dispatch_event(WindowEvent::PointerMoved { position: LogicalPosition::new(x, y) });
+}
+
+fn down(app: &AppWindow, x: f32, y: f32) {
+    move_to(app, x, y);
+    app.window().dispatch_event(WindowEvent::PointerPressed { position: LogicalPosition::new(x, y), button: PointerEventButton::Left });
+}
+
+fn up(app: &AppWindow, x: f32, y: f32) {
+    app.window().dispatch_event(WindowEvent::PointerReleased { position: LogicalPosition::new(x, y), button: PointerEventButton::Left });
+}
+
+fn wheel(app: &AppWindow, x: f32, y: f32, dy: f32) {
+    app.window().dispatch_event(WindowEvent::PointerScrolled { position: LogicalPosition::new(x, y), delta_x: 0.0, delta_y: dy });
+}
+
+/// Where the curve is: the pointer moved over the window until the curve reports where on it
+/// the pointer is (`eq::last_pointer`).
+fn find_curve(app: &AppWindow) -> Option<Curve> {
+    let s = app.window().size().to_logical(app.window().scale_factor());
+    let mut last = crate::eq::last_pointer();
+    let mut y = 2.0;
+    while y < s.height {
+        let mut x = 2.0;
+        while x < s.width {
+            move_to(app, x, y);
+            let p = crate::eq::last_pointer();
+            if p != last {
+                return Some(Curve { x: x - p.0, y: y - p.1, w: p.2, h: p.3 });
+            }
+            last = p;
+            x += 24.0;
+        }
+        y += 24.0;
+    }
+    None
+}
+
+/// Band `i`'s point in the window, as the curve draws it.
+fn point_xy(app: &AppWindow, c: Curve, i: usize) -> (f32, f32) {
+    let r = app.global::<Equalizer>().get_bands().row_data(i).unwrap_or_default();
+    let (x, y) = crate::eq::point_px(r.x, r.y, f64::from(c.w), f64::from(c.h));
+    (c.x + x as f32, c.y + y as f32)
+}
+
+/// Band `i` of the setting that plays: frequency, gain, width.
+fn band(st: &State, i: usize) -> (f32, f32, f32) {
+    crate::eq::current(&st.settings.borrow()).bands.get(i).map_or((0.0, 0.0, 0.0), |b| (b.freq, b.gain, b.q))
 }
 
 /// An AutoEq correction file (the format AutoEq writes: Preamp, then PK / LSC / HSC filters).
@@ -253,6 +316,139 @@ pub fn run() {
         crate::eq::toggle(st);
     });
 
+    // ---- the curve's points: hover, drag, Shift, the wheel, a double-click ---------------------
+    let at: Rc<Cell<Option<Curve>>> = Rc::default();
+    // Where the pointer was let down at the end of the drag.
+    let held: Rc<Cell<(f32, f32)>> = Rc::default();
+    step!(400, |st, app, _r| {
+        views::settings_section(st, settings::nav::EQUALIZER);
+        crate::eq::set_mode(st, true);
+        app.global::<crate::Nav>().set_page_scroll(0.0);
+    });
+    {
+        let at = at.clone();
+        step!(400, move |st, app, r| {
+            let found = find_curve(app);
+            at.set(found);
+            let s = app.window().size().to_logical(app.window().scale_factor());
+            check(r, "the curve is found under the pointer", found.is_some(), format!("{found:?} in a window {}x{}", s.width, s.height));
+            let Some(c) = found else { return };
+            check(r, "the curve is drawn large", c.h >= 150.0 && c.w >= 280.0, format!("{:.0}x{:.0} px", c.w, c.h));
+            let (x, y) = point_xy(app, c, 2);
+            move_to(app, x, y);
+            check(r, "the pointer over band 3's point takes it", app.global::<Equalizer>().get_hover() == 2, format!("hover {}", app.global::<Equalizer>().get_hover()));
+            st.flush_settings();
+        });
+    }
+    shots(&mut steps, "q-18-curve-hover");
+    {
+        let (at, held) = (at.clone(), held.clone());
+        step!(300, move |st, app, r| {
+            let Some(c) = at.get() else { return };
+            let (x, y) = point_xy(app, c, 2);
+            down(app, x, y);
+            let e = app.global::<Equalizer>();
+            check(r, "pressed: band 3 chosen and dragged", e.get_selected() == 2 && e.get_dragging() == 2, format!("selected {}, dragging {}", e.get_selected(), e.get_dragging()));
+            // An octave left and 4 dB up, in twelve moves.
+            let (dx, dy) = (-c.w / 10.0, -4.0 / 30.0 * c.h);
+            for k in 1..=12 {
+                move_to(app, x + dx * k as f32 / 12.0, y + dy * k as f32 / 12.0);
+            }
+            held.set((x + dx, y + dy));
+            // Applied now (else at the next pass of the event loop): saved soon, not yet.
+            crate::eq::drag_due(st);
+            let file = std::fs::read_to_string(st.paths.settings()).unwrap_or_default();
+            check(r, "settings.json not written while dragging (saved soon after)", st.settings_dirty.get() && !file.contains("692.0"), format!("dirty {}", st.settings_dirty.get()));
+        });
+    }
+    shots(&mut steps, "q-19-curve-drag");
+    {
+        let held = held.clone();
+        step!(300, move |st, app, r| {
+            let b = band(st, 2);
+            check(r, "dragged an octave left and 4 dB up: 1384 Hz +2.4 dB to 692 Hz +6.4 dB", b.0 == 692.0 && (b.1 - 6.4).abs() < 1e-4, format!("{b:?}"));
+            check(r, "edited: on, no longer the preset", app.global::<Equalizer>().get_on() && app.global::<Equalizer>().get_preset() == "Custom", panel(app));
+            let sent = crate::eq::params(crate::eq::current(&st.settings.borrow())).bands()[2];
+            check(r, "the engine has it", sent.freq == 692.0 && (sent.gain_db - 6.4).abs() < 1e-4, format!("{sent:?}"));
+            // What one applied move costs (the curve, the rows, the engine): 60 of them, back
+            // and forth from where the pointer is held.
+            let (x, y) = held.get();
+            let mut times = Vec::new();
+            for k in 0..60 {
+                move_to(app, x + if k % 2 == 0 { 3.0 } else { 0.0 }, y);
+                let t = std::time::Instant::now();
+                crate::eq::drag_due(st);
+                times.push(t.elapsed().as_secs_f64() * 1000.0);
+            }
+            let mean = times.iter().sum::<f64>() / times.len() as f64;
+            let max = times.iter().copied().fold(0.0, f64::max);
+            check(r, "an applied move costs well under a frame", mean < 4.0, format!("mean {mean:.2} ms, max {max:.2} ms"));
+            up(app, x, y);
+            let e = app.global::<Equalizer>();
+            check(r, "let go: still chosen, no longer dragged", e.get_selected() == 2 && e.get_dragging() == -1 && band(st, 2) == (692.0, 6.4, 1.57), format!("selected {}, dragging {}, {:?}", e.get_selected(), e.get_dragging(), band(st, 2)));
+        });
+    }
+    shots(&mut steps, "q-20-curve-chosen");
+    {
+        let at = at.clone();
+        step!(1600, move |st, app, r| {
+            let file = std::fs::read_to_string(st.paths.settings()).unwrap_or_default();
+            check(r, "saved once the drag is over", !st.settings_dirty.get() && file.contains("692.0"), format!("dirty {}", st.settings_dirty.get()));
+            let Some(c) = at.get() else { return };
+            // Shift: a tenth as far (an octave's px moves a tenth of an octave).
+            let (x, y) = point_xy(app, c, 2);
+            down(app, x, y);
+            app.window().dispatch_event(WindowEvent::KeyPressed { text: Key::Shift.into() });
+            move_to(app, x + c.w / 10.0, y);
+            app.window().dispatch_event(WindowEvent::KeyReleased { text: Key::Shift.into() });
+            up(app, x + c.w / 10.0, y);
+            check(r, "Shift: a tenth of an octave, 692 to 742 Hz", band(st, 2).0 == 742.0, format!("{:?}", band(st, 2)));
+        });
+    }
+    {
+        let at = at.clone();
+        step!(300, move |st, app, r| {
+            let Some(c) = at.get() else { return };
+            let (x, y) = point_xy(app, c, 2);
+            move_to(app, x, y);
+            let before = band(st, 2).2;
+            wheel(app, x, y, 60.0);
+            check(r, "a notch of the wheel over the point: a tenth more Q", before == 1.57 && band(st, 2).2 == 1.73, format!("{before} to {:?}", band(st, 2)));
+            // Over no point: nothing changes (the page scrolls instead).
+            let all = |st: &State| crate::eq::current(&st.settings.borrow()).bands.iter().map(|b| b.q).collect::<Vec<_>>();
+            let qs = all(st);
+            move_to(app, c.x + 4.0, c.y + c.h - 12.0);
+            wheel(app, c.x + 4.0, c.y + c.h - 12.0, 60.0);
+            check(r, "the wheel over no point changes no band", all(st) == qs, format!("hover {}", app.global::<Equalizer>().get_hover()));
+            // A double-click on the point: its gain back at 0 dB.
+            for _ in 0..2 {
+                down(app, x, y);
+                up(app, x, y);
+            }
+            check(r, "a double-click: 0 dB", band(st, 2).1 == 0.0 && band(st, 2).0 == 742.0, format!("{:?}", band(st, 2)));
+            // A filter without a gain: a high-pass at 61 Hz (band 7).
+            crate::eq::set_kind(st, 6, player_core::eq::Kind::HighPass.index() as i32);
+        });
+    }
+    {
+        let at = at.clone();
+        step!(300, move |st, app, r| {
+            let Some(c) = at.get() else { return };
+            let (x, y) = point_xy(app, c, 6);
+            let gain = band(st, 6).1;
+            down(app, x, y);
+            move_to(app, x + c.w / 10.0, y - 60.0);
+            up(app, x + c.w / 10.0, y - 60.0);
+            check(r, "a high-pass moves only sideways: 61 to 122 Hz", band(st, 6).0 == 122.0 && band(st, 6).1 == gain, format!("{:?}", band(st, 6)));
+            // Elsewhere on the curve: none chosen.
+            down(app, c.x + 4.0, c.y + c.h - 12.0);
+            up(app, c.x + 4.0, c.y + c.h - 12.0);
+            check(r, "a click on no point chooses none", app.global::<Equalizer>().get_selected() == -1, format!("selected {}", app.global::<Equalizer>().get_selected()));
+            move_to(app, 1.0, 1.0);
+            crate::eq::choose(st, "My cans");
+        });
+    }
+
     // ---- crossfade ------------------------------------------------------------------------
     step!(300, |st, _app, _r| views::settings_section(st, settings::nav::PLAYBACK));
     shots(&mut steps, "q-13-crossfade-off");
@@ -289,6 +485,20 @@ pub fn run() {
     shots(&mut steps, "q-15-small-graphic");
     step!(300, |st, _app, _r| crate::eq::choose(st, "HD 999"));
     shots(&mut steps, "q-16-small-parametric");
+    // Held at the column's top on a small window: dragged the same way.
+    step!(300, |st, app, r| {
+        let Some(c) = find_curve(app) else {
+            check(r, "small window: the curve is found", false, String::new());
+            return;
+        };
+        let (x, y) = point_xy(app, c, 2);
+        let before = band(st, 2);
+        down(app, x, y);
+        move_to(app, x, y - 2.0 / 30.0 * c.h);
+        up(app, x, y - 2.0 / 30.0 * c.h);
+        check(r, "small window: band 3 dragged 2 dB up", band(st, 2) == (before.0, before.1 + 2.0, before.2), format!("{:.0}x{:.0} px; {before:?} to {:?}", c.w, c.h, band(st, 2)));
+        move_to(app, 1.0, 1.0);
+    });
     step!(300, |st, _app, _r| views::go(st, Page::NowPlaying));
     shots(&mut steps, "q-17-small-bar");
     step!(300, |st, _app, r| {

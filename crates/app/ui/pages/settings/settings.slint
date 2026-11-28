@@ -32,6 +32,9 @@ global SettingsLayout {
     // the smaller fits (SettingsPage).
     out property <length> pin-width: 560px;
     out property <length> pin-min: 320px;
+    // The equalizer's curve, whose points are dragged, takes more of the room beside the
+    // column: up to this wide, half as high (within the window).
+    out property <length> eq-pin-width: 900px;
     // The sections, in SettingsView.section order (settings::nav::SECTIONS has the names).
     out property <[{name: string, glyph: string}]> sections: [
         { name: "Library", glyph: Icons.folder },
@@ -281,9 +284,13 @@ export component SettingsPage inherits Rectangle {
     private property <bool> pins: SettingsView.filter == "" && (SettingsView.section == 5 || SettingsView.section == 2);
     private property <bool> eq-pin: SettingsView.section == 2;
     private property <length> side-x: root.col-x + root.col-width + SettingsLayout.gap;
-    private property <length> side-width: min(SettingsLayout.pin-width, root.width - root.side-x - root.margin);
+    private property <length> side-width: min(root.eq-pin ? SettingsLayout.eq-pin-width : SettingsLayout.pin-width, root.width - root.side-x - root.margin);
     private property <bool> side: root.wide && root.side-width >= SettingsLayout.pin-min;
-    private property <length> pin-h: root.eq-pin ? (root.side ? clamp(root.side-width * 0.4, 168px, 224px) : 160px)
+    // The equalizer's curve: beside the column, half as high as wide (224 to 440 px), and
+    // above the player bar when the window is short; held at the column's top, a quarter of
+    // the column's height (160 to 220 px).
+    private property <length> eq-side-h: min(clamp(root.side-width * 0.5, 224px, 440px), max(224px, root.height - root.col-y - SettingsView.pin-slot - Theme.bar-height - 16px));
+    private property <length> pin-h: root.eq-pin ? (root.side ? root.eq-side-h : clamp((root.height - root.col-y) * 0.28, 160px, 220px))
         : root.side ? clamp(root.side-width * 0.62, 220px, 380px) : Visualizer.trial ? 176px : 132px;
     private property <bool> stuck: root.pins && !root.side && SettingsView.pin-slot + Nav.page-scroll < 0px;
     private property <length> cut: root.stuck ? root.pin-h + 12px : 0px;

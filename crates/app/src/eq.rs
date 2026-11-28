@@ -25,7 +25,7 @@ use std::rc::Rc;
 use player_core::eq::formats::{self, Import, NoteKind, Refusal};
 use player_core::eq::presets::{self, BUILT_IN, GRAPHIC_FREQS};
 use player_core::eq::{self as peq, Band, EqParams, Kind, Preamp, Width, apo};
-use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
+use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
 use crate::settings::{DeviceEq, EqBandSetting, EqCurve, EqKindSetting, EqWidthSetting, Settings, UserPreset};
 use crate::state::State;
@@ -134,7 +134,16 @@ thread_local! {
     static PREVIEW: RefCell<Option<Pending>> = const { RefCell::new(None) };
     /// The latest read asked for (a newer one wins; an older one's result is dropped).
     static READ_SEQ: Cell<u64> = const { Cell::new(0) };
+    /// A band's point being dragged on the curve, and where the pointer last put it (not
+    /// applied yet: the moves of one frame are applied once, `drag_due`).
+    static DRAG: RefCell<Option<Dragging>> = const { RefCell::new(None) };
+    static DRAG_DUE: Cell<bool> = const { Cell::new(false) };
+    /// Where the pointer last was on the curve (px) and the curve's size (for the bench).
+    static POINTER: Cell<(f32, f32, f32, f32)> = const { Cell::new((0.0, 0.0, 0.0, 0.0)) };
 }
+
+/// A drag of a point, and the frequency and gain it has reached but that are not applied yet.
+type Dragging = (Drag, Option<(f32, f32)>);
 
 #[derive(Clone, Debug, PartialEq)]
 enum PromptFor {
@@ -354,7 +363,10 @@ pub fn refresh(st: &Rc<State>) {
         String::new()
     };
     e.set_graphic_note(note.into());
-    e.set_bands(ModelRc::new(VecModel::from(band_rows(&bands, rate))));
+    set_rows(&e, band_rows(&bands, rate));
+    if e.get_selected() >= bands.len() as i32 {
+        e.set_selected(-1);
+    }
     e.set_can_add(bands.len() < peq::MAX_BANDS);
     e.set_max_bands(peq::MAX_BANDS as i32);
     let p = params(c);
@@ -375,6 +387,24 @@ pub fn refresh(st: &Rc<State>) {
     e.set_rate_note(if rate == 48_000 { SharedString::new() } else { format!("Drawn for {} kHz, the rate playing", library::audio::khz(rate)).into() });
     e.set_custom(c.preset.is_none());
     e.set_is_user(c.preset.as_ref().is_some_and(|n| s.equalizer.presets.iter().any(|p| &p.name == n)));
+}
+
+/// The bands' rows. As many as shown: changed in place, so the band editors and the curve's
+/// points stay as they are (a drag goes on, a stepper keeps the keyboard) and only what
+/// changed is drawn again. Another number of bands: a new list.
+fn set_rows(e: &Equalizer, rows: Vec<crate::EqBandRow>) {
+    let m = e.get_bands();
+    if let Some(vm) = m.as_any().downcast_ref::<VecModel<crate::EqBandRow>>()
+        && vm.row_count() == rows.len()
+    {
+        for (i, r) in rows.into_iter().enumerate() {
+            if vm.row_data(i).as_ref() != Some(&r) {
+                vm.set_row_data(i, r);
+            }
+        }
+        return;
+    }
+    e.set_bands(ModelRc::new(VecModel::from(rows)));
 }
 
 /// Save, hand over, show.
@@ -449,6 +479,7 @@ pub fn reset(st: &Rc<State>) {
         });
     }
     VIEW.with(|p| p.set(None));
+    select(st, -1);
     changed(st);
 }
 
@@ -514,7 +545,261 @@ pub fn step_band(st: &Rc<State>, i: usize, field: &str, dir: i32) {
     });
 }
 
+// ---- The curve's points: dragged, turned, double-clicked --------------------------------
+//
+// docs/features/playback.md, "Equalizer". In the parametric view each band's point on the
+// curve can be dragged (sideways its frequency, up and down its gain), the wheel over it
+// changes its width, a double-click puts its gain back at 0 dB; Shift makes either a tenth
+// as fine. Every change is an edit like the steppers' (`edit`): saved soon, handed to the
+// engine, the preset becoming "Custom".
+
+/// A point's radius on the curve (px, as eq.slint draws it: kept this far inside the top and
+/// bottom), and how near the pointer must be to take one.
+pub const POINT_R: f64 = 9.0;
+pub const GRAB_R: f64 = 13.0;
+/// The highest frequency a band is dragged to (the steppers' too).
+pub const DRAG_FREQ_MAX: f32 = 20_000.0;
+/// Slint gives a mouse wheel's notch as 60 px (a touchpad gives its pixels).
+pub const WHEEL_NOTCH: f64 = 60.0;
+/// What Shift leaves of a drag or a turn of the wheel.
+pub const FINE: f64 = 0.1;
+
+/// Where a band's point is drawn on a curve `w` x `h` px, from its row's `x` and `y` (shares
+/// of the width and height).
+pub fn point_px(x: f32, y: f32, w: f64, h: f64) -> (f64, f64) {
+    (f64::from(x) * w, (f64::from(y) * h).clamp(POINT_R, (h - POINT_R).max(POINT_R)))
+}
+
+/// The point at (`px`, `py`) on a curve `w` x `h` px: the nearest within `GRAB_R`, of two as
+/// near the later (drawn over the other).
+pub fn point_at(points: &[(f32, f32)], px: f64, py: f64, w: f64, h: f64) -> Option<usize> {
+    let mut best: Option<(usize, f64)> = None;
+    for (i, &(x, y)) in points.iter().enumerate() {
+        let (cx, cy) = point_px(x, y, w, h);
+        let d = (cx - px).hypot(cy - py);
+        if d <= GRAB_R && best.is_none_or(|(_, b)| d <= b) {
+            best = Some((i, d));
+        }
+    }
+    best.map(|(i, _)| i)
+}
+
+/// `v` to `digits` significant digits.
+fn round_sig(v: f64, digits: i32) -> f64 {
+    if v == 0.0 || !v.is_finite() {
+        return v;
+    }
+    let m = 10f64.powi(digits - 1 - v.abs().log10().floor() as i32);
+    (v * m).round() / m
+}
+
+/// One drag of a band's point. The pointer's moves are added up, a tenth of each with Shift
+/// (so pressing it mid-drag does not jump); the band follows that sum within its limits, and
+/// once past one comes back only with the pointer. A frequency is kept to three significant
+/// digits, a gain to a tenth of a dB, and either stays exactly as it was until the pointer
+/// moves that way.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Drag {
+    pub band: usize,
+    /// The curve's size (px) and the pointer's last place on it.
+    size: (f64, f64),
+    last: (f64, f64),
+    /// The band as it was, and where the moves have put it: log2 of its frequency, its gain.
+    from: (f32, f32),
+    oct: f64,
+    gain: f64,
+    moved: (bool, bool),
+    /// Up and down change the gain (peaks and shelves): dB of gain per dB the point rises (a
+    /// shelf's point, at its midpoint, shows half its gain, so it moves twice as much).
+    gain_per_db: Option<f64>,
+}
+
+impl Drag {
+    pub fn start(band: usize, b: &Band, x: f64, y: f64, w: f64, h: f64) -> Self {
+        let gain_per_db = match b.kind {
+            Kind::Peak => Some(1.0),
+            Kind::LowShelf | Kind::HighShelf => Some(2.0),
+            _ => None,
+        };
+        Self { band, size: (w.max(1.0), h.max(1.0)), last: (x, y), from: (b.freq, b.gain_db), oct: f64::from(b.freq).log2(), gain: f64::from(b.gain_db), moved: (false, false), gain_per_db }
+    }
+
+    /// The pointer moved to (`x`, `y`), a tenth as far with `fine`: the band's frequency and
+    /// gain now.
+    pub fn to(&mut self, x: f64, y: f64, fine: bool) -> (f32, f32) {
+        let scale = if fine { FINE } else { 1.0 };
+        let (dx, dy) = (x - self.last.0, y - self.last.1);
+        self.last = (x, y);
+        if dx != 0.0 {
+            self.oct += dx / self.size.0 * CURVE_OCTAVES * scale;
+            self.moved.0 = true;
+        }
+        if let Some(k) = self.gain_per_db
+            && dy != 0.0
+        {
+            self.gain -= dy / self.size.1 * 2.0 * CURVE_DB * scale * k;
+            self.moved.1 = true;
+        }
+        let freq = if self.moved.0 { (round_sig(self.oct.exp2(), 3) as f32).clamp(peq::FREQ_MIN, DRAG_FREQ_MAX) } else { self.from.0 };
+        let gain = if self.moved.1 { (((self.gain * 10.0).round() / 10.0) as f32).clamp(-peq::GAIN_MAX, peq::GAIN_MAX) } else { self.from.1 };
+        (freq, gain)
+    }
+}
+
+/// A band's width after `notches` of the wheel (up, away from the user, is more), a tenth
+/// with `fine`: up makes it narrower whatever it is given as (a higher Q, fewer octaves) and
+/// a shelf steeper. A Q or a bandwidth by a tenth of itself per notch (the stepper's step),
+/// a slope by half a dB per octave; kept to three significant digits, within its range.
+pub fn wheel_width(b: &Band, notches: f64, fine: bool) -> f32 {
+    let n = if fine { notches * FINE } else { notches };
+    let q = f64::from(b.q);
+    let v = match b.width {
+        Width::Q => q * 1.1f64.powf(n),
+        Width::Octaves => q * 1.1f64.powf(-n),
+        Width::Slope => q + n / 24.0,
+    };
+    let (lo, hi) = b.width.range();
+    (round_sig(v, 3) as f32).clamp(lo, hi)
+}
+
+/// The notches of a wheel event (px; a sideways swipe counts too, right for more, as the
+/// sliders take it).
+pub fn wheel_notches(dx: f64, dy: f64) -> f64 {
+    if dy.abs() >= dx.abs() { dy / WHEEL_NOTCH } else { -dx / WHEEL_NOTCH }
+}
+
+/// Band `i` at `freq` and (if it has one) `gain`: an edit, unless that is where it is.
+fn place_band(st: &Rc<State>, i: usize, freq: f32, gain: f32) {
+    let same = current(&st.settings.borrow()).bands.get(i).is_none_or(|b| b.freq == freq && (!kind_of(b.kind).has_gain() || b.gain == gain));
+    if same {
+        return;
+    }
+    VIEW.with(|p| p.set(Some(true)));
+    edit(st, |c| {
+        let Some(b) = c.bands.get_mut(i) else { return };
+        let mut band = to_band(b);
+        band.freq = freq;
+        if band.kind.has_gain() {
+            band.gain_db = gain;
+        }
+        let kept = b.gain;
+        *b = from_band(&band.clamped());
+        if !band.kind.has_gain() {
+            b.gain = kept;
+        }
+    });
+}
+
+fn select(st: &Rc<State>, i: i32) {
+    if let Some(app) = st.app.upgrade() {
+        app.global::<Equalizer>().set_selected(i);
+    }
+}
+
+/// The points as drawn (their rows' shares of the curve).
+fn points(st: &Rc<State>) -> Vec<(f32, f32)> {
+    let Some(app) = st.app.upgrade() else { return Vec::new() };
+    let m = app.global::<Equalizer>().get_bands();
+    (0..m.row_count()).filter_map(|i| m.row_data(i)).map(|r| (r.x, r.y)).collect()
+}
+
+/// The point under the pointer (px on the curve `w` x `h`), or -1.
+pub fn curve_pick(st: &Rc<State>, x: f32, y: f32, w: f32, h: f32) -> i32 {
+    POINTER.with(|p| p.set((x, y, w, h)));
+    point_at(&points(st), f64::from(x), f64::from(y), f64::from(w), f64::from(h)).map_or(-1, |i| i as i32)
+}
+
+/// The pointer went down on the curve: the band under it is chosen (and shown in the list)
+/// and follows the pointer until it is let go; elsewhere, none is chosen.
+pub fn curve_press(st: &Rc<State>, x: f32, y: f32, w: f32, h: f32) {
+    let i = curve_pick(st, x, y, w, h);
+    select(st, i);
+    let band = usize::try_from(i).ok().and_then(|i| current(&st.settings.borrow()).bands.get(i).map(to_band));
+    let drag = band.map(|b| Drag::start(i as usize, &b, f64::from(x), f64::from(y), f64::from(w), f64::from(h)));
+    DRAG.with(|d| *d.borrow_mut() = drag.map(|d| (d, None)));
+    if let Some(app) = st.app.upgrade() {
+        app.global::<Equalizer>().set_dragging(if drag.is_some() { i } else { -1 });
+    }
+}
+
+/// The pointer moved while down. The band's new place is applied once per pass of the event
+/// loop, however many moves came in it (a fast mouse reports far more often than a frame).
+pub fn curve_drag(x: f32, y: f32, fine: bool) {
+    let any = DRAG.with(|d| {
+        let mut d = d.borrow_mut();
+        let Some((drag, to)) = d.as_mut() else { return false };
+        *to = Some(drag.to(f64::from(x), f64::from(y), fine));
+        true
+    });
+    if any && !DRAG_DUE.with(|d| d.replace(true)) {
+        slint::Timer::single_shot(std::time::Duration::ZERO, || {
+            crate::state::with(drag_due);
+        });
+    }
+}
+
+/// Apply where the pointer last put the band.
+pub(crate) fn drag_due(st: &Rc<State>) {
+    DRAG_DUE.with(|d| d.set(false));
+    let to = DRAG.with(|d| d.borrow_mut().as_mut().and_then(|(drag, to)| to.take().map(|t| (drag.band, t))));
+    if let Some((i, (freq, gain))) = to {
+        place_band(st, i, freq, gain);
+    }
+}
+
+/// The pointer let go: the last move applied, the band's editor scrolled into view.
+pub fn curve_release(st: &Rc<State>) {
+    drag_due(st);
+    let had = DRAG.with(|d| d.borrow_mut().take()).is_some();
+    if let Some(app) = st.app.upgrade() {
+        let e = app.global::<Equalizer>();
+        e.set_dragging(-1);
+        if had {
+            e.set_reveal(e.get_reveal().wrapping_add(1));
+        }
+    }
+}
+
+/// A double-click on a point: its gain back at 0 dB (as a slider's double-click).
+pub fn curve_zero(st: &Rc<State>) {
+    let Some(app) = st.app.upgrade() else { return };
+    let Ok(i) = usize::try_from(app.global::<Equalizer>().get_selected()) else { return };
+    let freq = current(&st.settings.borrow()).bands.get(i).filter(|b| kind_of(b.kind).has_gain()).map(|b| b.freq);
+    if let Some(freq) = freq {
+        place_band(st, i, freq, 0.0);
+    }
+}
+
+/// The wheel over point `i` (px, as Slint gives them): its width, and it is chosen.
+pub fn curve_wheel(st: &Rc<State>, i: i32, dx: f32, dy: f32, fine: bool) {
+    let Ok(i) = usize::try_from(i) else { return };
+    let Some(band) = current(&st.settings.borrow()).bands.get(i).map(to_band) else { return };
+    select(st, i as i32);
+    let q = wheel_width(&band, wheel_notches(f64::from(dx), f64::from(dy)), fine);
+    if q == band.q {
+        return;
+    }
+    VIEW.with(|p| p.set(Some(true)));
+    edit(st, |c| {
+        if let Some(b) = c.bands.get_mut(i) {
+            b.q = q;
+        }
+    });
+}
+
+/// Where the pointer last was on the curve, and the curve's size (px; for the bench, which
+/// finds the curve by it).
+#[allow(dead_code)]
+pub fn last_pointer() -> (f32, f32, f32, f32) {
+    POINTER.with(Cell::get)
+}
+
 pub fn remove_band(st: &Rc<State>, i: usize) {
+    if let Some(app) = st.app.upgrade() {
+        let e = app.global::<Equalizer>();
+        let s = e.get_selected();
+        e.set_selected(if s == i as i32 { -1 } else if s > i as i32 { s - 1 } else { s });
+    }
     VIEW.with(|p| p.set(Some(true)));
     edit(st, |c| {
         if i < c.bands.len() {
@@ -586,6 +871,7 @@ pub fn choose(st: &Rc<State>, name: &str) {
     };
     let Some((name, bands, auto, db)) = found else { return };
     VIEW.with(|p| p.set(None));
+    select(st, -1);
     {
         let mut s = st.settings.borrow_mut();
         with_current(&mut s, |c| {
@@ -1214,6 +1500,101 @@ mod tests {
         }
         assert_eq!(y_of(0.0), VIEW_H / 2.0);
         assert_eq!(y_of(CURVE_DB), 0.0);
+    }
+
+    /// The curve's points: where they are drawn and which one the pointer takes.
+    #[test]
+    fn the_pointer_takes_the_nearest_point() {
+        let (w, h) = (800.0, 400.0);
+        // Shares as the rows give them; the second is above the top, drawn just inside it.
+        let pts = [(0.25, 0.5), (0.5, -0.2), (0.52, 0.06)];
+        assert_eq!(point_px(0.25, 0.5, w, h), (200.0, 200.0));
+        assert_eq!(point_px(0.5, -0.2, w, h), (400.0, POINT_R));
+        assert_eq!(point_px(0.5, 1.5, w, h), (400.0, h - POINT_R));
+        assert_eq!(point_at(&pts, 205.0, 195.0, w, h), Some(0));
+        assert_eq!(point_at(&pts, 200.0, 200.0 + GRAB_R + 1.0, w, h), None, "too far");
+        // Between the second (400, 9) and the third (416, 24): the nearer.
+        assert_eq!(point_at(&pts, 402.0, 10.0, w, h), Some(1));
+        assert_eq!(point_at(&pts, 414.0, 22.0, w, h), Some(2));
+        // Two points in one place: the later, drawn over the other.
+        assert_eq!(point_at(&[(0.5, 0.5), (0.5, 0.5)], 400.0, 200.0, w, h), Some(1));
+        // A curve too short for a point's height does not panic.
+        assert_eq!(point_px(0.5, 0.5, 100.0, 10.0).1, POINT_R);
+    }
+
+    /// Px across the curve to frequency (log axis) and px up it to dB, as `x_of` and `y_of`
+    /// draw them: a drag between two drawn places moves the band between their values.
+    #[test]
+    fn a_drag_moves_the_band_along_the_axes() {
+        let (w, h) = (1000.0, 300.0);
+        let px = |f: f64| x_of(f) / VIEW_W * w;
+        let py = |db: f64| y_of(db) / VIEW_H * h;
+        let peak = Band::new(Kind::Peak, 1000.0, 0.0, 1.0);
+        let mut d = Drag::start(0, &peak, px(1000.0), py(0.0), w, h);
+        assert_eq!(d.to(px(2000.0), py(0.0), false), (2000.0, 0.0), "an octave right");
+        assert_eq!(d.to(px(2000.0), py(6.0), false), (2000.0, 6.0), "6 dB up");
+        assert_eq!(d.to(px(500.0), py(-3.0), false), (500.0, -3.0));
+        // Three significant digits, a tenth of a dB.
+        let (f, g) = d.to(px(1234.5), py(-3.04), false);
+        assert_eq!((f, g), (1230.0, -3.0));
+        // A shelf's point, at its midpoint, shows half its gain: its gain moves twice as far.
+        let shelf = Band::new(Kind::LowShelf, 100.0, 2.0, 0.7);
+        let mut d = Drag::start(0, &shelf, px(100.0), py(1.0), w, h);
+        assert_eq!(d.to(px(100.0), py(4.0), false), (100.0, 8.0));
+        // A filter without a gain moves only sideways.
+        let notch = Band::new(Kind::Notch, 50.0, 0.0, 30.0);
+        let mut d = Drag::start(0, &notch, px(50.0), py(0.0), w, h);
+        assert_eq!(d.to(px(100.0), py(10.0), false), (100.0, 0.0));
+        // Unmoved that way, a value stays exactly as it was (not rounded).
+        let odd = Band::new(Kind::Peak, 1384.0, 2.37, 1.57);
+        let mut d = Drag::start(0, &odd, 500.0, 150.0, w, h);
+        assert_eq!(d.to(500.0, 150.0 - py(0.0) + py(1.0), false), (1384.0, 3.4));
+        let mut d = Drag::start(0, &odd, 500.0, 150.0, w, h);
+        assert_eq!(d.to(510.0, 150.0, false).1, 2.37);
+    }
+
+    #[test]
+    fn a_drag_stops_at_the_limits_and_shift_is_finer() {
+        let (w, h) = (1000.0, 300.0);
+        let px = |f: f64| x_of(f) / VIEW_W * w;
+        let b = Band::new(Kind::Peak, 10_000.0, 20.0, 1.0);
+        let mut d = Drag::start(0, &b, px(10_000.0), 150.0, w, h);
+        // Far past 20 kHz and 24 dB: held there.
+        assert_eq!(d.to(px(10_000.0) + 500.0, 150.0 - 400.0, false), (DRAG_FREQ_MAX, peq::GAIN_MAX));
+        // Back a little: still held (the pointer is still past the limit).
+        assert_eq!(d.to(px(10_000.0) + 400.0, 150.0 - 300.0, false), (DRAG_FREQ_MAX, peq::GAIN_MAX));
+        // Back where it started: where it was.
+        assert_eq!(d.to(px(10_000.0), 150.0, false), (10_000.0, 20.0));
+        // And down past -24 dB, left past 10 Hz.
+        assert_eq!(d.to(-5000.0, 5000.0, false), (peq::FREQ_MIN, -peq::GAIN_MAX));
+        // Shift: a tenth as far. An octave's px moves a tenth of an octave, 10 dB's 1 dB.
+        let b = Band::new(Kind::Peak, 1000.0, 0.0, 1.0);
+        let mut d = Drag::start(0, &b, px(1000.0), 150.0, w, h);
+        let (f, _) = d.to(px(2000.0), 150.0, true);
+        assert_eq!(f, 1070.0, "1072 Hz, to three digits");
+        let ten_db = 10.0 / (2.0 * CURVE_DB) * h;
+        assert_eq!(d.to(px(2000.0), 150.0 - ten_db, true).1, 1.0);
+        // Shift let go mid-drag: no jump, the next move counts in full.
+        assert_eq!(d.to(px(2000.0), 150.0 - 2.0 * ten_db, false).1, 11.0);
+    }
+
+    #[test]
+    fn the_wheel_changes_the_width() {
+        let q = Band::new(Kind::Peak, 1000.0, 3.0, 1.0);
+        assert_eq!(wheel_width(&q, 1.0, false), 1.1, "a notch up: a tenth more Q, as the stepper");
+        assert_eq!(wheel_width(&q, -1.0, false), 0.909);
+        assert_eq!(wheel_width(&q, 1.0, true), 1.01, "Shift: a tenth of the step");
+        assert_eq!(wheel_width(&Band::new(Kind::Notch, 50.0, 0.0, 48.0), 3.0, false), peq::Q_MAX);
+        assert_eq!(wheel_width(&Band::new(Kind::Peak, 50.0, 0.0, 0.1), -1.0, false), peq::Q_MIN);
+        // Up is narrower whatever the unit: fewer octaves; a shelf steeper (half a dB per octave).
+        let oct = Band::with_width(Kind::Peak, 1000.0, 3.0, 1.0, Width::Octaves);
+        assert_eq!(wheel_width(&oct, 1.0, false), 0.909);
+        let slope = Band::with_width(Kind::LowShelf, 100.0, 3.0, 0.5, Width::Slope);
+        assert_eq!(wheel_width(&slope, 1.0, false), 0.542);
+        // A mouse's notch is 60 px; a sideways swipe counts too, right for more.
+        assert_eq!(wheel_notches(0.0, 120.0), 2.0);
+        assert_eq!(wheel_notches(0.0, -60.0), -1.0);
+        assert_eq!(wheel_notches(-30.0, 0.0), 0.5);
     }
 
     #[test]

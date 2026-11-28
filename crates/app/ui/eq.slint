@@ -53,6 +53,7 @@ component EqCurve inherits Rectangle {
         height: root.height;
         viewbox-width: 1000;
         viewbox-height: 240;
+        fit: fill;
         commands: Equalizer.curve-fill;
         fill: Equalizer.on ? Theme.accent.with-alpha(0.16) : Theme.text-faint.with-alpha(0.07);
         stroke-width: 0;
@@ -62,6 +63,7 @@ component EqCurve inherits Rectangle {
         height: root.height;
         viewbox-width: 1000;
         viewbox-height: 240;
+        fit: fill;
         commands: Equalizer.curve-total;
         stroke: Theme.text-dim.with-alpha(Equalizer.on ? 0.55 : 0.3);
         stroke-width: 1px;
@@ -72,6 +74,7 @@ component EqCurve inherits Rectangle {
         height: root.height;
         viewbox-width: 1000;
         viewbox-height: 240;
+        fit: fill;
         commands: Equalizer.curve;
         stroke: Equalizer.on ? Theme.accent : Theme.text-faint;
         stroke-width: 2px;
@@ -94,19 +97,99 @@ component EqCurve inherits Rectangle {
             accessible-role: none;
         }
     }
-    if !Equalizer.graphic: Rectangle {
-        for b in Equalizer.bands: Rectangle {
-            x: b.x * root.width - 9px;
-            y: clamp(b.y * root.height, 9px, root.height - 9px) - 9px;
-            width: 18px;
-            height: 18px;
-            border-radius: 9px;
-            background: Equalizer.on ? Theme.accent : Theme.text-faint;
-            Text {
-                text: b.number;
-                font-size: 11px;
-                font-weight: 700;
-                color: Theme.accent-text;
+    // The parametric view's points, one per band, numbered (eq.rs, "The curve's points"):
+    // ringed under the pointer, outlined when chosen (as its editor in the list is). Dragged
+    // sideways a point moves its band's frequency, up and down its gain (a filter without a
+    // gain only sideways); the wheel over it changes its width; a double-click puts its gain
+    // back at 0 dB; Shift makes a drag or the wheel ten times finer. The points are no Tab
+    // stops: the band editors are the keyboard's and the screen reader's way to the same.
+    if !Equalizer.graphic: pts := Rectangle {
+        // The band being dragged (while the pointer is down), and the band whose values show
+        // beside its point: that one, else the one under the pointer.
+        private property <int> held: ta.pressed ? Equalizer.dragging : -1;
+        private property <int> told: self.held >= 0 ? self.held : ta.has-hover ? Equalizer.hover : -1;
+        for b[i] in Equalizer.bands: pt := Rectangle {
+            private property <bool> lit: pts.held == i || (pts.held < 0 && ta.has-hover && Equalizer.hover == i);
+            x: b.x * root.width - self.width / 2;
+            y: clamp(b.y * root.height, 9px, root.height - 9px) - self.height / 2;
+            width: 30px;
+            height: 30px;
+            Rectangle {
+                border-radius: self.width / 2;
+                background: (Equalizer.on ? Theme.accent : Theme.text-faint).with-alpha(pt.lit ? 0.3 : 0);
+                animate background { duration: Theme.dur-hover; }
+            }
+            if Equalizer.selected == i: Rectangle {
+                x: 3px;
+                y: 3px;
+                width: 24px;
+                height: 24px;
+                border-radius: 12px;
+                border-width: 2px;
+                border-color: Theme.text;
+            }
+            Rectangle {
+                x: 6px;
+                y: 6px;
+                width: 18px;
+                height: 18px;
+                border-radius: 9px;
+                background: Equalizer.on ? Theme.accent : Theme.text-faint;
+                Text {
+                    text: b.number;
+                    font-size: 11px;
+                    font-weight: 700;
+                    color: Theme.accent-text;
+                    accessible-role: none;
+                }
+            }
+        }
+        ta := TouchArea {
+            mouse-cursor: pts.held >= 0 ? MouseCursor.grabbing : self.has-hover && Equalizer.hover >= 0 ? MouseCursor.grab : MouseCursor.default;
+            changed has-hover => {
+                if !self.has-hover { Equalizer.hover = -1; }
+            }
+            pointer-event(ev) => {
+                if ev.kind == PointerEventKind.move {
+                    if pts.held >= 0 {
+                        Actions.eq-curve-drag(self.mouse-x, self.mouse-y, ev.modifiers.shift);
+                    } else if !self.pressed {
+                        Equalizer.hover = Actions.eq-curve-pick(self.mouse-x, self.mouse-y, self.width, self.height);
+                    }
+                } else if ev.kind == PointerEventKind.down && ev.button == PointerEventButton.left {
+                    Actions.eq-curve-press(self.mouse-x, self.mouse-y, self.width, self.height);
+                } else if (ev.kind == PointerEventKind.up && ev.button == PointerEventButton.left) || ev.kind == PointerEventKind.cancel {
+                    Actions.eq-curve-release();
+                    Equalizer.hover = Actions.eq-curve-pick(self.mouse-x, self.mouse-y, self.width, self.height);
+                }
+            }
+            double-clicked => { Actions.eq-curve-zero(); }
+            // Over a point (or while one is dragged): its width. Elsewhere the page scrolls, and
+            // Ctrl+wheel is left to the window.
+            scroll-event(ev) => {
+                if ev.modifiers.control || (pts.held < 0 && Equalizer.hover < 0) { return reject; }
+                Actions.eq-curve-wheel(pts.held >= 0 ? pts.held : Equalizer.hover, ev.delta-x, ev.delta-y, ev.modifiers.shift);
+                accept
+            }
+        }
+        // "1.5 kHz · −2.3 dB · Q 1.80" by the point, above it (below when it is near the top).
+        if pts.told >= 0 && pts.told < Equalizer.bands.length: tip := Rectangle {
+            private property <EqBandRow> band: Equalizer.bands[pts.told];
+            private property <length> px: self.band.x * root.width;
+            private property <length> py: clamp(self.band.y * root.height, 9px, root.height - 9px);
+            x: clamp(self.px - self.width / 2, 4px, max(4px, root.width - self.width - 4px));
+            y: self.py > self.height + 22px ? self.py - self.height - 18px : self.py + 18px;
+            width: readout.preferred-width + 14px;
+            height: readout.preferred-height + 6px;
+            border-radius: 6px;
+            background: Theme.surface-hi.with-alpha(0.94);
+            border-width: 1px;
+            border-color: Theme.border;
+            readout := Text {
+                text: tip.band.freq + (tip.band.has-gain ? " \u{00b7} " + tip.band.gain : "") + " \u{00b7} " + (tip.band.width-label == "Q" ? "Q " + tip.band.q : tip.band.q);
+                font-size: 12px;
+                font-weight: 600;
+                color: Theme.text;
                 accessible-role: none;
             }
         }
@@ -269,6 +352,22 @@ component EqBandEditor inherits Rectangle {
     in property <EqBandRow> band;
     in property <int> index;
     height: lay.preferred-height;
+    // Chosen on the curve: outlined, and scrolled into view when its point is let go.
+    private property <bool> chosen: Equalizer.selected == root.index;
+    private property <int> reveal: Equalizer.reveal;
+    changed reveal => {
+        if root.chosen { Actions.reveal(self.absolute-position.y, self.height); }
+    }
+    Rectangle {
+        x: -8px;
+        width: parent.width + 16px;
+        y: 2px;
+        height: parent.height - 4px;
+        border-radius: Theme.radius-control;
+        background: root.chosen ? Theme.accent.with-alpha(0.08) : transparent;
+        border-width: 1px;
+        border-color: root.chosen ? Theme.accent.with-alpha(0.4) : transparent;
+    }
     lay := VerticalLayout {
         padding-top: 10px;
         padding-bottom: 10px;
@@ -550,6 +649,7 @@ component EqPreviewCurve inherits Rectangle {
         height: root.height;
         viewbox-width: 1000;
         viewbox-height: 240;
+        fit: fill;
         commands: EqPreview.curve-new-fill;
         fill: Theme.accent.with-alpha(0.14);
         stroke-width: 0;
@@ -559,6 +659,7 @@ component EqPreviewCurve inherits Rectangle {
         height: root.height;
         viewbox-width: 1000;
         viewbox-height: 240;
+        fit: fill;
         commands: EqPreview.curve-now;
         stroke: Theme.text-faint;
         stroke-width: 1.5px;
@@ -569,6 +670,7 @@ component EqPreviewCurve inherits Rectangle {
         height: root.height;
         viewbox-width: 1000;
         viewbox-height: 240;
+        fit: fill;
         commands: EqPreview.curve-target;
         stroke: Theme.text;
         stroke-width: 1px;
@@ -579,6 +681,7 @@ component EqPreviewCurve inherits Rectangle {
         height: root.height;
         viewbox-width: 1000;
         viewbox-height: 240;
+        fit: fill;
         commands: EqPreview.curve-new;
         stroke: Theme.accent;
         stroke-width: 2px;

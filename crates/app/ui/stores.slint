@@ -455,6 +455,13 @@ export global Equalizer {
     // are the setting).
     in-out property <string> graphic-note;
     in-out property <int> max-bands: 32;
+    // The parametric curve's points (eq.rs, "The curve's points"): the band chosen on it
+    // (outlined there and in the list; -1 none), the one being dragged, the one under the
+    // pointer, and a count the chosen band's editor scrolls into view at.
+    in-out property <int> selected: -1;
+    in-out property <int> dragging: -1;
+    in-out property <int> hover: -1;
+    in-out property <int> reveal;
 }
 
 // What pasted or imported equalizer settings would do, before they apply (eq.rs).
@@ -1074,6 +1081,16 @@ export global Actions {
     callback eq-band-kind-menu(int, length, length);
     callback eq-preview-accept();
     callback eq-preview-cancel();
+    // The curve's points (px on the curve, its width and height): the point under the
+    // pointer (-1 none); the pointer down (a point taken and chosen), moved while down
+    // (Shift: finer), let go; a double-click (the chosen band's gain to 0 dB); the wheel over
+    // a point (its width; px as Slint gives them, Shift: finer).
+    callback eq-curve-pick(length, length, length, length) -> int;
+    callback eq-curve-press(length, length, length, length);
+    callback eq-curve-drag(length, length, bool);
+    callback eq-curve-release();
+    callback eq-curve-zero();
+    callback eq-curve-wheel(int, length, length, bool);
     // The player bar's button: Settings > Equalizer.
     callback open-equalizer();
     // Settings > Output: the device menu, under its button; exclusive mode on or off.

@@ -1288,6 +1288,20 @@ fn wire(app: &AppWindow) {
     a.on_eq_preview_cancel(|| {
         state::with(eq::preview_cancel);
     });
+    a.on_eq_curve_pick(|x, y, w, h| state::with(|st| eq::curve_pick(st, x, y, w, h)).unwrap_or(-1));
+    a.on_eq_curve_press(|x, y, w, h| {
+        state::with(|st| eq::curve_press(st, x, y, w, h));
+    });
+    a.on_eq_curve_drag(eq::curve_drag);
+    a.on_eq_curve_release(|| {
+        state::with(eq::curve_release);
+    });
+    a.on_eq_curve_zero(|| {
+        state::with(eq::curve_zero);
+    });
+    a.on_eq_curve_wheel(|i, dx, dy, fine| {
+        state::with(|st| eq::curve_wheel(st, i, dx, dy, fine));
+    });
     a.on_open_equalizer(|| {
         state::with(eq::open_panel);
     });

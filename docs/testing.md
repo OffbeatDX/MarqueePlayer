@@ -383,7 +383,11 @@ sliders, Right, Up, Page Up, Home, Delete), the parametric view, an AutoEq file 
 preview, then applied) and a file of IIR coefficients refused, the preset menu, "Save as
 preset…" typed, export as Equalizer APO text and as this app's own file read back, a track
 playing at volume 0 (the details naming the equalizer, a device's own setting on and off), the
-player bar's indicator on and off and its button, the crossfade settings and the transitions
+player bar's indicator on and off and its button, the curve's points driven by pointer events
+(the curve found by moving the pointer over the window; a point hovered, dragged an octave and
+4 dB, with Shift, the wheel over it and over no point, a double-click, a high-pass dragged
+sideways only, a click on no point; settings.json not written mid-drag but after it; what one
+applied move costs; a drag on the small window's curve), the crossfade settings and the transitions
 handed to the engine (an album in order gapless, the next album crossfading, repeat one
 gapless); `q-*.png` at the window's size and at 960 x 620, and a count of failed checks at the
 end of `bench-eq.txt`. It writes its AutoEq fixture and export into `MP_BENCH_OUT`.

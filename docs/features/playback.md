@@ -70,6 +70,34 @@ transform's warped frequency, which is exactly the digital filter's response (a 
 checks the two derivations against each other for every kind and width at five rates) and
 keeps its precision far below a high-pass's corner.
 
+**The curve's points.** In the parametric view each band has a numbered point on the curve
+(`eq.rs`, "The curve's points"), and the points can be moved with the pointer:
+
+- Drag a point sideways to move its band's frequency (on the curve's log axis, 10 Hz to 20 kHz,
+  kept to three significant digits) and up or down to move its gain (±24 dB, to a tenth of a
+  dB). A shelf's point, drawn at its midpoint, shows half its gain, so its gain moves twice as
+  far. A filter without a gain (a pass filter, a notch, an all-pass) moves only sideways.
+  Holding **Shift** makes the drag ten times finer, and pressing it mid-drag does not make the
+  point jump. A value the drag has not moved stays exactly as it was.
+- The wheel over a point changes the band's width: up makes it narrower (a Q a tenth higher,
+  a bandwidth a tenth fewer octaves, a shelf half a dB per octave steeper), a tenth of that with
+  Shift. Over no point, the wheel scrolls the page as before.
+- A double-click on a point puts its gain back at 0 dB, as a slider's double-click does.
+- Pressing a point chooses its band. It is outlined on the curve and in the list, and the list
+  scrolls to it when the point is let go. A click on no point chooses none. Under the pointer a
+  point shows a ring, the cursor becomes a hand, and the band's values show beside it ("692 Hz
+  · +6.4 dB · Q 1.57"), also while it is dragged.
+
+Each change goes the steppers' way. The equalizer turns on, the setting becomes "Custom", and
+the engine gets it and glides to it; settings.json is written about a second after the drag
+ends, not while it goes on. However many moves the pointer reports, the band is moved once per
+pass of the event loop, and the band rows change in place, so the list is not rebuilt (a
+stepper also keeps the keyboard after a step). The points are not Tab stops: the band editors
+are the keyboard's and the screen reader's way to the same values. The ten sliders' view
+draws no points, since its sliders sit right under the curve. Beside the column the card takes
+up to 900 px of the room right of it, half as high as wide (224 to 440 px, above the player
+bar on a short window); held at the column's top it is 160 to 220 px high.
+
 **Copy and Paste.** **Copy** (beside the preset; `Ctrl+C` on the page, outside a text field,
 unless remapped) puts the setting on the clipboard as Equalizer APO text, the form APO, Peace,
 AutoEq and Room EQ Wizard read and write, and the pill says "Equalizer copied":
