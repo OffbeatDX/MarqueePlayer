@@ -482,7 +482,7 @@ Remappable, with their default keys:
 | `Ctrl+C` / `Ctrl+V` | Settings > Equalizer: copy the setting as Equalizer APO text / paste one (shown before it applies). Settings > Visualizer: copy the look as a line of text / paste a preset (shown before it is added). They act nowhere else, and never in a text field, which keeps its own copy and paste |
 | `G` / `H` | The playing track's synced lyrics 0.1 s earlier / later (hold for more; kept for the track; said in the pill). Plain lyrics: says they have no time stamps |
 | `Ctrl+=` and `Ctrl++` / `Ctrl+-` / `Ctrl+0` | Interface size a step larger / smaller / back to 100% (said in the pill; see [Interface size](settings.md#interface-size)). `Ctrl++` is the keypad's + or a layout's own; on a US keyboard `Ctrl+Shift+=` is that too. The keypad's - is `Ctrl+-` |
-| `Ctrl+M` | The [mini player](#mini-player), and back to the full window (Settings > Keys lists it under Window) |
+| `Ctrl+M` (on macOS `Option+Cmd+M`) | The [mini player](#mini-player), and back to the full window (Settings > Keys lists it under Window). On macOS Cmd+M is what Mac users know as Minimize, so the mini player takes Option+Cmd+M there, as Apple's Music does for its MiniPlayer, and Cmd+M stays unbound |
 
 Fixed:
 
@@ -566,8 +566,9 @@ the strip says the new volume where the time goes, as it says the other notes th
 (muted, shuffle on).
 
 Ways in: the player bar's button between the queue and Now playing (its tooltip names the key),
-`Ctrl+M` (remappable), and the tray menu's "Mini player", which also works while the window is
-hidden in the tray. Ways out: the strip's expand button, `Ctrl+M` again, `Esc`, a double click
+`Ctrl+M` (`Option+Cmd+M` on macOS; remappable), and the tray menu's "Mini player", which also
+works while the window is hidden in the tray. Ways out: the strip's expand button, the same key
+again, `Esc`, a double click
 anywhere on the strip but its buttons, and the tray menu's "Show Marquee Player" or "Mini
 player". The full window comes back exactly where and as it was: its size, its position,
 maximized if it was, and its pages, sidebars and scroll as they were left (they stay behind the

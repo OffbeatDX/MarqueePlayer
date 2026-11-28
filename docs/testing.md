@@ -157,8 +157,8 @@ The runner (`crates/bench-runner`, never shipped):
   the minimum size at 200% and 100%; then `zoom-check`, the next start on the same data folder:
   150% restored as the window comes up (`zoom-restored-150.png`).
 - **`mini`** (`bench/mini.rs`, the `core` set, two starts, alone): the mini player. From a window
-  not maximized (1200 x 760), `Ctrl+M` through the window's key dispatch makes the strip: 360 x 96,
-  what plays, the visualizer stopped, on top (`WS_EX_TOPMOST` on Windows). The controls in the
+  not maximized (1200 x 760), `Ctrl+M` (`Option+Cmd+M` on macOS) through the window's key
+  dispatch makes the strip: 360 x 96, what plays, the visualizer stopped, on top (`WS_EX_TOPMOST` on Windows). The controls in the
   same place (their window coordinates, `Chrome.mini-geometry`) at rest and with the pointer on
   the strip (a pointer move through the window's dispatch), with the track's title, a short
   title and artist (where the time line once widened the text and pushed them), a long title
@@ -175,7 +175,7 @@ The runner (`crates/bench-runner`, never shipped):
   `mini-strip-short.png` and `mini-strip-short-hover.png` (a short title and artist, at rest and
   hovered), `mini-strip-long.png`, `mini-back.png`. Then
   `mini-check`, the next start on the same data folder: the strip again at its spot, and
-  `Ctrl+M` back to the full window (`mini-restored.png`).
+  the same key back to the full window (`mini-restored.png`).
 - **`home-shelves`** (`bench/home_shelves.rs`, the `core` set): Home's hero and grid shelves by the
   pointer and the keys through the window's dispatch. The hero's play button: not drawn without
   the pointer or with it elsewhere on the card, drawn with it on the cover and on every move

@@ -125,7 +125,11 @@ The owner's decisions for the port, and how the code carries them out:
   shadow and the rounded corners are the system frame's. There is no window menu.
 - **Command in the role of Ctrl** for every shortcut (as Slint makes it), the remappable pin
   keys included; **Cmd+Q quits** (as do the Dock's Quit and logging out, which end the session
-  as Windows' session end does).
+  as Windows' session end does). One default differs: the mini player is **Option+Cmd+M**
+  (`⌥⌘M` in Settings > Keys, as Apple's Music opens its MiniPlayer), not Cmd+M, which Mac
+  users know as Minimize; Cmd+M is left unbound (the app has no Minimize menu item, so it does
+  nothing). Option+Cmd is otherwise kept free, as Ctrl+Alt is elsewhere; Option+Cmd+M can be
+  given back to the mini player in Settings > Keys after it was changed.
 - **Sound: Core Audio, shared mode only** (`player-core/src/output/coreaudio.rs`): an output
   audio unit (AUHAL) on the chosen device or the system default, fed from a lock-free ring by
   Core Audio's real-time callback (no allocation, locking or blocking call in it). The ring

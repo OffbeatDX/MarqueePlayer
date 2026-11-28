@@ -358,7 +358,13 @@ mod tests {
         assert_eq!(in_strip(Action::PinSidebar), InStrip::Waits);
         assert_eq!(in_strip(Action::ZoomIn), InStrip::Waits, "the strip keeps its size");
         let km = Keymap::default();
-        assert_eq!(action(&km, "m", true, false, false), Some(Shortcut::Do(Action::MiniPlayer)), "Ctrl+M");
+        // Ctrl+M; on macOS Option+Cmd+M (Cmd+M is minimizing's there).
+        if cfg!(target_os = "macos") {
+            assert_eq!(action(&km, "m", true, false, true), Some(Shortcut::Do(Action::MiniPlayer)), "Option+Cmd+M");
+            assert_eq!(action(&km, "m", true, false, false), None, "Cmd+M");
+        } else {
+            assert_eq!(action(&km, "m", true, false, false), Some(Shortcut::Do(Action::MiniPlayer)), "Ctrl+M");
+        }
         assert_eq!(action(&km, "m", false, false, false), Some(Shortcut::Do(Action::Mute)), "M still mutes");
     }
 

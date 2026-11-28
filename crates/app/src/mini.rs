@@ -4,8 +4,8 @@
 //! full window's pages, sidebars and bar stay in the tree, hidden and at the full window's
 //! size (`Chrome.hold-full`), so they keep their layout and come back as they were left.
 //!
-//! Ways in: the player bar's button, the shortcut (`Action::MiniPlayer`, Ctrl+M by default),
-//! the tray menu's "Mini player". Ways out: the strip's expand button, the shortcut again, Esc,
+//! Ways in: the player bar's button, the shortcut (`Action::MiniPlayer`, Ctrl+M by default;
+//! Option+Cmd+M on macOS, where Cmd+M minimizes), the tray menu's "Mini player". Ways out: the strip's expand button, the shortcut again, Esc,
 //! a double click on the strip, the tray menu's "Show Marquee Player" (or its "Mini player").
 //! The strip's close button does what the window's does (to the tray, or quit).
 //!

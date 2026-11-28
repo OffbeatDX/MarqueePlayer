@@ -264,7 +264,16 @@ impl Action {
             Action::ZoomIn => &["Ctrl+=", "Ctrl++"],
             Action::ZoomOut => &["Ctrl+-"],
             Action::ZoomReset => &["Ctrl+0"],
-            Action::MiniPlayer => &["Ctrl+M"],
+            // Cmd+M minimizes on macOS (what Mac users expect of it, though the app has no
+            // Minimize item to take it): Option+Cmd+M there, as Apple's Music has its
+            // MiniPlayer.
+            Action::MiniPlayer => {
+                if cfg!(target_os = "macos") {
+                    &["Ctrl+Alt+M"]
+                } else {
+                    &["Ctrl+M"]
+                }
+            }
         }
     }
 
@@ -513,7 +522,7 @@ pub fn fixed_reason(b: &Binding, action: Action) -> Option<&'static str> {
         _ if b.plain() && paging => "it moves in lists",
         _ if b.alt && !b.ctrl && !b.shift && arrows_vertical => on_mac("Alt+↑ and Alt+↓ move a track in a playlist", "Option+↑ and Option+↓ move a track in a playlist"),
         _ if b.plain() && b.is(Key::Delete) => "Delete removes a track from the queue or a playlist",
-        _ if b.ctrl && b.alt => on_mac("Ctrl+Alt is AltGr on many keyboards, which types characters", "Option+Cmd is kept free, as Ctrl+Alt (AltGr, which types characters) is on other systems"),
+        _ if b.ctrl && b.alt && !mac_mini_player(b) => on_mac("Ctrl+Alt is AltGr on many keyboards, which types characters", "Option+Cmd is kept free, as Ctrl+Alt (AltGr, which types characters) is on other systems"),
         // Ctrl+C and Ctrl+V can be the equalizer's copy and paste: they act only outside text
         // fields, where they edit nothing.
         _ if b.ctrl && !b.alt && !b.shift && ["a", "c", "v", "x", "z", "y"].contains(&b.key.as_str()) && !(matches!(action, Action::EqCopy | Action::EqPaste) && ["c", "v"].contains(&b.key.as_str())) => {
@@ -526,6 +535,12 @@ pub fn fixed_reason(b: &Binding, action: Action) -> Option<&'static str> {
         _ if cfg!(target_os = "macos") && b.ctrl && !b.shift && b.key == "h" => "Cmd+H and Option+Cmd+H hide apps",
         _ => return None,
     })
+}
+
+/// Option+Cmd+M on macOS, the mini player's key there (`Action::defaults`): free of the rule
+/// that keeps Option+Cmd free as Ctrl+Alt is elsewhere.
+fn mac_mini_player(b: &Binding) -> bool {
+    cfg!(target_os = "macos") && b.ctrl && b.alt && !b.shift && b.key == "m"
 }
 
 /// The keys that are not remappable, for Settings > Keys: (keys, what they do).
@@ -851,11 +866,29 @@ mod tests {
             assert_eq!(act(&c.to_uppercase(), false, true, false), Some(a), "Shift: no action has Shift with it, so the letter's");
             let with_ctrl = match c {
                 "s" => Some(Action::SaveTags),
-                "m" => Some(Action::MiniPlayer),
+                "m" if !cfg!(target_os = "macos") => Some(Action::MiniPlayer),
                 _ => None,
             };
-            assert_eq!(act(c, true, false, false), with_ctrl, "not with Ctrl (Ctrl+S: save tag edits, in View metadata; Ctrl+M: the mini player)");
+            assert_eq!(act(c, true, false, false), with_ctrl, "not with Ctrl (Ctrl+S: save tag edits, in View metadata; Ctrl+M: the mini player, not on macOS)");
             assert_eq!(act(c, false, false, true), None, "not with Alt");
+        }
+        // The mini player: Ctrl+M; on macOS Option+Cmd+M (Cmd+M minimizes there), Cmd+M free.
+        #[cfg(target_os = "macos")]
+        {
+            assert_eq!(act("m", true, false, true), Some(Action::MiniPlayer), "Option+Cmd+M");
+            assert_eq!(act("m", true, false, false), None, "Cmd+M is left to minimizing");
+            assert_eq!(km.label(Action::MiniPlayer), "Cmd+Option+M");
+            assert_eq!(b("Ctrl+Alt+M").display(), "⌥⌘M");
+            assert_eq!(fixed_reason(&b("Ctrl+Alt+M"), Action::MiniPlayer), None, "Settings > Keys can give it back");
+            assert!(fixed_reason(&b("Ctrl+Alt+N"), Action::MiniPlayer).is_some(), "other Option+Cmd keys stay free");
+            assert!(fixed_reason(&b("Ctrl+Shift+Alt+M"), Action::MiniPlayer).is_some());
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            assert_eq!(act("m", true, false, false), Some(Action::MiniPlayer), "Ctrl+M");
+            assert_eq!(act("m", true, false, true), None, "Ctrl+Alt is AltGr");
+            assert_eq!(km.label(Action::MiniPlayer), "Ctrl+M");
+            assert!(fixed_reason(&b("Ctrl+Alt+M"), Action::MiniPlayer).is_some(), "Ctrl+Alt+M types a character on some layouts");
         }
         // Shift+V: where the visualizer shows; V alone turns it on and off.
         assert_eq!(act("V", false, true, false), Some(Action::VisualizerPlace));

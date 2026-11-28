@@ -1,10 +1,10 @@
 //! `MP_BENCH=mini` and `mini-check`: the mini player (`mini.rs`), on the core fixtures.
 //!
 //! `mini` (`bench-mini.txt`):
-//! - the full window first not maximized (`devwindow::resize_client`, 1200 x 760): Ctrl+M through
-//!   the window's own key dispatch makes the strip: 360 x 96 logical, the title, the artist and
-//!   the cover of what plays, the visualizer stopped, on top (`mini-strip.png`, and with the
-//!   keyboard on it `mini-strip-lit.png`);
+//! - the full window first not maximized (`devwindow::resize_client`, 1200 x 760): Ctrl+M
+//!   (Option+Cmd+M on macOS) through the window's own key dispatch makes the strip: 360 x 96
+//!   logical, the title, the artist and the cover of what plays, the visualizer stopped, on top
+//!   (`mini-strip.png`, and with the keyboard on it `mini-strip-lit.png`);
 //! - the controls in the same place (`Chrome.mini-geometry`, window coordinates) at rest and
 //!   with the pointer on the strip (moved there through the window's dispatch), with the
 //!   track's title, a short title and artist (where the time line widened the text and pushed
@@ -82,14 +82,29 @@ fn album_tracks(st: &Rc<State>, title: &str) -> Vec<library::Track> {
     id.map(|a| library::query::album_tracks(&st.db, a).unwrap_or_default()).unwrap_or_default()
 }
 
-/// A letter with Ctrl held, through the window's own dispatch.
-fn ctrl(app: &AppWindow, text: &str) {
+/// A letter with Ctrl held (and Alt), through the window's own dispatch.
+fn chord(app: &AppWindow, text: &str, alt: bool) {
     use slint::platform::WindowEvent;
     let w = app.window();
-    w.dispatch_event(WindowEvent::KeyPressed { text: Key::Control.into() });
+    let mods: &[Key] = if alt { &[Key::Control, Key::Alt] } else { &[Key::Control] };
+    for m in mods {
+        w.dispatch_event(WindowEvent::KeyPressed { text: (*m).into() });
+    }
     w.dispatch_event(WindowEvent::KeyPressed { text: text.into() });
     w.dispatch_event(WindowEvent::KeyReleased { text: text.into() });
-    w.dispatch_event(WindowEvent::KeyReleased { text: Key::Control.into() });
+    for m in mods.iter().rev() {
+        w.dispatch_event(WindowEvent::KeyReleased { text: (*m).into() });
+    }
+}
+
+fn ctrl(app: &AppWindow, text: &str) {
+    chord(app, text, false);
+}
+
+/// The mini player's default key: Ctrl+M; Option+Cmd+M on macOS (Slint's Ctrl is Command
+/// there).
+fn mini_key(app: &AppWindow) {
+    chord(app, "m", cfg!(target_os = "macos"));
 }
 
 fn secs() -> u64 {
@@ -165,7 +180,7 @@ pub fn run() {
     // ---- in by the shortcut -------------------------------------------------------------------
     step!(100, |_st, app, _r| {
         app.invoke_focus_shortcuts();
-        ctrl(app, "m");
+        mini_key(app);
     });
     step!(600, |st, app, r| {
         report_strip(st, app, r, "strip");
@@ -539,7 +554,7 @@ pub fn run_check() {
         check(r, "the full window's placement kept", st.settings.borrow().window.is_some(), format!("{:?}", st.settings.borrow().window));
         snapshot(app, "mini-restored");
         app.invoke_focus_shortcuts();
-        ctrl(app, "m");
+        mini_key(app);
     });
     step!(1000, |_st, app, r| {
         let (w, h) = size(app);
