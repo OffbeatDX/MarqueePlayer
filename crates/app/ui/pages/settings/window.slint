@@ -32,6 +32,12 @@ export component HomeSection inherits VerticalLayout {
             enabled: !e.fixed;
             toggled => { Actions.sidebar-toggle(e.id); }
         }
+        SwitchRow {
+            label: "Your playlists";
+            hint: "The list of playlists under the entries, which also takes dragged albums and tracks. Left out, the Playlists page lists them.";
+            checked: SidebarEntries.playlists-list;
+            toggled => { Actions.sidebar-toggle("playlists_list"); }
+        }
     }
 }
 

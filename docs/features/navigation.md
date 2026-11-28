@@ -32,7 +32,9 @@ current page (a long title or note is cut short with "…"). The sidebar also sl
 left window edge; `Ctrl+B` (unless remapped) pins or unpins it.
 Settings > Home > Sidebar chooses what it lists: a switch for each of Albums, Artists, Genres,
 Search, Playlists, Listening and Now playing (Home and Settings always show, Settings being the way back to
-the switches). An entry left out is not there at all, so Tab skips it, and its page still opens
+the switches), and one more for the list of playlists under the entries (and its heading,
+which takes dropped albums and tracks for a new playlist; left out, the Playlists page lists
+them). An entry left out is not there at all, so Tab skips it, and its page still opens
 from wherever else links to it: Search by its key (`/`, `Ctrl+F`), Now playing by its key (`N`)
 and the player bar, an artist from any artist's name, the
 playlists from their list under the entries. settings.json keeps the entries left out

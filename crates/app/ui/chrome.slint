@@ -133,6 +133,9 @@ export global SidebarEntries {
     ];
     // The entries the sidebar shows: all of them until the settings are read.
     in-out property <[SidebarEntry]> shown: all;
+    // The playlists listed under the entries (and the heading over them), or left out
+    // (Settings > Home: `sidebar_hidden` has "playlists_list"; sidebar.rs).
+    in-out property <bool> playlists-list: true;
 }
 
 // The navigation sidebar. It lives over the content (no reflow): hidden off the left
@@ -212,6 +215,7 @@ export component Sidebar inherits Rectangle {
             // playlists: a new playlist for them. Behind the playlists, which take a drop
             // on themselves.
             drop-new := DropArea {
+                visible: SidebarEntries.playlists-list;
                 x: 0;
                 y: pl-head.y - 6px;
                 width: parent.width;
@@ -264,13 +268,19 @@ export component Sidebar inherits Rectangle {
                     clicked => { Nav.sidebar-forced = false; Nav.go(e.page); }
                 }
                 Rectangle { height: 14px; }
+                // Left out (Settings > Home), the heading and the list take no room: the space
+                // under the entries goes to the filler after them.
                 pl-head := HorizontalLayout {
+                    visible: SidebarEntries.playlists-list;
+                    max-height: SidebarEntries.playlists-list ? 1000px : 0px;
                     padding-left: 10px;
                     padding-right: 10px;
                     Text { text: "PLAYLISTS"; font-size: Theme.font-small; font-weight: 700; color: drop-new.has-drag ? Theme.accent : Theme.text-dim; letter-spacing: 1px; }
                 }
                 playlists := AutoFlickable {
-                    vertical-stretch: 1;
+                    visible: SidebarEntries.playlists-list;
+                    max-height: SidebarEntries.playlists-list ? 100000px : 0px;
+                    vertical-stretch: SidebarEntries.playlists-list ? 1 : 0;
                     autoscroll-layer: 2;
                     content-height: pl.preferred-height;
                     pl := VerticalLayout {
@@ -294,6 +304,7 @@ export component Sidebar inherits Rectangle {
                         }
                     }
                 }
+                if !SidebarEntries.playlists-list: Rectangle { vertical-stretch: 1; }
                 // A sync with the server (no scan running): the same line (server/mod.rs).
                 if !Library.scanning && Server.busy: VerticalLayout {
                     padding-left: 10px;

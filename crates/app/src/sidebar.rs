@@ -26,7 +26,11 @@ pub fn refresh(st: &Rc<State>) {
     if !same(&g.get_all(), &all) {
         g.set_all(ModelRc::from(Rc::new(VecModel::from(all))));
     }
+    g.set_playlists_list(!hidden.iter().any(|h| h == PLAYLISTS_LIST));
 }
+
+/// The playlists listed under the entries: not an entry, but left out the same way.
+pub const PLAYLISTS_LIST: &str = "playlists_list";
 
 fn left_out(e: &SidebarEntry, hidden: &[String]) -> bool {
     !e.fixed && hidden.iter().any(|h| h.as_str() == e.id.as_str())
@@ -36,13 +40,16 @@ fn same(model: &ModelRc<SidebarEntry>, entries: &[SidebarEntry]) -> bool {
     model.row_count() == entries.len() && model.iter().zip(entries).all(|(a, b)| a == *b)
 }
 
-/// Its switch in Settings > Home: the entry `id` shown, or left out. A fixed entry, or one the
+/// Its switch in Settings > Home: the entry `id` shown, or left out (or the playlists' list,
+/// `PLAYLISTS_LIST`). A fixed entry, or one the
 /// sidebar does not have, is left as it is.
 pub fn toggle(st: &Rc<State>, id: &str) {
     let Some(app) = st.app.upgrade() else { return };
-    let Some(entry) = app.global::<SidebarEntries>().get_all().iter().find(|e| e.id.as_str() == id) else { return };
-    if entry.fixed {
-        return;
+    if id != PLAYLISTS_LIST {
+        let Some(entry) = app.global::<SidebarEntries>().get_all().iter().find(|e| e.id.as_str() == id) else { return };
+        if entry.fixed {
+            return;
+        }
     }
     flip(&mut st.settings.borrow_mut().sidebar_hidden, id);
     st.save_settings_soon();

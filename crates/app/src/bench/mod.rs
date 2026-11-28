@@ -519,6 +519,20 @@ fn sidebar(frames: Rc<RefCell<Frames>>, keepalive: Rc<Timer>) {
             }
         })));
     }
+    // The playlists' list left out (Settings > Home), the sidebar out: the entries in place,
+    // the list and its heading gone; then back as it was.
+    steps.push((600, Box::new(|st, app| {
+        app.global::<Nav>().set_sidebar_forced(true);
+        crate::sidebar::toggle(st, crate::sidebar::PLAYLISTS_LIST);
+    })));
+    steps.push((900, Box::new(|st, app| {
+        let _ = snapshot(app, "sidebar-no-playlists");
+        crate::sidebar::toggle(st, crate::sidebar::PLAYLISTS_LIST);
+    })));
+    steps.push((900, Box::new(|_, app| {
+        let _ = snapshot(app, "sidebar-playlists-back");
+        app.global::<Nav>().set_sidebar_forced(false);
+    })));
     {
         let f = frames.clone();
         let k = keepalive.clone();
