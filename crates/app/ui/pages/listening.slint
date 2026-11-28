@@ -64,11 +64,17 @@ component SmallButton inherits Rectangle {
 }
 
 // The listening clock's colour for a strength from 0 to 1 (the design's: the accent mixed into
-// a dark ground, more of it the more plays).
+// the raised surface, more of it the more plays), and the faint lines and tracks of the charts,
+// all from the theme's colours.
 global HeatLook {
     public pure function color(t: float) -> color {
-        return Theme.accent.mix(#1d1b26, 0.08 + 0.92 * pow(max(0, min(1, t)), 0.9));
+        return Theme.accent.mix(Theme.surface-hi, 0.08 + 0.92 * pow(max(0, min(1, t)), 0.9));
     }
+    out property <color> axis: Theme.text.with-alpha(0.14);
+    out property <color> grid: Theme.text.with-alpha(0.05);
+    out property <color> track: Theme.text.with-alpha(0.07);
+    out property <color> rest: Theme.text.with-alpha(0.25);
+    out property <color> badge: Theme.bg.with-alpha(0.75);
 }
 
 // A card: its heading, a faint word, the clock's legend or a button at its right, and what it
@@ -222,7 +228,7 @@ component OverTime inherits Rectangle {
         y: root.pad-top + root.plot-h * (1 - i / max(1, root.ticks - 1));
         width: root.pad-left + root.plot-w;
         height: 1px;
-        Rectangle { x: root.pad-left; width: root.plot-w; height: 1px; background: i == 0 ? #ffffff24 : #ffffff0d; }
+        Rectangle { x: root.pad-left; width: root.plot-w; height: 1px; background: i == 0 ? HeatLook.axis : HeatLook.grid; }
         Text {
             x: 0;
             y: -8px;
@@ -244,7 +250,7 @@ component OverTime inherits Rectangle {
         height: self.h;
         border-top-left-radius: min(min(4px, root.bw / 2), self.h);
         border-top-right-radius: min(min(4px, root.bw / 2), self.h);
-        background: b.future ? #ffffff14 : Theme.accent;
+        background: b.future ? HeatLook.track : Theme.accent;
         opacity: root.hovered >= 0 && root.hovered != i ? 0.45 : 1;
         animate opacity { duration: Theme.dur-hover; }
         accessible-role: text;
@@ -421,7 +427,7 @@ component RankRow inherits Rectangle {
             if root.artist: Rectangle {
                 height: 4px;
                 border-radius: 2px;
-                background: #ffffff12;
+                background: HeatLook.track;
                 Rectangle { x: 0; width: parent.width * root.item.share; height: 100%; border-radius: 2px; background: Theme.accent; opacity: 0.85; }
             }
             if !root.artist && root.item.sub != "": Text { text: root.item.sub; font-size: Theme.font-small; color: Theme.text-dim; overflow: elide; accessible-role: none; }
@@ -464,7 +470,7 @@ component AlbumCell inherits Rectangle {
             height: 26px;
             width: max(26px, rk.preferred-width + 14px);
             border-radius: 13px;
-            background: #0c0b10c0;
+            background: HeatLook.badge;
             rk := Text { text: root.item.rank; font-size: 13px; font-weight: 800; color: Theme.text; accessible-role: none; }
         }
         ta := TouchArea {
@@ -631,8 +637,8 @@ component GenreBar inherits HorizontalLayout {
             y: (parent.height - self.height) / 2;
             height: 10px;
             border-radius: 5px;
-            background: #ffffff0d;
-            Rectangle { x: 0; width: parent.width * root.genre.share; height: 100%; border-radius: 5px; background: root.genre.other ? #ffffff40 : Theme.accent; }
+            background: HeatLook.grid;
+            Rectangle { x: 0; width: parent.width * root.genre.share; height: 100%; border-radius: 5px; background: root.genre.other ? HeatLook.rest : Theme.accent; }
         }
     }
     Text { width: 46px; text: root.genre.text; font-size: Theme.font-small; color: Theme.text-dim; horizontal-alignment: right; vertical-alignment: center; accessible-role: none; }
@@ -725,7 +731,7 @@ component Hero inherits Rectangle {
                     height: 22px;
                     width: crk.preferred-width + 16px;
                     border-radius: 11px;
-                    background: #0c0b10b0;
+                    background: HeatLook.badge;
                     crk := Text { text: "#" + c.rank; font-size: 12px; font-weight: 700; color: Theme.text; accessible-role: none; }
                 }
             }

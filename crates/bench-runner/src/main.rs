@@ -1772,7 +1772,7 @@ mod tests {
         assert_eq!(picked.iter().map(|m| m.name).collect::<Vec<_>>(), vec!["soak"]);
         let quick = select_modes(&[], &[], true, None);
         assert!(quick.iter().all(|m| !LONG.contains(&m.name)));
-        assert_eq!(quick.iter().filter(|m| m.linux).count(), 52);
+        assert_eq!(quick.iter().filter(|m| m.linux).count(), 53);
     }
 
     #[test]
