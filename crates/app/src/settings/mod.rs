@@ -364,6 +364,10 @@ pub struct Settings {
     /// Look up lyrics on LRCLIB for tracks without local ones (`lyrics/mod.rs`). Off unless
     /// the user turns it on: it sends the track's artist, title, album and length.
     pub lyrics_online: bool,
+    /// The Lyrics tab's offer to look lyrics up online was answered (or the lookup turned on
+    /// some other way): it is not made again (`lyrics/mod.rs`). Absent in files written before
+    /// it, so the offer reaches everyone with the lookup off, once.
+    pub lyrics_offer_dismissed: bool,
     /// The spectrum visualizer on the now playing page (`visualizer/mod.rs`).
     pub visualizer: bool,
     /// Its look and where it shows (`visualizer/look.rs`). `None` until the user chooses anything:
@@ -488,6 +492,7 @@ impl Default for Settings {
             exclusive: false,
             shortcuts: BTreeMap::new(),
             lyrics_online: false,
+            lyrics_offer_dismissed: false,
             visualizer: true,
             visualizer_look: None,
             visualizer_presets: crate::visualizer::look::UserPresets::default(),
@@ -752,6 +757,7 @@ mod tests {
         assert!(s.output_device.is_none() && !s.exclusive, "the system default, shared, as before");
         assert!(s.shortcuts.is_empty(), "the default keys");
         assert!(!s.lyrics_online, "nothing is looked up online unless turned on");
+        assert!(!s.lyrics_offer_dismissed, "the Lyrics tab offers the lookup once, also to a file from before the offer");
         assert!(s.server_marks && s.server_plays && s.server_lastfm, "a server signed in to syncs favourites, reports plays, and Last.fm hears of them as before");
         assert!(!s.listenbrainz_love, "nothing is loved on ListenBrainz unless turned on");
         assert!(s.visualizer, "the visualizer is on");

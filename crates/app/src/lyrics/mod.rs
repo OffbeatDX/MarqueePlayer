@@ -17,9 +17,12 @@
 //! order. The server is asked whatever the online setting: it is the user's own, and the track
 //! comes from it anyway.
 //!
-//! What the Lyrics tab says (`Lyrics.online`): "" (local lyrics, or none and the lookup
-//! off), "looking", "found" and "instrumental" (with the source and "Wrong lyrics?"),
-//! "not-found", "offline", "failed" and "rejected" (with "Try again").
+//! What the Lyrics tab says (`Lyrics.online`): "" (local lyrics, or none and nothing to look
+//! up), "looking", "found" and "instrumental" (with the source and "Wrong lyrics?"),
+//! "not-found", "offline", "failed" and "rejected" (with "Try again"). With the lookup off and a
+//! track it could look up: "offer", once (what would be sent, "Look up lyrics online" and "Not
+//! now", `answer_offer`), then "hint" (a link to Settings > Now playing). Nothing is sent before
+//! the user says yes: the README's promise, nothing goes to a service not set up.
 //!
 //! Synced lyrics early or late for a file: the tab's timing row (and G / H) moves them for
 //! the track playing, 0.1 s a step (`nudge`), at once for the line lit, the scrolling and a
@@ -74,7 +77,8 @@ thread_local! {
 }
 
 pub const NONE: &str = "No lyrics for this track. A .lrc file with the same name beside it, or lyrics in its tags, show here.";
-const NONE_HINT: &str = "No lyrics for this track. A .lrc file with the same name beside it, or lyrics in its tags, show here; Settings can also look them up online.";
+/// The offer's first line; the tab says the rest (what would be sent) under it.
+const OFFER: &str = "No lyrics for this track.";
 const LOOKING: &str = "Looking up lyrics online\u{2026}";
 const NOT_FOUND: &str = "No lyrics for this track, here or on LRCLIB.";
 const OFFLINE: &str = "LRCLIB could not be reached to look up lyrics for this track.";
@@ -172,12 +176,17 @@ pub fn track_changed(st: &Rc<State>, track: Option<&Track>) {
 
 /// Look the playing track up (it has no local lyrics), or say why not.
 fn look_up(st: &Rc<State>, retry: bool) {
+    look_up_after(st, retry, WAIT);
+}
+
+/// `look_up`, the first request after `wait` (a retry goes at once).
+fn look_up_after(st: &Rc<State>, retry: bool, wait: Duration) {
     let Some(info) = LOOKABLE.with(|c| c.borrow().clone()) else {
         set_state(st, "", NONE);
         return;
     };
     if !online_on() {
-        set_state(st, "", NONE_HINT);
+        say_off(st);
         return;
     }
     set_state(st, "looking", LOOKING);
@@ -186,10 +195,56 @@ fn look_up(st: &Rc<State>, retry: bool) {
             if retry {
                 o.worker.retry(generation(), info);
             } else {
-                o.worker.lookup(generation(), info, WAIT);
+                o.worker.lookup(generation(), info, wait);
             }
         }
     });
+}
+
+/// No lyrics of its own, a track that could be looked up, the lookup off: the offer, until it
+/// is answered; then where to turn the lookup on.
+fn say_off(st: &Rc<State>) {
+    if st.settings.borrow().lyrics_offer_dismissed {
+        set_state(st, "hint", NONE);
+    } else {
+        set_state(st, "offer", OFFER);
+    }
+}
+
+/// The offer answered: yes turns the lookup on and looks the playing track up at once; either
+/// way it is not made again (`lyrics_offer_dismissed`).
+pub fn answer_offer(st: &Rc<State>, yes: bool) {
+    if yes {
+        keep_online(st, true);
+        enable_after(st, true, Duration::ZERO);
+    } else {
+        st.settings.borrow_mut().lyrics_offer_dismissed = true;
+        st.save_settings_soon();
+        if !online_on() && LOOKABLE.with(|c| c.borrow().is_some()) && !LOCAL.with(Cell::get) {
+            set_state(st, "hint", NONE);
+        }
+    }
+}
+
+/// Settings > Now playing's switch, and the tab's "⋯" menu: the lookup on or off (kept), and
+/// the playing track looked up or its online lyrics gone (`set_enabled`). Turned on, the offer
+/// is not made again.
+pub fn set_online(st: &Rc<State>, on: bool) {
+    keep_online(st, on);
+    set_enabled(st, on);
+}
+
+/// The setting itself, saved and shown.
+fn keep_online(st: &Rc<State>, on: bool) {
+    {
+        let mut s = st.settings.borrow_mut();
+        s.lyrics_online = on;
+        if on {
+            s.lyrics_offer_dismissed = true;
+        }
+    }
+    st.save_settings_soon();
+    crate::views::refresh_player_settings(st);
 }
 
 /// An answer from the lookup thread.
@@ -208,7 +263,7 @@ fn delivered(st: &Rc<State>, g: u64, d: Delivery) {
         Delivery::Answer(Answer::Rejected) => set_state(st, "rejected", REJECTED),
         Delivery::Offline(_) => set_state(st, "offline", OFFLINE),
         Delivery::Failed(m) => set_state(st, "failed", &format!("Lyrics could not be looked up: {m}.")),
-        Delivery::Disabled => set_state(st, "", NONE_HINT),
+        Delivery::Disabled => say_off(st),
     }
 }
 
@@ -240,6 +295,11 @@ pub fn retry(st: &Rc<State>) {
 
 /// Settings > Look up lyrics online changed.
 pub fn set_enabled(st: &Rc<State>, on: bool) {
+    enable_after(st, on, WAIT);
+}
+
+/// `set_enabled`, the playing track (turned on) looked up after `wait`.
+fn enable_after(st: &Rc<State>, on: bool, wait: Duration) {
     // Read before every request; an answer arriving after this is not shown (`delivered`).
     ONLINE.with(|o| {
         if let Some(o) = o.borrow().as_ref() {
@@ -251,7 +311,7 @@ pub fn set_enabled(st: &Rc<State>, on: bool) {
     }
     // Online lyrics on screen go with it; turned on, the playing track is looked up.
     show(st, None);
-    look_up(st, false);
+    look_up_after(st, false, wait);
 }
 
 fn set_state(st: &Rc<State>, online: &str, status: &str) {

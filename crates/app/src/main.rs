@@ -1179,15 +1179,12 @@ fn wire(app: &AppWindow) {
     });
     a.on_toggle_lyrics_online(|| {
         state::with(|st| {
-            let on = {
-                let mut s = st.settings.borrow_mut();
-                s.lyrics_online = !s.lyrics_online;
-                s.lyrics_online
-            };
-            st.save_settings_soon();
-            views::refresh_player_settings(st);
-            lyrics::set_enabled(st, on);
+            let on = !st.settings.borrow().lyrics_online;
+            lyrics::set_online(st, on);
         });
+    });
+    a.on_lyrics_offer(|yes| {
+        state::with(|st| lyrics::answer_offer(st, yes));
     });
     a.on_toggle_visualizer(|| {
         state::with(toggle_visualizer);

@@ -38,18 +38,25 @@ thread_local! {
     static PENDING: RefCell<Option<(u64, Pending)>> = const { RefCell::new(None) };
 }
 
-/// The tab's "⋯" menu: what can be done with the lyrics shown (none: an empty menu).
+/// The tab's "⋯" menu: what can be done with the lyrics shown (if any), then the online lookup,
+/// checked while it is on.
 pub fn menu_entries(st: &State) -> Vec<Entry> {
-    let Some((t, l, offset)) = crate::lyrics::shown() else { return Vec::new() };
     let item = |label: &str, act: Act| Entry::Item { label: label.into(), act };
-    let mut v = vec![item("Copy lyrics", Act::LyricsCopy), item(if l.synced { "Save as .lrc" } else { "Save as .txt" }, Act::LyricsSaveFile)];
-    if metadata::tagedit::enabled(st) && !t.is_remote() {
-        v.push(item("Save into the file\u{2019}s tags\u{2026}", Act::LyricsSaveTags));
-    }
-    if l.synced && offset != 0 {
+    let mut v = Vec::new();
+    if let Some((t, l, offset)) = crate::lyrics::shown() {
+        v.push(item("Copy lyrics", Act::LyricsCopy));
+        v.push(item(if l.synced { "Save as .lrc" } else { "Save as .txt" }, Act::LyricsSaveFile));
+        if metadata::tagedit::enabled(st) && !t.is_remote() {
+            v.push(item("Save into the file\u{2019}s tags\u{2026}", Act::LyricsSaveTags));
+        }
+        if l.synced && offset != 0 {
+            v.push(Entry::Separator);
+            v.push(item(&format!("Reset timing ({})", lyrics::offset_text(offset)), Act::LyricsResetOffset));
+        }
         v.push(Entry::Separator);
-        v.push(item(&format!("Reset timing ({})", lyrics::offset_text(offset)), Act::LyricsResetOffset));
     }
+    let online = "Look up lyrics online";
+    v.push(if st.settings.borrow().lyrics_online { Entry::Checked { label: online.into(), act: Act::LyricsOnline } } else { item(online, Act::LyricsOnline) });
     v
 }
 

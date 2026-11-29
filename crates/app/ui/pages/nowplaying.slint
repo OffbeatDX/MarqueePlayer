@@ -4,7 +4,7 @@ import { Theme } from "../theme.slint";
 import { Player, Actions, Lyrics, Visualizer, Radio } from "../stores.slint";
 import { StationLogo, LivePill } from "../radio.slint";
 import { AutoFlickable } from "../autoscroll.slint";
-import { Icons, IconButton, Cover, CoverShadow, LinkText, ArtistLinks, FocusRing, FocusTarget } from "../widgets.slint";
+import { Icons, IconButton, TextButton, Cover, CoverShadow, LinkText, ArtistLinks, FocusRing, FocusTarget } from "../widgets.slint";
 import { ListKeys, QueueList } from "../lists.slint";
 import { VisualizerFront, VisualizerStage } from "../vizstage.slint";
 
@@ -128,9 +128,51 @@ component LyricsView inherits Rectangle {
         spacing: 10px;
         Text {
             text: Lyrics.status;
+            color: Lyrics.online == "offer" ? Theme.text : Theme.text-dim;
+            font-size: Theme.font-body;
+            font-weight: Lyrics.online == "offer" ? 700 : 400;
+            wrap: word-wrap;
+        }
+        // The lookup off, asked once: what it would send, and the answers (lyrics/mod.rs).
+        if Lyrics.online == "offer": Text {
+            text: "Look them up online? For tracks without lyrics of their own, Marquee Player would send the artist, title, album and length to LRCLIB (lrclib.net), a free lyrics service. Nothing else is sent, and each track is asked about once.";
             color: Theme.text-dim;
             font-size: Theme.font-body;
             wrap: word-wrap;
+        }
+        if Lyrics.online == "offer": HorizontalLayout {
+            alignment: start;
+            spacing: 8px;
+            TextButton {
+                primary: true;
+                text: "Look up lyrics online";
+                label: "Look up lyrics online: turn the lookup on and look up this track now";
+                clicked => { Actions.lyrics-offer(true); }
+            }
+            TextButton {
+                text: "Not now";
+                label: "Not now: keep the lookup off. Settings, Now playing, can turn it on later";
+                clicked => { Actions.lyrics-offer(false); }
+            }
+        }
+        // Answered "Not now" (or turned off since): where to turn it on.
+        if Lyrics.online == "hint": HorizontalLayout {
+            alignment: start;
+            LinkText {
+                text: "Settings > Now playing";
+                font-size: Theme.font-body;
+                base-color: Theme.text;
+                tabbable: true;
+                accessible-label: "Open Settings, Now playing, where lyrics can be looked up online";
+                // settings::nav::NOW_PLAYING.
+                clicked => { Actions.settings-section(3); }
+            }
+            Text {
+                text: " can also look them up online.";
+                color: Theme.text-dim;
+                font-size: Theme.font-body;
+                vertical-alignment: center;
+            }
         }
         if Lyrics.online == "not-found" || Lyrics.online == "offline" || Lyrics.online == "failed" || Lyrics.online == "rejected": HorizontalLayout {
             alignment: start;
@@ -473,13 +515,14 @@ export component NowPlayingPage inherits Rectangle {
                     }
                     Rectangle { horizontal-stretch: 1; }
                     if !root.viz-tab && !Lyrics.shown && !Radio.on-air: IconButton { glyph: Icons.shuffle; size: 32px; icon-size: 18px; active: Player.shuffle; label: Player.shuffle ? "Shuffle on" : "Shuffle off"; clicked => { Actions.toggle-shuffle(); } }
-                    // The lyrics' menu: copy, save beside the track or into its tags, reset the timing.
-                    if !root.viz-tab && Lyrics.shown && Lyrics.lines.length > 0: IconButton {
+                    // The lyrics' menu: copy, save beside the track or into its tags, reset the
+                    // timing; and the online lookup on or off.
+                    if !root.viz-tab && Lyrics.shown && Player.has-track && !Radio.on-air: IconButton {
                         glyph: Icons.more;
                         size: 32px;
                         icon-size: 18px;
-                        label: "Lyrics options: copy, save";
-                        tooltip: "Copy or save the lyrics";
+                        label: Lyrics.lines.length > 0 ? "Lyrics options: copy, save, look up online" : "Lyrics options: look up online";
+                        tooltip: Lyrics.lines.length > 0 ? "Copy or save the lyrics, or look them up online" : "Look up lyrics online";
                         clicked => { Actions.lyrics-menu(self.absolute-position.x + self.width - 236px, self.absolute-position.y + self.height + 6px, false); }
                     }
                 }

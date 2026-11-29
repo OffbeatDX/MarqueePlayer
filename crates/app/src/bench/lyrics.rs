@@ -12,7 +12,12 @@
 //!   same; Save as .txt for plain lyrics (none there: written at once, read next);
 //! - Save into the tags (tag editing on): asked, written through the tag editor's checked save
 //!   (one save in the journal), the `.lrc` still read first and said so;
-//! - a server's track: refused with a word.
+//! - a server's track: refused with a word;
+//! - the lookup's offer (a track without lyrics, the lookup off, `First Light`): made, the "⋯"
+//!   menu's "Look up lyrics online" unchecked, nothing sent; "Not now" keeps it off, the tab
+//!   then links to Settings > Now playing and the next track is not offered again; asked again
+//!   (the answer forgotten), "Look up lyrics online" turns the lookup on and asks the run's
+//!   LRCLIB mock at once, the menu item checked.
 //!
 //! Every write lands in the run's copy of the fixtures: this marks that copy as the editor's
 //! fixtures (`.mp-edit-fixtures`) only when it is inside the system's temporary folder, and the
@@ -306,6 +311,68 @@ pub fn run() {
         let l = app.global::<Lyrics>();
         check(r, "a server's track: Save refused with a word", l.get_notice().contains("plays from the server") && l.get_notice_attention(), state(app));
         snapshot(app, "ly-09-server-refused");
+    });
+
+    // ---- the lookup's offer ------------------------------------------------------------------
+    step!(300, |st, app, r| {
+        let s = st.settings.borrow();
+        check(r, "a fresh start: the lookup off, the offer not answered", !s.lyrics_online && !s.lyrics_offer_dismissed, format!("online {}, dismissed {}", s.lyrics_online, s.lyrics_offer_dismissed));
+        drop(s);
+        crate::playback::play_tracks(st, album_tracks(st, "First Light"), 0);
+        app.global::<Lyrics>().set_shown(true);
+        views::go(st, Page::NowPlaying);
+    });
+    step!(1500, |st, app, r| {
+        pause(st);
+        let l = app.global::<Lyrics>();
+        check(r, "a track without lyrics, the lookup off: the offer", l.get_online() == "offer" && l.get_status() == "No lyrics for this track.", format!("online {:?}, status {:?}", l.get_online().to_string(), l.get_status().to_string()));
+        snapshot(app, "ly-10-offer");
+        app.global::<Actions>().invoke_lyrics_menu(600.0, 200.0, false);
+        let labels = menu_labels(app);
+        check(r, "the \u{22ef} menu: only \"Look up lyrics online\", unchecked", labels == ["Look up lyrics online"], format!("{labels:?}"));
+        let m = app.global::<crate::MenuStore>();
+        let checked = (0..m.get_items().row_count()).filter_map(|i| m.get_items().row_data(i)).any(|i| i.checked);
+        check(r, "and not checked", !checked, "");
+        m.set_open(false);
+        app.global::<Actions>().invoke_lyrics_offer(false);
+    });
+    step!(500, |st, app, r| {
+        let l = app.global::<Lyrics>();
+        let s = st.settings.borrow().clone();
+        check(r, "Not now: the lookup stays off, the offer answered", !s.lyrics_online && s.lyrics_offer_dismissed, format!("online {}, dismissed {}", s.lyrics_online, s.lyrics_offer_dismissed));
+        check(r, "the tab says where to turn it on", l.get_online() == "hint" && l.get_status() == crate::lyrics::NONE, format!("online {:?}", l.get_online().to_string()));
+        snapshot(app, "ly-11-not-now");
+        crate::playback::next(st);
+    });
+    step!(1500, |st, app, r| {
+        pause(st);
+        let l = app.global::<Lyrics>();
+        check(r, "the next track: not offered again", l.get_online() == "hint", format!("online {:?}", l.get_online().to_string()));
+        // Asked again (as a file from before the offer would be), then yes.
+        st.settings.borrow_mut().lyrics_offer_dismissed = false;
+        crate::playback::next(st);
+    });
+    step!(1500, |st, app, r| {
+        pause(st);
+        let l = app.global::<Lyrics>();
+        check(r, "offered again once the answer is forgotten", l.get_online() == "offer", format!("online {:?}", l.get_online().to_string()));
+        app.global::<Actions>().invoke_lyrics_offer(true);
+        let s = st.settings.borrow().clone();
+        check(r, "Look up lyrics online: on, the offer answered, looking at once", s.lyrics_online && s.lyrics_offer_dismissed && app.global::<crate::Player>().get_lyrics_online() && l.get_online() == "looking", format!("online {}, dismissed {}, tab {:?}", s.lyrics_online, s.lyrics_offer_dismissed, l.get_online().to_string()));
+    });
+    step!(1200, |st, app, r| {
+        let l = app.global::<Lyrics>();
+        // The run's LRCLIB mock knows only the Words album: not found, asked without the wait.
+        check(r, "asked at once: the mock's answer is in", l.get_online() == "not-found", format!("online {:?}, status {:?}", l.get_online().to_string(), l.get_status().to_string()));
+        snapshot(app, "ly-12-looked-up");
+        app.global::<Actions>().invoke_lyrics_menu(600.0, 200.0, false);
+        let m = app.global::<crate::MenuStore>();
+        let checked = (0..m.get_items().row_count()).filter_map(|i| m.get_items().row_data(i)).any(|i| i.checked && i.label == "Look up lyrics online");
+        check(r, "the \u{22ef} menu's \"Look up lyrics online\" checked", checked, format!("{:?}", menu_labels(app)));
+        m.set_open(false);
+        crate::lyrics::set_online(st, false);
+        let s = st.settings.borrow().clone();
+        check(r, "turned off again: off, and the offer not made again", !s.lyrics_online && s.lyrics_offer_dismissed && l.get_online() == "hint", format!("online {}, tab {:?}", s.lyrics_online, l.get_online().to_string()));
     });
     step!(300, |_st, _app, r| {
         write_report("lyrics", &r.borrow());

@@ -81,6 +81,8 @@ pub enum Act {
     LyricsSaveFile,
     LyricsSaveTags,
     LyricsResetOffset,
+    /// The Lyrics tab's "⋯": the online lookup on or off.
+    LyricsOnline,
     /// The menu of several tracks (the selection: `selected.rs`).
     Many(crate::selected::Many),
 }
@@ -784,6 +786,10 @@ pub fn activate(st: &Rc<State>, i: i32, sub: i32) {
         Act::LyricsSaveFile => crate::lyrics::save::save_file(st, false),
         Act::LyricsSaveTags => crate::lyrics::save::ask_tags(st),
         Act::LyricsResetOffset => crate::lyrics::save::reset_offset(st),
+        Act::LyricsOnline => {
+            let on = !st.settings.borrow().lyrics_online;
+            crate::lyrics::set_online(st, on);
+        }
         Act::Many(what) => crate::selected::act(st, what),
     }
 }

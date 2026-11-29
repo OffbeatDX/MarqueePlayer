@@ -708,8 +708,9 @@ export global Lyrics {
     // The now playing panel shows lyrics instead of Up next (Y).
     in-out property <bool> shown;
     // The online lookup (LRCLIB), when the track has no lyrics of its own: "" (local
-    // lyrics, or none and the lookup is off), "looking", "found", "instrumental",
-    // "not-found", "offline", "failed", "rejected".
+    // lyrics, or none and nothing to look up), "looking", "found", "instrumental",
+    // "not-found", "offline", "failed", "rejected"; with the lookup off, "offer" (asked once:
+    // Actions.lyrics-offer), then "hint" (where to turn it on).
     in-out property <string> online;
     // The synced lyrics' timing offset for the playing track, ms (positive: later), and as
     // shown ("+0.3 s"). Kept per track (lyrics/mod.rs).
@@ -1267,6 +1268,8 @@ export global Actions {
     callback lyrics-answer(string);
     // Settings > Now playing.
     callback toggle-lyrics-online();
+    // The Lyrics tab's offer to look lyrics up online: yes (turn it on), or "Not now".
+    callback lyrics-offer(bool);
     callback toggle-visualizer();
     // A visualizer stage was shown or resized, or the panel's tab chosen (visualizer/mod.rs
     // decides whether to run).
