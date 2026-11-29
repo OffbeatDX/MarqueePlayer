@@ -90,7 +90,7 @@ fun DownloadsScreen(onBack: () -> Unit, onOpenAlbum: (String) -> Unit, onOpenPla
         if (list.isEmpty()) {
             item(key = "empty") {
                 Text(
-                    "Nothing downloaded. Use Download on an album or playlist page, or in the long-press menu.",
+                    "Nothing downloaded yet",
                     color = palette.textDim,
                     modifier = Modifier.padding(Tokens.PageMargin),
                 )

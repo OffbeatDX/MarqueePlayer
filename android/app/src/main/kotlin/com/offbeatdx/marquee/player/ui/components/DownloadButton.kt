@@ -96,7 +96,7 @@ fun DownloadButton(item: Item, kind: PinKind, id: String, name: String) {
         AlertDialog(
             onDismissRequest = { confirm = false },
             title = { Text("Remove the download?") },
-            text = { Text("$name will need the network again. Songs other downloads share stay.") },
+            text = { Text("$name will need the network again.") },
             confirmButton = {
                 TextButton(onClick = { confirm = false; scope.launch { Downloads.unpin(pin.key) } }) { Text("Remove") }
             },

@@ -6,12 +6,12 @@ import java.net.UnknownServiceException
 /** What the user reads for each client error. Never includes the address or credentials. */
 fun errorMessage(e: SubsonicError): String = when (e) {
     is SubsonicError.InvalidUrl -> if (e.hasCredentials) {
-        "Don't put a username or password in the server address. Enter them below instead."
+        "Enter the username and password below, not in the address."
     } else {
         "That doesn't look like a server address."
     }
     is SubsonicError.Network -> when {
-        !com.offbeatdx.marquee.player.net.NetworkMonitor.online -> "You're offline, and this isn't saved on the phone yet."
+        !com.offbeatdx.marquee.player.net.NetworkMonitor.online -> "You're offline, and this isn't on the phone yet."
         e.cause is UnknownServiceException -> "Plain http isn't allowed. Use an https:// address."
         e.kind == SubsonicError.Network.Kind.UnknownHost -> "Can't find that server. Check the address and your connection."
         e.kind == SubsonicError.Network.Kind.Timeout -> "The server didn't answer in time."

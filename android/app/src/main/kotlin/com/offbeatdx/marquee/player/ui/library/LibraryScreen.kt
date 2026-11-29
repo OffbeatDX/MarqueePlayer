@@ -464,7 +464,7 @@ private fun DownloadedAlbums(vm: LibraryViewModel, onOpenAlbum: (String) -> Unit
     ) {
         item(key = "manage", span = { GridItemSpan(maxLineSpan) }, contentType = "manage") { ManageDownloadsRow(onManage) }
         if (albums.isEmpty()) {
-            item(key = "empty", span = { GridItemSpan(maxLineSpan) }) { Empty("No albums downloaded yet. Download one from its page or with a long press.") }
+            item(key = "empty", span = { GridItemSpan(maxLineSpan) }) { Empty("No albums downloaded yet.") }
         }
         items(albums, key = { it.id }, contentType = { "album" }) { a -> AlbumTile(a, onOpenAlbum, dense = dense) }
     }

@@ -159,7 +159,7 @@ private fun Fields(
         }
     }
     Text(
-        "Your password isn't stored: the app keeps a salted token, encrypted on this phone.",
+        "Your password isn't stored, only an encrypted token.",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.outline,
     )

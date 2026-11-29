@@ -244,7 +244,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
             if (nm.getNotificationChannel(CHANNEL) != null) return
             nm.createNotificationChannel(
                 NotificationChannel(CHANNEL, "Downloads", NotificationManager.IMPORTANCE_LOW).apply {
-                    description = "Progress of albums and playlists being downloaded for offline"
+                    description = "Album and playlist downloads"
                 },
             )
         }
