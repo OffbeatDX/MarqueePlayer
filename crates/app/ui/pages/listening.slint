@@ -175,16 +175,31 @@ component Tile inherits Rectangle {
             Icon { y: (parent.height - self.height) / 2; glyph: root.icon(root.tile.glyph); width: 15px; height: 15px; color: Theme.text-faint; }
             Text { text: root.tile.label; font-size: 12px; font-weight: 600; color: Theme.text-dim; overflow: elide; accessible-role: none; }
         }
-        HorizontalLayout {
-            spacing: 4px;
-            alignment: start;
-            Text { text: root.tile.value; font-size: 34px; font-weight: 800; color: Theme.text; accessible-role: none; }
+        // The number, and its unit ("h", "days") on the number's baseline: placed by the
+        // fonts' ascents, so it sits the same on every system (aligning the boxes' bottoms
+        // put it lower where the font's descent is deeper, 15 px on Linux).
+        Rectangle {
+            height: value.preferred-height;
+            value := Text {
+                x: 0;
+                y: 0;
+                width: self.preferred-width;
+                height: self.preferred-height;
+                text: root.tile.value;
+                font-size: 34px;
+                font-weight: 800;
+                color: Theme.text;
+                accessible-role: none;
+            }
             if root.tile.unit != "": Text {
+                x: value.width + 4px;
+                y: value.font-metrics.ascent - self.font-metrics.ascent;
+                width: self.preferred-width;
+                height: self.preferred-height;
                 text: root.tile.unit;
                 font-size: 18px;
                 font-weight: 700;
                 color: Theme.text-dim;
-                vertical-alignment: bottom;
                 accessible-role: none;
             }
         }
