@@ -92,7 +92,7 @@ fun ShelvesScreen(onBack: () -> Unit) {
                 )
             }
             Text(
-                "Home shows them in this order. Drag a handle to move a shelf; switch one off to hide it. Recently added is the large card wherever it sits.",
+                "Drag a handle to reorder; switch a shelf off to hide it.",
                 style = MaterialTheme.typography.bodySmall,
                 color = palette.textDim,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
@@ -205,9 +205,9 @@ private fun ShelfRow(
             Text(id.title, style = MaterialTheme.typography.bodyLarge, color = if (shown) palette.text else palette.textDim)
             Text(
                 when {
-                    id.isHero -> "The large card"
+                    id.isHero -> "Large card"
                     !shown -> "Hidden"
-                    else -> "A row of albums"
+                    else -> "Row"
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = palette.textFaint,

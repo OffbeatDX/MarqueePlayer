@@ -39,7 +39,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.offbeatdx.marquee.core.playback.ReplayGainMode
-import com.offbeatdx.marquee.core.playback.StreamQuality
 import com.offbeatdx.marquee.core.settings.AccentChoice
 import com.offbeatdx.marquee.core.settings.CacheCap
 import com.offbeatdx.marquee.core.settings.PrefetchAhead
@@ -167,20 +166,20 @@ private fun AccountSection(session: SessionState.SignedIn, server: String?, onSi
         } else {
             SettingRow(
                 name = server?.let { "Signed in to $it" } ?: "Signed in",
-                hint = if (session.readOnly) "Read-only: nothing is written to the server" else "Favourites and plays go to your server",
+                hint = if (session.readOnly) "Read-only: nothing is written to the server" else null,
             )
         }
         RowDivider()
         SwitchSettingRow(
             name = "Report plays to the server",
-            hint = if (BuildConfig.READ_ONLY && session.readOnly) "Read-only test build: plays are refused and never sent" else "Its play counts, and Last.fm when the server scrobbles there",
+            hint = if (BuildConfig.READ_ONLY && session.readOnly) "Read-only test build: never sent" else "Play counts, and Last.fm if the server scrobbles",
             checked = scrobbling,
             onToggle = { PlaybackSettings.scrobbling = it },
         )
         RowDivider()
         SettingRow(
             name = "Sign out",
-            hint = "Removes downloads and caches from this phone",
+            hint = "Deletes downloads and caches from this phone",
             trailing = {
                 OutlinedButton(onClick = { confirm = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Sign out") }
             },
@@ -191,7 +190,7 @@ private fun AccountSection(session: SessionState.SignedIn, server: String?, onSi
         AlertDialog(
             onDismissRequest = { confirm = false },
             title = { Text("Sign out?") },
-            text = { Text("Your downloads$downloads, the cache, the saved covers and lyrics are removed from this phone. Signing in again downloads nothing back by itself.") },
+            text = { Text("Deletes your downloads$downloads, the cache, and saved covers and lyrics from this phone.") },
             confirmButton = {
                 TextButton(onClick = { confirm = false; onSignOut() }) { Text("Sign out", color = Palette.current.accent) }
             },
@@ -207,15 +206,11 @@ private fun ReleaseAccountRow(server: String?) {
     val client by AppSession.client.collectAsStateWithLifecycle()
     val creds = client?.credentials
     if (creds == null) {
-        SettingRow(name = server?.let { "Signed in to $it" } ?: "Signed in", hint = "Favourites and plays go to your server")
+        SettingRow(name = server?.let { "Signed in to $it" } ?: "Signed in", hint = null)
         return
     }
     SettingRow(name = "Signed in as ${creds.user}", hint = accountSummary(creds.url, server))
 }
-
-/** The hint, and for an Opus choice which files are left as they are ([StreamQuality.forSource]). */
-private fun opusNote(hint: String, q: StreamQuality, verb: String): String =
-    q.opusUnchangedUpTo?.let { "$hint. Opus files up to $it kbps $verb unchanged" } ?: hint
 
 @Composable
 private fun StreamingSection() {
@@ -223,7 +218,7 @@ private fun StreamingSection() {
     SettingCard("Streaming quality") {
         SegmentedSettingRow(
             name = "On Wi-Fi",
-            hint = opusNote("Original, or Opus at this many kbps", quality.unmetered, "play"),
+            hint = null,
             options = QualityChoices.OFFERED,
             selected = QualityChoices.nearestOffered(quality.unmetered),
             label = QualityChoices::shortLabel,
@@ -233,7 +228,7 @@ private fun StreamingSection() {
         RowDivider()
         SegmentedSettingRow(
             name = "On mobile data",
-            hint = opusNote("Opus 128 sounds close to the original at a tenth of the data", quality.metered, "play"),
+            hint = null,
             options = QualityChoices.OFFERED,
             selected = QualityChoices.nearestOffered(quality.metered),
             label = QualityChoices::shortLabel,
@@ -251,7 +246,7 @@ private fun DownloadsSection(onOpenDownloads: () -> Unit) {
     SettingCard("Downloads") {
         SegmentedSettingRow(
             name = "Quality",
-            hint = opusNote("For new downloads; what is downloaded stays as it is", quality, "are downloaded"),
+            hint = "For new downloads",
             options = Downloads.QUALITIES,
             selected = QualityChoices.nearestOffered(quality),
             label = QualityChoices::shortLabel,
@@ -261,14 +256,14 @@ private fun DownloadsSection(onOpenDownloads: () -> Unit) {
         RowDivider()
         SwitchSettingRow(
             name = "Wi-Fi only",
-            hint = "Downloads wait for Wi-Fi and carry on when it comes back",
+            hint = null,
             checked = wifiOnly,
             onToggle = Downloads::setWifiOnly,
         )
         RowDivider()
         InfoRow("Space used", "${formatBytes(stored.totalBytes)} · ${stored.complete.size} songs")
         RowDivider()
-        NavSettingRow("Manage downloads", "What is downloaded, and Remove", onOpenDownloads)
+        NavSettingRow("Manage downloads", null, onOpenDownloads)
     }
 }
 
@@ -283,7 +278,7 @@ private fun CacheSection() {
     SettingCard("Cache") {
         SegmentedSettingRow(
             name = "Size",
-            hint = "Recent and upcoming tracks, never your downloads. Lowering it frees space now",
+            hint = "Recent and upcoming tracks, not downloads",
             options = CacheCap.CHOICES_GB,
             selected = CacheCap.gbOf(cap),
             label = { "$it GB" },
@@ -320,7 +315,7 @@ private fun CacheSection() {
         RowDivider()
         SegmentedSettingRow(
             name = "Prefetch ahead",
-            hint = "Tracks fetched whole before they play, so tunnels don't stop the music",
+            hint = "Upcoming tracks fetched in full",
             options = PrefetchAhead.RANGE.toList(),
             selected = prefetch,
             label = { "$it" },
@@ -340,7 +335,7 @@ private fun HistorySection() {
     SettingCard("Listening history") {
         SettingRow(
             name = "Plays on this phone",
-            hint = plays?.let { n -> "${if (n == 1) "1 play" else "$n plays"} kept for the Listening page. It stays on the phone; nothing is sent" } ?: "…",
+            hint = plays?.let { n -> "${if (n == 1) "1 play" else "$n plays"} · never sent" } ?: "…",
             trailing = {
                 OutlinedButton(onClick = { confirm = true }, enabled = (plays ?: 0) > 0, modifier = Modifier.heightIn(min = 48.dp)) { Text("Clear") }
             },
@@ -350,7 +345,7 @@ private fun HistorySection() {
         AlertDialog(
             onDismissRequest = { confirm = false },
             title = { Text("Clear the listening history?") },
-            text = { Text("The Listening page starts again from nothing. Your server's play counts are not touched.") },
+            text = { Text("The Listening page starts from zero. The server's play counts stay.") },
             confirmButton = {
                 TextButton(onClick = { confirm = false; scope.launch { PlayHistory.clear() } }) { Text("Clear", color = Palette.current.accent) }
             },
@@ -379,7 +374,7 @@ private fun PlaybackSection() {
 fun levellingHint(mode: ReplayGainMode): String = when (mode) {
     ReplayGainMode.Off -> "Songs play as mastered"
     ReplayGainMode.Track -> "Every song at the same loudness (ReplayGain)"
-    ReplayGainMode.Album -> "Albums keep their own dynamics when they play in order (ReplayGain)"
+    ReplayGainMode.Album -> "Albums keep their own dynamics (ReplayGain)"
 }
 
 @Composable
@@ -389,7 +384,7 @@ private fun EqualizerSection(onOpenEqualizer: () -> Unit) {
     SettingCard("Equalizer") {
         NavSettingRow(
             name = "Equalizer",
-            hint = if (eq.enabled) eq.label else "Off · costs battery while on",
+            hint = if (eq.enabled) eq.label else "Off",
             hintColor = if (eq.enabled) palette.accent else palette.textDim,
             onClick = onOpenEqualizer,
         )
@@ -405,7 +400,7 @@ private fun AppearanceSection() {
     SettingCard("Look") {
         SettingRow(
             name = "Accent",
-            hint = if (accent is AccentChoice.Fixed) "One colour, whatever plays" else "Taken from the playing cover, as on the desktop",
+            hint = null,
             below = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Segmented(
@@ -433,7 +428,7 @@ private fun AppearanceSection() {
         RowDivider()
         SwitchSettingRow(
             name = "Pure black",
-            hint = "Black background for OLED screens",
+            hint = "For OLED screens",
             checked = pureBlack,
             onToggle = UiSettings::setPureBlack,
         )
@@ -449,8 +444,8 @@ private fun HomeSection(onOpenShelves: () -> Unit) {
         NavSettingRow(
             name = "Home shelves",
             hint = when {
-                layout.isDefault -> "All $total shelves, in the usual order"
-                shown == total -> "All $total shelves, reordered"
+                layout.isDefault -> "All $total shelves"
+                shown == total -> "All $total, reordered"
                 else -> "$shown of $total shelves shown"
             },
             onClick = onOpenShelves,
@@ -467,9 +462,9 @@ private fun LyricsSection() {
         SwitchSettingRow(
             name = "Look up lyrics online",
             hint = when {
-                !inThisBuild -> "Off in test builds: LRCLIB is never contacted"
-                LyricsRepo.usesTestStandIn -> "Test build: asks a local stand-in for LRCLIB, never lrclib.net"
-                else -> "When your server has none, sends the artist, title, album and length to LRCLIB (lrclib.net). Nothing is sent while this is off"
+                !inThisBuild -> "Off in test builds"
+                LyricsRepo.usesTestStandIn -> "Test build: a local stand-in, never lrclib.net"
+                else -> "When your server has none, sends artist, title, album and length to LRCLIB (lrclib.net)"
             },
             checked = lyricsOnline && inThisBuild,
             enabled = inThisBuild,
@@ -485,7 +480,7 @@ private fun LibrarySection() {
     SettingCard("Library") {
         SegmentedSettingRow(
             name = "Cover size",
-            hint = "Small fits three albums a row, Large two (four or three on a tablet or in landscape)",
+            hint = "Small fits 3 a row, Large 2",
             options = LibraryGrid.entries,
             selected = grid,
             label = { it.title },
@@ -499,16 +494,12 @@ private fun LibrarySection() {
 private fun BottomBarSection() {
     val tabs by UiSettings.bottomBar.collectAsStateWithLifecycle()
     SettingCard("Bottom bar") {
-        SettingRow(name = "Home and Library", hint = "Always there: Settings is behind Home's gear, and Library's header opens the tabs left out")
+        SettingRow(name = "Home and Library", hint = "Always shown")
         for (tab in NavTab.entries) {
             RowDivider()
             SwitchSettingRow(
                 name = tab.title,
-                hint = when (tab) {
-                    NavTab.Search -> "Search your server"
-                    NavTab.Radio -> "Your server's stations and your own"
-                    NavTab.Listening -> "What you played on this phone"
-                },
+                hint = null,
                 checked = tabs.shows(tab),
                 onToggle = { UiSettings.setTabShown(tab, it) },
             )
@@ -522,7 +513,7 @@ private fun DetailsSection() {
     SettingCard("Technical details") {
         SwitchSettingRow(
             name = "Show technical details",
-            hint = "What plays, under the song in Now Playing: FLAC · 24-bit / 96 kHz, or Opus · 128 kbps when transcoded, and a cloud while it streams",
+            hint = "Format and quality in Now Playing",
             checked = on,
             onToggle = UiSettings::setTechnicalDetails,
         )
@@ -539,7 +530,7 @@ private fun AboutSection(session: SessionState.SignedIn, server: String?, onOpen
             RowDivider()
             SettingRow(
                 name = "Read-only test build",
-                hint = if (session.testServer) "Signed in to the test server; nothing is ever written to it" else "Nothing is ever written to the server",
+                hint = if (session.testServer) "Test server; nothing is written to it" else "Nothing is written to the server",
                 hintColor = Palette.current.textDim,
             )
         }
@@ -548,7 +539,7 @@ private fun AboutSection(session: SessionState.SignedIn, server: String?, onOpen
         RowDivider()
         SettingRow(
             name = "Licence",
-            hint = "© 2026 Offbeat · Free software under the GNU General Public License, version 3 or later (GPL-3.0-or-later), with no warranty",
+            hint = "© 2026 Offbeat · GPL-3.0-or-later, no warranty",
         )
         if (BuildConfig.SOURCE_URL.isNotEmpty()) {
             val uriHandler = LocalUriHandler.current
@@ -556,7 +547,7 @@ private fun AboutSection(session: SessionState.SignedIn, server: String?, onOpen
             NavSettingRow("Source code", BuildConfig.SOURCE_URL, { runCatching { uriHandler.openUri(BuildConfig.SOURCE_URL) } })
         }
         RowDivider()
-        NavSettingRow("Open-source licences", "The app's licence in full, and the libraries it is built with", onOpenLicences)
+        NavSettingRow("Open-source licences", null, onOpenLicences)
     }
 }
 
@@ -568,8 +559,7 @@ private fun ShareDiagnosticsRow() {
     var busy by remember { mutableStateOf(false) }
     SettingRow(
         name = "Share diagnostics",
-        hint = "The app and phone, your settings, what's stored, the last crash and the app's log, " +
-            "without your sign-in or server address. Nothing is sent unless you share it.",
+        hint = "Phone, settings, storage, last crash and log. No sign-in or server address",
         trailing = {
             OutlinedButton(
                 onClick = {

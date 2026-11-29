@@ -87,7 +87,7 @@ fun LicencesScreen(onBack: () -> Unit) {
                     SettingCard("This app") {
                         SettingRow(
                             name = "Marquee Player",
-                            hint = "Offbeat · GNU General Public License, version 3 or later (GPL-3.0-or-later)",
+                            hint = "Offbeat · GPL-3.0-or-later",
                         )
                     }
                 }
@@ -109,7 +109,7 @@ fun LicencesScreen(onBack: () -> Unit) {
                             if (i > 0) RowDivider()
                             NavSettingRow(
                                 name = licence.title,
-                                hint = if (shown == licence) "Tap to hide the full text" else "Tap for the full text",
+                                hint = if (shown == licence) "Tap to hide" else "Tap to read",
                                 onClick = { shown = if (shown == licence) null else licence },
                             )
                         }
