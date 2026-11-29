@@ -36,8 +36,8 @@ $Avd = 'marquee-test'
 $Port = 5580
 $Serial = "emulator-$Port"
 $Image = 'system-images;android-35;google_apis;x86_64'
-$DebugPackage = 'com.offbeat.marquee.player.debug'
-$BenchPackage = 'com.offbeat.marquee.player.bench'
+$DebugPackage = 'com.offbeatdx.marquee.player.debug'
+$BenchPackage = 'com.offbeatdx.marquee.player.bench'
 
 $Sdk = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { Join-Path $env:LOCALAPPDATA 'Android\Sdk' }
 $Adb = Join-Path $Sdk 'platform-tools\adb.exe'

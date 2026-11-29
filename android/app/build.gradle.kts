@@ -53,11 +53,11 @@ val releaseKey: ReleaseKey? = run {
 }
 
 android {
-    namespace = "com.offbeat.marquee.player"
+    namespace = "com.offbeatdx.marquee.player"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.offbeat.marquee.player"
+        applicationId = "com.offbeatdx.marquee.player"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = 35
         versionCode = appVersionCode

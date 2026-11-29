@@ -86,7 +86,9 @@ against a real server skip there (no test server is configured).
 adb install -r app/build/outputs/apk/release/marquee-player-0.1.0-release.apk   # or: ./build.ps1 -Release -Install <serial>
 ```
 
-The release is `com.offbeat.marquee.player`. The debug build (`.debug`) and the benchmark build
+The release is `com.offbeatdx.marquee.player` (until 2026-11-29 it was `com.offbeat.marquee.player`,
+which Android treats as a different app: the new one starts signed out, and the old one can be
+uninstalled once the new one is set up). The debug build (`.debug`) and the benchmark build
 (`.bench`) install beside it as separate apps with their own data; both are read-only test builds
 (see [Testing](#testing)), labelled "Read-only" on Home. On Android 13 and later, Android asks once
 for notification permission (for the playback controls); Android 12 has no such prompt.
@@ -289,7 +291,7 @@ unless they share it; there is no telemetry.
   `<server>`. A user name of one or two letters is only replaced as a whole word.
 - Sign out deletes the log and the last crash.
 - Debug only, for checking the handler: `adb -s emulator-5580 shell am broadcast -n
-  com.offbeat.marquee.player.debug/com.offbeat.marquee.player.harness.CrashTestReceiver` crashes the
+  com.offbeatdx.marquee.player.debug/com.offbeatdx.marquee.player.harness.CrashTestReceiver` crashes the
   app on purpose.
 
 ## Testing
@@ -322,7 +324,7 @@ headless emulator and pushing the test config into the debug or benchmark build:
 - The benchmark build is the release build (R8, not debuggable) signed with the debug key, read-only,
   `profileable`: for start-up, scrolling (`dumpsys gfxinfo …bench`) and the battery audit.
 - Debug only: `AutoHarnessActivity` stands in for Android Auto (`adb -s emulator-5580 shell am start -n
-  com.offbeat.marquee.player.debug/com.offbeat.marquee.player.harness.AutoHarnessActivity --es query <text>`);
+  com.offbeatdx.marquee.player.debug/com.offbeatdx.marquee.player.harness.AutoHarnessActivity --es query <text>`);
   a file `files/debug-no-stall-fix` turns off the network-stall fixes for comparisons.
 
 ## Project layout
@@ -340,7 +342,7 @@ android/
     library/ lyrics/ eq/ art/         shelves and sorts; LRC and LRCLIB; the EQ maths; accent and blur
     auto/ settings/                   Auto's browse tree; settings models
     diag/                             the log scrubber, the ring log, the crash handler, the report
-  app/                              the Android app (com.offbeat.marquee.player)
+  app/                              the Android app (com.offbeatdx.marquee.player)
     playback/                         PlaybackService (MediaLibraryService), sources, cache, prefetcher, EQ sink
     offline/ sync/                    downloads, their worker and cover store; the outbox worker
     data/ session/ net/               the data layer and response cache; sign-in; network state

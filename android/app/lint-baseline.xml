@@ -8,7 +8,7 @@
         errorLine1="        notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)"
         errorLine2="                                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/offbeat/marquee/player/MainActivity.kt"
+            file="src/main/kotlin/com/offbeatdx/marquee/player/MainActivity.kt"
             line="98"
             column="39"/>
     </issue>
@@ -437,7 +437,7 @@
         errorLine1="    val backStack by nav.currentBackStack.collectAsStateWithLifecycle()"
         errorLine2="                         ~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/offbeat/marquee/player/ui/AppScaffold.kt"
+            file="src/main/kotlin/com/offbeatdx/marquee/player/ui/AppScaffold.kt"
             line="190"
             column="26"/>
     </issue>
@@ -446,7 +446,7 @@
         id="UnsafeOptInUsageError"
         message="This declaration is opt-in and its usage should be marked with `@androidx.media3.common.util.UnstableApi` or `@OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)`">
         <location
-            file="src/debug/java/com/offbeat/marquee/player/harness/AutoHarnessActivity.kt"/>
+            file="src/debug/java/com/offbeatdx/marquee/player/harness/AutoHarnessActivity.kt"/>
     </issue>
 
     <issue
@@ -455,7 +455,7 @@
         errorLine1="        val compat = MediaBrowserCompat("
         errorLine2="            ~~~~~~">
         <location
-            file="src/debug/java/com/offbeat/marquee/player/harness/AutoHarnessActivity.kt"
+            file="src/debug/java/com/offbeatdx/marquee/player/harness/AutoHarnessActivity.kt"
             line="248"
             column="13"/>
     </issue>
@@ -466,7 +466,7 @@
         errorLine1="        val compat = MediaBrowserCompat("
         errorLine2="                     ~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/debug/java/com/offbeat/marquee/player/harness/AutoHarnessActivity.kt"
+            file="src/debug/java/com/offbeatdx/marquee/player/harness/AutoHarnessActivity.kt"
             line="248"
             column="22"/>
     </issue>
@@ -477,7 +477,7 @@
         errorLine1="            object : MediaBrowserCompat.ConnectionCallback() {"
         errorLine2="            ^">
         <location
-            file="src/debug/java/com/offbeat/marquee/player/harness/AutoHarnessActivity.kt"
+            file="src/debug/java/com/offbeatdx/marquee/player/harness/AutoHarnessActivity.kt"
             line="250"
             column="13"/>
     </issue>
@@ -488,7 +488,7 @@
         errorLine1="            object : MediaBrowserCompat.ConnectionCallback() {"
         errorLine2="                                        ~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/debug/java/com/offbeat/marquee/player/harness/AutoHarnessActivity.kt"
+            file="src/debug/java/com/offbeatdx/marquee/player/harness/AutoHarnessActivity.kt"
             line="250"
             column="41"/>
     </issue>
@@ -499,7 +499,7 @@
         errorLine1="                override fun onConnected() { connected.complete(Unit) }"
         errorLine2="                             ~~~~~~~~~~~">
         <location
-            file="src/debug/java/com/offbeat/marquee/player/harness/AutoHarnessActivity.kt"
+            file="src/debug/java/com/offbeatdx/marquee/player/harness/AutoHarnessActivity.kt"
             line="251"
             column="30"/>
     </issue>
@@ -510,7 +510,7 @@
         errorLine1="                override fun onConnectionFailed() { connected.completeExceptionally(IllegalStateException(&quot;compat connection failed&quot;)) }"
         errorLine2="                             ~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/debug/java/com/offbeat/marquee/player/harness/AutoHarnessActivity.kt"
+            file="src/debug/java/com/offbeatdx/marquee/player/harness/AutoHarnessActivity.kt"
             line="252"
             column="30"/>
     </issue>
@@ -521,7 +521,7 @@
         errorLine1="        compat.connect()"
         errorLine2="               ~~~~~~~">
         <location
-            file="src/debug/java/com/offbeat/marquee/player/harness/AutoHarnessActivity.kt"
+            file="src/debug/java/com/offbeatdx/marquee/player/harness/AutoHarnessActivity.kt"
             line="256"
             column="16"/>
     </issue>
@@ -532,7 +532,7 @@
         errorLine1="            compat.search(query, null, object : MediaBrowserCompat.SearchCallback() {"
         errorLine2="                   ~~~~~~">
         <location
-            file="src/debug/java/com/offbeat/marquee/player/harness/AutoHarnessActivity.kt"
+            file="src/debug/java/com/offbeatdx/marquee/player/harness/AutoHarnessActivity.kt"
             line="260"
             column="20"/>
     </issue>
@@ -543,7 +543,7 @@
         errorLine1="            compat.search(query, null, object : MediaBrowserCompat.SearchCallback() {"
         errorLine2="                                       ^">
         <location
-            file="src/debug/java/com/offbeat/marquee/player/harness/AutoHarnessActivity.kt"
+            file="src/debug/java/com/offbeatdx/marquee/player/harness/AutoHarnessActivity.kt"
             line="260"
             column="40"/>
     </issue>
@@ -554,7 +554,7 @@
         errorLine1="            compat.search(query, null, object : MediaBrowserCompat.SearchCallback() {"
         errorLine2="                                                                   ~~~~~~~~~~~~~~">
         <location
-            file="src/debug/java/com/offbeat/marquee/player/harness/AutoHarnessActivity.kt"
+            file="src/debug/java/com/offbeatdx/marquee/player/harness/AutoHarnessActivity.kt"
             line="260"
             column="68"/>
     </issue>
@@ -565,7 +565,7 @@
         errorLine1="                override fun onSearchResult(query: String, extras: Bundle?, items: List&lt;MediaBrowserCompat.MediaItem>) {"
         errorLine2="                                                                                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/debug/java/com/offbeat/marquee/player/harness/AutoHarnessActivity.kt"
+            file="src/debug/java/com/offbeatdx/marquee/player/harness/AutoHarnessActivity.kt"
             line="261"
             column="89"/>
     </issue>
@@ -576,7 +576,7 @@
         errorLine1="                override fun onError(query: String, extras: Bundle?) { done.complete(emptyList()) }"
         errorLine2="                             ~~~~~~~">
         <location
-            file="src/debug/java/com/offbeat/marquee/player/harness/AutoHarnessActivity.kt"
+            file="src/debug/java/com/offbeatdx/marquee/player/harness/AutoHarnessActivity.kt"
             line="264"
             column="30"/>
     </issue>
@@ -587,7 +587,7 @@
         errorLine1="            compat.disconnect()"
         errorLine2="                   ~~~~~~~~~~">
         <location
-            file="src/debug/java/com/offbeat/marquee/player/harness/AutoHarnessActivity.kt"
+            file="src/debug/java/com/offbeatdx/marquee/player/harness/AutoHarnessActivity.kt"
             line="270"
             column="20"/>
     </issue>
@@ -598,7 +598,7 @@
         errorLine1="    private fun parcel(item: MediaBrowserCompat.MediaItem): android.os.Parcel {"
         errorLine2="                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/debug/java/com/offbeat/marquee/player/harness/AutoHarnessActivity.kt"
+            file="src/debug/java/com/offbeatdx/marquee/player/harness/AutoHarnessActivity.kt"
             line="276"
             column="30"/>
     </issue>
@@ -609,7 +609,7 @@
         errorLine1="        item.writeToParcel(p, 0)"
         errorLine2="             ~~~~~~~~~~~~~">
         <location
-            file="src/debug/java/com/offbeat/marquee/player/harness/AutoHarnessActivity.kt"
+            file="src/debug/java/com/offbeatdx/marquee/player/harness/AutoHarnessActivity.kt"
             line="278"
             column="14"/>
     </issue>
@@ -620,7 +620,7 @@
         errorLine1="        val c = MediaStores.cache(app)"
         errorLine2="            ~">
         <location
-            file="src/main/kotlin/com/offbeat/marquee/player/offline/Availability.kt"
+            file="src/main/kotlin/com/offbeatdx/marquee/player/offline/Availability.kt"
             line="39"
             column="13"/>
     </issue>
@@ -631,7 +631,7 @@
         errorLine1="        val ids = c.keys.mapNotNullTo(HashSet()) { key -> CacheKeys.songId(key)?.takeIf { MediaStores.isComplete(c, key) } }"
         errorLine2="                    ~~~~">
         <location
-            file="src/main/kotlin/com/offbeat/marquee/player/offline/Availability.kt"
+            file="src/main/kotlin/com/offbeatdx/marquee/player/offline/Availability.kt"
             line="40"
             column="21"/>
     </issue>
@@ -642,7 +642,7 @@
         errorLine1="        val cache = runCatching { MediaStores.cache(context).cacheSpace }.getOrDefault(-1)"
         errorLine2="                                                             ~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/offbeat/marquee/player/diag/Diagnostics.kt"
+            file="src/main/kotlin/com/offbeatdx/marquee/player/diag/Diagnostics.kt"
             line="156"
             column="62"/>
     </issue>
@@ -653,7 +653,7 @@
         errorLine1="            val d = MediaStores.downloads(app)"
         errorLine2="                ~">
         <location
-            file="src/main/kotlin/com/offbeat/marquee/player/offline/Downloads.kt"
+            file="src/main/kotlin/com/offbeatdx/marquee/player/offline/Downloads.kt"
             line="263"
             column="17"/>
     </issue>
@@ -664,7 +664,7 @@
         errorLine1="        val d = MediaStores.downloads(app)"
         errorLine2="            ~">
         <location
-            file="src/main/kotlin/com/offbeat/marquee/player/offline/Downloads.kt"
+            file="src/main/kotlin/com/offbeatdx/marquee/player/offline/Downloads.kt"
             line="327"
             column="13"/>
     </issue>
@@ -672,10 +672,10 @@
     <issue
         id="UnsafeOptInUsageError"
         message="This declaration is opt-in and its usage should be marked with `@androidx.media3.common.util.UnstableApi` or `@OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)`"
-        errorLine1="        return StreamQuality.CHOICES.firstOrNull { d.getCachedBytes(com.offbeat.marquee.core.playback.CacheKeys.song(songId, it), 0, Long.MAX_VALUE) > 0 }"
+        errorLine1="        return StreamQuality.CHOICES.firstOrNull { d.getCachedBytes(com.offbeatdx.marquee.core.playback.CacheKeys.song(songId, it), 0, Long.MAX_VALUE) > 0 }"
         errorLine2="                                                     ~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/offbeat/marquee/player/offline/Downloads.kt"
+            file="src/main/kotlin/com/offbeatdx/marquee/player/offline/Downloads.kt"
             line="328"
             column="54"/>
     </issue>
@@ -686,7 +686,7 @@
         errorLine1="            val d = MediaStores.downloads(app)"
         errorLine2="                ~">
         <location
-            file="src/main/kotlin/com/offbeat/marquee/player/offline/Downloads.kt"
+            file="src/main/kotlin/com/offbeatdx/marquee/player/offline/Downloads.kt"
             line="360"
             column="17"/>
     </issue>
@@ -697,7 +697,7 @@
         errorLine1="        val d = MediaStores.downloads(app)"
         errorLine2="            ~">
         <location
-            file="src/main/kotlin/com/offbeat/marquee/player/offline/Downloads.kt"
+            file="src/main/kotlin/com/offbeatdx/marquee/player/offline/Downloads.kt"
             line="367"
             column="13"/>
     </issue>
@@ -708,7 +708,7 @@
         errorLine1="        val d = MediaStores.downloads(app)"
         errorLine2="            ~">
         <location
-            file="src/main/kotlin/com/offbeat/marquee/player/offline/Downloads.kt"
+            file="src/main/kotlin/com/offbeatdx/marquee/player/offline/Downloads.kt"
             line="378"
             column="13"/>
     </issue>
@@ -719,7 +719,7 @@
         errorLine1="        _stored.value = Stored(complete, bytes, d.cacheSpace + CoverStore.bytes(), HashSet(failed))"
         errorLine2="                                                  ~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/offbeat/marquee/player/offline/Downloads.kt"
+            file="src/main/kotlin/com/offbeatdx/marquee/player/offline/Downloads.kt"
             line="382"
             column="51"/>
     </issue>
@@ -730,7 +730,7 @@
         errorLine1="            SessionError.ERROR_PERMISSION_DENIED -> FavouriteResult.ReadOnly"
         errorLine2="                         ~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/offbeat/marquee/player/playback/PlayerConnection.kt"
+            file="src/main/kotlin/com/offbeatdx/marquee/player/playback/PlayerConnection.kt"
             line="277"
             column="26"/>
     </issue>
@@ -741,7 +741,7 @@
         errorLine1="        val extras = c.sessionExtras"
         errorLine2="                       ~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/offbeat/marquee/player/playback/PlayerConnection.kt"
+            file="src/main/kotlin/com/offbeatdx/marquee/player/playback/PlayerConnection.kt"
             line="285"
             column="24"/>
     </issue>
@@ -752,7 +752,7 @@
         errorLine1="        val duration = c.duration.takeIf { it > 0 } ?: item?.mediaMetadata?.durationMs ?: 0"
         errorLine2="                                                                            ~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/offbeat/marquee/player/playback/PlayerConnection.kt"
+            file="src/main/kotlin/com/offbeatdx/marquee/player/playback/PlayerConnection.kt"
             line="292"
             column="77"/>
     </issue>
@@ -763,7 +763,7 @@
         errorLine1="                durationMs = m.durationMs ?: 0,"
         errorLine2="                               ~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/offbeat/marquee/player/playback/PlayerConnection.kt"
+            file="src/main/kotlin/com/offbeatdx/marquee/player/playback/PlayerConnection.kt"
             line="354"
             column="32"/>
     </issue>
@@ -774,7 +774,7 @@
         errorLine1="    LaunchedEffect(cap) { used = withContext(Dispatchers.IO) { MediaStores.cache(context).cacheSpace } }"
         errorLine2="                                                                                          ~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/offbeat/marquee/player/ui/settings/SettingsScreen.kt"
+            file="src/main/kotlin/com/offbeatdx/marquee/player/ui/settings/SettingsScreen.kt"
             line="255"
             column="91"/>
     </issue>
@@ -785,7 +785,7 @@
         errorLine1="                    used = withContext(Dispatchers.IO) { MediaStores.cache(context).cacheSpace }"
         errorLine2="                                                                                    ~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/offbeat/marquee/player/ui/settings/SettingsScreen.kt"
+            file="src/main/kotlin/com/offbeatdx/marquee/player/ui/settings/SettingsScreen.kt"
             line="271"
             column="85"/>
     </issue>
@@ -796,7 +796,7 @@
         errorLine1="                            used = withContext(Dispatchers.IO) { MediaStores.cache(context).cacheSpace }"
         errorLine2="                                                                                            ~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/offbeat/marquee/player/ui/settings/SettingsScreen.kt"
+            file="src/main/kotlin/com/offbeatdx/marquee/player/ui/settings/SettingsScreen.kt"
             line="285"
             column="93"/>
     </issue>
@@ -807,7 +807,7 @@
         errorLine1="            .setDurationMs(s.duration?.let { it * 1000L })"
         errorLine2="             ~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/offbeat/marquee/player/playback/SongItems.kt"
+            file="src/main/kotlin/com/offbeatdx/marquee/player/playback/SongItems.kt"
             line="41"
             column="14"/>
     </issue>
@@ -818,7 +818,7 @@
         errorLine1="            duration = m.durationMs?.let { (it / 1000).toInt() },"
         errorLine2="                         ~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/offbeat/marquee/player/playback/SongItems.kt"
+            file="src/main/kotlin/com/offbeatdx/marquee/player/playback/SongItems.kt"
             line="77"
             column="26"/>
     </issue>
@@ -829,7 +829,7 @@
         errorLine1="    coverModifier: Modifier = Modifier,"
         errorLine2="    ~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/offbeat/marquee/player/ui/components/CollectionPage.kt"
+            file="src/main/kotlin/com/offbeatdx/marquee/player/ui/components/CollectionPage.kt"
             line="51"
             column="5"/>
     </issue>
@@ -840,7 +840,7 @@
         errorLine1="    coverModifier: Modifier,"
         errorLine2="    ~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/offbeat/marquee/player/ui/library/Pages.kt"
+            file="src/main/kotlin/com/offbeatdx/marquee/player/ui/library/Pages.kt"
             line="187"
             column="5"/>
     </issue>
@@ -851,7 +851,7 @@
         errorLine1="    handle: Modifier?,"
         errorLine2="    ~~~~~~">
         <location
-            file="src/main/kotlin/com/offbeat/marquee/player/ui/player/QueueSheet.kt"
+            file="src/main/kotlin/com/offbeatdx/marquee/player/ui/player/QueueSheet.kt"
             line="277"
             column="5"/>
     </issue>
@@ -862,7 +862,7 @@
         errorLine1="    val state = produceState(Art.knownBackdrop(coverId), coverId) {"
         errorLine2="                ~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/offbeat/marquee/player/art/Art.kt"
+            file="src/main/kotlin/com/offbeatdx/marquee/player/art/Art.kt"
             line="177"
             column="17"/>
     </issue>
@@ -873,7 +873,7 @@
         errorLine1="    val fromCover by produceState(Art.knownAccent(cover) ?: Accent.FALLBACK, cover) { value = Art.accent(cover) }"
         errorLine2="                     ~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/offbeat/marquee/player/art/Art.kt"
+            file="src/main/kotlin/com/offbeatdx/marquee/player/art/Art.kt"
             line="214"
             column="22"/>
     </issue>
@@ -884,7 +884,7 @@
         errorLine1="    BoxWithConstraints(modifier.fillMaxHeight().width(120.dp).onSizeChanged { trackH = it.height }) {"
         errorLine2="                                                                                                    ^">
         <location
-            file="src/main/kotlin/com/offbeat/marquee/player/ui/components/Scrollers.kt"
+            file="src/main/kotlin/com/offbeatdx/marquee/player/ui/components/Scrollers.kt"
             line="97"
             column="101"/>
     </issue>
@@ -957,7 +957,7 @@
         errorLine1="/**"
         errorLine2="^">
         <location
-            file="src/main/kotlin/com/offbeat/marquee/player/art/Art.kt"
+            file="src/main/kotlin/com/offbeatdx/marquee/player/art/Art.kt"
             line="45"
             column="1"/>
     </issue>
@@ -968,7 +968,7 @@
         errorLine1="    private lateinit var app: Context"
         errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/offbeat/marquee/player/art/Art.kt"
+            file="src/main/kotlin/com/offbeatdx/marquee/player/art/Art.kt"
             line="55"
             column="5"/>
     </issue>
@@ -979,7 +979,7 @@
         errorLine1="/**"
         errorLine2="^">
         <location
-            file="src/main/kotlin/com/offbeat/marquee/player/offline/Availability.kt"
+            file="src/main/kotlin/com/offbeatdx/marquee/player/offline/Availability.kt"
             line="19"
             column="1"/>
     </issue>
@@ -990,7 +990,7 @@
         errorLine1="    private lateinit var app: Context"
         errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/offbeat/marquee/player/offline/Availability.kt"
+            file="src/main/kotlin/com/offbeatdx/marquee/player/offline/Availability.kt"
             line="26"
             column="5"/>
     </issue>
@@ -1001,7 +1001,7 @@
         errorLine1="/**"
         errorLine2="^">
         <location
-            file="src/main/kotlin/com/offbeat/marquee/player/offline/Downloads.kt"
+            file="src/main/kotlin/com/offbeatdx/marquee/player/offline/Downloads.kt"
             line="82"
             column="1"/>
     </issue>
@@ -1012,7 +1012,7 @@
         errorLine1="    private lateinit var app: Context"
         errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/offbeat/marquee/player/offline/Downloads.kt"
+            file="src/main/kotlin/com/offbeatdx/marquee/player/offline/Downloads.kt"
             line="99"
             column="5"/>
     </issue>
@@ -1023,7 +1023,7 @@
         errorLine1="/**"
         errorLine2="^">
         <location
-            file="src/main/kotlin/com/offbeat/marquee/player/data/Library.kt"
+            file="src/main/kotlin/com/offbeatdx/marquee/player/data/Library.kt"
             line="86"
             column="1"/>
     </issue>
@@ -1034,7 +1034,7 @@
         errorLine1="    private lateinit var app: Context"
         errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/offbeat/marquee/player/data/Library.kt"
+            file="src/main/kotlin/com/offbeatdx/marquee/player/data/Library.kt"
             line="96"
             column="5"/>
     </issue>
@@ -1045,7 +1045,7 @@
         errorLine1="/**"
         errorLine2="^">
         <location
-            file="src/main/kotlin/com/offbeat/marquee/player/data/LyricsRepo.kt"
+            file="src/main/kotlin/com/offbeatdx/marquee/player/data/LyricsRepo.kt"
             line="35"
             column="1"/>
     </issue>
@@ -1056,7 +1056,7 @@
         errorLine1="    private lateinit var app: Context"
         errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/offbeat/marquee/player/data/LyricsRepo.kt"
+            file="src/main/kotlin/com/offbeatdx/marquee/player/data/LyricsRepo.kt"
             line="46"
             column="5"/>
     </issue>
@@ -1067,7 +1067,7 @@
         errorLine1="/**"
         errorLine2="^">
         <location
-            file="src/main/kotlin/com/offbeat/marquee/player/sync/Sync.kt"
+            file="src/main/kotlin/com/offbeatdx/marquee/player/sync/Sync.kt"
             line="29"
             column="1"/>
     </issue>
@@ -1078,7 +1078,7 @@
         errorLine1="    private lateinit var app: Context"
         errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/offbeat/marquee/player/sync/Sync.kt"
+            file="src/main/kotlin/com/offbeatdx/marquee/player/sync/Sync.kt"
             line="47"
             column="5"/>
     </issue>
@@ -1089,7 +1089,7 @@
         errorLine1="    var lastFixed by rememberSaveable { mutableStateOf((accent as? AccentChoice.Fixed)?.rgb ?: AccentChoice.SWATCHES.first()) }"
         errorLine2="                                        ~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/offbeat/marquee/player/ui/settings/SettingsScreen.kt"
+            file="src/main/kotlin/com/offbeatdx/marquee/player/ui/settings/SettingsScreen.kt"
             line="343"
             column="41"/>
     </issue>
@@ -1111,7 +1111,7 @@
         errorLine1="            &quot;Free on the phone&quot; to formatBytes(context.filesDir.usableSpace),"
         errorLine2="                                                                ~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/offbeat/marquee/player/diag/Diagnostics.kt"
+            file="src/main/kotlin/com/offbeatdx/marquee/player/diag/Diagnostics.kt"
             line="163"
             column="65"/>
     </issue>
