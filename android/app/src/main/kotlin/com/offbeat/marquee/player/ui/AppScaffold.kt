@@ -1,5 +1,7 @@
 package com.offbeat.marquee.player.ui
 
+import com.offbeat.marquee.player.ui.listening.ListeningScreen
+import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -121,6 +123,7 @@ import androidx.compose.material3.MaterialTheme
 @Serializable data object HomeRoute
 @Serializable data object LibraryRoute
 @Serializable data object SearchRoute
+@Serializable data object ListeningRoute
 @Serializable data object SettingsRoute
 @Serializable data object EqualizerRoute
 @Serializable data object ShelvesRoute
@@ -138,6 +141,7 @@ private enum class Tab(val label: String, val icon: ImageVector, val route: Any,
     Home("Home", Icons.Rounded.Home, HomeRoute, HomeRoute::class),
     Library("Library", Icons.Rounded.LibraryMusic, LibraryRoute, LibraryRoute::class),
     Search("Search", Icons.Rounded.Search, SearchRoute, SearchRoute::class),
+    Listening("Listening", Icons.Rounded.Insights, ListeningRoute, ListeningRoute::class),
 }
 
 /**
@@ -426,6 +430,7 @@ private fun Graph(nav: NavHostController, session: SessionState.SignedIn, onSign
                 onSeeAll = { q, kind -> nav.navigate(SearchAllRoute(q, kind)) },
             )
         }
+        composable<ListeningRoute> { ListeningScreen(onOpenAlbum = openAlbum, onOpenArtist = openArtist) }
         composable<PlaylistRoute> { entry -> PlaylistScreen(entry.toRoute<PlaylistRoute>().id, onBack = back) }
         composable<GenreRoute> { entry ->
             val r = entry.toRoute<GenreRoute>()

@@ -67,7 +67,7 @@ These apply to every change.
 
 ## Screens
 
-**Navigation.** Compact width: a bottom bar with three tabs, Home, Library and Search.
+**Navigation.** Compact width: a bottom bar with Home, Library, Search and Listening.
 Settings sits behind a gear on Home's top bar. Medium and expanded width (landscape,
 foldables): a navigation rail in place of the bottom bar. Back and predictive back work
 everywhere.
@@ -114,6 +114,12 @@ debounced. Results are grouped into Artists, Albums and Songs. Recent searches a
 **Long press** on any album, track, artist or playlist opens one action sheet: Play next,
 Add to queue, Go to album or artist, Favourite, Download, Add to playlist. There are no star
 ratings: the server's `userRating` is not read and `setRating` is never called.
+
+**Listening.** The desktop's Listening page from the plays counted on the phone (`PlayHistory`,
+`files/plays.jsonl`; the scrobbler's rule, the time heard, whatever scrobbling is set to) for a week,
+month, year or all time: totals with changes, the streak, top artists / albums / tracks, the
+listening clock; then the server's most played albums (every app's), labelled so. Worked out only
+while shown.
 
 **Settings** (the desktop's sections, with what the phone has): Library (the server, sign out,
 report plays; streaming quality on Wi-Fi and mobile; downloads: quality, Wi-Fi only, space used,

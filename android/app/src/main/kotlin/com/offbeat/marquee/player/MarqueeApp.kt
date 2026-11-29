@@ -1,5 +1,6 @@
 package com.offbeat.marquee.player
 
+import com.offbeat.marquee.player.data.PlayHistory
 import android.app.Application
 import coil3.ImageLoader
 import coil3.PlatformContext
@@ -36,6 +37,7 @@ class MarqueeApp : Application(), SingletonImageLoader.Factory {
         Downloads.init(this)
         Availability.init(this)
         LyricsRepo.init(this)
+        PlayHistory.init(this)
         Art.init(this)
         // The widget follows pure black and a fixed accent (pushed only when they change).
         WidgetLook.follow(this)

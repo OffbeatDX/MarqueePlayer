@@ -7,7 +7,7 @@ music app can. Kotlin, Jetpack Compose, Media3. The design decisions, their reas
 and testing rules are in [docs/DESIGN.md](docs/DESIGN.md). This folder is self-contained: nothing outside `android/` belongs to it.
 
 - [Building](#building) · [Installing](#installing-on-the-phone) · [Signing in](#first-sign-in) ·
-  [Settings](#settings) · [Downloads and offline](#downloads-and-offline) · [Battery](#battery) ·
+  [Settings](#settings) · [Listening](#listening) · [Downloads and offline](#downloads-and-offline) · [Battery](#battery) ·
   [Android Auto](#android-auto) · [Lyrics](#lyrics) · [Privacy](#privacy) ·
   [Other phones](#on-other-phones-for-friends) · [Reporting a problem](#reporting-a-problem) ·
   [Testing](#testing) · [Project layout](#project-layout) · [Licence](#licence)
@@ -114,6 +114,7 @@ for what both apps have ("Volume levelling", "Report plays to the server").
 | Library > Downloads: quality, Wi-Fi only | The quality new downloads are fetched in (the same Opus rule applies); whether they wait for Wi-Fi (on by default). Space used, Manage downloads (remove some or all). |
 | Library > Cache: size, prefetch ahead | The cap on recent and upcoming tracks (1/2/4/8 GB, never your downloads); Clear. How many upcoming tracks are fetched whole ahead of time (default 2). |
 | Now Playing > Sound | The desktop's Sound panel as a sheet, from the button at the top of Now Playing (lit, with a dot, while levelling or the equalizer is on): volume levelling with the gain on this song in large figures (`−6.2 dB`: what is really applied; the phone can only turn a song down, never past its peak), Off / Track / Album and one short line; the equalizer with its curve small, a switch, and its presets chosen in place (choosing one turns it on), then "Edit equalizer…". The same settings as Settings, not copies. The output device is Android's (not shown). |
+| Library > Listening history | How many plays the phone keeps for the Listening page; Clear (the server's play counts are not touched). |
 | Playback > Volume levelling | Off, Track, or Album (when the album plays in order): ReplayGain, applied as player volume, so it costs nothing. |
 | Playback > Equalizer | 10-band graphic EQ with presets, or an AutoEq / Equalizer APO parametric profile. Off by default; costs battery while on (below). |
 | Now playing > Look up lyrics online | Ask LRCLIB when the server has no lyrics. Off unless you turn it on, as on the desktop: the lyrics view offers it once, for the first song without lyrics ("Look up lyrics online" or "Not now"). A phone that had turned it on keeps it on. |
@@ -121,6 +122,23 @@ for what both apps have ("Volume levelling", "Report plays to the server").
 | Interface > Look | Accent from the cover, or a fixed one; pure black for OLED screens. |
 | Interface > Home shelves | Order and show/hide Home's shelves. |
 | About | Version, server, the app's licence (GPL-3.0-or-later), the source code's address once one is set, Share diagnostics (below), the open-source licences with the GPL and Apache texts. |
+
+## Listening
+
+The Listening tab is the desktop's Listening page, from what the phone can say honestly. Week (from
+Monday), Month, Year or All time: a sentence for the period over its most played album, the time
+listened, plays, artists and albums with the change from the period before ("12% more than last
+week"), the streak (days in a row with a play, up to today; a day not over yet doesn't end it), the
+top artists, albums and tracks (Play all plays the top 50), and the listening clock (every hour of
+every weekday, stronger the more plays; the busiest hour, the evenings' and the weekends' share).
+
+**What it counts**: the plays made on this phone, kept in `files/plays.jsonl` from the version that
+brought the page (it starts empty). A play counts as the scrobbler counts one, after three
+quarters of the song or four minutes of it, whether or not plays are reported to the server; its time
+is the time really heard (pauses and seeks left out). Radio never counts. Under it, **Most played on
+your server** is the server's own play counts (`getAlbumList2` frequent), from every app that reports
+plays to it, said as such. Nothing is sent to work any of it out; it is worked out when the page
+opens, when the period changes and after a play is kept, never in the background.
 
 ## Downloads and offline
 
@@ -195,7 +213,7 @@ and a tap seeks to the line.
 
 - **Stored on the phone, in the app's private storage:** the session (salt and token, encrypted with
   a Keystore key), settings (SharedPreferences: `session`, `ui`, `playback`, `library`, `eq`,
-  `downloads`), the last server answers (`files/responses`), the queue, favourites and the outbox,
+  `downloads`), the plays counted on the phone for the Listening page (`files/plays.jsonl`), the last server answers (`files/responses`), the queue, favourites and the outbox,
   downloads and their covers (`files/downloads`), the caches (`cache/media`, `cache/covers`,
   `cache/lyrics`, `cache/art`). App backups are off. Sign out deletes all of it.
 - **Sent anywhere:** only to your server; to LRCLIB (artist, title, album and length of the song

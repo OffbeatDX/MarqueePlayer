@@ -250,6 +250,25 @@ class PlaybackRulesTest {
     )
 
     @Test
+    fun theHistoryHearsOfACountedPlayAtOnceAndAgainWithItsHeardTimeWhenItEndsScrobblingOrNot() = runTest {
+        val heard = mutableListOf<Triple<String, Long, Long>>()
+        val s = Scrobbler(this, { testScheduler.currentTime }, { _, _, _ -> }, enabled = { false }, listened = { id, at, ms -> heard += Triple(id, at, ms) })
+        s.onTrackStarted("a", 200_000, playing = true, wallClockMs = 5_000)
+        advanceTimeBy(100_000)
+        runCurrent()
+        assertTrue("not counted yet", heard.isEmpty())
+        advanceTimeBy(60_000) // 160 s heard: past 75 % of 200 s
+        runCurrent()
+        assertEquals(listOf(Triple("a", 5_000L, 150_000L)), heard)
+        advanceTimeBy(20_000)
+        s.onTrackStarted("b", 200_000, playing = true, wallClockMs = 200_000)
+        assertEquals(Triple("a", 5_000L, 180_000L), heard.last())
+        advanceTimeBy(10_000)
+        s.onStopped()
+        assertEquals("b never counted", 2, heard.size)
+    }
+
+    @Test
     fun nowPlayingAtStartAndOneSubmissionAfterTheThreshold() = runTest {
         val sent = mutableListOf<Sent>()
         val s = scrobbler(sent)

@@ -1,5 +1,6 @@
 package com.offbeat.marquee.player.ui.settings
 
+import com.offbeat.marquee.player.data.PlayHistory
 import com.offbeat.marquee.player.diag.AppLog
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -127,6 +128,7 @@ fun SettingsScreen(
                     StreamingSection()
                     DownloadsSection(onOpenDownloads)
                     CacheSection()
+                    HistorySection()
                 }
                 SettingsSection("Playback") {
                     PlaybackSection()
@@ -321,6 +323,36 @@ private fun CacheSection() {
             label = { "$it" },
             describe = { if (it == 1) "1 track" else "$it tracks" },
             onSelect = { PlaybackSettings.prefetchCount = it },
+        )
+    }
+}
+
+@Composable
+private fun HistorySection() {
+    val scope = rememberCoroutineScope()
+    val changed by PlayHistory.changed.collectAsStateWithLifecycle()
+    var plays by remember { mutableStateOf<Int?>(null) }
+    var confirm by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(changed) { plays = PlayHistory.load().size }
+    SettingCard("Listening history") {
+        SettingRow(
+            name = "Plays on this phone",
+            hint = plays?.let { n -> "${if (n == 1) "1 play" else "$n plays"} kept for the Listening page. It stays on the phone; nothing is sent" } ?: "…",
+            trailing = {
+                OutlinedButton(onClick = { confirm = true }, enabled = (plays ?: 0) > 0, modifier = Modifier.heightIn(min = 48.dp)) { Text("Clear") }
+            },
+        )
+    }
+    if (confirm) {
+        AlertDialog(
+            onDismissRequest = { confirm = false },
+            title = { Text("Clear the listening history?") },
+            text = { Text("The Listening page starts again from nothing. Your server's play counts are not touched.") },
+            confirmButton = {
+                TextButton(onClick = { confirm = false; scope.launch { PlayHistory.clear() } }) { Text("Clear", color = Palette.current.accent) }
+            },
+            dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel", color = Palette.current.text) } },
+            containerColor = Palette.current.surfaceHi,
         )
     }
 }

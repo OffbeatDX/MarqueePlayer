@@ -48,6 +48,11 @@ class Scrobbler(
     private val enabled: () -> Boolean = { true },
     private val log: (String) -> Unit = {},
     private val queue: ((id: String, timeMillis: Long) -> Unit)? = null,
+    /**
+     * The phone's own play history (the Listening page): told when a play counts, whatever
+     * [enabled] says, and again with the time finally heard when that play ends.
+     */
+    private val listened: ((id: String, startedAtWallMs: Long, heardMs: Long) -> Unit)? = null,
 ) {
     private var trackKey: String? = null
     private var songId: String? = null
@@ -91,6 +96,7 @@ class Scrobbler(
     /** A new track became current. Settles the previous play first. [playing] says whether it is playing right now. */
     fun onTrackStarted(id: String, durationMs: Long?, playing: Boolean, wallClockMs: Long) {
         onPlayingChanged(false)
+        settle()
         timer?.cancel()
         songId = id
         this.durationMs = durationMs
@@ -119,9 +125,16 @@ class Scrobbler(
     /** Nothing is current any more (queue cleared, service stopping). */
     fun onStopped() {
         onPlayingChanged(false)
+        settle()
         timer?.cancel()
         songId = null
         trackKey = null
+    }
+
+    /** A play that counted ends: its final heard time for the history. */
+    private fun settle() {
+        val id = songId ?: return
+        if (submitted) listened?.invoke(id, startedAtWallMs, playedMs())
     }
 
     /** Listening time so far on the current track. */
@@ -142,6 +155,7 @@ class Scrobbler(
         val id = songId ?: return
         if (submitted || !ScrobbleRule.shouldSubmit(playedMs(), durationMs)) return
         submitted = true
+        listened?.invoke(id, startedAtWallMs, playedMs())
         if (!enabled()) return
         val q = queue
         if (q != null) {

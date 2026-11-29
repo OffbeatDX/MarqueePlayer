@@ -161,6 +161,7 @@ object Diagnostics {
                 (if (stored.failed.isNotEmpty()) ", ${stored.failed.size} refused by the server" else ""),
             "Track cache" to "${if (cache >= 0) formatBytes(cache) else "?"} of ${CacheCap.gbOf(PlaybackSettings.cacheCapFlow.value)} GB",
             "Log" to formatBytes(AppLog.sizeBytes()),
+            "Listening history" to formatBytes(File(context.filesDir, "plays.jsonl").let { if (it.exists()) it.length() else 0L }),
             "Free on the phone" to formatBytes(context.filesDir.usableSpace),
         )
         // Every folder the app keeps, for anything the rows above don't cover.

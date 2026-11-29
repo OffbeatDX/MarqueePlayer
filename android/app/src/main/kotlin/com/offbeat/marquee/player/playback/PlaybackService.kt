@@ -1,5 +1,6 @@
 package com.offbeat.marquee.player.playback
 
+import com.offbeat.marquee.player.data.PlayHistory
 import android.app.PendingIntent
 import android.content.Intent
 import android.media.audiofx.AudioEffect
@@ -202,6 +203,8 @@ class PlaybackService : MediaLibraryService() {
             enabled = { settings.scrobbling },
             log = { AppLog.i(TAG, it) },
             queue = { id, time -> Sync.queueScrobble(id, time) },
+            // The phone's own history (the Listening page), whatever scrobbling says.
+            listened = { id, at, heard -> songs.get(id)?.let { s -> scope.launch { PlayHistory.record(s, at, heard) } } },
         )
         sleepTimer = SleepTimer(
             scope = scope,
