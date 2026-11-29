@@ -194,8 +194,12 @@ class LibraryViewModel : ViewModel() {
 
     // ---- The other tabs: loaded when first shown -------------------------------------------------
 
-    fun ensure(tab: LibraryTab, favourites: Boolean) {
-        shown = tab to favourites
+    /**
+     * Loads [tab]'s list once. [shown]: it is the tab on screen, the one refreshed when the phone
+     * comes back online (false for a page composed during a swipe).
+     */
+    fun ensure(tab: LibraryTab, favourites: Boolean, shown: Boolean = true) {
+        if (shown) this.shown = tab to favourites
         when (tab) {
             LibraryTab.Albums -> if (favourites) ensureStarred()
             LibraryTab.Artists -> if (favourites) ensureStarred() else ensureArtists()

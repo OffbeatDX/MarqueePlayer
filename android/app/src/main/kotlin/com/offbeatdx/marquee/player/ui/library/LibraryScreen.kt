@@ -34,6 +34,8 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.Check
@@ -107,7 +109,8 @@ import com.offbeatdx.marquee.player.ui.components.formatBytes
 /**
  * The Library: Albums, Artists, Playlists and Genres (the tab and the album sort are remembered
  * between runs), with the Favourites chip on Albums and Artists and Downloaded (what is pinned for
- * offline, from the phone alone) on Albums and Playlists.
+ * offline, from the phone alone) on Albums and Playlists. The tabs are pages side by side: swipe
+ * sideways between them, or tap the switch. Each keeps its place in its list.
  */
 @Composable
 fun LibraryScreen(
@@ -122,17 +125,26 @@ fun LibraryScreen(
     vm: LibraryViewModel = viewModel { LibraryViewModel() },
 ) {
     val tabIndex by LibraryPrefs.tab.collectAsStateWithLifecycle()
-    val tab = LibraryTab.entries.getOrElse(tabIndex) { LibraryTab.Albums }
+    val pager = rememberPagerState(initialPage = tabIndex.coerceIn(0, LibraryTab.entries.lastIndex)) { LibraryTab.entries.size }
+    val scope = rememberCoroutineScope()
+    // The tab the header follows (its chips and sort): the page mostly on screen.
+    val tab = LibraryTab.entries[pager.currentPage]
+    // The page swiped or tapped to is remembered once it settles.
+    LaunchedEffect(pager.settledPage) { if (pager.settledPage != LibraryPrefs.tab.value) LibraryPrefs.setTab(pager.settledPage) }
     var favourites by rememberSaveable { mutableStateOf(false) }
     var downloaded by rememberSaveable { mutableStateOf(false) }
-    val chipDownloaded = downloaded && (tab == LibraryTab.Albums || tab == LibraryTab.Playlists)
-    val chipFavourites = favourites && !chipDownloaded && (tab == LibraryTab.Albums || tab == LibraryTab.Artists)
+    val chipDownloaded = chipDownloaded(tab, downloaded)
+    val chipFavourites = chipFavourites(tab, favourites, downloaded)
+    // What is on screen, refreshed when the phone comes back online; a page loads its own list when
+    // it is first shown or swiped towards (below).
     LaunchedEffect(tab, chipFavourites, chipDownloaded) { if (!chipDownloaded) vm.ensure(tab, chipFavourites) }
     val albums by vm.albums.collectAsStateWithLifecycle()
     val wide = LocalWide.current
 
     Column(Modifier.fillMaxSize().padding(top = LocalScreenTop.current)) {
-        val tabs = @Composable { modifier: Modifier -> Tabs(tab, modifier) { LibraryPrefs.setTab(it.ordinal) } }
+        val tabs = @Composable { modifier: Modifier ->
+            Tabs(LibraryTab.entries[pager.targetPage], modifier) { scope.launch { pager.animateScrollToPage(it.ordinal) } }
+        }
         val chips = @Composable {
             // Scrolls sideways when the chips don't fit (font size 2.0 on a 360 dp phone clipped
             // "Downloaded") rather than squeezing them.
@@ -187,16 +199,32 @@ fun LibraryScreen(
             tabs(Modifier.fillMaxWidth().padding(horizontal = Tokens.PageMargin))
             Box(Modifier.padding(horizontal = Tokens.PageMargin)) { chips() }
         }
-        Box(Modifier.weight(1f)) {
-            when (tab) {
-                LibraryTab.Albums -> if (chipDownloaded) DownloadedAlbums(vm, onOpenAlbum, onOpenDownloads) else if (chipFavourites) FavouriteAlbums(vm, onOpenAlbum, onOpenFavouriteSongs) else AlbumsGrid(vm, albums, onOpenAlbum)
-                LibraryTab.Artists -> ArtistsList(vm, chipFavourites, onOpenArtist)
-                LibraryTab.Playlists -> if (chipDownloaded) DownloadedPlaylists(onOpenPlaylist, onOpenDownloads) else PlaylistsList(vm, onOpenPlaylist)
-                LibraryTab.Genres -> GenresList(vm, onOpenGenre)
+        // Only the page shown (and its neighbour during a swipe) is composed; the lists keep their
+        // scroll positions while away (the pager saves each page's state by its key).
+        HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), key = { LibraryTab.entries[it].name }) { i ->
+            val page = LibraryTab.entries[i]
+            val pageDownloaded = chipDownloaded(page, downloaded)
+            val pageFavourites = chipFavourites(page, favourites, downloaded)
+            LaunchedEffect(page, pageFavourites, pageDownloaded) { if (!pageDownloaded) vm.ensure(page, pageFavourites, shown = false) }
+            Box(Modifier.fillMaxSize()) {
+                when (page) {
+                    LibraryTab.Albums -> if (pageDownloaded) DownloadedAlbums(vm, onOpenAlbum, onOpenDownloads) else if (pageFavourites) FavouriteAlbums(vm, onOpenAlbum, onOpenFavouriteSongs) else AlbumsGrid(vm, albums, onOpenAlbum)
+                    LibraryTab.Artists -> ArtistsList(vm, pageFavourites, onOpenArtist)
+                    LibraryTab.Playlists -> if (pageDownloaded) DownloadedPlaylists(onOpenPlaylist, onOpenDownloads) else PlaylistsList(vm, onOpenPlaylist)
+                    LibraryTab.Genres -> GenresList(vm, onOpenGenre)
+                }
             }
         }
     }
 }
+
+/** Whether [tab] shows what is downloaded (the chip is on, and the tab has it: Albums, Playlists). */
+private fun chipDownloaded(tab: LibraryTab, downloaded: Boolean) =
+    downloaded && (tab == LibraryTab.Albums || tab == LibraryTab.Playlists)
+
+/** Whether [tab] shows favourites only (the chip is on, the tab has it: Albums, Artists, and Downloaded doesn't win). */
+private fun chipFavourites(tab: LibraryTab, favourites: Boolean, downloaded: Boolean) =
+    favourites && !chipDownloaded(tab, downloaded) && (tab == LibraryTab.Albums || tab == LibraryTab.Artists)
 
 /**
  * The wide header: the tabs (400 dp, more with a larger font) with the chips and sort beside them
