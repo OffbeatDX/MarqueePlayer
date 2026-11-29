@@ -268,7 +268,7 @@ val GlowHeight = 380.dp
 
 internal fun DrawScope.drawGlow(color: Color, kind: GlowKind, heightPx: Float) {
     val (cx, cy, rx, ry, a0, a1) = when (kind) {
-        GlowKind.Page -> GlowShape(size.width * 0.3f, 0f, size.width * 1.2f, heightPx * 0.8f, 0.26f, 0.08f)
+        GlowKind.Page -> GlowShape(size.width * 0.3f, 0f, size.width * 1.2f, heightPx * 0.8f, 0.32f, 0.09f)
         GlowKind.NowPlaying -> GlowShape(size.width * 0.5f, size.height * 0.3f, size.width * 0.9f, size.height * 0.55f, 0.38f, 0.10f)
     }
     if (rx <= 0f || ry <= 0f) return

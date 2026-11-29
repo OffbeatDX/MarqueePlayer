@@ -1,5 +1,14 @@
 package com.offbeatdx.marquee.player.ui
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.ripple
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
 import com.offbeatdx.marquee.player.settings.UiSettings
 import com.offbeatdx.marquee.core.settings.NavTab
 import com.offbeatdx.marquee.player.ui.radio.RadioScreen
@@ -41,9 +50,6 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
@@ -111,6 +117,7 @@ import com.offbeatdx.marquee.player.ui.search.SearchScreen
 import com.offbeatdx.marquee.player.ui.home.HomeScreen
 import com.offbeatdx.marquee.player.ui.home.ShelfGridScreen
 import com.offbeatdx.marquee.player.ui.player.MiniPlayer
+import com.offbeatdx.marquee.player.ui.player.rememberFavouriteToggle
 import com.offbeatdx.marquee.player.ui.player.NowPlayingScreen
 import com.offbeatdx.marquee.player.ui.settings.LicencesScreen
 import com.offbeatdx.marquee.player.ui.settings.SettingsScreen
@@ -251,6 +258,7 @@ fun SignedInApp(session: SessionState.SignedIn, player: PlayerConnection, onSign
                     Box(Modifier.fillMaxWidth().height(top + 8.dp).glowScrim(palette.bg, palette.accent, palette.pureBlack))
                 }
             }
+            val onFavourite = rememberFavouriteToggle(player)
             val mini = @Composable { modifier: Modifier ->
                 if (showMini) {
                     MiniPlayer(
@@ -261,6 +269,7 @@ fun SignedInApp(session: SessionState.SignedIn, player: PlayerConnection, onSign
                         onOpen = { nowPlayingOpen = true },
                         modifier = modifier,
                         active = !nowPlayingOpen,
+                        onFavourite = onFavourite,
                     )
                 }
             }
@@ -276,7 +285,7 @@ fun SignedInApp(session: SessionState.SignedIn, player: PlayerConnection, onSign
                     {
                         if (wide) {
                             NavigationRail(
-                                containerColor = palette.surface,
+                                containerColor = palette.bg,
                                 windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical),
                             ) {
                                 Spacer(Modifier.height(8.dp))
@@ -285,13 +294,14 @@ fun SignedInApp(session: SessionState.SignedIn, player: PlayerConnection, onSign
                                         selected = tab == selected,
                                         onClick = { openTab(tab) },
                                         icon = { Icon(tab.icon, contentDescription = null) },
-                                        label = { Text(tab.label) },
+                                        label = { Text(tab.label, style = MaterialTheme.typography.labelMedium) },
+                                        // No highlight blob: the chosen tab is just in the accent, as in the bar.
                                         colors = NavigationRailItemDefaults.colors(
                                             selectedIconColor = palette.accent,
                                             selectedTextColor = palette.accent,
-                                            indicatorColor = palette.accent.copy(alpha = 0.16f),
-                                            unselectedIconColor = palette.textDim,
-                                            unselectedTextColor = palette.textDim,
+                                            indicatorColor = Color.Transparent,
+                                            unselectedIconColor = palette.textFaint,
+                                            unselectedTextColor = palette.textFaint,
                                         ),
                                     )
                                 }
@@ -309,23 +319,7 @@ fun SignedInApp(session: SessionState.SignedIn, player: PlayerConnection, onSign
                                 // it, which in landscape left Search no room for its results.
                                 Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.systemBars.union(WindowInsets.displayCutout)))
                             } else {
-                                NavigationBar(containerColor = palette.surface) {
-                                    for (tab in shownTabs) {
-                                        NavigationBarItem(
-                                            selected = tab == selected,
-                                            onClick = { openTab(tab) },
-                                            icon = { Icon(tab.icon, contentDescription = null) },
-                                            label = { Text(tab.label) },
-                                            colors = NavigationBarItemDefaults.colors(
-                                                selectedIconColor = palette.accent,
-                                                selectedTextColor = palette.accent,
-                                                indicatorColor = palette.accent.copy(alpha = 0.16f),
-                                                unselectedIconColor = palette.textDim,
-                                                unselectedTextColor = palette.textDim,
-                                            ),
-                                        )
-                                    }
-                                }
+                                TabBar(shownTabs, selected, openTab)
                             }
                         }
                     },
@@ -471,6 +465,52 @@ private fun Graph(nav: NavHostController, session: SessionState.SignedIn, onSign
         composable<ShelfRoute> { entry ->
             val shelf = ShelfId.fromKey(entry.toRoute<ShelfRoute>().shelf) ?: ShelfId.RecentlyAdded
             ShelfGridScreen(shelf, onBack = back, onOpenAlbum = openAlbum)
+        }
+    }
+}
+
+/**
+ * The bottom bar: slim, on the page's background, the chosen tab in the accent with no highlight
+ * blob (the desktop's sidebar). Each tab is a full-height share of the width to touch.
+ */
+@Composable
+private fun TabBar(tabs: List<Tab>, selected: Tab, onTab: (Tab) -> Unit) {
+    val palette = Palette.current
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(palette.bg)
+            .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Bottom))
+            .selectableGroup(),
+    ) {
+        for (tab in tabs) {
+            val chosen = tab == selected
+            val color = if (chosen) palette.accent else palette.textFaint
+            Column(
+                Modifier
+                    .weight(1f)
+                    .heightIn(min = 54.dp)
+                    .selectable(
+                        selected = chosen,
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = ripple(bounded = false, radius = 32.dp),
+                        role = Role.Tab,
+                        onClick = { onTab(tab) },
+                    )
+                    .padding(top = 7.dp, bottom = 5.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Icon(tab.icon, contentDescription = null, tint = color, modifier = Modifier.size(22.dp))
+                Text(
+                    tab.label,
+                    style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp, lineHeight = 14.sp),
+                    color = color,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
         }
     }
 }

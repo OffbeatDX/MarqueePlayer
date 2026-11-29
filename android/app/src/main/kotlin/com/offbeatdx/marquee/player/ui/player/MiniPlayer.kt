@@ -5,6 +5,12 @@ import com.offbeatdx.marquee.player.ui.radio.StationArt
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
+import com.offbeatdx.marquee.player.data.Library
+import com.offbeatdx.marquee.player.playback.FavouriteResult
+import com.offbeatdx.marquee.player.playback.PlayerConnection
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -51,9 +57,10 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 
 /**
- * The mini player: cover, title, artist, play/pause and next, a progress hairline along its top
- * edge. Swipe sideways for previous / next, tap or swipe up for Now Playing. [active] false (Now
- * Playing covers it) stops the hairline's clock, so a covered hairline is not redrawn.
+ * The mini player, as the desktop's player bar on a phone: one floating card with the cover, title,
+ * artist, the heart ([onFavourite]; not for a station), play/pause and next, and a 2 dp progress
+ * line along its bottom edge. Swipe sideways for previous / next, tap or swipe up for Now Playing.
+ * [active] false (Now Playing covers it) stops the line's clock, so a covered line is not redrawn.
  */
 @Composable
 fun MiniPlayer(
@@ -64,6 +71,7 @@ fun MiniPlayer(
     onOpen: () -> Unit,
     modifier: Modifier = Modifier,
     active: Boolean = true,
+    onFavourite: (() -> Unit)? = null,
 ) {
     val palette = Palette.current
     val scope = rememberCoroutineScope()
@@ -71,22 +79,26 @@ fun MiniPlayer(
     var width by remember { mutableIntStateOf(0) }
     val clock = rememberPlaybackClock(np, stepFor(np.durationMs, width), enabled = active)
     val threshold = 0.22f
+    val shape = RoundedCornerShape(12.dp)
     Box(
         modifier
-            .padding(horizontal = 8.dp, vertical = 6.dp)
+            .padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 2.dp)
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(shape)
             .background(palette.surfaceHi)
+            .border(1.dp, palette.border, shape)
             .onSizeChanged { width = it.width }
-            // The hairline: drawn from the clock in the draw phase, so a step only redraws it.
+            // The progress line along the bottom edge: drawn from the clock in the draw phase, so a
+            // step only redraws it.
             .drawWithContent {
                 drawContent()
                 val h = 2.dp.toPx()
-                drawRect(palette.text.copy(alpha = 0.12f), size = Size(size.width, h))
+                val y = size.height - h
+                drawRect(palette.text.copy(alpha = 0.10f), topLeft = Offset(0f, y), size = Size(size.width, h))
                 val d = np.durationMs
                 if (d > 0) {
                     val f = np.positionAt(clock.value).toFloat() / d
-                    drawRect(palette.accent, topLeft = Offset.Zero, size = Size(size.width * f.coerceIn(0f, 1f), h))
+                    drawRect(palette.accent, topLeft = Offset(0f, y), size = Size(size.width * f.coerceIn(0f, 1f), h))
                 }
             }
             .pointerInput(np.hasNext) {
@@ -132,27 +144,57 @@ fun MiniPlayer(
                     translationX = dragX.value
                     alpha = 1f - (abs(dragX.value) / size.width.coerceAtLeast(1f)).coerceIn(0f, 0.6f)
                 }
-                .padding(start = 8.dp, top = 8.dp, bottom = 6.dp, end = 4.dp),
+                .padding(start = 7.dp, top = 4.dp, bottom = 5.dp, end = 0.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            if (np.station != null) StationArt(np.station, 44.dp, radius = 6.dp)
-            else CoverImage(np.coverArt, Modifier.size(44.dp), shape = RoundedCornerShape(6.dp))
-            Column(Modifier.weight(1f)) {
+            if (np.station != null) StationArt(np.station, 42.dp, radius = 6.dp)
+            else CoverImage(np.coverArt, Modifier.size(42.dp), shape = RoundedCornerShape(6.dp))
+            Column(Modifier.weight(1f).padding(start = 8.dp)) {
                 Text(np.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (np.artist.isNotEmpty()) {
                     Text(np.artist, style = MaterialTheme.typography.bodySmall, color = palette.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            if (onFavourite != null && !np.live) {
+                IconButton(onClick = onFavourite, modifier = Modifier.size(48.dp)) {
+                    Icon(
+                        if (np.favourite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                        contentDescription = if (np.favourite) "Remove from favourites" else "Add to favourites",
+                        tint = if (np.favourite) palette.accent else palette.textDim,
+                        modifier = Modifier.size(22.dp),
+                    )
                 }
             }
             IconButton(onClick = onTogglePlay, modifier = Modifier.size(48.dp)) {
                 Icon(
                     if (np.playingOrWill) (if (np.live) Icons.Rounded.Stop else Icons.Rounded.Pause) else Icons.Rounded.PlayArrow,
                     contentDescription = if (np.playingOrWill) (if (np.live) "Stop" else "Pause") else "Play",
-                    modifier = Modifier.size(30.dp),
+                    modifier = Modifier.size(28.dp),
                 )
             }
             IconButton(onClick = onNext, enabled = np.hasNext, modifier = Modifier.size(48.dp)) {
-                Icon(Icons.Rounded.SkipNext, contentDescription = "Next")
+                Icon(Icons.Rounded.SkipNext, contentDescription = "Next", modifier = Modifier.size(24.dp))
+            }
+        }
+    }
+}
+
+/**
+ * The heart for the song playing, as Now Playing and the mini player use it: a test build says it is
+ * read-only, a failure says so, both in the snackbar.
+ */
+@Composable
+fun rememberFavouriteToggle(player: PlayerConnection): () -> Unit {
+    val scope = rememberCoroutineScope()
+    return remember(player, scope) {
+        {
+            scope.launch {
+                when (player.toggleFavourite()) {
+                    FavouriteResult.ReadOnly -> Library.postReadOnly()
+                    FavouriteResult.Failed -> Library.post("Couldn't change the favourite")
+                    FavouriteResult.Done -> Unit
+                }
             }
         }
     }
