@@ -63,6 +63,45 @@ object QueueOrder {
     fun orderAfterRemove(order: List<Int>, removed: Int): List<Int> =
         order.filter { it != removed }.map { if (it > removed) it - 1 else it }
 
+    /**
+     * Where an entry taken out of the queue was, kept for Undo: its timeline [index] and play
+     * [position], and the entries right before it in each ([prevInTimeline], [prevInOrder]: entry
+     * ids, null when it was first), so it goes back after them even if the queue changed meanwhile.
+     */
+    data class RemovedPlace(val index: Int, val position: Int, val prevInTimeline: Long?, val prevInOrder: Long?)
+
+    /**
+     * The place of timeline item [index] before it is removed. [timeline] is the entry ids by
+     * timeline index, [order] the play order (with shuffle off, the player's kept shuffle order:
+     * it is put back too, so turning shuffle on later finds the entry where it was).
+     */
+    fun removedPlace(timeline: List<Long>, order: List<Int>, index: Int): RemovedPlace? {
+        val position = order.indexOf(index)
+        if (index !in timeline.indices || position < 0) return null
+        return RemovedPlace(index, position, timeline.getOrNull(index - 1), order.getOrNull(position - 1)?.let { timeline.getOrNull(it) })
+    }
+
+    /**
+     * Where Undo puts the entry back, as (timeline index, play position), in the queue as it is now
+     * ([timeline], [order], without it): right after the entries it came after, or where it was when
+     * one of them has gone since.
+     */
+    fun restorePlace(timeline: List<Long>, order: List<Int>, place: RemovedPlace): Pair<Int, Int> {
+        val index = when (val prev = place.prevInTimeline) {
+            null -> 0
+            else -> timeline.indexOf(prev).let { if (it < 0) place.index else it + 1 }
+        }.coerceIn(0, timeline.size)
+        val position = when (val prev = place.prevInOrder) {
+            null -> 0
+            else -> order.indexOf(timeline.indexOf(prev)).let { if (it < 0) place.position else it + 1 }
+        }.coerceIn(0, order.size)
+        return index to position
+    }
+
+    /** The play order once one item was inserted into the timeline at [index], played at [position]. */
+    fun orderAfterInsert(order: List<Int>, index: Int, position: Int): List<Int> =
+        shifted(order, index, 1).toMutableList().apply { add(position.coerceIn(0, size), index) }
+
     /** Whether [order] is a play order over [size] items (each index once). */
     fun isValid(order: List<Int>, size: Int): Boolean =
         order.size == size && order.all { it in 0 until size } && order.toSet().size == size

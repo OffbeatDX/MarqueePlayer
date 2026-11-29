@@ -101,4 +101,82 @@ class QueueOrderTest {
         assertNull(QueueOrder.dropMove(q, 3, listOf(4L, 5), 4))
         assertNull(QueueOrder.dropMove(listOf(1L, 2, 3), 0, listOf(2L, 4, 3), 4))
     }
+
+    // ---- Undo of a remove ----------------------------------------------------------------------
+
+    private data class Queue(val timeline: List<Long>, val order: List<Int>)
+
+    private fun Queue.remove(index: Int): Pair<Queue, QueueOrder.RemovedPlace> {
+        val place = QueueOrder.removedPlace(timeline, order, index)!!
+        return Queue(timeline.filterIndexed { i, _ -> i != index }, QueueOrder.orderAfterRemove(order, index)) to place
+    }
+
+    private fun Queue.restore(uid: Long, place: QueueOrder.RemovedPlace): Queue {
+        val (index, position) = QueueOrder.restorePlace(timeline, order, place)
+        return Queue(timeline.toMutableList().apply { add(index, uid) }, QueueOrder.orderAfterInsert(order, index, position))
+    }
+
+    @Test
+    fun undoPutsARemovedEntryBackWhereItWasWithShuffleOff() {
+        // Shuffle off: the play order is the timeline (the kept shuffle order is put back as well).
+        val q = Queue(listOf(11L, 12, 13, 14, 15), QueueOrder.identity(5))
+        for (i in q.timeline.indices) {
+            val (without, place) = q.remove(i)
+            assertEquals(i, place.position)
+            assertEquals(q, without.restore(q.timeline[i], place))
+        }
+    }
+
+    @Test
+    fun undoPutsARemovedEntryBackWhereItWasUnderShuffle() {
+        val timeline = listOf(11L, 12, 13, 14, 15)
+        for (order in listOf(listOf(3, 0, 4, 1, 2), listOf(4, 3, 2, 1, 0), listOf(1, 3, 0, 2, 4))) {
+            val q = Queue(timeline, order)
+            for (i in timeline.indices) {
+                val (without, place) = q.remove(i)
+                assertEquals(order.indexOf(i), place.position)
+                val back = without.restore(timeline[i], place)
+                assertEquals(q, back)
+                assertTrue(QueueOrder.isValid(back.order, 5))
+            }
+        }
+        // Shuffle off over a kept shuffle order: the timeline and that order both come back.
+        val kept = Queue(timeline, listOf(2, 4, 0, 3, 1))
+        val (without, place) = kept.remove(3)
+        assertEquals(kept, without.restore(14, place))
+    }
+
+    @Test
+    fun undoFollowsQueueChangesMadeSinceTheRemove() {
+        // Shuffle off, 11 playing; 14 removed, then a song played next (99) moves the rest along:
+        // 14 goes back after 13, not at its old index.
+        val (without, place) = Queue(listOf(11L, 12, 13, 14, 15), QueueOrder.identity(5)).remove(3)
+        val changed = Queue(listOf(11L, 99, 12, 13, 15), QueueOrder.orderAfterPlayNext(without.order, current = 0, count = 1))
+        assertEquals(Queue(listOf(11L, 99, 12, 13, 14, 15), QueueOrder.identity(6)), changed.restore(14, place))
+
+        // Under shuffle (order 13 11 15 12 14 by uid, 11 playing): 15 removed, then 99 played next.
+        val timeline = listOf(11L, 12, 13, 14, 15)
+        val (shufWithout, shufPlace) = Queue(timeline, listOf(2, 0, 4, 1, 3)).remove(4)
+        val playNext = QueueOrder.orderAfterPlayNext(shufWithout.order, current = 0, count = 1)
+        val shufChanged = Queue(listOf(11L, 99, 12, 13, 14), playNext)
+        val back = shufChanged.restore(15, shufPlace)
+        // 15 is back right after 11 in play order (where it was, so before 99) and last in the timeline.
+        assertEquals(listOf(11L, 99, 12, 13, 14, 15), back.timeline)
+        assertEquals(listOf(13L, 11, 15, 99, 12, 14), back.order.map { back.timeline[it] })
+        assertTrue(QueueOrder.isValid(back.order, 6))
+    }
+
+    @Test
+    fun undoWhenTheEntriesBeforeItHaveGoneUsesItsOldPlace() {
+        val (without, place) = Queue(listOf(11L, 12, 13, 14), listOf(3, 2, 1, 0)).remove(2)
+        // 14 (before it in play order) and 12 (before it in the timeline) removed since.
+        val changed = Queue(listOf(11L), listOf(0))
+        val back = changed.restore(13, place)
+        assertEquals(listOf(11L, 13), back.timeline)
+        assertTrue(QueueOrder.isValid(back.order, 2))
+        assertNull(QueueOrder.removedPlace(without.timeline, without.order, 7))
+        // The first entry goes back first.
+        val (w, p) = Queue(listOf(11L, 12), listOf(0, 1)).remove(0)
+        assertEquals(Queue(listOf(11L, 12), listOf(0, 1)), w.restore(11, p))
+    }
 }
