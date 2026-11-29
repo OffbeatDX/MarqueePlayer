@@ -13,7 +13,7 @@ advisory is published with it, crediting you unless you would rather not be name
 ## What counts
 
 The apps handle things that must stay private: a Navidrome server's address, user name and
-token, the Last.fm and ListenBrainz keys (sealed on disk), and the user's music files, which
+token, the Plex token, the Last.fm and ListenBrainz keys (sealed on disk), and the user's music files, which
 only the tag editor may write. A way to read those secrets, to get them into a log or Copy
 diagnostics, to make the app write to music files without tag editing turned on, or to make it
 reach the network for a service the user has not set up is a vulnerability. So is a file (a track, a playlist, a cover, a theme or a preset) that makes

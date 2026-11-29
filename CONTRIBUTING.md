@@ -71,9 +71,8 @@ A change to behaviour you can see in the app is also worth a run of the benches 
   which counts its failed checks and fails the run.
   Failure handling is tested the same way ([docs/troubleshooting.md](docs/troubleshooting.md):
   each case is a test, a fuzz test or a bench runner scenario).
-- **The docs describe the behaviour.** [docs/](docs/README.md) is the specification of what the
-  app does. A change in behaviour updates the section that describes it, and comments point to
-  it as `docs/<file>.md, "<Heading>"`.
+- **The docs describe the behaviour.** A change a user would notice updates the section of
+  [docs/](docs/README.md) that describes it, and comments point to it as `docs/<file>.md, "<Heading>"`.
 - **Comments say what the code does**, not when or for whom it was written.
 - **Commit messages**: an imperative subject that starts with the area
   (`Library: drop remove_from_playlist and move_in_playlist by stored position`,
@@ -107,7 +106,8 @@ modes, the fixtures and every environment variable are in [docs/testing.md](docs
   only through its checked save ([docs/features/metadata.md](docs/features/metadata.md#tag-editing)).
   Tests and bench builds may write only inside a folder marked `.mp-edit-fixtures` in the
   temporary folder (`library::edit::atomic::set_guard` refuses every other path).
-- **No network request without a service the user set up.** The Navidrome server, Last.fm,
+- **Nothing goes online except a service the user set up or a page they open.** The Radio page
+  asks radio-browser.info when opened; Plex (plex.tv and the server), the Navidrome server, Last.fm,
   ListenBrainz and LRCLIB (off by default; the Lyrics tab offers it once, and sends nothing before
   a yes) are reached only once the user has connected or turned them on; Discord is a local pipe. The API overrides (`MP_LASTFM_API`, `MP_LISTENBRAINZ_API`,
   `MP_LRCLIB_API`) work only in bench and test builds, and tests use stand-ins on 127.0.0.1.
