@@ -626,7 +626,12 @@ impl SkiaRenderer {
         self.layer_cache.clear_all();
         self.path_cache.clear_all();
         self.box_shadow_cache.clear();
-        self.text_layout_cache.clear_all();
+        // Marquee Player's patch: the shaped text is kept. It holds no GPU resource, and it
+        // already drops what a new scale factor makes stale on its own
+        // (`TextLayoutCache::clear_if_scale_factor_changed`). Cleared here, on the first
+        // surface (or a new one), it lost the entries a layout had measured before it, and
+        // with them the dependencies that would have measured them again: a Text measured
+        // then (the player bar's title) kept its first width (4 px, "…") for good.
     }
 
     /// Reset the surface to a new surface. (destroy the previously set surface if any)

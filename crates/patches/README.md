@@ -51,6 +51,15 @@ On Apple silicon GPU memory counts in the process's footprint. All in `wgpu_30_s
 calls in `render`), each place marked "Marquee Player's patch" and behind
 `cfg(target_vendor = "apple")`: on Windows and Linux the copy compiles to upstream's code.
 
+A second change, on every system: `clear_graphics_caches` (`src/lib.rs`, called when a surface
+is set or cleared) no longer clears `text_layout_cache`, the cache of shaped text. Slint keys
+its entries by item and invalidates each by the properties its shaping read; clearing them all
+on the first surface dropped those dependencies for every Text measured before it, so such a
+Text never measured again: the player bar's title stayed 4 px wide ("…") whatever the track
+(found 2026-11-29 on Windows at 100% scaling; a scale-factor change, as on a Retina Mac,
+re-measures everything and hid it). The cache holds no GPU resource and clears itself on a new
+scale factor. Marked "Marquee Player's patch"; worth reporting upstream.
+
 To make the copy again (for another Slint commit or release): copy `internal/renderers/skia`
 of that commit from Cargo's checkout (`~/.cargo/git/checkouts/slint-*/<commit>`) without
 `tests/`, the files of `LICENSES/` (followed links), write out the `workspace = true` entries
