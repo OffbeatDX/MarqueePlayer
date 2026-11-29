@@ -1,107 +1,111 @@
 # Marquee Player
 
-**A music player that puts your album art first.** It plays the music in your own folders and
-on a Plex or Subsonic server as one library, for Windows, Linux and macOS.
+**A music player that puts album art first.** Your folders, Plex and Subsonic/Navidrome in one
+library, on Windows, Linux and macOS.
 
-[**Download the latest release**](https://github.com/OffbeatDX/MarqueePlayer/releases/latest) ·
-[Documentation](docs/README.md) · [Android app](android/README.md)
+[**Download**](https://github.com/OffbeatDX/MarqueePlayer/releases/latest) ·
+[Docs](docs/README.md) · [Android app](android/README.md)
 
-![The Home page: a recently added album, recently played and random albums](docs/images/home.webp)
+![Marquee Player: the Home page](docs/images/home.webp)
 
-| Now playing, with synced lyrics and the visualizer | An album |
-| --- | --- |
-| ![Now playing: the cover in a halo, the lyrics beside it](docs/images/nowplaying.webp) | ![An album page](docs/images/album.webp) |
+## Features
 
-| Four of the visualizer's looks | The equalizer's ten sliders and the curve they make |
-| --- | --- |
-| ![The visualizer's bars, line, sparks and fire](docs/images/visualizer.webp) | ![The equalizer](docs/images/equalizer.webp) |
+- **Your folders, right away.** Plays while it scans. Moved or renamed files keep their plays,
+  favourites and playlist places.
+- **Your server too.** Plex, Navidrome or Subsonic beside your local music, streamed at original
+  quality or a lower MP3 bitrate. Subsonic servers also sync favourites and plays.
+- **Sound left alone.** Gapless, ReplayGain, crossfade that keeps albums gapless, bit-perfect
+  output (WASAPI exclusive, native PipeWire rates).
+- **A real equalizer.** Up to 32 bands, one setting per device. Imports Equalizer APO, AutoEq,
+  Room EQ Wizard and EasyEffects.
+- **Covers first.** The accent colour follows the album; the visualizer follows what you hear.
+- **Internet radio.** Your stations and the radio-browser.info directory.
+- **Listening stats.** What you played, and when.
+- **Smart playlists.** Rules, search operators like `year:1990s -is:remote`, M3U import and export.
+- **And more.** Synced lyrics, Last.fm, ListenBrainz, Discord, tag editing with undo, custom keys,
+  screen-reader support.
+- **Private by default.** Nothing goes online until you set a service up.
 
-| The Sound panel, opened from the player bar | Internet radio, with your stations |
-| --- | --- |
-| ![The Sound panel: volume levelling, the equalizer, the output](docs/images/sound.webp) | ![The Radio page](docs/images/radio.webp) |
+Plays Opus, Vorbis, FLAC, MP3, WAV, AIFF, AAC and ALAC. Details in the [docs](docs/README.md).
 
-| Listening: what you played, and when | Settings |
-| --- | --- |
-| ![The Listening page](docs/images/listening.webp) | ![Settings, the Now playing section](docs/images/settings.webp) |
+## A look around
 
-| The lyrics and the visualizer follow the song | Every look of the visualizer in turn |
-| --- | --- |
-| ![The lyrics moving on a line while the halo moves with the music](docs/images/loop-nowplaying.webp) | ![The visualizer's looks one after another](docs/images/loop-styles.webp) |
+<table>
+<tr>
+<td width="50%"><img src="docs/images/nowplaying.webp" alt="Now playing, with synced lyrics"><br><sub>Now playing, with synced lyrics</sub></td>
+<td width="50%"><img src="docs/images/album.webp" alt="An album"><br><sub>An album</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/images/visualizer.webp" alt="Visualizer styles"><br><sub>Visualizer styles</sub></td>
+<td width="50%"><img src="docs/images/equalizer.webp" alt="Equalizer"><br><sub>Equalizer</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/images/sound.webp" alt="Sound panel"><br><sub>Sound panel</sub></td>
+<td width="50%"><img src="docs/images/radio.webp" alt="Internet radio"><br><sub>Internet radio</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/images/listening.webp" alt="Listening stats"><br><sub>Listening stats</sub></td>
+<td width="50%"><img src="docs/images/settings.webp" alt="Settings"><br><sub>Settings</sub></td>
+</tr>
+</table>
 
-| The curve follows the sliders | The Sound panel opening and closing |
-| --- | --- |
-| ![The equalizer's sliders moving, the curve with them](docs/images/loop-eq.webp) | ![The Sound panel opening above the player bar](docs/images/loop-sound.webp) |
+<table>
+<tr>
+<td width="50%"><img src="docs/images/loop-nowplaying.webp" alt="Live lyrics and visualizer"><br><sub>Live lyrics and visualizer</sub></td>
+<td width="50%"><img src="docs/images/loop-styles.webp" alt="Each visualizer style"><br><sub>Each visualizer style</sub></td>
+</tr>
+</table>
 
-| The sidebar, opened from its button | The mini player |
-| --- | --- |
-| ![The sidebar sliding in and out](docs/images/loop-sidebar.webp) | ![The mini player: the cover, the title, the controls](docs/images/mini.webp) |
+<details>
+<summary>More in motion</summary>
 
-The music in these pictures is made up for them: artists, albums, covers, lyrics and sound
-([docs/images](docs/images/README.md)).
+<table>
+<tr>
+<td width="50%"><img src="docs/images/loop-eq.webp" alt="Equalizer curve"><br><sub>Equalizer curve</sub></td>
+<td width="50%"><img src="docs/images/loop-sound.webp" alt="Sound panel"><br><sub>Sound panel</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/images/loop-sidebar.webp" alt="Sidebar"><br><sub>Sidebar</sub></td>
+<td width="50%"><img src="docs/images/mini.webp" alt="Mini player"><br><sub>Mini player</sub></td>
+</tr>
+</table>
 
-## Why you might like it
+</details>
 
-- **Your library, as it is.** Point it at your folders and play within seconds while the rest is
-  scanned. Moved and renamed files keep their plays, favourites and playlist places.
-- **Music from your server.** Sign in to Plex in your browser and choose a music library on
-  your server, or connect a Navidrome or Subsonic server. Browse its albums alongside your folders
-  and stream at original quality or a lower MP3 bitrate. Marquee caches tracks for replay. Subsonic servers can also sync
-  favourites and play history.
-- **Sound left alone.** Gapless playback, ReplayGain, crossfade that keeps albums gapless, and
-  bit-perfect output (WASAPI exclusive on Windows, native rates on PipeWire).
-- **A real equalizer.** Up to 32 bands, a setting per device, and import from Equalizer APO,
-  AutoEq, Room EQ Wizard and EasyEffects.
-- **Covers lead the interface.** The accent colour follows the playing album, and a visualizer
-  draws from what you actually hear.
-- **Playlists that think.** Smart playlists by rules, search operators like
-  `year:1990s -is:remote`, M3U import and export.
-- **The rest you expect.** Synced lyrics, Last.fm and ListenBrainz scrobbling, Discord
-  presence, safe tag editing with undo, remappable keys, screen-reader support.
-- **Private by default.** No network request is made for a service you have not set up.
-
-Plays Opus, Ogg Vorbis, FLAC, MP3, WAV, AIFF, AAC and ALAC.
-Each feature is described in [docs/features/](docs/README.md).
+<sub>All music shown is made up ([how](docs/images/README.md)).</sub>
 
 ## Install
 
-Get the package for your system from the
-[releases page](https://github.com/OffbeatDX/MarqueePlayer/releases/latest):
-
-| System | Package |
+| System | Download |
 | --- | --- |
-| Windows | `-setup.exe` (installer) or `-portable.zip` (runs from any folder or USB stick) |
+| Windows | `-setup.exe`, or `-portable.zip` to run from any folder |
 | Linux | `.AppImage` (`chmod +x`, then run it) |
-| macOS (Apple Silicon) | `.dmg`; the app is not notarised, so the first launch needs [one extra step](docs/macos.md#first-launch) |
+| macOS (Apple Silicon) | `.dmg`, not notarised: see [first launch](docs/macos.md#first-launch) |
 
-On first start, add a music folder or connect a music server. Your music files are only
-ever read, unless you turn on tag editing.
+From the [releases page](https://github.com/OffbeatDX/MarqueePlayer/releases/latest). On first
+start, add a folder or a server. Your files are only read, unless you turn on tag editing.
 
-> The macOS version is new and has had far less testing than Windows and Linux:
-> [what to expect](docs/macos.md).
+> macOS is new and less tested than Windows and Linux: [what to expect](docs/macos.md).
 
-## Build from source
+## Build
 
-You need Rust (rustup picks the version from `rust-toolchain.toml`) and CMake; Linux and macOS
-need a few system packages. [docs/building.md](docs/building.md) has the details.
+Needs Rust and CMake, plus a few packages on Linux and macOS ([details](docs/building.md)).
 
 ```sh
-cargo run -p marquee-player --release   # run it
-cargo xtask check                       # the checks to run before proposing a change
-cargo xtask release                     # build the packages for this system, in dist/
+cargo run -p marquee-player --release   # run
+cargo xtask check                       # checks to pass before a pull request
+cargo xtask release                     # packages for this system, in dist/
 ```
 
-The desktop app is Rust and [Slint](https://slint.dev), in `crates/`
-([architecture](docs/architecture.md)). The Android client for Navidrome is a separate Gradle
-project in [android/](android/README.md).
+Desktop: Rust and [Slint](https://slint.dev) in `crates/` ([architecture](docs/architecture.md)).
+Android: a Gradle project in [android/](android/README.md).
 
 ## Contributing
 
-Bug reports and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). To report a
-security problem, see [SECURITY.md](SECURITY.md).
+Issues and pull requests are welcome: [CONTRIBUTING.md](CONTRIBUTING.md). Security problems:
+[SECURITY.md](SECURITY.md).
 
 ## Licence
 
-Copyright © 2026 Offbeat. Marquee Player is free software under the
-[GNU General Public License, version 3 or later](LICENSE), and comes with no warranty.
-Third-party components keep their own licences, listed in the `THIRD-PARTY-NOTICES.txt` that
-ships with each package.
+© 2026 Offbeat. [GPL-3.0-or-later](LICENSE), with no warranty. Third-party licences are in
+`THIRD-PARTY-NOTICES.txt` in each package.
