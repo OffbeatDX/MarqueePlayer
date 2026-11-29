@@ -149,4 +149,22 @@ class SettingsModelsTest {
         assertEquals(AccentChoice.FromCover, AccentChoice.decode("zz"))
         assertEquals(AccentChoice.FromCover, AccentChoice.decode(null))
     }
+
+    // ---- Lyrics online --------------------------------------------------------------------
+
+    @Test
+    fun lyricsOnlineIsOffUnlessChosenAndAStoredChoiceIsKept() {
+        assertFalse("a phone that never chose looks nothing up", LyricsOnline.resolve(null))
+        assertTrue(LyricsOnline.resolve(true))
+        assertFalse(LyricsOnline.resolve(false))
+    }
+
+    @Test
+    fun theLyricsOfferShowsOnceWhileOffAndOnlyWhereItCanWork() {
+        assertTrue(LyricsOnline.offer(on = false, dismissed = false, possibleInBuild = true, lookable = true))
+        assertFalse("already on", LyricsOnline.offer(on = true, dismissed = false, possibleInBuild = true, lookable = true))
+        assertFalse("Not now was chosen", LyricsOnline.offer(on = false, dismissed = true, possibleInBuild = true, lookable = true))
+        assertFalse("a test build without the stand-in", LyricsOnline.offer(on = false, dismissed = false, possibleInBuild = false, lookable = true))
+        assertFalse("nothing to look up", LyricsOnline.offer(on = false, dismissed = false, possibleInBuild = true, lookable = false))
+    }
 }

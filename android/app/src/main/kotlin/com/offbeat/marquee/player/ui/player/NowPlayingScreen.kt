@@ -172,6 +172,8 @@ fun NowPlayingScreen(
             onRefresh = lyricsVm::refresh,
             onSearchOnline = lyricsVm::searchOnline,
             onRetry = lyricsVm::retry,
+            onAcceptOffer = lyricsVm::acceptOffer,
+            onDismissOffer = lyricsVm::dismissOffer,
             modifier = modifier,
         )
     }

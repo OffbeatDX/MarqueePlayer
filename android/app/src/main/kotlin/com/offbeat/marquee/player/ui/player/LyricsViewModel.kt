@@ -1,5 +1,7 @@
 package com.offbeat.marquee.player.ui.player
 
+import com.offbeat.marquee.core.settings.LyricsOnline
+import com.offbeat.marquee.player.settings.UiSettings
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -31,6 +33,9 @@ sealed interface LyricsUi {
     /** [searchReason] says why "Search online" is off (null: it can be used). */
     data class NotFound(val searchReason: String?) : LyricsUi
     data class Failed(val message: String) : LyricsUi
+
+    /** None found, and looking up online is off: offered once, as on the desktop ([LyricsOnline.offer]). */
+    data object Offer : LyricsUi
 }
 
 @Immutable
@@ -89,6 +94,19 @@ class LyricsViewModel : ViewModel() {
 
     fun retry() = rerun(LyricsResolver.Mode.Normal, keepShown = false)
 
+    /** "Look up lyrics online" on the offer: turned on, and this song looked up at once. */
+    fun acceptOffer() {
+        UiSettings.setLyricsOnline(true)
+        retry()
+    }
+
+    /** "Not now": the offer is not made again; this song shows as not found. */
+    fun dismissOffer() {
+        UiSettings.setLyricsOfferDismissed(true)
+        val track = current ?: return
+        _state.update { if (it.ui is LyricsUi.Offer) it.copy(ui = notFound(track)) else it }
+    }
+
     private fun rerun(mode: LyricsResolver.Mode, keepShown: Boolean) {
         val track = current ?: return
         job?.cancel()
@@ -136,14 +154,24 @@ class LyricsViewModel : ViewModel() {
     private fun uiOf(track: LyricsTrack, a: LyricsAnswer): LyricsUi = when (a) {
         is LyricsAnswer.Found -> LyricsUi.Shown(a.lyrics)
         LyricsAnswer.Instrumental -> LyricsUi.Instrumental
-        LyricsAnswer.NotFound -> LyricsUi.NotFound(
-            when (LyricsRepo.online()) {
-                OnlineLyrics.OffInThisBuild -> "Online lookup is off in test builds, so LRCLIB isn't asked."
-                OnlineLyrics.OffInSettings -> "Looking up lyrics online is off in Settings."
-                OnlineLyrics.Available -> if (LyricsRepo.canSearchOnline(track)) null else "This track has no artist, title or length to look up."
-            },
-        )
+        LyricsAnswer.NotFound -> {
+            val offer = LyricsOnline.offer(
+                on = UiSettings.lyricsOnline.value,
+                dismissed = UiSettings.lyricsOfferDismissed.value,
+                possibleInBuild = LyricsRepo.possibleInBuild,
+                lookable = LyricsRepo.lookable(track),
+            )
+            if (offer) LyricsUi.Offer else notFound(track)
+        }
     }
+
+    private fun notFound(track: LyricsTrack) = LyricsUi.NotFound(
+        when (LyricsRepo.online()) {
+            OnlineLyrics.OffInThisBuild -> "Online lookup is off in test builds, so LRCLIB isn't asked."
+            OnlineLyrics.OffInSettings -> "Settings > Now playing can also look them up online."
+            OnlineLyrics.Available -> if (LyricsRepo.canSearchOnline(track)) null else "This track has no artist, title or length to look up."
+        },
+    )
 
     private fun messageOf(e: LyricsLookupError): String {
         val cause = e.cause

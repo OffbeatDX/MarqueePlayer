@@ -115,7 +115,7 @@ for what both apps have ("Volume levelling", "Report plays to the server").
 | Library > Cache: size, prefetch ahead | The cap on recent and upcoming tracks (1/2/4/8 GB, never your downloads); Clear. How many upcoming tracks are fetched whole ahead of time (default 2). |
 | Playback > Volume levelling | Off, Track, or Album (when the album plays in order): ReplayGain, applied as player volume, so it costs nothing. |
 | Playback > Equalizer | 10-band graphic EQ with presets, or an AutoEq / Equalizer APO parametric profile. Off by default; costs battery while on (below). |
-| Now playing > Look up lyrics online | Ask LRCLIB when the server has no lyrics (on by default). |
+| Now playing > Look up lyrics online | Ask LRCLIB when the server has no lyrics. Off unless you turn it on, as on the desktop: the lyrics view offers it once, for the first song without lyrics ("Look up lyrics online" or "Not now"). A phone that had turned it on keeps it on. |
 | Interface > Look | Accent from the cover, or a fixed one; pure black for OLED screens. |
 | Interface > Home shelves | Order and show/hide Home's shelves. |
 | About | Version, server, the app's licence (GPL-3.0-or-later), the source code's address once one is set, Share diagnostics (below), the open-source licences with the GPL and Apache texts. |
@@ -183,7 +183,9 @@ skip: they get no browse tree, no covers and no heart.
 ## Lyrics
 
 The server first (OpenSubsonic `getLyricsBySongId`, synced when it has them), then
-[LRCLIB](https://lrclib.net) (synced first, then plain), when "Look up online" is on. Answers are
+[LRCLIB](https://lrclib.net) (synced first, then plain), when "Look up lyrics online" is on. It is off
+until you turn it on: the first song without lyrics offers it in the lyrics view, saying what would be
+sent ("Not now" keeps it off and the offer away; Settings > Now playing has the switch). Answers are
 cached on the phone, including "none", so a song is looked up once. Synced lyrics follow playback
 and a tap seeks to the line.
 
@@ -195,7 +197,7 @@ and a tap seeks to the line.
   downloads and their covers (`files/downloads`), the caches (`cache/media`, `cache/covers`,
   `cache/lyrics`, `cache/art`). App backups are off. Sign out deletes all of it.
 - **Sent anywhere:** only to your server; to LRCLIB (artist, title, album and length of the song
-  whose lyrics are missing) while "Look up online" is on. Nothing else: no analytics, no crash reporting. The app's log
+  whose lyrics are missing) only after you turn "Look up lyrics online" on (it is off until then). Nothing else: no analytics, no crash reporting. The app's log
   (below) stays on the phone unless you share it.
 
 ## On other phones (for friends)

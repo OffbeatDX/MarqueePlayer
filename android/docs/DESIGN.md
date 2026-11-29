@@ -21,7 +21,7 @@ This folder is self-contained: nothing outside `android/` is changed by Android 
 | Offline | Manual downloads (pin an album or playlist) + an automatic cache: the next tracks fetched whole ahead of time, recent plays kept, size-capped |
 | Quality | Original on Wi-Fi, Opus (128 kbps default) on mobile data; both adjustable. Downloads have their own setting |
 | Audio | Gapless; ReplayGain (track / album / off) applied as player volume; sleep timer; built-in EQ, off by default (10-band graphic + presets + AutoEq / Equalizer APO parametric import). No crossfade |
-| Lyrics | Navidrome first (`getLyricsBySongId`, synced when available), then LRCLIB, cached |
+| Lyrics | Navidrome first (`getLyricsBySongId`, synced when available), then LRCLIB when the user turns it on (off by default and offered once, as on the desktop), cached |
 | Surfaces | Notification and lock screen, Bluetooth and headset buttons, Android Auto, a home-screen widget |
 | Look | The desktop's tokens (`crates/app/ui/theme.slint`), the accent from the cover (port of `crates/library/src/accent.rs`), blurred art computed once (never a live blur), a pure-black option for OLED |
 | Distribution | Sideloaded APKs, not a store. minSdk 31, targetSdk 35. No proprietary Google libraries (Play services, Firebase): the app is GPL-3.0-or-later, so Cast was dropped |

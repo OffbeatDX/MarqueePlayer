@@ -1,5 +1,6 @@
 package com.offbeat.marquee.player.settings
 
+import com.offbeat.marquee.core.settings.LyricsOnline
 import android.content.Context
 import android.content.SharedPreferences
 import com.offbeat.marquee.core.settings.AccentChoice
@@ -10,8 +11,9 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Look, Home and lyrics settings, in SharedPreferences `ui`: pure black for OLED, the accent (from
- * the cover or fixed), Home's shelves (order and visibility), "Look up lyrics online" (on by default;
- * test builds have no LRCLIB, so it does nothing there), whether Now Playing showed the lyrics last
+ * the cover or fixed), Home's shelves (order and visibility), "Look up lyrics online" (off unless
+ * chosen, [LyricsOnline]; test builds have no LRCLIB, so it does nothing there) and whether its offer
+ * was dismissed, whether Now Playing showed the lyrics last
  * time, and the server's name and version as last seen (Settings > Account, About).
  */
 object UiSettings {
@@ -22,8 +24,10 @@ object UiSettings {
     val accent: StateFlow<AccentChoice> = _accent.asStateFlow()
     private val _shelves = MutableStateFlow(ShelfLayout.DEFAULT)
     val shelves: StateFlow<ShelfLayout> = _shelves.asStateFlow()
-    private val _lyricsOnline = MutableStateFlow(true)
+    private val _lyricsOnline = MutableStateFlow(false)
     val lyricsOnline: StateFlow<Boolean> = _lyricsOnline.asStateFlow()
+    private val _lyricsOfferDismissed = MutableStateFlow(false)
+    val lyricsOfferDismissed: StateFlow<Boolean> = _lyricsOfferDismissed.asStateFlow()
     private val _lyricsOpen = MutableStateFlow(false)
     val lyricsOpen: StateFlow<Boolean> = _lyricsOpen.asStateFlow()
     private val _server = MutableStateFlow<String?>(null)
@@ -36,7 +40,8 @@ object UiSettings {
         _pureBlack.value = prefs.getBoolean(KEY_PURE_BLACK, false)
         _accent.value = AccentChoice.decode(prefs.getString(KEY_ACCENT, null))
         _shelves.value = ShelfLayout.decode(prefs.getString(KEY_SHELVES, null))
-        _lyricsOnline.value = prefs.getBoolean(KEY_LYRICS_ONLINE, true)
+        _lyricsOnline.value = LyricsOnline.resolve(if (prefs.contains(KEY_LYRICS_ONLINE)) prefs.getBoolean(KEY_LYRICS_ONLINE, false) else null)
+        _lyricsOfferDismissed.value = prefs.getBoolean(KEY_LYRICS_OFFER_DISMISSED, false)
         _lyricsOpen.value = prefs.getBoolean(KEY_LYRICS_OPEN, false)
         _server.value = prefs.getString(KEY_SERVER, null)
     }
@@ -62,6 +67,12 @@ object UiSettings {
         prefs.edit().putBoolean(KEY_LYRICS_ONLINE, on).apply()
     }
 
+    /** "Not now" on the lyrics view's offer: it is not made again (Settings still has the switch). */
+    fun setLyricsOfferDismissed(dismissed: Boolean) {
+        _lyricsOfferDismissed.value = dismissed
+        prefs.edit().putBoolean(KEY_LYRICS_OFFER_DISMISSED, dismissed).apply()
+    }
+
     fun setLyricsOpen(open: Boolean) {
         _lyricsOpen.value = open
         prefs.edit().putBoolean(KEY_LYRICS_OPEN, open).apply()
@@ -78,5 +89,6 @@ object UiSettings {
     private const val KEY_SHELVES = "shelves"
     private const val KEY_LYRICS_ONLINE = "lyrics_online"
     private const val KEY_LYRICS_OPEN = "lyrics_open"
+    private const val KEY_LYRICS_OFFER_DISMISSED = "lyrics_offer_dismissed"
     private const val KEY_SERVER = "server"
 }

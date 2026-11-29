@@ -1,5 +1,8 @@
 package com.offbeat.marquee.player.ui.player
 
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Button
 import android.os.SystemClock
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -87,6 +90,8 @@ fun LyricsPanel(
     onRefresh: () -> Unit,
     onSearchOnline: () -> Unit,
     onRetry: () -> Unit,
+    onAcceptOffer: () -> Unit,
+    onDismissOffer: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // A state for another song (the view model has not caught up with a skip yet) shows as loading.
@@ -106,6 +111,7 @@ fun LyricsPanel(
                 onAction = onSearchOnline,
             )
             is LyricsUi.Failed -> Message(text = ui.message, action = "Try again", onAction = onRetry)
+            LyricsUi.Offer -> OnlineOffer(onAcceptOffer, onDismissOffer)
         }
     }
 }
@@ -142,6 +148,40 @@ private fun Message(
                 Spacer(Modifier.height(16.dp))
                 OutlinedButton(onClick = onAction, enabled = actionEnabled, modifier = Modifier.heightIn(min = 48.dp)) { Text(action) }
             }
+        }
+    }
+}
+
+/**
+ * The desktop's one-time offer, for a song without lyrics while looking up online is off: what would
+ * be sent and to whom, then [Look up lyrics online] and [Not now].
+ */
+@Composable
+private fun OnlineOffer(onAccept: () -> Unit, onDismiss: () -> Unit) {
+    val palette = Palette.current
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        Column(
+            Modifier.fillMaxWidth().heightIn(min = maxHeight).verticalScroll(rememberScrollState()).padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text("No lyrics for this track", style = MaterialTheme.typography.titleMedium, color = palette.text, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Look them up online? For songs your server has no lyrics for, Marquee Player would send the " +
+                    "artist, title, album and length to LRCLIB (lrclib.net), a free lyrics service. Nothing else " +
+                    "is sent, and each song is asked about once.",
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.textDim,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(16.dp))
+            Button(
+                onClick = onAccept,
+                modifier = Modifier.heightIn(min = 48.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = palette.accent, contentColor = palette.onAccent),
+            ) { Text("Look up lyrics online") }
+            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text("Not now", color = palette.textDim) }
         }
     }
 }

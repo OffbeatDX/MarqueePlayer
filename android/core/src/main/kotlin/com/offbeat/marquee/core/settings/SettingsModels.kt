@@ -179,3 +179,20 @@ sealed interface AccentChoice {
         }
     }
 }
+
+/**
+ * Looking up lyrics online (LRCLIB), as on the desktop: off unless chosen, and offered once in the
+ * lyrics view for a song without lyrics. Before 2026.11.29 an unset choice meant on; it now means
+ * off, so a phone that never chose gets the offer, and one that turned it on (or off) keeps that.
+ */
+object LyricsOnline {
+    /** The stored choice; off when there is none. */
+    fun resolve(stored: Boolean?): Boolean = stored ?: false
+
+    /**
+     * Whether the lyrics view offers it for a song without lyrics: it is off, the offer was not
+     * dismissed, this build can reach LRCLIB at all, and the song has something to look up.
+     */
+    fun offer(on: Boolean, dismissed: Boolean, possibleInBuild: Boolean, lookable: Boolean): Boolean =
+        !on && !dismissed && possibleInBuild && lookable
+}

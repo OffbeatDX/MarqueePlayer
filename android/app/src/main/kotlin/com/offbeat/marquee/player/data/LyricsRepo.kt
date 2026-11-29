@@ -62,6 +62,12 @@ object LyricsRepo {
         else -> OnlineLyrics.Available
     }
 
+    /** Whether this build can reach LRCLIB at all (the release, or a test build with the stand-in). */
+    val possibleInBuild: Boolean get() = endpoint() != null
+
+    /** True when the song has an artist, title and length to look up. */
+    fun lookable(track: LyricsTrack): Boolean = track.lookable
+
     /** True in a test build that has the local stand-in (the Settings note says so). */
     val usesTestStandIn: Boolean get() = BuildConfig.LRCLIB_URL.isEmpty() && testEndpoint != null
 
