@@ -47,6 +47,17 @@ sealed interface BrowseId {
         override val id get() = "${PREFIX}track/${list.kind}/${enc(list.listId)}/$index/${enc(songId)}"
     }
 
+    /**
+     * Playable only, never listed (the home-screen widgets): random songs from the whole library, or
+     * offline the downloaded ones, shuffled.
+     */
+    data object ShuffleAll : BrowseId { override val id = "${PREFIX}shuffle" }
+
+    /** Playable only, never listed (the Albums widget's Shuffle): these albums' songs, shuffled together. */
+    data class AlbumMix(val albumIds: List<String>) : BrowseId {
+        override val id get() = "${PREFIX}mix/${albumIds.joinToString(",") { enc(it) }}"
+    }
+
     companion object {
         const val PREFIX = "@m/"
 
@@ -61,6 +72,9 @@ sealed interface BrowseId {
                     "playlists" -> Playlists.takeIf { parts.size == 1 }
                     "recent" -> Recent.takeIf { parts.size == 1 }
                     "downloads" -> Downloads.takeIf { parts.size == 1 }
+                    "shuffle" -> ShuffleAll.takeIf { parts.size == 1 }
+                    // Ids are percent-encoded, so a comma only ever separates them.
+                    "mix" -> if (parts.size == 2) parts[1].split(',').map(::dec).filter { it.isNotEmpty() }.takeIf { it.isNotEmpty() }?.let(::AlbumMix) else null
                     "shelf" -> if (parts.size == 2) ShelfId.fromKey(parts[1])?.let(::Shelf) else null
                     "album" -> if (parts.size == 2) dec(parts[1]).takeIf { it.isNotEmpty() }?.let(::Album) else null
                     "playlist" -> if (parts.size == 2) dec(parts[1]).takeIf { it.isNotEmpty() }?.let(::Playlist) else null

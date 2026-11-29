@@ -27,6 +27,9 @@ import com.offbeatdx.marquee.player.data.Library
 import com.offbeatdx.marquee.player.net.NetworkMonitor
 import com.offbeatdx.marquee.player.offline.Availability
 import com.offbeatdx.marquee.player.offline.Downloads
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
@@ -96,7 +99,7 @@ class AutoLibrary {
                 pins.filter { it.kind == PinKind.Playlist }.map { playlistItem(Downloads.playlistOf(it)) } +
                 tracks(pinnedSongs(pins), TrackList.DownloadedSongs)
         }
-        is BrowseId.Track -> null
+        is BrowseId.Track, BrowseId.ShuffleAll, is BrowseId.AlbumMix -> null
     }
 
     /** One item by id (Auto asks for the item it is about to show or play). */
@@ -127,6 +130,10 @@ class AutoLibrary {
                 val songs = songsOf(node.list) ?: return null
                 songs to BrowsePaging.startIndex(songs.map { it.id }, node.index, node.songId)
             }
+            BrowseId.ShuffleAll -> shuffleAll() to 0
+            is BrowseId.AlbumMix -> coroutineScope {
+                node.albumIds.take(MIX_ALBUMS).map { id -> async { albumSongs(id).orEmpty() } }.awaitAll().flatten().shuffled()
+            } to 0
             else -> return null
         }
         if (songs.isEmpty()) return null
@@ -197,6 +204,18 @@ class AutoLibrary {
     }
 
     private fun pinnedSongs(pins: List<Pin>): List<Song> = pins.filter { it.kind == PinKind.Song }.flatMap { it.songs }
+
+    /**
+     * Shuffle all (the widgets, with nothing in the queue): the server's random songs from the whole
+     * library; offline, or when the server can't answer, every downloaded song, shuffled.
+     */
+    private suspend fun shuffleAll(): List<Song> {
+        if (online) {
+            catching { Library.randomSongs(SHUFFLE_ALL_SONGS) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { return it }
+        }
+        return Downloads.pins.value.pins.flatMap { it.songs }.distinctBy { it.id }
+            .filter { Availability.canPlayOffline(it.id) }.shuffled().take(SHUFFLE_ALL_SONGS)
+    }
 
     /** A shelf as Home saved it, refreshed from the server when online (random albums keep their order). */
     private suspend fun shelf(id: ShelfId): List<Album> {
@@ -334,6 +353,8 @@ class AutoLibrary {
         const val TTL_MS = 10 * 60_000L
         const val SEARCH_ALBUMS = 10
         const val SEARCH_SONGS = 40
+        const val SHUFFLE_ALL_SONGS = 200
+        const val MIX_ALBUMS = 12
     }
 }
 

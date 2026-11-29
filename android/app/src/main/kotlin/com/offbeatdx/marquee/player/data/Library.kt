@@ -282,6 +282,9 @@ object Library {
     suspend fun genreAlbums(genre: String, offset: Int, size: Int = AlbumPaging.PAGE_SIZE): List<Album> =
         client().getAlbumList2(com.offbeatdx.marquee.core.subsonic.AlbumListType.ByGenre, size = size, offset = offset, genre = genre)
 
+    /** Random songs from the whole library (the widgets' Shuffle all). */
+    suspend fun randomSongs(size: Int): List<Song> = client().getRandomSongs(size)
+
     /** Up to [max] songs of a genre, shuffled ("Shuffle genre"). */
     suspend fun genreSongs(genre: String, max: Int = 300): List<Song> =
         client().getSongsByGenre(genre, count = max).shuffled()

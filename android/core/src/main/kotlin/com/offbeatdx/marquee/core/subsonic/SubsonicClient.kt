@@ -139,6 +139,10 @@ class SubsonicClient(
     /** Genres with their album and song counts. */
     suspend fun getGenres(): List<Genre> = get("getGenres", "genres", GenresWrapper.serializer())?.genre.orEmpty()
 
+    /** Random songs from the whole library ("Shuffle all"; Navidrome caps [size] at 500). */
+    suspend fun getRandomSongs(size: Int = 100): List<Song> =
+        get("getRandomSongs", "randomSongs", SongsWrapper.serializer(), "size" to size.toString())?.song.orEmpty()
+
     /** Songs of a genre (Navidrome caps [count] at 500). */
     suspend fun getSongsByGenre(genre: String, count: Int = 100, offset: Int = 0): List<Song> = get(
         "getSongsByGenre", "songsByGenre", SongsWrapper.serializer(),

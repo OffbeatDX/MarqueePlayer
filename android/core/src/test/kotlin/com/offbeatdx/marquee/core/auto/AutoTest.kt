@@ -28,6 +28,9 @@ class AutoTest {
             BrowseId.Track(TrackList.Playlist("p%"), 0, "s"),
             BrowseId.Track(TrackList.DownloadedSongs, 7, "s7"),
             BrowseId.Track(TrackList.Search("bach / goldberg ü"), 2, "s2"),
+            BrowseId.ShuffleAll,
+            BrowseId.AlbumMix(listOf("al-1", "al,2", "al/3 ü")),
+            BrowseId.AlbumMix(listOf("solo")),
         )
         for (b in ids) {
             assertTrue(b.id, b.id.startsWith(BrowseId.PREFIX))
@@ -39,7 +42,7 @@ class AutoTest {
 
     @Test
     fun songIdsAndJunkAreNotBrowseIds() {
-        for (s in listOf(null, "", "abc123", "root", "@m/", "@m/nope", "@m/album/", "@m/shelf/unknown", "@m/track/album/a/x/s", "@m/track/album/a/-1/s", "@m/track/album/a/1", "@m/home/extra")) {
+        for (s in listOf(null, "", "abc123", "root", "@m/", "@m/nope", "@m/album/", "@m/shelf/unknown", "@m/track/album/a/x/s", "@m/track/album/a/-1/s", "@m/track/album/a/1", "@m/home/extra", "@m/mix/", "@m/mix", "@m/shuffle/x")) {
             assertNull(s, BrowseId.parse(s))
         }
     }

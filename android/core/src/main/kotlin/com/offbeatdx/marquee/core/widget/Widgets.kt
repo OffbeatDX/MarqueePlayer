@@ -1,0 +1,186 @@
+package com.offbeatdx.marquee.core.widget
+
+import kotlin.math.floor
+
+/*
+ * The home-screen widgets' rules, as data: which layout a size gets, what the Now playing widget
+ * says and offers in each state. Sizes are in dp, as the launcher reports them.
+ */
+
+/** The Now playing widget's three shapes. */
+enum class NowShape {
+    /** About 2×2: the cover fills it, the title and Play over a dark fade. */
+    Tile,
+
+    /** One row of the grid (about 4×1): cover, titles, then heart, play/pause and next on the right. */
+    Strip,
+
+    /** About 4×2 and larger: a big cover, a label, title, "artist · album" and four buttons. */
+    Card,
+}
+
+/** The Listening widget's two shapes. */
+enum class ListeningShape {
+    /** About 2×1: the time listened today and the change on yesterday. */
+    Today,
+
+    /** About 2×2: hours this week, the change on last week, the top artist and the streak. */
+    Week,
+}
+
+/** The buttons a strip has room for (play/pause always). */
+data class StripParts(val heart: Boolean, val next: Boolean)
+
+/** Covers on the Albums widget: [columns] a row, [rows] rows, each [coverDp] square. */
+data class AlbumsGrid(val columns: Int, val rows: Int, val coverDp: Float) {
+    val count: Int get() = columns * rows
+}
+
+/** Station tiles on the Radio widget: [perRow] a row, [rows] rows, each [tileDp] square. */
+data class RadioGrid(val perRow: Int, val rows: Int, val tileDp: Float) {
+    val count: Int get() = perRow * rows
+}
+
+object WidgetLayouts {
+    /** Under this height, one row of the grid: a strip. */
+    const val STRIP_UNDER_DP = 100f
+
+    /** Narrower than this (and taller than a strip): the cover tile. */
+    const val TILE_UNDER_DP = 220f
+
+    /** The padding inside a card, each side. */
+    const val PADDING_DP = 12f
+
+    /** The gap between covers or tiles. */
+    const val GAP_DP = 8f
+
+    /** The Albums widget's header (the source's name and the Shuffle pill). */
+    const val HEADER_DP = 32f
+
+    /** A cover's short title under it. */
+    const val CAPTION_DP = 18f
+
+    /** The room the station on air takes beside the tiles (LIVE, its name, Stop). */
+    const val ON_AIR_DP = 132f
+
+    fun nowShape(widthDp: Float, heightDp: Float): NowShape = when {
+        heightDp < STRIP_UNDER_DP -> NowShape.Strip
+        widthDp < TILE_UNDER_DP -> NowShape.Tile
+        else -> NowShape.Card
+    }
+
+    /** A narrow strip (3×1 and under) leaves the heart out, then next. */
+    fun stripParts(widthDp: Float): StripParts = StripParts(heart = widthDp >= 250f, next = widthDp >= 190f)
+
+    fun listeningShape(widthDp: Float, heightDp: Float): ListeningShape =
+        if (heightDp >= STRIP_UNDER_DP && widthDp >= 100f) ListeningShape.Week else ListeningShape.Today
+
+    /**
+     * Covers at least 64 dp and at most 96 dp across, three to six a row, as many as fit; a second row
+     * when the widget is tall enough for two (4×3), else one row sized to the height (4×2).
+     */
+    fun albumsGrid(widthDp: Float, heightDp: Float): AlbumsGrid {
+        val inner = (widthDp - 2 * PADDING_DP).coerceAtLeast(0f)
+        val columns = floor((inner + GAP_DP) / (MIN_COVER_DP + GAP_DP)).toInt().coerceIn(3, 6)
+        val wide = ((inner - (columns - 1) * GAP_DP) / columns).coerceIn(32f, MAX_COVER_DP)
+        val body = heightDp - 2 * PADDING_DP + 4f - HEADER_DP
+        val rows = if (body >= 2 * (wide + CAPTION_DP) + GAP_DP) 2 else 1
+        val tall = (body - (rows - 1) * GAP_DP) / rows - CAPTION_DP
+        return AlbumsGrid(columns, rows, minOf(wide, tall).coerceAtLeast(32f))
+    }
+
+    /**
+     * Tiles of 44 to 64 dp. A strip (4×1): one row, beside the station on air when there is one. Taller
+     * (4×2): a header, then as many rows of tiles with their names as fit.
+     */
+    fun radioGrid(widthDp: Float, heightDp: Float, onAir: Boolean): RadioGrid {
+        val inner = (widthDp - 2 * PADDING_DP).coerceAtLeast(0f)
+        if (heightDp < STRIP_UNDER_DP) {
+            val tile = (heightDp - 2 * PADDING_DP + 8f).coerceIn(40f, 56f)
+            val room = inner - if (onAir) ON_AIR_DP else 0f
+            val perRow = floor((room + GAP_DP) / (tile + GAP_DP)).toInt().coerceAtLeast(1)
+            return RadioGrid(perRow, 1, tile)
+        }
+        val perRow = floor((inner + GAP_DP) / (MIN_TILE_DP + GAP_DP)).toInt().coerceIn(3, 6)
+        val tile = ((inner - (perRow - 1) * GAP_DP) / perRow).coerceAtMost(MAX_TILE_DP)
+        val body = heightDp - 2 * PADDING_DP + 4f - HEADER_DP
+        val rows = floor((body + GAP_DP) / (tile + CAPTION_DP + GAP_DP)).toInt().coerceIn(1, 3)
+        return RadioGrid(perRow, rows, tile)
+    }
+
+    private const val MIN_COVER_DP = 64f
+    private const val MAX_COVER_DP = 96f
+    private const val MIN_TILE_DP = 52f
+    private const val MAX_TILE_DP = 64f
+}
+
+/** What the Now playing widget shows and says, from the playing state (no Android in it). */
+data class NowView(
+    /** Nothing in the queue at all: the Shuffle all pill instead of the controls. */
+    val shuffleAll: Boolean,
+    /** The small label over the title on the card: "Now playing", "Paused", or null for LIVE. */
+    val label: String?,
+    val live: Boolean,
+    val title: String,
+    /** "artist · album" on the card; the artist alone on the strip and tile. */
+    val subtitle: String,
+    val shortSubtitle: String,
+    /** Play, Pause or Stop (a station is stopped, not paused). */
+    val playLabel: String,
+    val playIcon: PlayIcon,
+    val heartLabel: String,
+    val heartFilled: Boolean,
+) {
+    enum class PlayIcon { Play, Pause, Stop }
+
+    companion object {
+        fun of(
+            hasItem: Boolean,
+            playing: Boolean,
+            title: String,
+            artist: String,
+            album: String,
+            station: Boolean,
+            favourite: Boolean,
+        ): NowView {
+            if (!hasItem) {
+                return NowView(
+                    shuffleAll = true, label = null, live = false,
+                    title = "Nothing in the queue", subtitle = "Shuffle your whole library", shortSubtitle = "Shuffle your library",
+                    playLabel = "Shuffle all", playIcon = PlayIcon.Play, heartLabel = "", heartFilled = false,
+                )
+            }
+            val live = station
+            val subtitle = if (live) "Live radio" else listOf(artist, album).filter { it.isNotBlank() }.joinToString(" · ")
+            return NowView(
+                shuffleAll = false,
+                label = when {
+                    live -> null
+                    playing -> "Now playing"
+                    else -> "Paused"
+                },
+                live = live,
+                title = title.ifBlank { if (live) "Radio" else "Unknown title" },
+                subtitle = subtitle,
+                shortSubtitle = if (live) "Live radio" else artist,
+                playLabel = when {
+                    !playing -> "Play"
+                    live -> "Stop"
+                    else -> "Pause"
+                },
+                playIcon = when {
+                    !playing -> PlayIcon.Play
+                    live -> PlayIcon.Stop
+                    else -> PlayIcon.Pause
+                },
+                heartLabel = when {
+                    live && favourite -> "Remove from your stations"
+                    live -> "Add to your stations"
+                    favourite -> "Remove from favourites"
+                    else -> "Add to favourites"
+                },
+                heartFilled = favourite,
+            )
+        }
+    }
+}
