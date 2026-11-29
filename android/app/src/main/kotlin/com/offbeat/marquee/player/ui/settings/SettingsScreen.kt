@@ -121,16 +121,27 @@ fun SettingsScreen(
                     modifier = Modifier.padding(start = 12.dp).semantics { heading() },
                 )
             }
-            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(SectionGap)) {
-                AccountSection(session, server, onSignOut)
-                StreamingSection()
-                DownloadsSection(onOpenDownloads)
-                CacheSection()
-                PlaybackSection(session, onOpenEqualizer)
-                AppearanceSection()
-                HomeSection(onOpenShelves)
-                LyricsSection()
-                AboutSection(session, server, onOpenLicences)
+            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(SectionGap + 8.dp)) {
+                SettingsSection("Library") {
+                    AccountSection(session, server, onSignOut)
+                    StreamingSection()
+                    DownloadsSection(onOpenDownloads)
+                    CacheSection()
+                }
+                SettingsSection("Playback") {
+                    PlaybackSection()
+                    EqualizerSection(onOpenEqualizer)
+                }
+                SettingsSection("Now playing") {
+                    LyricsSection()
+                }
+                SettingsSection("Interface") {
+                    AppearanceSection()
+                    HomeSection(onOpenShelves)
+                }
+                SettingsSection("About") {
+                    AboutSection(session, server, onOpenLicences)
+                }
             }
         }
     }
@@ -140,7 +151,8 @@ fun SettingsScreen(
 private fun AccountSection(session: SessionState.SignedIn, server: String?, onSignOut: () -> Unit) {
     var confirm by rememberSaveable { mutableStateOf(false) }
     val stored by Downloads.stored.collectAsStateWithLifecycle()
-    SettingCard("Account") {
+    val scrobbling by PlaybackSettings.scrobblingFlow.collectAsStateWithLifecycle()
+    SettingCard("Your server") {
         // The release build names the account (the user and the server's address); debug and
         // benchmark builds, the test builds that get run and screenshotted, never do: READ_ONLY is a
         // build-time constant, so R8 drops this branch from them.
@@ -152,6 +164,13 @@ private fun AccountSection(session: SessionState.SignedIn, server: String?, onSi
                 hint = if (session.readOnly) "Read-only: nothing is written to the server" else "Favourites and plays go to your server",
             )
         }
+        RowDivider()
+        SwitchSettingRow(
+            name = "Report plays to the server",
+            hint = if (BuildConfig.READ_ONLY && session.readOnly) "Read-only test build: plays are refused and never sent" else "Its play counts, and Last.fm when the server scrobbles there",
+            checked = scrobbling,
+            onToggle = { PlaybackSettings.scrobbling = it },
+        )
         RowDivider()
         SettingRow(
             name = "Sign out",
@@ -195,7 +214,7 @@ private fun opusNote(hint: String, q: StreamQuality, verb: String): String =
 @Composable
 private fun StreamingSection() {
     val quality by PlaybackSettings.qualityFlow.collectAsStateWithLifecycle()
-    SettingCard("Streaming") {
+    SettingCard("Streaming quality") {
         SegmentedSettingRow(
             name = "On Wi-Fi",
             hint = opusNote("Original, or Opus at this many kbps", quality.unmetered, "play"),
@@ -306,33 +325,37 @@ private fun CacheSection() {
 }
 
 @Composable
-private fun PlaybackSection(session: SessionState.SignedIn, onOpenEqualizer: () -> Unit) {
-    val palette = Palette.current
+private fun PlaybackSection() {
     val replayGain by PlaybackSettings.replayGainFlow.collectAsStateWithLifecycle()
-    val scrobbling by PlaybackSettings.scrobblingFlow.collectAsStateWithLifecycle()
-    val eq by EqStore.setting.collectAsStateWithLifecycle()
-    SettingCard("Playback") {
+    SettingCard("Volume levelling") {
         SegmentedSettingRow(
-            name = "ReplayGain",
-            hint = "Evens out loudness: per track, or per album when it plays in order",
+            name = "Volume levelling",
+            hint = levellingHint(replayGain),
             options = ReplayGainMode.entries,
             selected = replayGain,
             label = { it.name },
             onSelect = { PlaybackSettings.replayGain = it },
         )
-        RowDivider()
+    }
+}
+
+/** The desktop's one short line for each levelling mode (ReplayGain, as player volume). */
+fun levellingHint(mode: ReplayGainMode): String = when (mode) {
+    ReplayGainMode.Off -> "Songs play as mastered"
+    ReplayGainMode.Track -> "Every song at the same loudness (ReplayGain)"
+    ReplayGainMode.Album -> "Albums keep their own dynamics when they play in order (ReplayGain)"
+}
+
+@Composable
+private fun EqualizerSection(onOpenEqualizer: () -> Unit) {
+    val palette = Palette.current
+    val eq by EqStore.setting.collectAsStateWithLifecycle()
+    SettingCard("Equalizer") {
         NavSettingRow(
             name = "Equalizer",
-            hint = if (eq.enabled) eq.label else "Off",
+            hint = if (eq.enabled) eq.label else "Off · costs battery while on",
             hintColor = if (eq.enabled) palette.accent else palette.textDim,
             onClick = onOpenEqualizer,
-        )
-        RowDivider()
-        SwitchSettingRow(
-            name = "Scrobbling",
-            hint = if (BuildConfig.READ_ONLY && session.readOnly) "Read-only test build: scrobbles are refused and never sent" else "Tells your server what you played (its play counts and Last.fm)",
-            checked = scrobbling,
-            onToggle = { PlaybackSettings.scrobbling = it },
         )
     }
 }
@@ -343,7 +366,7 @@ private fun AppearanceSection() {
     val pureBlack by UiSettings.pureBlack.collectAsStateWithLifecycle()
     // The last fixed colour, kept while "From the cover" is chosen so switching back finds it.
     var lastFixed by rememberSaveable { mutableStateOf((accent as? AccentChoice.Fixed)?.rgb ?: AccentChoice.SWATCHES.first()) }
-    SettingCard("Appearance") {
+    SettingCard("Look") {
         SettingRow(
             name = "Accent",
             hint = if (accent is AccentChoice.Fixed) "One colour, whatever plays" else "Taken from the playing cover, as on the desktop",
@@ -388,7 +411,7 @@ private fun HomeSection(onOpenShelves: () -> Unit) {
     val total = layout.order.size
     SettingCard("Home") {
         NavSettingRow(
-            name = "Edit shelves",
+            name = "Home shelves",
             hint = when {
                 layout.isDefault -> "All $total shelves, in the usual order"
                 shown == total -> "All $total shelves, reordered"
@@ -406,11 +429,11 @@ private fun LyricsSection() {
     val inThisBuild = LyricsRepo.online() != OnlineLyrics.OffInThisBuild
     SettingCard("Lyrics") {
         SwitchSettingRow(
-            name = "Look up online",
+            name = "Look up lyrics online",
             hint = when {
                 !inThisBuild -> "Off in test builds: LRCLIB is never contacted"
                 LyricsRepo.usesTestStandIn -> "Test build: asks a local stand-in for LRCLIB, never lrclib.net"
-                else -> "When your server has none, asks LRCLIB (lrclib.net) by artist, title, album and length"
+                else -> "When your server has none, sends the artist, title, album and length to LRCLIB (lrclib.net). Nothing is sent while this is off"
             },
             checked = lyricsOnline && inThisBuild,
             enabled = inThisBuild,

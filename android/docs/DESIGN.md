@@ -113,11 +113,11 @@ debounced. Results are grouped into Artists, Albums and Songs. Recent searches a
 Add to queue, Go to album or artist, Favourite, Download, Add to playlist. There are no star
 ratings: the server's `userRating` is not read and `setRating` is never called.
 
-**Settings** (one short list): Account (server, user, sign out) · Streaming quality (Wi-Fi,
-mobile) · Downloads (quality, Wi-Fi only, space used, remove all) · Cache (cap 1/2/4/8 GB,
-clear) · Playback (ReplayGain, prefetch count, scrobbling on/off) · Equalizer ·
-Appearance (accent from cover or fixed, pure black) · Home shelves · Lyrics (look online)
-· About.
+**Settings** (the desktop's sections, with what the phone has): Library (the server, sign out,
+report plays; streaming quality on Wi-Fi and mobile; downloads: quality, Wi-Fi only, space used,
+remove all; cache: cap 1/2/4/8 GB, clear, prefetch count) · Playback (volume levelling, equalizer)
+· Now playing (lyrics online) · Interface (accent from cover or fixed, pure black, Home shelves) ·
+About.
 
 **Widget.** Shows the cover, title and artist, with previous, play/pause and next. Built
 with Glance and updated only when the track or the play state changes.

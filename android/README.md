@@ -103,18 +103,21 @@ waiting to be sent belong to the account that made them: they are never sent for
 
 ## Settings
 
+Settings has the desktop's sections, as far as the phone has the same settings: **Library**,
+**Playback**, **Now playing**, **Interface** and **About**, each a few cards, with the desktop's names
+for what both apps have ("Volume levelling", "Report plays to the server").
+
 | Setting | What it does |
 | --- | --- |
-| Account | "Signed in as *user*", the server's address and Navidrome version (the release build only; test builds show just the version); Sign out (removes downloads, caches and the app's log). |
-| Streaming: on Wi-Fi / on mobile data | Original, or Opus at 96–320 kbps. Defaults: original on Wi-Fi, Opus 128 on mobile data. A file that is already Opus at no more than twice the chosen bitrate (up to 256 kbps at Opus 128) plays as it is: the server's live Opus-to-Opus transcode can't be seeked and saves little (a whole copy already cached in the chosen quality still plays instead of streaming the original). Songs of unknown bitrate are transcoded. A live transcode can't seek until the track is whole on the phone (it is fetched first, in seconds); a seek before then holds the seek bar at its place ("Seeking once loaded") and happens as soon as it is, from any control (the app, the notification, Bluetooth, Auto). |
-| Downloads: quality, Wi-Fi only | The quality new downloads are fetched in (the same Opus rule applies); whether they wait for Wi-Fi (on by default). Space used, Manage downloads (remove some or all). |
-| Cache: size, prefetch ahead | The cap on recent and upcoming tracks (1/2/4/8 GB, never your downloads); Clear. How many upcoming tracks are fetched whole ahead of time (default 2). |
-| Playback: ReplayGain | Track, album (when the album plays in order) or off; applied as player volume, so it costs nothing. |
-| Playback: Equalizer | 10-band graphic EQ with presets, or an AutoEq / Equalizer APO parametric profile. Off by default; costs battery while on (below). |
-| Playback: Scrobbling | Tells the server what you played (its play counts, and Last.fm if the server is set up for it). |
-| Appearance | Accent from the cover, or a fixed one; pure black for OLED screens. |
-| Home: Edit shelves | Order and show/hide Home's shelves. |
-| Lyrics: Look up online | Ask LRCLIB when the server has no lyrics (on by default). |
+| Library > Your server | "Signed in as *user*", the server's address and Navidrome version (the release build only; test builds show just the version); Report plays to the server (its play counts, and Last.fm if the server is set up for it); Sign out (removes downloads, caches and the app's log). |
+| Library > Streaming quality: on Wi-Fi / on mobile data | Original, or Opus at 96–320 kbps. Defaults: original on Wi-Fi, Opus 128 on mobile data. A file that is already Opus at no more than twice the chosen bitrate (up to 256 kbps at Opus 128) plays as it is: the server's live Opus-to-Opus transcode can't be seeked and saves little (a whole copy already cached in the chosen quality still plays instead of streaming the original). Songs of unknown bitrate are transcoded. A live transcode can't seek until the track is whole on the phone (it is fetched first, in seconds); a seek before then holds the seek bar at its place ("Seeking once loaded") and happens as soon as it is, from any control (the app, the notification, Bluetooth, Auto). |
+| Library > Downloads: quality, Wi-Fi only | The quality new downloads are fetched in (the same Opus rule applies); whether they wait for Wi-Fi (on by default). Space used, Manage downloads (remove some or all). |
+| Library > Cache: size, prefetch ahead | The cap on recent and upcoming tracks (1/2/4/8 GB, never your downloads); Clear. How many upcoming tracks are fetched whole ahead of time (default 2). |
+| Playback > Volume levelling | Off, Track, or Album (when the album plays in order): ReplayGain, applied as player volume, so it costs nothing. |
+| Playback > Equalizer | 10-band graphic EQ with presets, or an AutoEq / Equalizer APO parametric profile. Off by default; costs battery while on (below). |
+| Now playing > Look up lyrics online | Ask LRCLIB when the server has no lyrics (on by default). |
+| Interface > Look | Accent from the cover, or a fixed one; pure black for OLED screens. |
+| Interface > Home shelves | Order and show/hide Home's shelves. |
 | About | Version, server, the app's licence (GPL-3.0-or-later), the source code's address once one is set, Share diagnostics (below), the open-source licences with the GPL and Apache texts. |
 
 ## Downloads and offline
