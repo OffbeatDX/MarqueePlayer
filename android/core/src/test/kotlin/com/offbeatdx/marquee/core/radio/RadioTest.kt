@@ -3,6 +3,7 @@ package com.offbeatdx.marquee.core.radio
 import com.offbeatdx.marquee.core.playback.withAdded
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -37,14 +38,88 @@ class RadioTest {
     }
 
     @Test
-    fun aStreamTypedOnThePhoneMustBeHttpsExceptTheTestStandIn() {
-        assertEquals("https://stream.example/radio", StationUrl.check(" stream.example/radio ", false).url)
-        assertNotNull(StationUrl.check("http://stream.example/radio", false).error)
-        assertNotNull("plain http stays refused off the loopback, even in a test build", StationUrl.check("http://stream.example/radio", true).error)
-        assertEquals("http://127.0.0.1:8099/live", StationUrl.check("http://127.0.0.1:8099/live", true).url)
-        assertNotNull(StationUrl.check("http://127.0.0.1:8099/live", false).error)
-        assertNotNull(StationUrl.check("", false).error)
-        assertNotNull(StationUrl.check("ftp://x.example/a", false).error)
+    fun aStreamTypedOnThePhoneIsHttpsOrPlainHttpForStationsOnly() {
+        assertEquals("no scheme is https", "https://stream.example/radio", StationUrl.check(" stream.example/radio ").url)
+        assertEquals("http://stream.example/radio", StationUrl.check("http://stream.example/radio").url)
+        assertEquals("http://127.0.0.1:8099/live", StationUrl.check("http://127.0.0.1:8099/live").url)
+        assertNotNull(StationUrl.check("").error)
+        assertNotNull(StationUrl.check("ftp://x.example/a").error)
+        assertNotNull(StationUrl.check("mms://x.example/a").error)
+        assertTrue(StationUrl.isPlainHttp("http://stream.example/radio"))
+        assertFalse(StationUrl.isPlainHttp("https://stream.example/radio"))
+        assertFalse("the loopback stand-in never leaves the phone", StationUrl.isPlainHttp("http://127.0.0.1:8099/live"))
+    }
+
+    @Test
+    fun hlsIsKnownByItsAddressOrItsSegments() {
+        assertTrue(StationPlaylist.isHls("https://x.example/live/master.M3U8?token=1"))
+        assertTrue(StationPlaylist.isHls("https://x.example/live.m3u", "#EXTM3U\n#EXT-X-VERSION:3\n#EXTINF:10,\nseg1.aac\n"))
+        assertFalse(StationPlaylist.isHls("https://x.example/live.m3u", "#EXTM3U\nhttps://x.example/stream.mp3\n"))
+        assertFalse(StationPlaylist.isHls("https://x.example/stream.mp3"))
+    }
+
+    @Test
+    fun directoryStationsSayWhatTheyAreAndWhatCantPlay() {
+        val s = Station(
+            "9617a958-0601-11e8-ae97-52543be04c81", "Jazz Corner", "http://jazz.example/live", source = StationSource.Directory,
+            tags = listOf("jazz", "smooth", "bebop", "swing"), country = "NL", codec = "MP3", bitrate = 192, clicksToday = 14_210,
+        )
+        assertEquals("station:directory:9617a958-0601-11e8-ae97-52543be04c81", s.mediaId)
+        assertEquals(s.id, s.uuid)
+        assertNull("a station added by URL has no uuid", Station("7", "X", "https://x/").copy(source = StationSource.Phone).uuid)
+        assertEquals("jazz · smooth · bebop · NL", s.tagLine)
+        assertEquals("MP3 · 192 kbps · 14k plays today", s.detailLine)
+        assertEquals("AAC+", s.copy(codec = "AAC+", bitrate = 0, clicksToday = 0).detailLine)
+        assertEquals("1 play today", s.copy(codec = "unknown", bitrate = 0, clicksToday = 1).detailLine)
+        assertEquals("", Station("1", "Y", "https://y/").detailLine)
+        // Kept on the phone: what shows and plays offline, not the day's counts.
+        val back = Station.decode(Station.encode(s))!!
+        assertEquals(s.copy(clicksToday = 0), back)
+        assertEquals(listOf("jazz", "smooth", "bebop", "swing"), back.tags)
+        // A station kept by an older version (no directory fields) still reads.
+        assertEquals(StationSource.Phone, Station.decode("""{"id":"k","name":"Old","streamUrl":"https://o/","source":"Phone"}""")!!.source)
+
+        // Android plays HE-AAC and HLS: only Windows Media and RealAudio are left out.
+        assertNull(StationPlayability.whyNot(s.copy(codec = "AAC+")))
+        assertNull(StationPlayability.whyNot(s.copy(codec = "AAC", hls = true)))
+        assertNotNull(StationPlayability.whyNot(s.copy(hls = true), hlsSupported = false))
+        assertEquals("Windows Media: Android can't play it", StationPlayability.whyNot(s.copy(codec = "WMA")))
+        assertNotNull(StationPlayability.whyNot(s.copy(codec = "Real Audio")))
+        val wma = s.copy(id = "w", codec = "WMA")
+        assertEquals(listOf("j", "o", "w"), StationPlayability.playableFirst(listOf(wma, s.copy(id = "j"), s.copy(id = "o", codec = "OGG"))).map { it.id })
+    }
+
+    @Test
+    fun countsAreShortAsOnTheMockup() {
+        assertEquals("999", shortCount(999))
+        assertEquals("3.9k", shortCount(3_912))
+        assertEquals("6k", shortCount(6_040))
+        assertEquals("14k", shortCount(14_210))
+        assertEquals("1.2M", shortCount(1_234_567))
+    }
+
+    @Test
+    fun logosFollowTheDesktopsRules() {
+        assertEquals("https://jazz.example/favicon.png", StationLogo.fetchUrl(" https://jazz.example/favicon.png "))
+        assertEquals("plain http is asked over https", "https://jazz.example/i.png", StationLogo.fetchUrl("http://jazz.example/i.png"))
+        assertEquals("https://jazz.example:8443/i.png", StationLogo.fetchUrl("http://jazz.example:8443/i.png"))
+        assertEquals("the stand-in as it is", "http://127.0.0.1:8098/logo/a.png", StationLogo.fetchUrl("http://127.0.0.1:8098/logo/a.png"))
+        assertNull(StationLogo.fetchUrl("https://jazz.example/logo.SVG"))
+        assertNull(StationLogo.fetchUrl(""))
+        assertNull(StationLogo.fetchUrl(null))
+        assertNull(StationLogo.fetchUrl("data:image/png;base64,AAAA"))
+        assertTrue(StationLogo.usable(64, 64))
+        assertFalse("a 16 px browser icon gets the tile", StationLogo.usable(16, 16))
+        assertFalse(StationLogo.usable(64, 32))
+        assertFalse(StationLogo.usable(9000, 9000))
+        assertTrue(StationLogo.typeCanBeImage("image/png"))
+        assertTrue(StationLogo.typeCanBeImage("image/x-icon"))
+        assertTrue(StationLogo.typeCanBeImage(null))
+        assertFalse(StationLogo.typeCanBeImage("text/html; charset=utf-8"))
+        assertFalse(StationLogo.typeCanBeImage("image/svg+xml"))
+        assertEquals(StationLogo.fileName("https://a/"), StationLogo.fileName("https://a/"))
+        assertNotEquals(StationLogo.fileName("https://a/"), StationLogo.fileName("https://b/"))
+        assertEquals("FNV-1a of the empty string", "cbf29ce484222325", StationLogo.fileName(""))
     }
 
     @Test

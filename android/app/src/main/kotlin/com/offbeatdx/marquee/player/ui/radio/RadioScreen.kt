@@ -279,7 +279,7 @@ private fun AddStationDialog(onDismiss: () -> Unit, onAdd: (String, String) -> U
         },
         confirmButton = {
             TextButton(onClick = {
-                val checked = StationUrl.check(url, allowLoopbackHttp = BuildConfig.READ_ONLY)
+                val checked = StationUrl.check(url)
                 val ok = checked.url
                 if (ok == null) error = checked.error else onAdd(name, ok)
             }) { Text("Add and play", color = palette.accent) }
