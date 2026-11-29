@@ -83,17 +83,31 @@ pub fn strip_position(app: &AppWindow, _hwnd: isize) -> Option<(i32, i32)> {
 /// a menu bar or a top panel (the whole monitor stands for its work area here). Wayland's
 /// compositor places it. Where it went.
 pub fn place_strip(app: &AppWindow, _hwnd: isize, saved: Option<(i32, i32)>, size: (f32, f32)) -> Option<(i32, i32)> {
-    use slint::winit_030::winit::dpi::{PhysicalPosition, PhysicalSize};
+    use slint::winit_030::winit::dpi::PhysicalPosition;
     let scale = app.window().scale_factor();
     let (cw, ch) = ((size.0 * scale).round() as u32, (size.1 * scale).round() as u32);
+    let was_maximized = app
+        .window()
+        .with_winit_window(|w| {
+            let m = w.is_maximized();
+            if m {
+                w.set_maximized(false);
+            }
+            m
+        })
+        .unwrap_or(false);
+    // Through Slint, not winit: Wayland takes the size at once and sends no resize event,
+    // which Slint then hears of only from its own call (it would keep drawing the full window).
+    let strip = slint::PhysicalSize::new(cw, ch);
+    app.window().set_size(strip);
+    // A maximized window is let go by the compositor after this (Wayland), which then gives it
+    // back the size it had before it was maximized: the strip's asked for again then, once
+    // (`strip_resized`, from Linux's frame).
+    STRIP_AFTER_UNMAXIMIZE.with(|s| s.set((cfg!(target_os = "linux") && was_maximized).then_some(strip)));
+    if !positions() {
+        return None;
+    }
     app.window().with_winit_window(|w| {
-        if w.is_maximized() {
-            w.set_maximized(false);
-        }
-        let _ = w.request_inner_size(PhysicalSize::new(cw, ch));
-        if !positions() {
-            return None;
-        }
         let primary = w.primary_monitor();
         let mut monitors: Vec<_> = w.available_monitors().collect();
         monitors.sort_by_key(|m| Some(m) != primary.as_ref());
@@ -117,12 +131,17 @@ pub fn place_strip(app: &AppWindow, _hwnd: isize, saved: Option<(i32, i32)>, siz
 /// Back from the strip: the full window's size, its position where the system takes one, and
 /// maximized if it was (the logical pixels it was saved in, at the monitor's own scale).
 pub fn restore_full(app: &AppWindow, _hwnd: isize, full: Option<WindowPlacement>) {
-    use slint::winit_030::winit::dpi::{LogicalPosition, LogicalSize};
+    use slint::winit_030::winit::dpi::LogicalPosition;
+    STRIP_AFTER_UNMAXIMIZE.with(|s| s.set(None));
     let p = full.unwrap_or(WindowPlacement { left: 0, top: 0, right: 1440, bottom: 900, maximized: false });
     let (w, h) = (p.right.saturating_sub(p.left).clamp(400, 100_000), p.bottom.saturating_sub(p.top).clamp(300, 100_000));
+    // The monitor's own factor (not Slint's, which includes the interface size), and the size
+    // through Slint for Wayland (`place_strip`).
+    let scale = app.window().with_winit_window(|win| win.scale_factor()).unwrap_or(1.0);
+    app.window().set_size(slint::PhysicalSize::new((f64::from(w) * scale).round() as u32, (f64::from(h) * scale).round() as u32));
     app.window().with_winit_window(|win| {
-        let _ = win.request_inner_size(LogicalSize::new(f64::from(w), f64::from(h)));
-        if positions() && (p.left != 0 || p.top != 0) {
+        // Where the full window was, also at the desktop's top-left corner: the strip moved it.
+        if positions() && full.is_some() {
             win.set_outer_position(LogicalPosition::new(f64::from(p.left), f64::from(p.top)));
         }
         if p.maximized {
@@ -131,7 +150,28 @@ pub fn restore_full(app: &AppWindow, _hwnd: isize, full: Option<WindowPlacement>
     });
 }
 
+/// The window resized while the strip shows (Linux's frame): the strip's size again, once, if
+/// it came from a maximized window the compositor has now let go (`place_strip`). After the
+/// resize is handled, so Slint's own handling of it does not undo the request.
+pub fn strip_resized(app: &AppWindow) {
+    if app.window().with_winit_window(|w| w.is_maximized()).unwrap_or(true) {
+        return;
+    }
+    let Some(strip) = STRIP_AFTER_UNMAXIMIZE.with(|s| s.take()) else { return };
+    let weak = app.as_weak();
+    slint::Timer::single_shot(std::time::Duration::ZERO, move || {
+        if let Some(app) = weak.upgrade()
+            && crate::mini::active()
+            && app.window().size() != strip
+        {
+            app.window().set_size(strip);
+        }
+    });
+}
+
 thread_local! {
     /// The last restored (not maximized) placement seen.
     static LAST: std::cell::Cell<Option<WindowPlacement>> = const { std::cell::Cell::new(None) };
+    /// The strip's size, asked for again once its window is no longer maximized (`place_strip`).
+    static STRIP_AFTER_UNMAXIMIZE: std::cell::Cell<Option<slint::PhysicalSize>> = const { std::cell::Cell::new(None) };
 }

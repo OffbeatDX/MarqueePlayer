@@ -152,7 +152,7 @@ fn set_zone(on: bool) {
 
 /// Input this module takes before Slint does. True when it was taken (Slint does not see
 /// it).
-pub fn winit_event(_app: &AppWindow, window: &slint::Window, event: &WindowEvent) -> bool {
+pub fn winit_event(app: &AppWindow, window: &slint::Window, event: &WindowEvent) -> bool {
     match event {
         WindowEvent::CursorMoved { position, .. } => pointer_moved(window, position.x, position.y),
         WindowEvent::CursorLeft { .. } => {
@@ -179,6 +179,9 @@ pub fn winit_event(_app: &AppWindow, window: &slint::Window, event: &WindowEvent
                 && MAXIMIZED.with(|c| c.replace(Some(m))) != Some(m)
             {
                 emit(FrameEvent::Maximized(m));
+            }
+            if MINI.with(Cell::get) {
+                super::placement::strip_resized(app);
             }
             false
         }
