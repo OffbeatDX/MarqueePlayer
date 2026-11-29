@@ -3,7 +3,8 @@
 **Radio** in the sidebar, after Playlists, opens the Radio page: your stations as tiles, then the
 stations of [radio-browser.info](https://www.radio-browser.info), a free public directory run by
 volunteers. Your stations are also listed in the sidebar under **STATIONS**, below the playlists;
-a click plays one, and the one on air has a red dot.
+a click plays one, and the one on air has a red dot. Settings > Interface > Sidebar > **Your
+stations** leaves that list (and its heading) out of the sidebar; the Radio page still lists them.
 
 ## Finding a station
 

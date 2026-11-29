@@ -303,7 +303,7 @@ Recently played, Random albums, Most played, Recently released and Favourite alb
 with nothing in it is not shown, so a new library starts with what was added, a random row and
 the releases. Earlier versions opened with two random rows (a "Featured" card whose row of the
 rest was titled "More", then "Explore"): a settings file that still has exactly those defaults
-gets the new ones; shelves changed in any way are kept as they are. Settings > Home > Edit
+gets the new ones; shelves changed in any way are kept as they are. Settings > Interface > Edit
 shelves > Reset to defaults applies them to any setup.
 
 A hero shelf (any query, chosen in the shelf editor) is one card: its first album big over its

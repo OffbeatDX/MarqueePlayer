@@ -103,13 +103,13 @@ modes, the fixtures and every environment variable are in [docs/testing.md](docs
 ## Rules that protect users
 
 - **Music folders are read-only** unless the user turns on tag editing (Settings > Library >
-  Edit tags). The scanner and View metadata never write to music files; the tag editor writes
+  Allow tag editing). The scanner and View metadata never write to music files; the tag editor writes
   only through its checked save ([docs/features/metadata.md](docs/features/metadata.md#tag-editing)).
   Tests and bench builds may write only inside a folder marked `.mp-edit-fixtures` in the
   temporary folder (`library::edit::atomic::set_guard` refuses every other path).
 - **No network request without a service the user set up.** The Navidrome server, Last.fm,
-  ListenBrainz and LRCLIB (off by default) are reached only once the user has connected or turned
-  them on; Discord is a local pipe. The API overrides (`MP_LASTFM_API`, `MP_LISTENBRAINZ_API`,
+  ListenBrainz and LRCLIB (off by default; the Lyrics tab offers it once, and sends nothing before
+  a yes) are reached only once the user has connected or turned them on; Discord is a local pipe. The API overrides (`MP_LASTFM_API`, `MP_LISTENBRAINZ_API`,
   `MP_LRCLIB_API`) work only in bench and test builds, and tests use stand-ins on 127.0.0.1.
 - **What goes back to a server is opt-in per kind.** The Navidrome client is read-only for
   syncing, covers and streaming; favourites and plays are written only behind their own

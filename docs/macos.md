@@ -183,7 +183,8 @@ The owner's decisions for the port, and how the code carries them out:
   listed by UID and name and followed as they come and go and as the default changes (a
   chosen device that is gone means the default meanwhile, and back when it returns). **No
   exclusive or bit-perfect output**: hog mode and switching the device's rate are not
-  implemented; Settings > Output says the setting is not available on macOS.
+  implemented, so Settings > Playback has no Exclusive mode switch on macOS (the output device's
+  More says why).
 - **Secrets in a 0600 file**, not the Keychain: the server and ListenBrainz credentials are
   written as on Linux (`platform/unix/secret.rs`), readable by the user only.
 - **Data in `~/Library/Application Support/MarqueePlayer`** (settings, library, state, log),
@@ -229,7 +230,7 @@ The owner's decisions for the port, and how the code carries them out:
   `visualizer::look::fps_in_effect`). Since every frame redraws the whole window, only fewer
   frames make it cheaper (measured on an M5 MacBook Air, 60 against 30: the app's CPU 9.8% to
   5.9% of a core with bars, 19.4% to 10.6% with the halo; the chip's power 0.79 W to 0.55 W and
-  1.36 W to 0.80 W). Settings > Visualizer > Frame rate offers **Auto** before Up to 60 and 30,
+  1.36 W to 0.80 W). Settings > Now playing > Frame rate offers **Auto** before Up to 60 and 30,
   and Auto is what a user has who never chose: up to 60 on the power adapter, 30 on the battery
   and in Low Power Mode (on the adapter too: it is the user asking the Mac to spend less). The
   line under it says the rate now and why. It follows the power as it changes, from IOKit's

@@ -122,7 +122,10 @@ The runner (`crates/bench-runner`, never shipped):
   track and in `lyrics-offsets.json`), its menu with tag editing off and on, Copy (to the bench's
   stand-in clipboard), Save as .lrc over Night Harbour's `.lrc` (asked, untouched, then replaced
   with the offset in its stamps), Save as .txt for Paper Moons' plain lyrics, Save into the tags
-  (one save in the journal, the `.lrc` still read first), and a server's track refused. It marks
+  (one save in the journal, the `.lrc` still read first), a server's track refused, and the
+  online lookup's offer (First Light, the lookup off: offered with nothing sent, "Not now" then the
+  link to Settings and no second offer, then "Look up lyrics online" asking the run's LRCLIB mock at
+  once, the "⋯" menu's item checked). It marks
   its own copy of the set `.mp-edit-fixtures` (only inside the temporary folder), so the write
   guard lets it write there and nowhere else.
 - **`viz-look`** (`bench/viz_look.rs`, the `viz` set): the halo, the pinned preview (and the
@@ -141,7 +144,7 @@ The runner (`crates/bench-runner`, never shipped):
   checks its edge line is drawn on the left, right and bottom edges.
 - **`output-default`** (`bench/output_default.rs`, the `core` set; Linux): PipeWire's default moved between
   the headless session's two null sinks with `wpctl set-default` before anything played,
-  while playing, paused and stopped; each time Settings > Output's list, the equalizer's device
+  while playing, paused and stopped; each time Settings > Playback's list, the equalizer's device
   and its setting, the stream's real link (`pw-dump`) and "Playing on ..." must agree with the
   default PipeWire names. It changes the default only between "Test Speakers" and "Test
   Headphones" and puts the first one back; elsewhere (a real desktop) it checks the start only.
@@ -207,7 +210,7 @@ The runner (`crates/bench-runner`, never shipped):
   scroll), the first and last rows full; a shelf of fewer albums than a row holds in one row;
   End and the arrows stopping at the last album shown. Snapshots `hs-*.png`.
 - **`xfade-rates`** (`bench/xfade_rates.rs`, the `formats` set): the 48 kHz Opus track crossfading into a
-  44.1 kHz FLAC album in the real app: the device not reopened, the details, Settings > Output and
+  44.1 kHz FLAC album in the real app: the device not reopened, the details, Settings > Playback and
   the player bar saying the track is converted from 44.1 kHz, the album's next track gapless and
   still converted, and after a pause the track at its own 44.1 kHz with the details saying so.
 - **Modes beyond `MP_BENCH`'s own:** `skip-damaged` (the skip bench on the damaged FLAC), `session`
@@ -257,7 +260,7 @@ feature (`--features bench`) or a test build; the rest work in every build:
 | `MP_BENCH_DETAILS=off` | With `details`: the same views with the setting off (`off-*` snapshots), and no name prompts |
 | `MP_BENCH_MINI_SECS=<s>` | With `mini`: how long each CPU round lasts, the full window and the strip in turn (default 8, from 2 to 120) |
 | `MP_BENCH_STATS_AS_IS=1` | With `stats`: first the Listening page on the library as it came, its plays kept (one an older version upgraded, in a data folder of its own: `stats-00-as-is`), then the usual steps, which replace its plays |
-| `MP_BENCH_DETAILS=bar` | With `details`: only the player bar's line (each kind of format, hovered for its tip) and its Sound panel on a tagged and an untagged song, with the equalizer on Bass boost but off (opened with Enter and Space, half way through its fade in and out, the gain and the short line, its foot, levelling and the equalizer changed from it and from Settings, Tab round it in the card's order, Esc, a click outside; checked against the settings and the line's tip); then its two lists from the keyboard: the presets (the picker's, in its order, the one playing checked, each with its curve; the next one chosen with Down and Enter, the equalizer turned on as the picker does, the curve changed; `Custom` first after an edit), Tab out of an open list, the devices (Settings > Output's list, listed again; the system default device chosen by its own row and the system default again, so nothing plays elsewhere, never exclusive mode), one list at a time, Esc closing the list and then the panel, each list's last row (the equalizer page, Settings > Output), and the card inside the window with each list open (`d-bar-*-sound-presets`, `-devices`, `-presets-custom`, `-preset-chosen`); at 960 x 620 and maximized (`bench-details-bar.txt`, `d-bar-*` snapshots, a count of failed checks) |
+| `MP_BENCH_DETAILS=bar` | With `details`: only the player bar's line (each kind of format, hovered for its tip) and its Sound panel on a tagged and an untagged song, with the equalizer on Bass boost but off (opened with Enter and Space, half way through its fade in and out, the gain and the short line, its foot, levelling and the equalizer changed from it and from Settings, Tab round it in the card's order, Esc, a click outside; checked against the settings and the line's tip); then its two lists from the keyboard: the presets (the picker's, in its order, the one playing checked, each with its curve; the next one chosen with Down and Enter, the equalizer turned on as the picker does, the curve changed; `Custom` first after an edit), Tab out of an open list, the devices (Settings > Playback's list, listed again; the system default device chosen by its own row and the system default again, so nothing plays elsewhere, never exclusive mode), one list at a time, Esc closing the list and then the panel, each list's last row (the equalizer page, Settings > Playback), and the card inside the window with each list open (`d-bar-*-sound-presets`, `-devices`, `-presets-custom`, `-preset-chosen`); at 960 x 620 and maximized (`bench-details-bar.txt`, `d-bar-*` snapshots, a count of failed checks) |
 | `MP_BENCH_TRAY_SECS=<s>` | How long `tray` plays with the tray animation off, then on (default 30 each) |
 | `MP_VIZ_DRAW=none\|minimal` | Measurement only: analyse without drawing, or redraw a 1 px rectangle per frame instead of the bars |
 | `MP_VIZ_AA=all\|fills\|strokes\|passes\|none` | Measurement and comparison only: which of the visualizer's paths ARE anti-aliased (`all` the drawing on Windows, Linux and 1x; `passes` only the line and its glow, smoothed in passes of strokes without Skia's anti-aliasing, the macOS policy at a scale factor of 2 or more; `strokes` the same by Skia's anti-aliasing, the macOS policy before; `fills` the fills and the ripples; `none`). Unset: the policy (`visualizer::aa_policy`). Bars stay without anti-aliasing either way. Works in every build |
@@ -376,7 +379,7 @@ an empty folder:
 the sidebars pinned, with auto-hide on), the colour schemes by height and across, moments of
 the realistic fixtures in three looks, a strip of twelve consecutive frames for three looks
 (`vs-sheet-*.png`, one frame each 17 ms), Now playing's menu (by the keyboard, into Style),
-`V`, `C` and `Y`, the panel's tabs, Settings > Visualizer (live, still, scrolled, by the
+`V`, `C` and `Y`, the panel's tabs, Settings > Now playing (live, still, scrolled, by the
 keyboard, Reset, at the minimum size) and whether anything runs when it should not; `vs-*.png`
 and a count of failed checks at the end of `bench-viz-styles.txt`. `viz-cost` measures every
 style in every placement (`MP_BENCH_VIZ_SECS`, default 5, a case) and two at 30 frames a
@@ -507,8 +510,8 @@ position, two halves gapless (the second fetched as it became next, never waited
 played with no request at all with its server lyrics synced and the details saying "from the
 server", a song gone from the server (said, not retried, the queue on), signed out (one skipped,
 then stopped with one reason; a track chosen not skipped), the cap (the playing track kept), a skip
-from a download under way (its thread and connection gone within a moment), Settings > Playback's
-card and quitting with nothing left running; `st-*.png` and a count of failed checks at the end of
+from a download under way (its thread and connection gone within a moment), Settings > Library's
+Music from the server card and quitting with nothing left running; `st-*.png` and a count of failed checks at the end of
 `bench-streaming.txt`. Nothing leaves the machine.
 
 To time smart playlists at scale without a music folder, make a fixture database (20,000 tracks

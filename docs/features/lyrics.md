@@ -3,8 +3,8 @@
 Now playing's panel has two tabs, Up next and Lyrics (`Y` switches; from another page it
 opens now playing on Lyrics). Lyrics come from a `.lrc` file beside the track with the same
 name, else a `.txt` file of that name (what "Save as .txt" writes), else from its tags (LYRICS,
-UNSYNCEDLYRICS, USLT, ©lyr), else, when Settings > Lyrics > Look up
-lyrics online is on (it is off by default), from LRCLIB (lrclib.net).
+UNSYNCEDLYRICS, USLT, ©lyr), else, when Settings > Now playing > Look up
+lyrics online is on (it is off unless the user turns it on), from LRCLIB (lrclib.net).
 Nothing is stored in the database. Synced lyrics (LRC time stamps, several per line, `[offset:]`, the
 enhanced format's word stamps and voice tags stripped) light up the line being sung and keep
 it in view (not for a few seconds after scrolling by hand); a click, or Enter on a line,
@@ -17,6 +17,18 @@ once to the line lit, the scrolling and a click on a line (which plays from wher
 shows), and is kept per track by its path in `lyrics-offsets.json` in the data folder (0 is not
 kept; a file moved or renamed outside the app starts again at 0). Hidden for plain lyrics.
 `app/src/lyrics/mod.rs`; the maths, `library::lyrics::shifted` and `current_shifted`.
+
+**The offer.** With the lookup off, the first track without lyrics of its own that could be
+looked up shows, instead of the usual sentence, an offer: "No lyrics for this track. Look them up
+online?", what would be sent (the artist, title, album and length, to LRCLIB, a free lyrics
+service; nothing else, each track once), and two buttons. *Look up lyrics online* turns the lookup
+on and asks about the track playing at once (no wait); *Not now* keeps it off, and from then on the
+tab says where to turn it on, "Settings > Now playing can also look them up online", the section's
+name a link. Nothing is sent before the first answer is yes. Either answer is kept in settings.json
+(`lyrics_offer_dismissed`), as is turning the lookup on in any other way, so the offer is made once;
+a settings.json from before the offer has no such key, so someone who has the lookup off sees it
+once too. The tab's "⋯" also has *Look up lyrics online*, checked while it is on, to turn it on or
+off without going to Settings; it is there whenever a track is playing, lyrics or not.
 
 **Keeping them** (the tab's "⋯", or the Menu key on the lyrics; `app/src/lyrics/save.rs`):
 
@@ -75,7 +87,7 @@ local file and on the server is a local file here: `.lrc`, tags, then online.
 ## Streaming
 
 A track only the server has plays at original quality by default and downloads into the stream
-cache while it plays. In **Settings > Playback > Music from the server**, **Streaming quality**
+cache while it plays. In **Settings > Library > Music from the server**, **Streaming quality**
 can instead request MP3 at 96, 128, 192 or 320 kbps. This is a target average bitrate. A complete
 cached original or a source already at or below the target plays in its original format.
 Tracks already prepared for playback keep their quality. Reporting a play to the server follows the
@@ -115,7 +127,7 @@ rules under “What goes back to the server” in the [Navidrome guide](navidrom
   their target bitrate. A file being written has a `.partial` sidecar listing what is on disk,
   made before the file and removed only once it is whole and synced. Partial originals resume
   on the next play. Partial MP3 transcodes start again because a new encode can produce different
-  bytes. A whole cached file plays offline as a local file. Settings > Playback > Music from
+  bytes. A whole cached file plays offline as a local file. Settings > Library > Music from
   the server (shown once there is a server or a cache): how much to keep (2 GB by default, 512 MB to
   64 GB; the least recently played go first, never the track playing or next, nor one being
   written), the space used, and Clear (which keeps the tracks playing and next). Signing out clears

@@ -61,7 +61,7 @@ modules.
   Windows' volume mixer does. **System default** leaves the stream to the session manager
   (WirePlumber), which follows the default device without a gap; a chosen device is the
   stream's target, and when it goes the stream moves to the default (the pill says so) and
-  back when it returns. Settings > Output, the equalizer (whose per-device settings follow the
+  back when it returns. Settings > Playback, the equalizer (whose per-device settings follow the
   device that plays) and the technical details name the sink the stream is really linked to,
   read from PipeWire's links: the default in effect (the "default" metadata's
   `default.audio.sink`, which WirePlumber keeps; not `default.configured.audio.sink`, which may
@@ -116,8 +116,8 @@ modules.
   is made even when no panel is there yet, and registers as soon as one comes (an app started
   with the session before its panel, a panel restarted, an extension turned on later). Its id is
   `marquee-player` (KDE's System Tray settings list it under that). On a
-  desktop without a tray host, closing the window quits (Settings > Window > Close button then
-  says so), so the app is never left running with no way back. The `webbrowser` crate in the
+  desktop without a tray host, closing the window quits (Settings > System then says so, with no
+  choice to make), so the app is never left running with no way back. The `webbrowser` crate in the
   lock file is not the app's: Slint's winit backend links it for its `open_url` (a few kilobytes).
 - **Media controls: MPRIS** (`platform/linux/media.rs`, over zbus): the Plasma media applet
   and lock screen, GNOME's controls, `playerctl`, the media keys. It announces the track, its

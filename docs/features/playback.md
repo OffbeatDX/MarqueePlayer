@@ -64,15 +64,15 @@ card:
   resampled`, `Exclusive 24-bit / 96 kHz`, `PipeWire 96 kHz · bit-perfect rate`, with `·
   converted from 44.1` after a crossfade across rates and `· exclusive unavailable` when
   exclusive mode was asked for and not had (its icon then a warning); `Not playing` before
-  anything has. Hovering the foot says Settings > Output's line and the output line in full. The
+  anything has. Hovering the foot says Settings > Playback's line and the output line in full. The
   whole foot opens the list of devices inside the card, over the foot: `System default` (and the
-  device that is now, quietly after it) and every device Settings > Output lists, by the same
+  device that is now, quietly after it) and every device Settings > Playback lists, by the same
   names and in the same order, the one chosen checked; a chosen device that is not connected
   stays in the list, greyed, `not connected`. The devices are listed again as the list opens,
-  as Settings > Output's menu lists them, and again while it is open whenever devices come or go.
-  Choosing one plays there exactly as choosing it in Settings > Output does (kept for the next
+  as Settings > Playback's menu lists them, and again while it is open whenever devices come or go.
+  Choosing one plays there exactly as choosing it in Settings > Playback does (kept for the next
   start, exclusive mode as set there), and the list closes. Its last row, `Output settings…`,
-  opens Settings > Output.
+  opens Settings > Playback.
 
 These are the settings Settings changes, not copies: a change in either shows in the other at
 once. The card fades in rising a few pixels and fades out the same way (at once under reduced
@@ -96,13 +96,13 @@ as it opens); nothing runs while it is closed.
 
 ## ReplayGain
 
-Track, album or off (the player bar's [Sound panel](#the-sound-panel), or Settings > Playback).
+Track, album or off (the player bar's [Sound panel](#the-sound-panel), or Settings > Playback > Volume levelling).
 Opus files use `R128_*_GAIN` (Q7.8 dB,
 relative to the OpusHead output gain, -23 LUFS) plus 5 dB, so they match
 `REPLAYGAIN_*` files (-18 LUFS). The Opus header gain always applies. The matching peak
 tag (`REPLAYGAIN_TRACK_PEAK` for a track gain, `REPLAYGAIN_ALBUM_PEAK` for an album gain)
 caps the gain when present, the other peak when only that one is tagged. Files without tags play unadjusted. Preamp and clipping
-protection are in Settings > Playback (Preamp, Clipping protection), and in
+protection are in Settings > Playback (Levelling preamp, Clipping protection), and in
 `settings.json` (`preamp_db`, `prevent_clipping`).
 
 ## Equalizer
@@ -541,7 +541,7 @@ resume after a pause; the conversion reported, then not).
 
 ## Output device and exclusive mode
 
-Settings > Output > Output device lists the active render devices (enumerating opens
+Settings > Playback > Output device lists the active render devices (enumerating opens
 nothing); the player bar's [Sound panel](#the-sound-panel) lists the same and chooses the same
 way. "System default" (the default choice) follows Windows' default, also when it
 changes while playing. A chosen device is remembered by its id (`output_device` in
@@ -552,7 +552,7 @@ it. A switch while playing lets what is in the device buffer play out and contin
 new device from the same sample (`player_core::output`, `tests/output_switch.rs`).
 
 On Linux the device list is PipeWire's sinks and exclusive mode is "Bit-perfect playback":
-see [Linux](../linux.md#linux). Exclusive mode (Settings > Output, off by default) opens the device without the Windows
+see [Linux](../linux.md#linux). Exclusive mode (Settings > Playback, off by default) opens the device without the Windows
 mixer at the track's own sample rate, in the best format it accepts: 32-bit float, then
 32-bit, 24-in-32, 24 and 16-bit integer (`output/exclusive.rs`). Volume and ReplayGain still
 apply, in software, and the equalizer while it is on; reducing to 16-bit adds TPDF dither, except to a 16-bit track nothing has changed (volume at 100%, no ReplayGain, equalizer, limiting or fade), which reaches a 16-bit device bit for bit. Tracks of the same rate stay

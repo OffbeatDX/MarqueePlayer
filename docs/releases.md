@@ -156,7 +156,7 @@ libxkbcommon-x11-0 libxcb-xkb1 fonts-dejavu-core ffmpeg curl`.
 | Recognised by (`edition.rs`) | `portable.txt` beside the exe | the installer's registration naming this exe | `$APPIMAGE` (set by the AppImage runtime) | none: every copy of the bundle is standalone |
 | Data | `Data\` beside the exe (all of it, caches in `Data\cache`) | `%APPDATA%` / `%LOCALAPPDATA%` | the XDG folders; a `<name>.AppImage.home` folder beside it makes it portable | `~/Library/Application Support/MarqueePlayer`, caches in `~/Library/Caches/MarqueePlayer` |
 | Writes to the registry | nothing (unless "Start with Windows" is turned on) | the installer's registration; the app only the Run value | n/a | n/a (a LaunchAgent file when "Open at login" is on) |
-| Settings > Window | Start with Windows (with a warning that it stores the path) | Start with Windows, Default app for music files | neither | Open at login |
+| Settings > System | Start with Windows (with a warning that it stores the path) | Start with Windows, Default app for music files | neither | Open at login |
 
 About names the edition under the version, and the bug report line Copy makes says it in
 brackets ("Marquee Player 2026.11.16.1 (portable) · Windows 11 ..."). An exe that is none of
@@ -251,14 +251,14 @@ association:
 **Default app.** Windows does not let a program make itself the default (since Windows 8 the
 choice is the user's, protected by a hash an installer cannot write). The Finished page has an
 unchecked "Make Marquee Player the default for music files (opens Windows' Default apps
-settings)", and Settings > Window > Default app for music files has "Choose default apps…",
+settings)", and Settings > System > Default app for music files has "Choose default apps…",
 both opening `ms-settings:defaultapps?registeredAppUser=Marquee%20Player` (or
 `registeredAppMachine=` for an all-users install): on Windows 11 21H2 with the 2023-04 update
 or later, Marquee Player's own page there, where "Set default" takes every type at once or
 each type on its own. Windows 10 ignores the parameter and opens Default apps itself (choose by
 file type, or "Set defaults by app"). The button shows only in the installed edition.
 
-**Start with Windows** (Settings > Window, off unless turned on; Windows editions only): the
+**Start with Windows** (Settings > System, off unless turned on; Windows editions only): the
 user's `HKCU\...\CurrentVersion\Run` value `Marquee Player` (`Marquee Player (portable)` for the
 portable edition, so the two never overwrite each other) with `"<exe>" --minimized`, which
 starts the app in the tray: the window is made but not shown (a second launch or the tray brings

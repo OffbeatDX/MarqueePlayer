@@ -58,7 +58,7 @@ a fuzz test or a bench runner scenario; see [The bench runner](testing.md#the-be
   there. A download cut by a crash is completed from where it was at the next play, never played as
   whole (see [Streaming](features/lyrics.md#streaming); `streaming/tests.rs` and `MP_BENCH=streaming` against a local mock).
 - **No sound device**: the engine says so once (`Event::NoOutput`) when the device cannot be opened or
-  started, and again when it can (the pill, and Settings > Output's status), retrying meanwhile; the
+  started, and again when it can (the pill, and Settings > Playback's status), retrying meanwhile; the
   track never sits "playing" in silence without a word (`tests/output_switch.rs`).
 - **Quitting with unsaved tag edits** (the tray's Quit, the close button set to quit) brings the window
   back with View metadata asking about them, and does not quit; during a save it waits for the save

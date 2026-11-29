@@ -10,7 +10,7 @@ edge while it is hidden opens it, and a drop on the edge itself appends. Its row
 chosen several at a time, as the page's can (see [Selecting several tracks](#selecting-several-tracks)). A pinned
 sidebar (left or right) reserves its room; an unpinned one slides over the content.
 
-Settings > Window > Auto-hide player bar slides the bar away while music plays and brings it
+Settings > Interface > Hide the player bar while playing slides the bar away while music plays and brings it
 back when the pointer reaches the bottom of the window (the strip where the bar sits). It
 stays while the pointer is anywhere on it, its buttons and sliders included, while a slider
 of it is being dragged, while one of its controls has the keyboard focus (Tab brings it
@@ -25,7 +25,7 @@ There is no Windows title bar: the page runs to the top edge. Drag along the top
 the window (to a screen edge to snap), double-click it to maximize or restore, right-click
 it for the window menu. Minimize, maximize and close show when the pointer nears the top
 right corner; hovering maximize offers the Windows 11 snap layouts. Close (and Alt+F4)
-hides to the tray; Settings > Window > Close button can make it quit instead.
+hides to the tray; Settings > System > Closing the window can make it quit instead.
 
 The pill at the top left opens the sidebar (☰), goes back and forward, and names the
 current page (a long title or note is cut short with "…"). On macOS there is no pill: the
@@ -41,15 +41,16 @@ lights. The mini player's strip has no row (nor lights). The sidebar also slides
 left window edge; `Ctrl+B` (unless remapped) pins or unpins it. Under its pages it lists your
 playlists and, under **STATIONS**, your radio stations (a click plays one; see
 [Internet radio](radio.md)); the two lists share one scroll.
-Settings > Home > Sidebar chooses what it lists: a switch for each of Albums, Artists, Genres,
+Settings > Interface > Sidebar chooses what it lists: a switch for each of Albums, Artists, Genres,
 Search, Playlists, Radio, Listening and Now playing (Home and Settings always show, Settings being the way back to
-the switches), and one more for the list of playlists under the entries (and its heading,
-which takes dropped albums and tracks for a new playlist; left out, the Playlists page lists
-them). An entry left out is not there at all, so Tab skips it, and its page still opens
+the switches), one more for the list of playlists under the entries (Your playlists, with its
+heading, which takes dropped albums and tracks for a new playlist; left out, the Playlists page
+lists them), and one for your radio stations under it (Your stations, with the STATIONS heading;
+left out, the Radio page lists them). An entry left out is not there at all, so Tab skips it, and its page still opens
 from wherever else links to it: Search by its key (`/`, `Ctrl+F`), Now playing by its key (`N`)
 and the player bar, an artist from any artist's name, the
 playlists from their list under the entries, the stations from theirs. settings.json keeps the entries left out
-(`sidebar_hidden`), so a file from before has everything shown and an entry added later shows
+(`sidebar_hidden`, with `playlists_list` and `stations_list` for the two lists), so a file from before has everything shown and an entry added later shows
 until turned off; a name the app does not know does nothing. The entries are one list in
 `chrome.slint` (`SidebarEntries`): a new page's entry, its switch included, is one line there.
 History is per place: Back from an artist returns to the album you came from.
@@ -314,7 +315,7 @@ clock, limits, orders, the shuffle, cycles, the JSON form, unknown rules and hos
 
 **Where they show.** Beside ordinary playlists: the sidebar (a filter glyph; no drop target), the
 Playlists page (their rules in words, "Genre is Jazz · lossless · 50 tracks, most played", and
-how many tracks, counted off the UI thread), home shelves (Settings > Home > Edit shelves, "By
+how many tracks, counted off the UI thread), home shelves (Settings > Interface > Edit shelves, "By
 playlist"), and their own page: the rules in words, the count, Play, Shuffle, **Edit rules**,
 Reshuffle (random only), "⋯" (Rename, Duplicate…, Save as ordinary playlist…, Export) and Delete.
 The list is a track list like any other (play, queue, favourite, drag rows out to the queue
@@ -488,7 +489,7 @@ Remappable, with their default keys:
 | `Alt+←` / `Alt+→`, mouse side buttons | Back / forward (the side button nearer you is back; the buttons are not remappable) |
 | `Ctrl+B` / `Ctrl+Q` | Pin or unpin the sidebar / the queue |
 | `Ctrl+S` / `F2` | View metadata with tag editing on: review and save the edits / edit the field (or track row) at the cursor. They act nowhere else; in a field being edited only a Ctrl chord is taken |
-| `Ctrl+C` / `Ctrl+V` | Settings > Equalizer: copy the setting as Equalizer APO text / paste one (shown before it applies). Settings > Visualizer: copy the look as a line of text / paste a preset (shown before it is added). They act nowhere else, and never in a text field, which keeps its own copy and paste |
+| `Ctrl+C` / `Ctrl+V` | Settings > Equalizer: copy the setting as Equalizer APO text / paste one (shown before it applies). Settings > Now playing: copy the look as a line of text / paste a preset (shown before it is added). They act nowhere else, and never in a text field, which keeps its own copy and paste |
 | `G` / `H` | The playing track's synced lyrics 0.1 s earlier / later (hold for more; kept for the track; said in the pill). Plain lyrics: says they have no time stamps |
 | `Ctrl+=` and `Ctrl++` / `Ctrl+-` / `Ctrl+0` | Interface size a step larger / smaller / back to 100% (said in the pill; see [Interface size](settings.md#interface-size)). `Ctrl++` is the keypad's + or a layout's own; on a US keyboard `Ctrl+Shift+=` is that too. The keypad's - is `Ctrl+-` |
 | `Ctrl+M` (on macOS `Option+Cmd+M`) | The [mini player](#mini-player), and back to the full window (Settings > Keys lists it under Window). On macOS Cmd+M is the menu bar's Window > Minimize, so the mini player takes Option+Cmd+M there, as Apple's Music does for its MiniPlayer |
@@ -526,8 +527,8 @@ On macOS the app has the menus Mac apps have (`ui/platform/macos/window.slint`,
   Hide Others (`Option+Cmd+H`), Show All, Quit (`Cmd+Q`; unsaved tag edits are asked about
   first, as the tray's Quit does).
 - **File**: Add Music Folder…, New Playlist… (the name prompt, for an empty playlist), New Smart
-  Playlist…, Close Window (`Cmd+W`: to the menu bar, or quit, as Settings > Window > Close
-  button says). The app opens files only from the Finder and drops, so there is no Open.
+  Playlist…, Close Window (`Cmd+W`: to the menu bar, or quit, as Settings > System > Closing
+  the window says). The app opens files only from the Finder and drops, so there is no Open.
 - **Edit**: Undo, Redo, Cut, Copy, Paste, Select All, Find. The first six hand their key to the
   focused control, exactly as pressing it does: a text field edits, a list chooses every row,
   Settings > Equalizer copies and pastes its setting. Find is Search. (macOS adds its own
@@ -581,7 +582,7 @@ content's ends. Any click, the wheel or Esc ends it (and does nothing else), as 
 change, another Settings section, the other tab of now playing's panel, or the window losing
 focus. Held: press, drag and release ends it on release if the pointer left the dead zone;
 a click without moving leaves it on. A middle click never opens, drags or moves anything,
-and one on something that does not scroll does nothing. Settings > Window > Middle-click
+and one on something that does not scroll does nothing. Settings > Interface > Middle-click
 scrolling turns it off (the middle button then passes through as before); with a menu open
 the middle button goes to the menu.
 
@@ -626,7 +627,7 @@ button and the Dock icon bring the full window), and in the first second of the 
 system's own activation of it does not count. The full window comes back exactly where and as it was: its size, its position,
 maximized if it was, and its pages, sidebars and scroll as they were left (they stay behind the
 strip at the full window's size, hidden, so nothing lays out again). The strip's close button
-does what the window's does: to the tray, or quit when Settings > Window says so.
+does what the window's does: to the tray, or quit when Settings > System says so.
 
 The strip is dragged by anything but its buttons, and keeps its own spot: it opens where it was
 left. On Windows, let go near a corner of the work area or the middle of one of its edges (within
@@ -673,7 +674,7 @@ the desktop's own window menu (GNOME's "Always on Top", a KDE window rule) keeps
 While music plays, the tray icon's five bars bob like an equalizer, each on its own two slow
 rhythms (`[tray] fps` = 5 frames a second); it does not read the audio. When playback
 pauses, stops or ends, the bars ease back to the static glyph over 0.6 s and the timer stops.
-Settings > Window > Animated tray icon turns it off (the icon is then always static).
+Settings > System > Animated tray icon turns it off (the icon is then always static).
 On macOS the menu bar's status item is always the static glyph and Settings has no switch for
 it: Slint's AppKit tray turns every frame into a PNG and back before AppKit redraws the menu bar
 (`platform::system::TRAY_ANIMATES`). It is the icon alone, as the menu bar's items are (no
@@ -698,7 +699,7 @@ The mouse on the icon (`tray/mod.rs`):
 
 A click waits the system's double-click time (Control Panel > Mouse; 500 ms by default)
 before it plays or pauses, so a double click never also plays or pauses: nothing to undo and
-no blip of sound, at the price of that wait. Settings > Window > "Click on the tray icon"
+no blip of sound, at the price of that wait. Settings > System > "Clicking the tray icon"
 brings back the old click: on "Show window" a click shows the window at once (and a double
 click adds nothing); the middle button, the wheel and the menu stay. "Hide" is the close
 button's hide to the tray, whatever the close button is set to.

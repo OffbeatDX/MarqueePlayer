@@ -4,7 +4,7 @@ Technical details, View metadata and the tag editor.
 
 ## Technical details
 
-Settings > Window > Show technical details (off by default) shows what the music is, quietly,
+Settings > Interface > Show technical details (on for a new install) shows what the music is, quietly,
 beside it:
 
 - The player bar, under the artist: the playing track with its units, `Opus · 157 kbps`,
@@ -28,7 +28,7 @@ beside it:
   [Crossfade](playback.md#crossfade); "not resampled" is then left out, and the player bar reads `FLAC · 16-bit / 44.1 kHz → 48 kHz`),
   then `ReplayGain −6.2 dB, track` (the tag gain with the preamp and clipping
   protection, without the Opus header gain; `album` when that is the tag used, `No
-  ReplayGain tags` when there are none). Settings > Output shows the output line under where
+  ReplayGain tags` when there are none). Settings > Playback shows the output line under where
   it plays, and the player bar's [Sound panel](playback.md#the-sound-panel) what reaches the
   device and the gain on the song, whatever this setting.
 - Album pages: the album's format under its info (`FLAC · 16-bit / 44.1 kHz`; a lossy album's

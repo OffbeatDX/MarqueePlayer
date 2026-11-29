@@ -20,7 +20,7 @@ Choose **Connect**, then choose a music library if prompted.
 [How to find a Plex access token](https://support.plex.tv/articles/204059436-finding-an-authentication-token-x-plex-token/).
 
 Marquee streams the original audio file by default. For remote listening, open
-**Settings > Playback > Music from the server > Streaming quality** and choose an MP3
+**Settings > Library > Music from the server > Streaming quality** and choose an MP3
 target of 96, 128, 192 or 320 kbps. This setting also applies to Subsonic servers.
 Matched files play from your folders. Favourites, playlists and play counts
 are kept in Marquee. Use **Sync now** to pick up changes, or choose a different library

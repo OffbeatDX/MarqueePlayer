@@ -4,32 +4,61 @@ The Settings page, the interface size, the accent colour, the glass panels and S
 
 ## Settings
 
-Settings shows one section at a time: Library, Playback, Equalizer, Output, Lyrics,
-Visualizer, Home, Window, Connections (Last.fm, ListenBrainz and Discord), Keys and About, listed beside a column at most 700 px wide. Both sit at the page
+Settings shows one section at a time, listed beside a column at most 700 px wide:
+
+- **Library**: the music folders, the music server (with what is streamed from it: Music from
+  the server, shown once there is a server or a cache) and tag editing.
+- **Playback**: where music plays (the device playing, the output device, exclusive mode), how
+  one track goes into the next (crossfade), and how loud each plays (volume levelling, its
+  preamp, clipping protection, the limiter).
+- **Equalizer**.
+- **Now playing**: the Lyrics tab's online lookup, then the visualizer.
+- **Interface**: the interface size, the technical details, hiding the player bar, middle-click
+  scrolling, the home shelves and what the sidebar lists.
+- **System**: closing the window, starting with the system, the default app for music files,
+  the tray icon (the menu bar on macOS). Its blurb names what the system has.
+- **Connections** (Last.fm, ListenBrainz and Discord), **Keys** and **About**.
+
+Before these nine, Output, Lyrics, Visualizer, Home and Window were sections of their own: the
+rows that moved keep their old section's name among the words "Find a setting" looks at, so
+"output" or "window" still finds them. Both the list and the column sit at the page
 margin, under the title, so a setting's name and its control are never more than the
 column apart, however wide the window. The list's rows shrink (40 px to 32) on a window too
-short for all eleven above the player bar. On a narrow page (under 700 px: a small window, or
+short for all nine above the player bar. On a narrow page (under 700 px: a small window, or
 the sidebar and queue pinned) the list becomes a strip of tabs above the column. Only the
 column scrolls; the title, the list and the filter box stay put.
+
+A row shows only where it does something. macOS has no Exclusive mode switch (the output
+device's More says why) and no choice for a click on the menu bar's icon (a click on a status
+item always opens its menu), and says "Keep playing in the menu bar" where the others say "in
+the tray". A Linux desktop without a tray shows "Closing the window" as a plain row: closing
+quits, with nothing to choose.
+
+Defaults for a new install: the technical details are on; looking up lyrics online is off (the
+Lyrics tab offers it once, see [Lyrics](lyrics.md)); every other setting is as it was. A
+settings.json keeps every value it holds (each save writes them all), so a changed default
+never changes what an existing install shows.
 
 Each setting is a row of a card: its name, one short line saying what it does (a few have
 a "More" with the rest), and its control at the row's right edge. Two-state settings are
 switches (the whole row toggles), small choices are segmented controls with every option
-visible (ReplayGain, the close button), the preamp is a stepper (`widgets.slint`: `Switch`,
+visible (volume levelling, closing the window), the preamp is a stepper (`widgets.slint`: `Switch`,
 `Segmented`, `Stepper`, `SettingCard`, `SettingRow`, `SwitchRow`, `StatusNote`). A section's
 state is at its top: the scan status and unreadable files, and under the folders the
 music server's sign-in and sync (Library), the device playing
-(Output), each service's connection (Connections). Missing tracks held back, a device not
+(Playback), each service's connection (Connections). Missing tracks held back, a device not
 there or an exclusive-mode fallback, a Last.fm session or a ListenBrainz token to connect again, a Discord application
 ID that was refused, and a server that held back removals or needs signing in again also put a
 dot on their section in the list.
 
-A section can pin a card that stays in view while its column scrolls: Visualizer its preview,
-Equalizer its curve. With room right of the column (at least 320 px: a 1080p window, not a
-1280 px one), the card sits there, level with the section's first card, up to 560 px wide
+A section can pin a card that stays in view while its column scrolls: Now playing the
+visualizer's preview, Equalizer its curve. With room right of the column (at least 320 px: a
+1080p window, not a 1280 px one), the card sits there, level with the first card it belongs
+to (the visualizer's first, under the Lyrics card), up to 560 px wide
 (the equalizer's curve, whose points, a band's or a slider's, are dragged, up to 900 px:
 [Equalizer](playback.md#equalizer)).
-Otherwise it sits under the section's title and, once the column scrolls past it, is held at
+Otherwise it sits at its place in the column (the equalizer's under the title, the preview under
+the Visualizer heading) and, once the column scrolls past it, is held at
 the column's top, the column cut 12 px under it so the settings scroll under it, not behind it
 (`SettingsView.pin-*`; `views::reveal` keeps a control the Tab key reaches below it). It is
 drawn once either way, holds nothing focusable but a pasted preset's question, and goes with
@@ -38,15 +67,17 @@ the section (the filter's results have none).
 The list is one Tab stop: Up and Down (Left and Right in the strip), Home and End show
 another section. Tab order is the filter box, the list, then the section. "Find a setting"
 finds settings and key actions by name or by what they are about (`exclusive`, `tray`,
-`normalise`, `mute`), across sections, only those shown (the server's stream cache, Playback >
-Music from the server, once there is a server or a cache); Enter or a click goes to one (its row
+`normalise`, `mute`, a label's old name such as `replaygain` or `edit tags`), across sections,
+only those shown (the server's stream cache, Library > Music from the server, once there is a
+server or a cache; Plex's music library once signed in to Plex; nothing macOS does not show);
+Enter or a click goes to one (its row
 is outlined for a moment), Esc clears the box. A section is not a history entry: choosing one replaces
 the Settings entry, so Back leaves Settings, and Back to it returns to the section (and
 scroll) that was left; opening Settings again shows the section last shown.
 
 ## Interface size
 
-Settings > Window > Interface size makes everything in the window larger or smaller together:
+Settings > Interface > Interface size makes everything in the window larger or smaller together:
 text, icons, covers, spacing, the caption and its buttons, menus, dialogs and tooltips. It goes
 from 70% to 200% in a browser's steps (70, 80, 90, 100, 110, 125, 150, 175, 200), by the row's
 − and + (Reset: 100%), `Ctrl+=` or `Ctrl++` and `Ctrl+-` (`Ctrl+0`: 100%; remappable in

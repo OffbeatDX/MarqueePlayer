@@ -9,7 +9,7 @@ edge (as the bonfire's coals do) and the reflection lies under the bar, seen onl
 frosted glass, drawn stronger by what the glass's tint holds back (`1 / (1 - its alpha)`, about
 4 times: visualizer/mod.rs `brush`) so it shows there as the dimmer copy its strength says (with
 the glass off the bar is opaque and hides it); in the panel, on the full page
-and in the Settings preview it sits under the bars in the stage. Settings > Visualizer, or `V`, turns it on and off (on by default).
+and in the Settings preview it sits under the bars in the stage. Settings > Now playing, or `V`, turns it on and off (on by default).
 
 **Styles** (`visualizer::look::Style`), each drawn by a few `Path`s rebuilt per frame:
 
@@ -115,7 +115,7 @@ panel beside Up next and Lyrics (`Y` gives way to the lyrics), or the full page 
 title in the top left corner, the stage everywhere else). `Shift+V` (remappable: "Where the
 visualizer shows") moves it to the next (`visualizer::look::cycle_placement`).
 
-**Opacity** (Settings > Visualizer > Opacity, and the quick menu's Opacity ▸, 10% to 100%):
+**Opacity** (Settings > Now playing > Opacity, and the quick menu's Opacity ▸, 10% to 100%):
 how strongly it is drawn where it shows. Behind the page and elsewhere (the panel, the full
 page) each keep their own (`Look::prominence`, saved under its old name "prominence", and
 `Look::opacity`): a look behind the page is faint so the page reads over it, and the same look
@@ -137,7 +137,7 @@ visualizer look") shows the next look, the built-in presets then the user's in t
 and says its name in the pill. Reset goes back to Classic, behind the page; the user's presets
 stay.
 
-**The user's presets** (`visualizer/presets.rs`, the Presets button's menu in Settings > Visualizer):
+**The user's presets** (`visualizer/presets.rs`, the Presets button's menu in Settings > Now playing):
 Save as preset… (the name prompt; a built-in name is refused, a taken one offers Replace),
 Rename… and Delete for the one in use, Update to this look once it has changed since it was
 chosen (`VizSettings::based_on`), Copy this look as text, Paste a preset…, Export as a file…,
@@ -181,11 +181,11 @@ and nothing said how a style differed from the presets under it). A heading
 the pointer and the arrows pass over. A menu may have several submenus (`menus::open_sub`
 fills each when it opens).
 
-**Settings > Visualizer** (`VisualizerSection` in `ui/pages/settings/visualizer.slint`): a live preview (the real
+**Settings > Now playing**, under its Lyrics card (`NowPlayingSection` in `ui/pages/settings/now-playing.slint`): a live preview (the real
 analysis while music plays; with nothing playing, one still frame of made-up music,
 `visualizer::still_levels`, drawn once) that stays in view while the settings scroll (see
-[Settings](settings.md#settings)), on and off, where, opacity, the presets (one Tab stop, the arrows choose; the
-user's after the built-in ones), Your presets (the menu) and Reset, then the style, the colours
+[Settings](settings.md#settings)), on and off, where it shows, opacity, the presets (one Tab stop, the arrows choose; the
+user's after the built-in ones), Your presets (the menu) and Reset the visualizer, then the style, the colours
 (swatches of each gradient, one Tab stop), the custom colours, colour by, detail (fine, medium,
 coarse: the bars' size or the curve's points), mirror, peak caps, the reflection (on, its
 height and strength), the speed (smooth, normal, snappy: the analyser's attack and decay, the
@@ -230,7 +230,7 @@ the attack (70, 25, 8 ms), the decay (420, 220, 110 ms) and the peaks' hold and 
 smoothing is by elapsed time, so it moves the same at any frame rate.
 
 **When it runs.** Only while its stage is on screen: the visualizer on and Now playing shown
-with that placement (the panel's tab chosen, for the panel), or Settings > Visualizer shown;
+with that placement (the panel's tab chosen, for the panel), or Settings > Now playing shown;
 the window shown and not minimized; music playing. Then a timer, at most 60 a second (or 30,
 Settings > Frame rate; on macOS, Auto, the default, is 30 on the battery and in Low Power Mode
 and follows the power as it changes: [macOS](../macos.md#what-is-different-on-macos)). On
