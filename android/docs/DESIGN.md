@@ -81,7 +81,9 @@ Now Playing. It is hidden when nothing is queued.
 swiping down. The big cover can be swiped sideways to skip. Below it: title and artist
 (tap the artist or the album to go there), a favourite heart, the seek bar, then
 shuffle / previous / play / next / repeat in the lower third. The bottom row holds
-Lyrics, Queue, Sleep timer and ⋯. Lyrics replace the cover area: synced lyrics
+Lyrics, Queue, Sleep timer and ⋯. A Sound button at the top (lit while levelling or the equalizer is
+on) opens the desktop's Sound panel as a sheet: levelling with this song's gain, the equalizer's
+curve, switch and presets. Lyrics replace the cover area: synced lyrics
 follow playback, tapping a line seeks to it, and plain lyrics scroll. The queue is a
 bottom sheet: drag to reorder, swipe to remove, and the current track is pinned.
 **Landscape:** the cover is on the left at full height. The right pane holds the title,

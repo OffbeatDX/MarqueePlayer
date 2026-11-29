@@ -37,7 +37,7 @@ private fun xOf(f: Double) = (ln(f / F_LO) / ln(F_HI / F_LO)).toFloat()
  * axis, 20 Hz to 20 kHz, with a ±12 dB grid. Drawn from the bands' own math, the same the audio thread runs.
  */
 @Composable
-fun EqCurve(bands: List<Band>, on: Boolean, modifier: Modifier = Modifier) {
+fun EqCurve(bands: List<Band>, on: Boolean, modifier: Modifier = Modifier, labels: Boolean = true) {
     val palette = Palette.current
     val values = remember(bands) { responseCurve(bands, 48_000, CURVE_FREQS) }
     val measurer = rememberTextMeasurer()
@@ -53,17 +53,18 @@ fun EqCurve(bands: List<Band>, on: Boolean, modifier: Modifier = Modifier) {
         val plotH = h - 2 * pad
         fun y(db: Double) = pad + ((DB - db.coerceIn(-DB - 1, DB + 1)) / (2 * DB) * plotH).toFloat()
         // Grid: every 6 dB (0 brighter), and the decades.
-        for (db in listOf(-12.0, -6.0, 0.0, 6.0, 12.0)) {
+        // Small (the Sound sheet's thumbnails): the 0 dB line and the curve only.
+        for (db in if (labels) listOf(-12.0, -6.0, 0.0, 6.0, 12.0) else listOf(0.0)) {
             drawLine(if (db == 0.0) palette.textFaint.copy(alpha = 0.5f) else palette.border, Offset(0f, y(db)), Offset(w, y(db)), strokeWidth = 1.dp.toPx())
         }
-        for (f in listOf(50.0, 100.0, 200.0, 500.0, 1000.0, 2000.0, 5000.0, 10_000.0)) {
+        for (f in if (labels) listOf(50.0, 100.0, 200.0, 500.0, 1000.0, 2000.0, 5000.0, 10_000.0) else emptyList()) {
             val x = xOf(f) * w
             drawLine(palette.border, Offset(x, pad), Offset(x, h - pad), strokeWidth = 1.dp.toPx())
         }
-        for ((f, t) in listOf(100.0 to "100", 1000.0 to "1k", 10_000.0 to "10k")) {
+        for ((f, t) in if (labels) listOf(100.0 to "100", 1000.0 to "1k", 10_000.0 to "10k") else emptyList()) {
             drawText(measurer, t, Offset(xOf(f) * w + 3.dp.toPx(), h - pad - 14.dp.toPx()), labelStyle)
         }
-        for ((db, t) in listOf(12.0 to "+12", -12.0 to "−12")) {
+        for ((db, t) in if (labels) listOf(12.0 to "+12", -12.0 to "−12") else emptyList()) {
             drawText(measurer, t, Offset(3.dp.toPx(), if (db > 0) y(db) + 1.dp.toPx() else y(db) - 14.dp.toPx()), labelStyle)
         }
         val path = Path()

@@ -1,5 +1,8 @@
 package com.offbeat.marquee.player.ui.player
 
+import com.offbeat.marquee.player.playback.PlaybackSettings
+import com.offbeat.marquee.core.playback.ReplayGainMode
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.rounded.Cloud
 import com.offbeat.marquee.core.playback.QualityLine
@@ -144,6 +147,7 @@ fun NowPlayingScreen(
     // Saveable: an open sheet stays open across a rotation.
     var showQueue by rememberSaveable { mutableStateOf(false) }
     var showSleep by rememberSaveable { mutableStateOf(false) }
+    var showSound by rememberSaveable { mutableStateOf(false) }
     // Where the controls start, so snackbars sit above them rather than over the bottom row.
     var controlsTop by remember { mutableFloatStateOf(0f) }
     val aboveControls = Modifier.onGloballyPositioned { controlsTop = it.positionInRoot().y }
@@ -181,7 +185,8 @@ fun NowPlayingScreen(
         )
     }
     val toggleLyrics = { UiSettings.setLyricsOpen(!lyricsOpen) }
-    val eqShown = eq.enabled
+    val replayGain by PlaybackSettings.replayGainFlow.collectAsStateWithLifecycle()
+    val soundLit = soundChanged(replayGain, eq)
 
     PredictiveBackHandler { progress ->
         try {
@@ -248,7 +253,7 @@ fun NowPlayingScreen(
                     Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Spacer(Modifier.weight(1f))
-                            if (eqShown) EqMarker(eq.label, onOpenEqualizer)
+                            SoundButton(soundLit, replayGain, eq.enabled) { showSound = true }
                             CloseButton(onClose)
                         }
                         TitleBlock(np, onFavourite, onOpenAlbum, onOpenArtist, compact = short)
@@ -274,9 +279,7 @@ fun NowPlayingScreen(
                             textAlign = TextAlign.Center,
                         )
                         // As wide as the close button, so the title stays centred.
-                        Box(Modifier.width(48.dp), contentAlignment = Alignment.Center) {
-                            if (eqShown) EqMarker(eq.label, onOpenEqualizer)
-                        }
+                        SoundButton(soundLit, replayGain, eq.enabled) { showSound = true }
                     }
                     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                         if (lyricsOpen) lyrics(Modifier.fillMaxSize().padding(vertical = 8.dp))
@@ -304,6 +307,7 @@ fun NowPlayingScreen(
     )
 
     if (showQueue) QueueSheet(queue, np.index, player, onDismiss = { showQueue = false })
+    if (showSound) SoundSheet(np, queue, onOpenEqualizer = { showSound = false; onOpenEqualizer() }, onDismiss = { showSound = false })
     if (showSleep) SleepSheet(np.sleep, onChoose = { player.setSleepTimer(it); showSleep = false }, onDismiss = { showSleep = false })
 }
 
@@ -500,27 +504,22 @@ private fun Controls(np: NowPlaying, player: PlayerConnection, compact: Boolean 
 }
 
 /**
- * A small lit "EQ" while the equalizer is on (like the desktop's lit button), so the sound never looks
- * untouched when it isn't. Opens the equalizer; 48 dp to touch.
+ * The desktop's Sound button: opens the Sound sheet (levelling and the equalizer). Lit, with a dot,
+ * while either changes what plays, so the sound never looks untouched when it isn't. 48 dp to touch.
  */
 @Composable
-private fun EqMarker(label: String, onClick: () -> Unit) {
+private fun SoundButton(lit: Boolean, replayGain: ReplayGainMode, eqOn: Boolean, onClick: () -> Unit) {
     val palette = Palette.current
+    val state = "levelling ${replayGain.name}, equalizer ${if (eqOn) "on" else "off"}"
     Box(
         Modifier
             .size(48.dp)
-            .clickable(role = Role.Button, onClickLabel = "Open the equalizer", onClick = onClick)
-            .semantics { contentDescription = "Equalizer on: $label" },
+            .clickable(role = Role.Button, onClickLabel = "Open the Sound settings", onClick = onClick)
+            .semantics { contentDescription = "Sound: $state" },
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            "EQ",
-            style = MaterialTheme.typography.labelSmall,
-            color = palette.accent,
-            modifier = Modifier
-                .border(1.dp, palette.accent.copy(alpha = 0.6f), RoundedCornerShape(4.dp))
-                .padding(horizontal = 5.dp, vertical = 1.dp),
-        )
+        Icon(Icons.Rounded.GraphicEq, contentDescription = null, tint = if (lit) palette.accent else palette.textDim)
+        if (lit) Box(Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 10.dp).size(6.dp).background(palette.accent, CircleShape))
     }
 }
 
