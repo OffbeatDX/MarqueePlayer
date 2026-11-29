@@ -67,7 +67,9 @@ These apply to every change.
 
 ## Screens
 
-**Navigation.** Compact width: a bottom bar with Home, Library, Search, Radio and Listening.
+**Navigation.** Compact width: a bottom bar with Home, Library, Search, Radio and Listening (Settings >
+Interface > Bottom bar leaves out Search, Radio or Listening, as the desktop's sidebar switches do; one
+left out opens from Library's header).
 Settings sits behind a gear on Home's top bar. Medium and expanded width (landscape,
 foldables): a navigation rail in place of the bottom bar. Back and predictive back work
 everywhere.
@@ -131,7 +133,7 @@ while shown.
 **Settings** (the desktop's sections, with what the phone has): Library (the server, sign out,
 report plays; streaming quality on Wi-Fi and mobile; downloads: quality, Wi-Fi only, space used,
 remove all; cache: cap 1/2/4/8 GB, clear, prefetch count) · Playback (volume levelling, equalizer)
-· Now playing (lyrics online, technical details) · Interface (accent from cover or fixed, pure black, Home shelves) ·
+· Now playing (lyrics online, technical details) · Interface (accent from cover or fixed, pure black, Home shelves, bottom bar) ·
 About.
 
 **Widget.** Shows the cover, title and artist, with previous, play/pause and next. Built

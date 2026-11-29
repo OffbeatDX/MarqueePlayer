@@ -196,3 +196,28 @@ object LyricsOnline {
     fun offer(on: Boolean, dismissed: Boolean, possibleInBuild: Boolean, lookable: Boolean): Boolean =
         !on && !dismissed && possibleInBuild && lookable
 }
+
+/** The bottom bar's tabs that can be left out (Home and Library always show), as the desktop's sidebar switches. */
+enum class NavTab(val key: String, val title: String) {
+    Search("search", "Search"),
+    Radio("radio", "Radio"),
+    Listening("listening", "Listening"),
+}
+
+/**
+ * Which tabs the bottom bar (or rail) shows: all by default, as the desktop's sidebar lists all its
+ * entries. Stored as the keys left out, so a tab added later shows until turned off; an unknown key
+ * does nothing. A tab left out still opens from Library's header.
+ */
+data class BottomBarTabs(val hidden: Set<NavTab> = emptySet()) {
+    fun shows(tab: NavTab): Boolean = tab !in hidden
+
+    fun with(tab: NavTab, shown: Boolean): BottomBarTabs = copy(hidden = if (shown) hidden - tab else hidden + tab)
+
+    fun encode(): String = NavTab.entries.filter { it in hidden }.joinToString(",") { it.key }
+
+    companion object {
+        fun decode(text: String?): BottomBarTabs =
+            BottomBarTabs(text.orEmpty().split(',').mapNotNull { k -> NavTab.entries.firstOrNull { it.key == k.trim() } }.toSet())
+    }
+}

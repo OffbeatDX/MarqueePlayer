@@ -145,6 +145,7 @@ object Diagnostics {
             "Pure black" to onOff(UiSettings.pureBlack.value),
             "Home shelves" to if (shelves.isDefault) "default" else shelves.encode(),
             "Lyrics: look up online" to onOff(UiSettings.lyricsOnline.value) + if (UiSettings.lyricsOfferDismissed.value) " (offer dismissed)" else "",
+            "Bottom bar left out" to UiSettings.bottomBar.value.encode().ifEmpty { "nothing" },
             "Technical details" to onOff(UiSettings.technicalDetails.value),
             "Library sort" to LibraryPrefs.sort.value.title,
         )

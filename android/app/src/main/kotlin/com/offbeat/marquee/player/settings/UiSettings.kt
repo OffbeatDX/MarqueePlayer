@@ -1,5 +1,7 @@
 package com.offbeat.marquee.player.settings
 
+import com.offbeat.marquee.core.settings.NavTab
+import com.offbeat.marquee.core.settings.BottomBarTabs
 import com.offbeat.marquee.core.settings.LyricsOnline
 import android.content.Context
 import android.content.SharedPreferences
@@ -28,6 +30,10 @@ object UiSettings {
     val lyricsOnline: StateFlow<Boolean> = _lyricsOnline.asStateFlow()
     private val _lyricsOfferDismissed = MutableStateFlow(false)
     val lyricsOfferDismissed: StateFlow<Boolean> = _lyricsOfferDismissed.asStateFlow()
+    private val _bottomBar = MutableStateFlow(BottomBarTabs())
+
+    /** Which tabs the bottom bar shows (Settings > Interface > Bottom bar). */
+    val bottomBar: StateFlow<BottomBarTabs> = _bottomBar.asStateFlow()
     private val _technicalDetails = MutableStateFlow(true)
 
     /** Now Playing's quality line ("FLAC · 24-bit / 96 kHz"): on unless turned off, as on the desktop for new installs. */
@@ -48,6 +54,7 @@ object UiSettings {
         _lyricsOfferDismissed.value = prefs.getBoolean(KEY_LYRICS_OFFER_DISMISSED, false)
         _lyricsOpen.value = prefs.getBoolean(KEY_LYRICS_OPEN, false)
         _technicalDetails.value = prefs.getBoolean(KEY_TECHNICAL_DETAILS, true)
+        _bottomBar.value = BottomBarTabs.decode(prefs.getString(KEY_BOTTOM_BAR_HIDDEN, null))
         _server.value = prefs.getString(KEY_SERVER, null)
     }
 
@@ -78,6 +85,12 @@ object UiSettings {
         prefs.edit().putBoolean(KEY_LYRICS_OFFER_DISMISSED, dismissed).apply()
     }
 
+    fun setTabShown(tab: NavTab, shown: Boolean) {
+        val next = _bottomBar.value.with(tab, shown)
+        _bottomBar.value = next
+        prefs.edit().putString(KEY_BOTTOM_BAR_HIDDEN, next.encode()).apply()
+    }
+
     fun setTechnicalDetails(on: Boolean) {
         _technicalDetails.value = on
         prefs.edit().putBoolean(KEY_TECHNICAL_DETAILS, on).apply()
@@ -100,6 +113,7 @@ object UiSettings {
     private const val KEY_LYRICS_ONLINE = "lyrics_online"
     private const val KEY_LYRICS_OPEN = "lyrics_open"
     private const val KEY_TECHNICAL_DETAILS = "technical_details"
+    private const val KEY_BOTTOM_BAR_HIDDEN = "bottom_bar_hidden"
     private const val KEY_LYRICS_OFFER_DISMISSED = "lyrics_offer_dismissed"
     private const val KEY_SERVER = "server"
 }

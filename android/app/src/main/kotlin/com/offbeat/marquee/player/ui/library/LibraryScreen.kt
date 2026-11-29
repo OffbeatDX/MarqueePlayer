@@ -1,5 +1,6 @@
 package com.offbeat.marquee.player.ui.library
 
+import androidx.compose.material3.AssistChip
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -109,6 +110,8 @@ fun LibraryScreen(
     onOpenGenre: (Genre) -> Unit,
     onOpenFavouriteSongs: () -> Unit,
     onOpenDownloads: () -> Unit,
+    /** The tabs left out of the bottom bar, opened from here instead (Settings > Interface > Bottom bar). */
+    pages: List<Pair<String, () -> Unit>> = emptyList(),
     vm: LibraryViewModel = viewModel { LibraryViewModel() },
 ) {
     val tabIndex by LibraryPrefs.tab.collectAsStateWithLifecycle()
@@ -141,6 +144,9 @@ fun LibraryScreen(
                         },
                         colors = chipColors(),
                     )
+                }
+                for ((label, open) in pages) {
+                    AssistChip(onClick = open, label = { Text(label, maxLines = 1, softWrap = false) })
                 }
                 if (tab == LibraryTab.Albums || tab == LibraryTab.Playlists) {
                     // What is pinned for offline: from the phone, no network needed.

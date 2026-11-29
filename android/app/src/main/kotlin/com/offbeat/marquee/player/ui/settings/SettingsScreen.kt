@@ -1,5 +1,6 @@
 package com.offbeat.marquee.player.ui.settings
 
+import com.offbeat.marquee.core.settings.NavTab
 import com.offbeat.marquee.player.data.PlayHistory
 import com.offbeat.marquee.player.diag.AppLog
 import androidx.compose.foundation.layout.Arrangement
@@ -141,6 +142,7 @@ fun SettingsScreen(
                 SettingsSection("Interface") {
                     AppearanceSection()
                     HomeSection(onOpenShelves)
+                    BottomBarSection()
                 }
                 SettingsSection("About") {
                     AboutSection(session, server, onOpenLicences)
@@ -472,6 +474,27 @@ private fun LyricsSection() {
             enabled = inThisBuild,
             onToggle = UiSettings::setLyricsOnline,
         )
+    }
+}
+
+@Composable
+private fun BottomBarSection() {
+    val tabs by UiSettings.bottomBar.collectAsStateWithLifecycle()
+    SettingCard("Bottom bar") {
+        SettingRow(name = "Home and Library", hint = "Always there: Settings is behind Home's gear, and Library's header opens the tabs left out")
+        for (tab in NavTab.entries) {
+            RowDivider()
+            SwitchSettingRow(
+                name = tab.title,
+                hint = when (tab) {
+                    NavTab.Search -> "Search your server"
+                    NavTab.Radio -> "Your server's stations and your own"
+                    NavTab.Listening -> "What you played on this phone"
+                },
+                checked = tabs.shows(tab),
+                onToggle = { UiSettings.setTabShown(tab, it) },
+            )
+        }
     }
 }
 

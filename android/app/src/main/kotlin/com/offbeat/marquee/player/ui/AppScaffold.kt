@@ -1,5 +1,7 @@
 package com.offbeat.marquee.player.ui
 
+import com.offbeat.marquee.player.settings.UiSettings
+import com.offbeat.marquee.core.settings.NavTab
 import com.offbeat.marquee.player.ui.radio.RadioScreen
 import androidx.compose.material.icons.rounded.Radio
 import com.offbeat.marquee.player.ui.listening.ListeningScreen
@@ -140,12 +142,12 @@ import androidx.compose.material3.MaterialTheme
 @Serializable data object DownloadsRoute
 @Serializable data class SearchAllRoute(val query: String, val kind: String)
 
-private enum class Tab(val label: String, val icon: ImageVector, val route: Any, val routeClass: KClass<*>) {
+private enum class Tab(val label: String, val icon: ImageVector, val route: Any, val routeClass: KClass<*>, val optional: NavTab? = null) {
     Home("Home", Icons.Rounded.Home, HomeRoute, HomeRoute::class),
     Library("Library", Icons.Rounded.LibraryMusic, LibraryRoute, LibraryRoute::class),
-    Search("Search", Icons.Rounded.Search, SearchRoute, SearchRoute::class),
-    Radio("Radio", Icons.Rounded.Radio, RadioRoute, RadioRoute::class),
-    Listening("Listening", Icons.Rounded.Insights, ListeningRoute, ListeningRoute::class),
+    Search("Search", Icons.Rounded.Search, SearchRoute, SearchRoute::class, NavTab.Search),
+    Radio("Radio", Icons.Rounded.Radio, RadioRoute, RadioRoute::class, NavTab.Radio),
+    Listening("Listening", Icons.Rounded.Insights, ListeningRoute, ListeningRoute::class, NavTab.Listening),
 }
 
 /**
@@ -215,6 +217,9 @@ fun SignedInApp(session: SessionState.SignedIn, player: PlayerConnection, onSign
         Unit
     }
     val top = WindowInsets.safeDrawing.only(WindowInsetsSides.Top).asPaddingValues().calculateTopPadding()
+    // The tabs the bar shows (Settings > Interface > Bottom bar); one left out still opens from Library.
+    val barTabs by UiSettings.bottomBar.collectAsStateWithLifecycle()
+    val shownTabs = Tab.entries.filter { it.optional == null || barTabs.shows(it.optional) }
     val showMini = np.hasItem
 
     BoxWithConstraints(Modifier.fillMaxSize().background(palette.bg)) {
@@ -231,7 +236,7 @@ fun SignedInApp(session: SessionState.SignedIn, player: PlayerConnection, onSign
             val chromeDp = with(LocalDensity.current) { bottomChrome.toDp() }
             val content = @Composable {
                 Box(Modifier.fillMaxSize().consumeWindowInsets(PaddingValues(bottom = chromeDp))) {
-                    Graph(nav, session, onSignOut, searchTaps)
+                    Graph(nav, session, onSignOut, searchTaps, hiddenTabs = Tab.entries.filter { it !in shownTabs }.map { it.label to { openTab(it) } })
                     // A scrim under the status bar, so its icons stay legible over scrolled text and art:
                     // opaque behind the icons (nothing ghosts under the clock), fading out just below them.
                     Box(
@@ -276,7 +281,7 @@ fun SignedInApp(session: SessionState.SignedIn, player: PlayerConnection, onSign
                                 windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical),
                             ) {
                                 Spacer(Modifier.height(8.dp))
-                                for (tab in Tab.entries) {
+                                for (tab in shownTabs) {
                                     NavigationRailItem(
                                         selected = tab == selected,
                                         onClick = { openTab(tab) },
@@ -306,7 +311,7 @@ fun SignedInApp(session: SessionState.SignedIn, player: PlayerConnection, onSign
                                 Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.systemBars.union(WindowInsets.displayCutout)))
                             } else {
                                 NavigationBar(containerColor = palette.surface) {
-                                    for (tab in Tab.entries) {
+                                    for (tab in shownTabs) {
                                         NavigationBarItem(
                                             selected = tab == selected,
                                             onClick = { openTab(tab) },
@@ -394,7 +399,7 @@ fun SignedInApp(session: SessionState.SignedIn, player: PlayerConnection, onSign
 }
 
 @Composable
-private fun Graph(nav: NavHostController, session: SessionState.SignedIn, onSignOut: () -> Unit, searchTaps: Int) {
+private fun Graph(nav: NavHostController, session: SessionState.SignedIn, onSignOut: () -> Unit, searchTaps: Int, hiddenTabs: List<Pair<String, () -> Unit>>) {
     val back = { nav.navigateUp(); Unit }
     val openAlbum = { id: String -> nav.navigate(AlbumRoute(id)) }
     val openArtist = { id: String -> nav.navigate(ArtistRoute(id)) }
@@ -424,6 +429,7 @@ private fun Graph(nav: NavHostController, session: SessionState.SignedIn, onSign
                 onOpenGenre = { g -> nav.navigate(GenreRoute(g.value, g.albumCount, g.songCount)) },
                 onOpenFavouriteSongs = { nav.navigate(FavouriteSongsRoute) },
                 onOpenDownloads = { nav.navigate(DownloadsRoute) },
+                pages = hiddenTabs,
             )
         }
         composable<SearchRoute> {

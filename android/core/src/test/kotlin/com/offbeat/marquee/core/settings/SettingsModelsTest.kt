@@ -167,4 +167,18 @@ class SettingsModelsTest {
         assertFalse("a test build without the stand-in", LyricsOnline.offer(on = false, dismissed = false, possibleInBuild = false, lookable = true))
         assertFalse("nothing to look up", LyricsOnline.offer(on = false, dismissed = false, possibleInBuild = true, lookable = false))
     }
+
+    // ---- Bottom bar ---------------------------------------------------------------------
+
+    @Test
+    fun theBottomBarShowsEveryTabUntilOneIsLeftOutAndKeepsOnlyKnownKeys() {
+        val all = BottomBarTabs.decode(null)
+        assertTrue(NavTab.entries.all(all::shows))
+        val noRadio = all.with(NavTab.Radio, shown = false)
+        assertFalse(noRadio.shows(NavTab.Radio))
+        assertEquals("radio", noRadio.encode())
+        assertEquals(noRadio, BottomBarTabs.decode(noRadio.encode()))
+        assertEquals("a key from a later version does nothing", setOf(NavTab.Listening), BottomBarTabs.decode("listening, plex").hidden)
+        assertTrue(noRadio.with(NavTab.Radio, shown = true).shows(NavTab.Radio))
+    }
 }

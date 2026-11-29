@@ -121,6 +121,7 @@ for what both apps have ("Volume levelling", "Report plays to the server").
 | Now playing > Show technical details | The desktop's quality line under the song in Now Playing (on by default): what plays, `FLAC · 24-bit / 96 kHz` or `MP3 · 320 kbps`, or the transcode and what it was made from (`Opus · 128 kbps · from FLAC`); a quiet `HI-RES` mark for lossless at 24 bits and 88.2 kHz or more; a small cloud while the song streams (none once it is downloaded or cached whole). |
 | Interface > Look | Accent from the cover, or a fixed one; pure black for OLED screens. |
 | Interface > Home shelves | Order and show/hide Home's shelves. |
+| Interface > Bottom bar | The desktop's sidebar switches for the phone's bottom bar (or rail): Search, Radio and Listening can be left out (Home and Library always show). A tab left out still opens from a chip in Library's header. |
 | About | Version, server, the app's licence (GPL-3.0-or-later), the source code's address once one is set, Share diagnostics (below), the open-source licences with the GPL and Apache texts. |
 
 ## Radio
