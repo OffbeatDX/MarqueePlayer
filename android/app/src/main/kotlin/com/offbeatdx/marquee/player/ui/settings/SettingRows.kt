@@ -1,5 +1,7 @@
 package com.offbeatdx.marquee.player.ui.settings
 
+import com.offbeatdx.marquee.player.ui.components.SegmentedSwitch
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -184,58 +186,7 @@ fun <T> Segmented(
     onSelect: (T) -> Unit,
     describe: (T) -> String = label,
 ) {
-    val palette = Palette.current
-    val shape = RoundedCornerShape(24.dp)
-    val base = MaterialTheme.typography.labelLarge
-    val measurer = rememberTextMeasurer()
-    // Segments share the width by their labels' measured width (plus 12 dp each side), so
-    // "Original" fits beside "320" at any font size; when even that can't fit (font size 2.0 on a
-    // 360 dp phone clipped it to "Origina"), the labels shrink just enough.
-    val widths = remember(options, base, measurer) { options.map { measurer.measure(label(it), base, maxLines = 1).size.width } }
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val density = LocalDensity.current
-        val pad = with(density) { 24.dp.toPx() }
-        val room = with(density) { (maxWidth - 2.dp * (options.size + 1)).toPx() }
-        val scale = (room / (widths.sum() + pad * options.size)).coerceAtMost(1f)
-        val style = if (scale < 1f) base.copy(fontSize = base.fontSize * scale) else base
-        // The desktop's Segmented (widgets.slint): a pill track (hover tint, hairline border) holding
-        // pill segments 2 dp apart; the chosen one filled with the accent, its label bold in the
-        // accent's dark text, the others dim.
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .height(48.dp)
-                .clip(shape)
-                .background(Tokens.Hover)
-                .border(1.dp, palette.border, shape)
-                .padding(2.dp)
-                .selectableGroup()
-                .semantics { contentDescription = name },
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            options.forEachIndexed { i, option ->
-                val chosen = option == selected
-                Box(
-                    Modifier
-                        .weight(widths[i] + pad)
-                        .fillMaxHeight()
-                        .clip(shape)
-                        .background(if (chosen) palette.accent else Color.Transparent)
-                        .selectable(selected = chosen, role = Role.RadioButton) { if (!chosen) onSelect(option) }
-                        .semantics { contentDescription = describe(option) },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        label(option),
-                        maxLines = 1,
-                        softWrap = false,
-                        style = if (chosen) style.copy(fontWeight = FontWeight.Bold) else style.copy(fontWeight = FontWeight.Medium),
-                        color = if (chosen) palette.onAccent else palette.textDim,
-                    )
-                }
-            }
-        }
-    }
+    SegmentedSwitch(name, options, selected, label, onSelect, Modifier.fillMaxWidth(), describe)
 }
 
 /** Colour swatches in a row; the chosen one ringed and ticked. */
@@ -294,15 +245,15 @@ val SettingsMaxWidth = 640.dp
 
 /**
  * One of the desktop's Settings sections (Library, Playback, Now playing, Interface, About) as a
- * phone shows them: the section's name in small capitals, then its cards.
+ * phone shows them: the section's name as a small accent label, then its cards.
  */
 @Composable
 fun SettingsSection(title: String, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(SectionGap - 8.dp)) {
         Text(
-            title.uppercase(),
+            title,
             style = MaterialTheme.typography.labelSmall,
-            color = Palette.current.textFaint,
+            color = Palette.current.accent,
             modifier = Modifier.padding(start = 4.dp).semantics { heading() },
         )
         content()

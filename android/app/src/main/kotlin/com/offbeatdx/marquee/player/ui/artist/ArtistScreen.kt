@@ -203,7 +203,7 @@ private fun Header(page: ArtistPage, fallbackCover: String?, top: Dp, wide: Bool
         }
         Box(Modifier.matchParentSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to palette.bg)))
         Column(Modifier.align(Alignment.BottomStart).padding(horizontal = Tokens.PageMargin, vertical = 8.dp)) {
-            Text("ARTIST", style = MaterialTheme.typography.labelSmall, color = palette.textDim)
+            Text("Artist", style = MaterialTheme.typography.labelSmall, color = palette.accent)
             Text(
                 page.artist.name,
                 style = MaterialTheme.typography.displaySmall,

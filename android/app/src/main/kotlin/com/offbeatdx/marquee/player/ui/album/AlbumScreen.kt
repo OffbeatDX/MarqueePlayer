@@ -170,7 +170,7 @@ private fun LazyListScope.tracks(rows: List<ListRow>, play: (Int, Boolean) -> Un
 private fun Info(album: Album, wide: Boolean, onOpenArtist: (String) -> Unit) {
     val palette = Palette.current
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text("ALBUM", style = MaterialTheme.typography.labelSmall, color = palette.textDim)
+        Text("Album", style = MaterialTheme.typography.labelSmall, color = palette.accent)
         Text(
             album.name,
             style = if (wide) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.displaySmall,

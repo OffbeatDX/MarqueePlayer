@@ -94,6 +94,8 @@ import com.offbeatdx.marquee.player.session.SessionState
 import com.offbeatdx.marquee.player.ui.album.AlbumScreen
 import com.offbeatdx.marquee.player.ui.artist.ArtistScreen
 import com.offbeatdx.marquee.player.ui.components.LocalScreenTop
+import com.offbeatdx.marquee.player.ui.components.coverGlow
+import com.offbeatdx.marquee.player.ui.components.glowScrim
 import com.offbeatdx.marquee.player.ui.components.LocalWide
 import com.offbeatdx.marquee.player.ui.actions.ActionNavigation
 import com.offbeatdx.marquee.player.ui.actions.ActionRequest
@@ -235,21 +237,18 @@ fun SignedInApp(session: SessionState.SignedIn, player: PlayerConnection, onSign
             // the keyboard (imePadding, as Search does) only pad by what the keyboard covers beyond them.
             val chromeDp = with(LocalDensity.current) { bottomChrome.toDp() }
             val content = @Composable {
-                Box(Modifier.fillMaxSize().consumeWindowInsets(PaddingValues(bottom = chromeDp))) {
+                // The desktop's glow from the cover at the top of every page (none with pure black).
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .coverGlow(palette.accent, palette.pureBlack)
+                        .consumeWindowInsets(PaddingValues(bottom = chromeDp)),
+                ) {
                     Graph(nav, session, onSignOut, searchTaps, hiddenTabs = Tab.entries.filter { it !in shownTabs }.map { it.label to { openTab(it) } })
                     // A scrim under the status bar, so its icons stay legible over scrolled text and art:
                     // opaque behind the icons (nothing ghosts under the clock), fading out just below them.
-                    Box(
-                        Modifier.fillMaxWidth().height(top + 8.dp)
-                            .background(
-                                Brush.verticalGradient(
-                                    0f to palette.bg,
-                                    0.6f to palette.bg,
-                                    0.8f to palette.bg.copy(alpha = 0.8f),
-                                    1f to palette.bg.copy(alpha = 0f),
-                                ),
-                            ),
-                    )
+                    // It carries the same glow as the page under it, so at rest it can't be seen.
+                    Box(Modifier.fillMaxWidth().height(top + 8.dp).glowScrim(palette.bg, palette.accent, palette.pureBlack))
                 }
             }
             val mini = @Composable { modifier: Modifier ->

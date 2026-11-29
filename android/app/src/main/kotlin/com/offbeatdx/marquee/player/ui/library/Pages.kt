@@ -105,7 +105,7 @@ fun PlaylistScreen(id: String, onBack: () -> Unit) {
         return
     }
     SongsPage(
-        label = "PLAYLIST",
+        label = "Playlist",
         title = playlist.name,
         note = playlist.comment?.takeIf { it.isNotBlank() },
         coverArt = playlist.coverArt,
@@ -157,7 +157,7 @@ fun FavouriteSongsScreen(onBack: () -> Unit) {
     // Unfavourited here (in a read-write build) leaves the list at once.
     val songs = remember(all, favourites) { all.filter { Library.isFavourite(it.id, it.starred, favourites) } }
     SongsPage(
-        label = "FAVOURITES",
+        label = "Favourites",
         title = "Favourite songs",
         note = null,
         coverArt = songs.firstOrNull()?.coverArt,
@@ -198,7 +198,7 @@ private fun SongsPage(
         coverModifier = coverModifier,
         info = { wide ->
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(label, style = MaterialTheme.typography.labelSmall, color = palette.textDim)
+                Text(label, style = MaterialTheme.typography.labelSmall, color = palette.accent)
                 Text(
                     title,
                     style = if (wide) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.displaySmall,
@@ -292,7 +292,7 @@ fun GenreScreen(genre: String, albumCount: Int, songCount: Int, onBack: () -> Un
             Row(verticalAlignment = Alignment.CenterVertically) {
                 BackButton(onBack)
                 Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                    Text("GENRE", style = MaterialTheme.typography.labelSmall, color = palette.textDim)
+                    Text("Genre", style = MaterialTheme.typography.labelSmall, color = palette.accent)
                     Text(
                         genre,
                         style = MaterialTheme.typography.headlineSmall,

@@ -224,7 +224,7 @@ private fun Numbers(s: ListeningStats) {
 private fun Tile(name: String, value: String, note: String?, modifier: Modifier) {
     val palette = Palette.current
     Card(modifier.semantics(mergeDescendants = true) {}) {
-        Text(name.uppercase(), style = MaterialTheme.typography.labelSmall, color = palette.textFaint)
+        Text(name, style = MaterialTheme.typography.labelSmall, color = palette.textFaint)
         Spacer(Modifier.height(4.dp))
         Text(value, style = MaterialTheme.typography.headlineSmall, color = palette.accent, maxLines = 1)
         if (note != null) Text(note, style = MaterialTheme.typography.bodySmall, color = palette.textDim)

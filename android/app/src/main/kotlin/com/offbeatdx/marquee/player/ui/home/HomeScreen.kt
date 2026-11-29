@@ -225,7 +225,7 @@ private fun HeroCard(
                             .padding(end = 12.dp),
                         contentAlignment = Alignment.CenterStart,
                     ) {
-                        Text(shelf.title.uppercase(), style = MaterialTheme.typography.labelSmall, color = palette.accent)
+                        Text(shelf.title, style = MaterialTheme.typography.labelSmall, color = palette.accent)
                     }
                     Text(
                         album.name,

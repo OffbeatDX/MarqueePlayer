@@ -89,22 +89,29 @@ data class Palette(
 
 val LocalPalette = staticCompositionLocalOf { Palette.of(Accent.FALLBACK, false) }
 
-/** The desktop's type scale (13 / 14 / 16 / 22 / 40 px) brought to phone sizes. */
+/**
+ * The desktop's type scale (13 / 14 / 16 / 22 px) at phone sizes: page titles 21 sp semibold,
+ * section headings 17, body 14–15, meta 12, and small labels in sentence case (no spaced capitals).
+ */
 private val typography = Typography().run {
     copy(
-        displaySmall = TextStyle(fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.2).sp),
-        headlineMedium = TextStyle(fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight.ExtraBold),
-        headlineSmall = TextStyle(fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold),
-        titleLarge = TextStyle(fontSize = 19.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold),
-        titleMedium = TextStyle(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold),
-        titleSmall = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold),
-        bodyLarge = TextStyle(fontSize = 16.sp, lineHeight = 22.sp),
-        bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 20.sp),
-        bodySmall = TextStyle(fontSize = 13.sp, lineHeight = 18.sp),
-        labelLarge = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold),
+        // Album, artist and playlist titles on their pages.
+        displaySmall = TextStyle(fontSize = 22.sp, lineHeight = 27.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.1).sp),
+        // Page titles: Home, Library, Search, Radio, Listening.
+        headlineMedium = TextStyle(fontSize = 21.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.1).sp),
+        // Pushed pages' titles (Settings, Downloads…), Now Playing's title, large figures.
+        headlineSmall = TextStyle(fontSize = 20.sp, lineHeight = 25.sp, fontWeight = FontWeight.Bold),
+        // Section headings: Home's shelves, sheets.
+        titleLarge = TextStyle(fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold),
+        titleMedium = TextStyle(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold),
+        titleSmall = TextStyle(fontSize = 13.5.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold),
+        bodyLarge = TextStyle(fontSize = 15.sp, lineHeight = 21.sp),
+        bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 19.sp),
+        bodySmall = TextStyle(fontSize = 12.5.sp, lineHeight = 17.sp),
+        labelLarge = TextStyle(fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold),
         labelMedium = TextStyle(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
-        // The desktop's small capitals over titles ("ALBUM", the hero's shelf name).
-        labelSmall = TextStyle(fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp),
+        // Small labels over titles ("Recently added", "Album"), in sentence case and the accent.
+        labelSmall = TextStyle(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
     )
 }
 

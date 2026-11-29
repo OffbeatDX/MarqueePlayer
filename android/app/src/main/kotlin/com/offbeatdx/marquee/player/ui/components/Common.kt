@@ -82,52 +82,22 @@ fun SectionHeader(
     }
 }
 
-/** "See all": a small outlined pill, as on the desktop. */
+/** "See all": a small ghost pill, as on the desktop. */
 @Composable
 fun SeeAll(title: String, onClick: () -> Unit) {
-    OutlinedButton(
-        onClick = onClick,
-        border = BorderStroke(1.dp, Palette.current.border),
-        contentPadding = PaddingValues(horizontal = 14.dp),
-        modifier = Modifier.heightIn(min = 48.dp).padding(vertical = 8.dp).semantics { },
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = Palette.current.textDim),
-    ) {
-        Text("See all", style = MaterialTheme.typography.labelMedium)
-    }
+    Pill("See all", onClick, small = true, onClickLabel = "See all of $title", textColor = Palette.current.textDim)
 }
 
-/** The filled accent button (Play). */
+/** The filled accent pill (Play). */
 @Composable
 fun AccentButton(text: String, icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
-    Button(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = modifier.heightIn(min = 48.dp),
-        contentPadding = PaddingValues(start = 16.dp, end = 20.dp),
-        shape = RoundedCornerShape(24.dp),
-    ) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(text, style = MaterialTheme.typography.labelLarge)
-    }
+    Pill(text, onClick, modifier, icon = icon, filled = true, enabled = enabled)
 }
 
-/** The quiet outlined button (Shuffle). */
+/** The ghost pill (Shuffle). */
 @Composable
 fun QuietButton(text: String, icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
-    OutlinedButton(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = modifier.heightIn(min = 48.dp),
-        contentPadding = PaddingValues(start = 16.dp, end = 20.dp),
-        shape = RoundedCornerShape(24.dp),
-        border = BorderStroke(1.dp, Palette.current.textFaint.copy(alpha = 0.5f)),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = Palette.current.text),
-    ) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(text, style = MaterialTheme.typography.labelLarge)
-    }
+    Pill(text, onClick, modifier, icon = icon, enabled = enabled)
 }
 
 /** A back arrow, 48 dp, for pages pushed over a tab. */
