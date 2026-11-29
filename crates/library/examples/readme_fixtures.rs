@@ -9,12 +9,18 @@
 //!   each with its own cover drawn here (`cover.jpg`: sunsets, soft gradients, contour maps,
 //!   Bauhaus shapes, nebulae, halftone, paper cut-outs, bokeh, rings; film grain; no
 //!   text), tagged with artist, album artist, year, genre and ReplayGain, FLAC.
-//! - Two songs are synthesised in full, so the visualizer has music to show: "Paper
-//!   Satellites" by Halcyon Wires (synth-pop, 108 a minute, 3:33, 24-bit 48 kHz) with lyrics
-//!   written for it in a synced `.lrc` beside it, and "Afterglow Protocol" by Arcade Vespers
-//!   (house, 122 a minute). Kick, snare, hats, bass, pads, an arpeggio and a lead line, with an
-//!   arrangement (intro, verses, choruses, a breakdown). The other tracks are silence of a
-//!   believable length: they are listed, never played on camera.
+//! - Eight songs are synthesised in full, one from each album the pictures play from (each
+//!   cover gives the interface another accent colour), so the visualizer has music to show,
+//!   each of its own tempo and feel (`SYNTHS`): "Paper Satellites" by Halcyon Wires (synth-pop,
+//!   108 a minute, 24-bit) and "Northbound" by Northbound Static Club (indie rock, 132,
+//!   distorted guitars), each with lyrics written for it in a synced `.lrc` beside it;
+//!   "Afterglow Protocol" (house, 122), "Slow Burn Sunday" (soul, 84, swung, electric piano),
+//!   "Honeysuckle Static" (dream pop, 92, guitars in an echo), "Hot Pavement" (funk, 104,
+//!   slapped bass and a clavinet), "Noche de Feria" (cumbia, 96, güiro, congas and a clave) and
+//!   "Tidepools" (ambient, 66, pads and bells), all at 48 kHz (nothing resampled on camera).
+//!   Drums, bass, pads, plucked strings, keys and lead lines, with an arrangement (intro,
+//!   verses, choruses, a bridge or a breakdown). The other tracks are silence of a believable
+//!   length: they are listed, never played on camera.
 //! - `logos/`: square logos for the Radio page's invented stations (shapes, no text).
 //!
 //! Every name, picture, word and sound here is invented for these fixtures. Needs ffmpeg on
@@ -464,6 +470,23 @@ impl Mix {
         self.l.iter_mut().chain(self.r.iter_mut()).for_each(|v| *v *= g);
     }
 
+    /// A ping-pong echo, its repeats fed back into it.
+    fn echo(&mut self, secs: f32, feedback: f32) {
+        let d = (secs * self.rate as f32) as usize;
+        for i in d..self.l.len() {
+            let (l, r) = (self.l[i - d], self.r[i - d]);
+            self.l[i] += r * feedback;
+            self.r[i] += l * feedback;
+        }
+    }
+
+    /// Another mix of the same rate added into this one.
+    fn mix_in(&mut self, other: &Mix, gain: f32) {
+        for (a, b) in self.l.iter_mut().zip(&other.l).chain(self.r.iter_mut().zip(&other.r)) {
+            *a += b * gain;
+        }
+    }
+
     /// Fade in and out at the ends.
     fn fades(&mut self, fade_in: f32, fade_out: f32) {
         let rate = self.rate as f32;
@@ -723,7 +746,7 @@ fn afterglow() -> Mix {
     let beat = 60.0 / 122.0;
     let bar = beat * 4.0;
     let bars = 96;
-    let mut m = Mix::new(bars as f32 * bar + 2.0, 44_100);
+    let mut m = Mix::new(bars as f32 * bar + 2.0, 48_000);
     let chords: [[f32; 4]; 4] = [[53.0, 56.0, 60.0, 63.0], [49.0, 53.0, 56.0, 60.0], [51.0, 55.0, 58.0, 62.0], [48.0, 51.0, 55.0, 58.0]];
     let roots = [29.0f32, 25.0, 27.0, 24.0];
     for b in 0..bars {
@@ -765,6 +788,639 @@ fn afterglow() -> Mix {
     }
     m.master(0.9);
     m.fades(0.05, 3.0);
+    m
+}
+
+/// A plucked string (Karplus-Strong): a loop of filtered noise, averaged as it goes round,
+/// with an all-pass for the fraction of a sample, so chords are in tune.
+struct Ks {
+    buf: Vec<f32>,
+    i: usize,
+    c: f32,
+    x1: f32,
+    y1: f32,
+    damp: f32,
+}
+
+impl Ks {
+    fn new(midi: f32, rate: f32, bright: f32, damp: f32, seed: u64) -> Ks {
+        // The averaging delays the loop by half a sample; the all-pass makes up the rest.
+        let period = rate / note(midi) - 0.5;
+        let n = (period - 0.1).floor().max(2.0) as usize;
+        let d = period - n as f32;
+        let mut rng = Rng(seed.wrapping_mul(0x9e37_79b9_7f4a_7c15) | 1);
+        let mut lp = lowpass(bright, rate);
+        let mut buf: Vec<f32> = (0..n).map(|_| lp(rng.next())).collect();
+        let mean = buf.iter().sum::<f32>() / n as f32;
+        let peak = buf.iter().fold(1e-6f32, |a, v| a.max((v - mean).abs()));
+        buf.iter_mut().for_each(|v| *v = (*v - mean) / peak);
+        Ks { buf, i: 0, c: (1.0 - d) / (1.0 + d), x1: 0.0, y1: 0.0, damp }
+    }
+
+    fn tick(&mut self) -> f32 {
+        let n = self.buf.len();
+        let a = self.buf[self.i];
+        let avg = 0.5 * (a + self.buf[(self.i + 1) % n]) * self.damp;
+        let y = self.c * avg + self.x1 - self.c * self.y1;
+        self.x1 = avg;
+        self.y1 = y;
+        self.buf[self.i] = y;
+        self.i = (self.i + 1) % n;
+        a
+    }
+}
+
+/// A guitar: strings strummed a few ms apart; `drive` above 1 distorts them together (power
+/// chords), 0 leaves them clean.
+#[allow(clippy::too_many_arguments)]
+fn guitar(m: &mut Mix, at: f32, dur: f32, notes: &[f32], gain: f32, pan: f32, drive: f32, damp: f32) {
+    let rate = m.rate as f32;
+    let seed = (at * 1000.0) as u64 ^ ((pan.to_bits() as u64) << 20);
+    let mut strings: Vec<Ks> = notes.iter().enumerate().map(|(k, &n)| Ks::new(n, rate, if drive > 1.0 { 3500.0 } else { 6500.0 }, damp, seed + k as u64 * 7919)).collect();
+    let (mut lp, mut lp2, mut hp) = (lowpass(if drive > 1.0 { 3000.0 } else { 7000.0 }, rate), lowpass(if drive > 1.0 { 4500.0 } else { 9000.0 }, rate), highpass(80.0, rate));
+    let release = 0.06;
+    m.add(at, dur + release, pan, move |t, _| {
+        let mut s = 0.0;
+        for (k, string) in strings.iter_mut().enumerate() {
+            if t >= k as f32 * 0.007 {
+                s += string.tick();
+            }
+        }
+        let x = if drive > 1.0 { (s * drive).tanh() } else { s * 0.6 };
+        let env = if t > dur { (1.0 - (t - dur) / release).max(0.0) } else { 1.0 };
+        lp2(lp(hp(x))) * env * gain
+    });
+}
+
+/// An electric piano (FM: a tine over a bell-ish body).
+fn epiano(m: &mut Mix, at: f32, dur: f32, midi: f32, gain: f32, pan: f32) {
+    let rate = m.rate as f32;
+    let f = note(midi);
+    let (mut p, mut q) = (0.0f32, 0.0f32);
+    m.add(at, dur + 0.5, pan, move |t, _| {
+        p = (p + f / rate).fract();
+        q = (q + f * 14.0 / rate).fract();
+        let index = 0.25 + 1.6 * (-t * 4.0).exp();
+        let body = (TAU * p + index * (TAU * p).sin()).sin();
+        let tine = if f * 14.0 < 16_000.0 { (TAU * q).sin() * (-t * 35.0).exp() * 0.12 } else { 0.0 };
+        let env = (t * 400.0).min(1.0) * (-t * 1.1).exp() * if t > dur { (1.0 - (t - dur) / 0.5).max(0.0) } else { 1.0 };
+        (body + tine) * env * gain
+    });
+}
+
+/// A bell (FM, the modulator at 3.5 times the note).
+fn bell(m: &mut Mix, at: f32, midi: f32, gain: f32, pan: f32) {
+    let rate = m.rate as f32;
+    let f = note(midi);
+    let (mut p, mut q) = (0.0f32, 0.0f32);
+    m.add(at, 4.0, pan, move |t, _| {
+        p = (p + f / rate).fract();
+        q = (q + f * 3.5 / rate).fract();
+        let index = 0.2 + 2.0 * (-t * 2.5).exp();
+        (TAU * p + index * (TAU * q).sin()).sin() * (t * 500.0).min(1.0) * (-t * 1.2).exp() * gain
+    });
+}
+
+/// A hand drum: a tone that drops a little in pitch, with a slap.
+fn conga(m: &mut Mix, at: f32, freq: f32, gain: f32, pan: f32) {
+    let rate = m.rate as f32;
+    let mut phase = 0.0f32;
+    let mut hp = highpass(1500.0, rate);
+    m.add(at, 0.35, pan, move |t, rng| {
+        phase += freq * (1.0 + 0.3 * (-t * 60.0).exp()) / rate;
+        let body = (TAU * phase).sin() * (-t * 14.0).exp();
+        let slap = hp(rng.next()) * (-t * 120.0).exp() * 0.3;
+        (body + slap) * gain
+    });
+}
+
+fn clave(m: &mut Mix, at: f32, gain: f32) {
+    m.add(at, 0.12, 0.4, move |t, _| (TAU * 2400.0 * t).sin() * (-t * 45.0).exp() * gain);
+}
+
+/// A güiro: filtered noise scraped in quick strokes.
+fn guiro(m: &mut Mix, at: f32, dur: f32, gain: f32) {
+    let rate = m.rate as f32;
+    let (mut hp, mut lp) = (highpass(2500.0, rate), lowpass(6000.0, rate));
+    m.add(at, dur, -0.35, move |t, rng| {
+        let teeth = (0.5 + 0.5 * (TAU * 45.0 * t).sin()).powi(2);
+        let env = (t / 0.01).min(1.0) * ((dur - t) / 0.02).clamp(0.0, 1.0);
+        lp(hp(rng.next())) * teeth * env * gain
+    });
+}
+
+/// "Northbound": indie rock at 132 a minute in D major, 112 bars (3:24). Bars: intro 0-7,
+/// verse 8-23, chorus 24-39, verse 40-55, chorus 56-71, bridge 72-87, chorus 88-103, outro
+/// 104-111. The lyrics (`NORTH_LYRICS`) follow these bars, a line every two (four in the bridge).
+const NORTH_BPM: f32 = 132.0;
+
+fn northbound() -> Mix {
+    let beat = 60.0 / NORTH_BPM;
+    let bar = beat * 4.0;
+    let bars = 112;
+    let mut m = Mix::new(bars as f32 * bar + 4.0, 48_000);
+    // D, A, Bm, G: power chords, the clean guitar's notes and the bass.
+    let power: [[f32; 3]; 4] = [[50.0, 57.0, 62.0], [45.0, 52.0, 57.0], [47.0, 54.0, 59.0], [43.0, 50.0, 55.0]];
+    let arp: [[f32; 4]; 4] = [[62.0, 66.0, 69.0, 74.0], [61.0, 64.0, 69.0, 73.0], [62.0, 66.0, 71.0, 74.0], [59.0, 62.0, 67.0, 71.0]];
+    let roots = [38.0f32, 33.0, 35.0, 31.0];
+    // The order: D A Bm G in the verses, G D A Bm in the choruses, Bm G D A in the bridge.
+    let (verse, chorus, bridge) = ([0usize, 1, 2, 3], [3usize, 0, 1, 2], [2usize, 3, 0, 1]);
+    // The chorus's lead guitar, a bar at a time (eighths; 0 for a rest).
+    let lead: [[f32; 8]; 4] = [
+        [74.0, 0.0, 74.0, 76.0, 78.0, 0.0, 76.0, 74.0],
+        [74.0, 0.0, 0.0, 78.0, 81.0, 0.0, 78.0, 76.0],
+        [76.0, 0.0, 73.0, 0.0, 76.0, 0.0, 78.0, 76.0],
+        [74.0, 0.0, 71.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    ];
+    for b in 0..bars {
+        let t0 = b as f32 * bar;
+        let section = match b {
+            0..=7 => 0,
+            8..=23 | 40..=55 => 1,
+            72..=87 => 3,
+            104.. => 4,
+            _ => 2,
+        };
+        let c = match section {
+            2 => chorus[b % 4],
+            3 => bridge[b % 4],
+            _ => verse[b % 4],
+        };
+        if section == 0 || section == 1 {
+            // The clean guitar, eighths over the chord.
+            for e in 0..8 {
+                let n = arp[c][[0, 1, 2, 3, 1, 2, 3, 2][e]];
+                guitar(&mut m, t0 + e as f32 * beat / 2.0, beat * 0.9, &[n], if section == 0 { 0.2 } else { 0.16 }, if e % 2 == 0 { -0.35 } else { 0.35 }, 0.0, 0.997);
+            }
+        }
+        if section == 2 {
+            // Power chords on the eighths, played twice, left and right.
+            for e in 0..8 {
+                for pan in [-0.6f32, 0.6] {
+                    guitar(&mut m, t0 + e as f32 * beat / 2.0 + if pan > 0.0 { 0.004 } else { 0.0 }, beat / 2.0 * 0.92, &power[c], 0.2, pan, 4.0, 0.998);
+                }
+            }
+            for (e, &n) in lead[b % 4].iter().enumerate() {
+                if n > 0.0 {
+                    guitar(&mut m, t0 + e as f32 * beat / 2.0, beat * 0.95, &[n], 0.22, 0.15, 2.5, 0.999);
+                }
+            }
+        }
+        if section == 3 || section == 4 {
+            // Chords left to ring: a bar each in the bridge, two in the outro.
+            if section == 3 || b % 2 == 0 {
+                let len = if section == 3 { bar } else { bar * 2.0 };
+                let chord = if b == 110 { &power[0] } else { &power[c] };
+                for pan in [-0.6f32, 0.6] {
+                    guitar(&mut m, t0, len, chord, 0.2, pan, 3.0, 0.9995);
+                }
+                pad(&mut m, t0, len, &[chord[0] + 12.0, chord[1] + 12.0, chord[2] + 12.0], 0.18, 1500.0);
+            }
+        }
+        // Drums and bass.
+        if section == 0 && b >= 4 {
+            for q in 0..4 {
+                kick(&mut m, t0 + q as f32 * beat, 0.6);
+            }
+        }
+        if section == 1 || section == 2 {
+            if b % 8 == 0 {
+                crash(&mut m, t0, 0.3);
+            }
+            let kicks: &[f32] = if section == 2 { &[0.0, 1.5, 2.0, 3.5] } else { &[0.0, 1.5, 2.0] };
+            for &k in kicks {
+                kick(&mut m, t0 + k * beat, 0.95);
+            }
+            for q in [1.0f32, 3.0] {
+                snare(&mut m, t0 + q * beat, 0.6);
+            }
+            for e in 0..8 {
+                hat(&mut m, t0 + e as f32 * beat / 2.0, if e % 2 == 0 { 0.12 } else { 0.08 }, section == 2 && e % 2 == 1, 0.3);
+            }
+            for e in 0..8 {
+                let n = roots[c] + if section == 2 && e % 4 == 3 { 12.0 } else { 0.0 };
+                bass(&mut m, t0 + e as f32 * beat / 2.0, beat * 0.42, n, 0.42);
+            }
+        }
+        if section == 3 {
+            // Half time: the kick on one, the snare on three; the hats come back at 80.
+            kick(&mut m, t0, 0.9);
+            snare(&mut m, t0 + 2.0 * beat, 0.55);
+            if b >= 80 {
+                for e in 0..8 {
+                    hat(&mut m, t0 + e as f32 * beat / 2.0, 0.08, false, 0.3);
+                }
+            }
+            bass(&mut m, t0, bar * 0.95, roots[c], 0.38);
+            if b == 86 {
+                riser(&mut m, t0, bar * 2.0, 0.35);
+            }
+        }
+        if section == 4 && b % 2 == 0 {
+            crash(&mut m, t0, 0.25);
+            kick(&mut m, t0, 0.9);
+            bass(&mut m, t0, bar * 1.9, if b == 110 { roots[0] } else { roots[c] }, 0.38);
+        }
+        if section == 0 && b == 6 {
+            riser(&mut m, t0, bar * 2.0, 0.25);
+        }
+    }
+    m.master(0.9);
+    m.fades(0.05, 3.0);
+    m
+}
+
+/// "Slow Burn Sunday": soul at 84 a minute in B-flat, the sixteenths swung, 80 bars (3:49).
+fn slow_burn() -> Mix {
+    let beat = 60.0 / 84.0;
+    let bar = beat * 4.0;
+    let bars = 80;
+    let mut m = Mix::new(bars as f32 * bar + 3.0, 48_000);
+    // A sixteenth's time in the bar, swung: the second of each pair comes late.
+    let sw = |s: f32| -> f32 {
+        let pair = (s / 2.0).floor();
+        let off = s - pair * 2.0;
+        (pair * 2.0 + if off >= 1.0 { off + 0.33 } else { off }) * beat / 4.0
+    };
+    // Ebmaj7, Dm7, Cm7, F7.
+    let chords: [[f32; 4]; 4] = [[51.0, 55.0, 58.0, 62.0], [50.0, 53.0, 57.0, 60.0], [48.0, 51.0, 55.0, 58.0], [51.0, 53.0, 57.0, 60.0]];
+    let roots = [39.0f32, 38.0, 36.0, 41.0];
+    // The bass line, a bar: (sixteenth, above the root, length in sixteenths).
+    let line: [(f32, f32, f32); 6] = [(0.0, 0.0, 5.0), (6.0, 7.0, 2.0), (8.0, 12.0, 2.0), (11.0, 10.0, 1.0), (12.0, 7.0, 3.0), (15.0, 2.0, 1.0)];
+    // The chorus's melody, a bar at a time: (sixteenth, note, length in sixteenths).
+    let melody: [&[(f32, f32, f32)]; 4] = [
+        &[(2.0, 70.0, 2.0), (4.0, 74.0, 4.0), (10.0, 72.0, 2.0), (12.0, 70.0, 4.0)],
+        &[(2.0, 69.0, 2.0), (4.0, 72.0, 4.0), (10.0, 74.0, 2.0), (12.0, 72.0, 4.0)],
+        &[(0.0, 70.0, 4.0), (6.0, 67.0, 2.0), (8.0, 70.0, 4.0), (12.0, 72.0, 2.0)],
+        &[(0.0, 69.0, 8.0), (12.0, 65.0, 4.0)],
+    ];
+    for b in 0..bars {
+        let t0 = b as f32 * bar;
+        let c = b % 4;
+        let section = match b {
+            0..=3 => 0,
+            4..=19 | 28..=43 => 1,
+            52..=59 => 3,
+            76.. => 4,
+            _ => 2,
+        };
+        // The electric piano: held in the intro and outro, otherwise pushed off the beat.
+        let hits: &[(f32, f32)] = if section == 0 || section == 4 { &[(0.0, 15.0)] } else { &[(0.0, 5.0), (6.0, 2.0), (10.0, 3.0), (14.0, 2.0)] };
+        for &(s, len) in hits {
+            for (k, &n) in chords[c].iter().enumerate() {
+                epiano(&mut m, t0 + sw(s) + k as f32 * 0.006, len * beat / 4.0, n, 0.11, -0.25 + 0.17 * k as f32);
+            }
+        }
+        if section != 0 && section != 4 {
+            for &(s, up, len) in &line {
+                bass(&mut m, t0 + sw(s), len * beat / 4.0 * 0.9, roots[c] + up, 0.42);
+            }
+        }
+        if section == 1 || section == 2 {
+            for s in [0.0f32, 7.0, 10.0] {
+                kick(&mut m, t0 + sw(s), 0.9);
+            }
+            for s in [4.0f32, 12.0] {
+                snare(&mut m, t0 + sw(s), 0.45);
+            }
+            for s in [9.0f32, 15.0] {
+                snare(&mut m, t0 + sw(s), 0.07);
+            }
+            for s in 0..16 {
+                hat(&mut m, t0 + sw(s as f32), if s % 2 == 0 { 0.09 } else { 0.05 }, section == 2 && s == 14, 0.3);
+            }
+        }
+        if section == 2 {
+            if b % 8 == 4 {
+                crash(&mut m, t0, 0.2);
+            }
+            pad(&mut m, t0, bar, &[chords[c][0] + 12.0, chords[c][1] + 12.0, chords[c][2] + 12.0, chords[c][3] + 12.0], 0.16, 2200.0);
+            for &(s, n, len) in melody[c] {
+                synth(&mut m, t0 + sw(s), len * beat / 4.0 * 0.9, n, 0.13, 0.05, 900.0);
+            }
+        }
+        if section == 3 {
+            // The bridge: the kick and a rim, the hats on the eighths.
+            for s in [0.0f32, 10.0] {
+                kick(&mut m, t0 + sw(s), 0.75);
+            }
+            for s in [4.0f32, 12.0] {
+                clave(&mut m, t0 + sw(s), 0.08);
+            }
+            for s in (0..16).step_by(2) {
+                hat(&mut m, t0 + sw(s as f32), 0.07, false, 0.3);
+            }
+        }
+    }
+    m.master(0.9);
+    m.fades(0.05, 3.0);
+    m
+}
+
+/// "Honeysuckle Static": dream pop at 92 a minute in E major, 80 bars (3:29): guitars in a
+/// long echo, wide pads.
+fn honeysuckle() -> Mix {
+    let beat = 60.0 / 92.0;
+    let bar = beat * 4.0;
+    let bars = 80;
+    let len = bars as f32 * bar + 4.0;
+    let mut m = Mix::new(len, 48_000);
+    let mut fx = Mix::new(len, 48_000);
+    // E, C#m, A, B.
+    let chords: [[f32; 4]; 4] = [[52.0, 56.0, 59.0, 63.0], [49.0, 52.0, 56.0, 61.0], [49.0, 52.0, 57.0, 61.0], [47.0, 54.0, 59.0, 63.0]];
+    let roots = [40.0f32, 37.0, 33.0, 35.0];
+    // The chorus's melody: (eighth, note, length in eighths).
+    let melody: [&[(f32, f32, f32)]; 4] = [
+        &[(0.0, 71.0, 2.0), (2.0, 76.0, 4.0), (6.0, 75.0, 2.0)],
+        &[(0.0, 73.0, 4.0), (4.0, 71.0, 2.0), (6.0, 68.0, 2.0)],
+        &[(0.0, 69.0, 2.0), (2.0, 73.0, 4.0), (6.0, 76.0, 2.0)],
+        &[(0.0, 75.0, 6.0), (6.0, 71.0, 2.0)],
+    ];
+    for b in 0..bars {
+        let t0 = b as f32 * bar;
+        let c = b % 4;
+        let section = match b {
+            0..=7 => 0,
+            8..=23 | 40..=55 => 1,
+            72.. => 3,
+            _ => 2,
+        };
+        pad(&mut m, t0, bar, &chords[c], 0.26, match section {
+            0 => 900.0 + 150.0 * b as f32,
+            2 => 2600.0,
+            _ => 1900.0,
+        });
+        if section == 2 {
+            pad(&mut m, t0, bar, &[chords[c][1] + 12.0, chords[c][2] + 12.0, chords[c][3] + 12.0], 0.1, 3000.0);
+        }
+        // The guitar, eighths over the chord, into the echo.
+        for e in 0..8 {
+            let n = chords[c][[0, 1, 2, 3, 2, 1, 2, 3][e]] + 12.0;
+            guitar(&mut fx, t0 + e as f32 * beat / 2.0, beat * 0.8, &[n], if section == 3 { 0.1 } else { 0.13 }, if e % 2 == 0 { -0.5 } else { 0.5 }, 0.0, 0.996);
+        }
+        if section == 1 || section == 2 {
+            for k in 0..2 {
+                bass(&mut m, t0 + k as f32 * 2.0 * beat, beat * 1.9, roots[c], 0.38);
+            }
+            let kicks: &[f32] = if section == 2 { &[0.0, 1.5, 2.5] } else { &[0.0, 2.5] };
+            for &k in kicks {
+                kick(&mut m, t0 + k * beat, 0.85);
+            }
+            if section == 2 || b >= 16 {
+                for q in [1.0f32, 3.0] {
+                    snare(&mut fx, t0 + q * beat, 0.35);
+                    snare(&mut m, t0 + q * beat, 0.3);
+                    if section == 2 {
+                        clap(&mut m, t0 + q * beat, 0.18);
+                    }
+                }
+            }
+            // A tambourine on the eighths.
+            for e in 0..8 {
+                hat(&mut m, t0 + e as f32 * beat / 2.0, if section == 2 { 0.08 } else { 0.05 }, false, 0.45);
+            }
+        }
+        if section == 2 {
+            if b % 16 == 8 {
+                crash(&mut m, t0, 0.22);
+            }
+            for &(e, n, l) in melody[c] {
+                synth(&mut fx, t0 + e * beat / 2.0, l * beat / 2.0 * 0.95, n, 0.12, 0.0, 1800.0);
+            }
+        }
+        if b == 22 || b == 54 {
+            riser(&mut m, t0, bar * 2.0, 0.25);
+        }
+    }
+    pad(&mut m, bars as f32 * bar, 3.5, &chords[0], 0.26, 1500.0);
+    fx.echo(beat * 0.75, 0.42);
+    m.mix_in(&fx, 1.0);
+    m.master(0.9);
+    m.fades(0.05, 3.0);
+    m
+}
+
+/// "Hot Pavement": funk at 104 a minute in E dorian, 96 bars (3:42): slapped bass, a clavinet,
+/// tight drums, horns in the B section.
+fn hot_pavement() -> Mix {
+    let beat = 60.0 / 104.0;
+    let bar = beat * 4.0;
+    let s16 = beat / 4.0;
+    let bars = 96;
+    let mut m = Mix::new(bars as f32 * bar + 3.0, 48_000);
+    // The vamp: Em9 and A13; the B section: Cmaj7 and B7. Then the bass's roots.
+    let vamp: [[f32; 4]; 2] = [[64.0, 67.0, 71.0, 74.0], [61.0, 66.0, 67.0, 73.0]];
+    let b_section: [[f32; 4]; 2] = [[64.0, 67.0, 71.0, 72.0], [63.0, 66.0, 69.0, 71.0]];
+    let (vamp_roots, b_roots) = ([40.0f32, 45.0], [48.0f32, 47.0]);
+    // The bass: (sixteenth, above the root, length in sixteenths).
+    let line: [(f32, f32, f32); 10] = [(0.0, 0.0, 2.0), (3.0, 12.0, 1.0), (4.0, 0.0, 1.0), (6.0, 7.0, 1.0), (7.0, 10.0, 1.0), (10.0, 0.0, 1.0), (11.0, 12.0, 1.0), (12.0, 3.0, 2.0), (14.0, 5.0, 1.0), (15.0, 7.0, 1.0)];
+    // The clavinet: (sixteenth, which of the chord's notes).
+    let clav: [(f32, usize); 7] = [(2.0, 0), (3.0, 1), (6.0, 2), (9.0, 3), (10.0, 1), (13.0, 2), (14.0, 0)];
+    for b in 0..bars {
+        let t0 = b as f32 * bar;
+        let section = match b {
+            0..=3 => 0,
+            20..=27 | 44..=51 | 60..=75 => 2,
+            52..=59 => 3,
+            92.. => 4,
+            _ => 1,
+        };
+        let (chord, root) = if section == 2 { (b_section[b % 2], b_roots[b % 2]) } else { (vamp[b % 2], vamp_roots[b % 2]) };
+        if [4, 20, 28, 44, 60, 76].contains(&b) {
+            crash(&mut m, t0, 0.25);
+        }
+        if (1..=3).contains(&section) {
+            for &(s, up, len) in &line {
+                bass(&mut m, t0 + s * s16, len * s16 * 0.85, root + up, if up >= 12.0 { 0.32 } else { 0.45 });
+            }
+            for &(s, k) in &clav {
+                guitar(&mut m, t0 + s * s16, s16 * 0.8, &[chord[k]], 0.2, 0.35, 0.0, 0.985);
+            }
+        }
+        if section != 3 && section != 4 {
+            for s in [0.0f32, 7.0, 10.0] {
+                kick(&mut m, t0 + s * s16, 0.95);
+            }
+            for s in [4.0f32, 12.0] {
+                snare(&mut m, t0 + s * s16, 0.5);
+            }
+            for s in [6.0f32, 9.0, 15.0] {
+                snare(&mut m, t0 + s * s16, 0.07);
+            }
+        }
+        if section != 4 {
+            for s in 0..16 {
+                hat(&mut m, t0 + s as f32 * s16, if s % 4 == 0 { 0.1 } else { 0.06 }, s == 14 && section != 3, 0.3);
+            }
+        }
+        if section == 2 {
+            // Horn stabs: (sixteenth, length in sixteenths).
+            for (s, len) in [(0.0f32, 2.0f32), (3.0, 1.0), (10.0, 3.0)] {
+                for (k, &n) in chord.iter().enumerate() {
+                    synth(&mut m, t0 + s * s16, len * s16 * 0.8, n + 12.0, 0.07, -0.3 + 0.2 * k as f32, 3500.0);
+                }
+            }
+            for s in [4.0f32, 12.0] {
+                clap(&mut m, t0 + s * s16, 0.25);
+            }
+        }
+        if b == 58 {
+            riser(&mut m, t0, bar * 2.0, 0.3);
+        }
+        if section == 4 && b == 92 {
+            // The end: one hit, left to ring.
+            kick(&mut m, t0, 0.95);
+            bass(&mut m, t0, bar, 40.0, 0.45);
+            for (k, &n) in vamp[0].iter().enumerate() {
+                synth(&mut m, t0, bar, n + 12.0, 0.07, -0.3 + 0.2 * k as f32, 3500.0);
+            }
+        }
+    }
+    m.master(0.9);
+    m.fades(0.05, 3.0);
+    m
+}
+
+/// "Noche de Feria": cumbia at 96 a minute in A minor, 96 bars (4:00): güiro, congas, a clave,
+/// piano on the off-beats, an accordion-like lead in the choruses.
+fn noche_de_feria() -> Mix {
+    let beat = 60.0 / 96.0;
+    let bar = beat * 4.0;
+    let s16 = beat / 4.0;
+    let bars = 96;
+    let mut m = Mix::new(bars as f32 * bar + 3.0, 48_000);
+    // Am, Dm, E7, Am in the verses; F, G, C, E7 in the choruses.
+    let verse: [([f32; 3], f32); 4] = [([57.0, 60.0, 64.0], 33.0), ([57.0, 62.0, 65.0], 38.0), ([56.0, 62.0, 64.0], 40.0), ([57.0, 60.0, 64.0], 33.0)];
+    let chorus: [([f32; 3], f32); 4] = [([57.0, 60.0, 65.0], 41.0), ([55.0, 59.0, 62.0], 43.0), ([55.0, 60.0, 64.0], 36.0), ([56.0, 62.0, 64.0], 40.0)];
+    // The chorus's melody: (eighth, note, length in eighths).
+    let melody: [&[(f32, f32, f32)]; 4] = [
+        &[(0.0, 69.0, 2.0), (2.0, 72.0, 2.0), (4.0, 74.0, 2.0), (6.0, 72.0, 2.0)],
+        &[(0.0, 71.0, 2.0), (2.0, 74.0, 2.0), (4.0, 76.0, 2.0), (6.0, 74.0, 2.0)],
+        &[(0.0, 72.0, 2.0), (2.0, 76.0, 2.0), (4.0, 79.0, 3.0), (7.0, 76.0, 1.0)],
+        &[(0.0, 74.0, 2.0), (2.0, 71.0, 2.0), (4.0, 68.0, 4.0)],
+    ];
+    for b in 0..bars {
+        let t0 = b as f32 * bar;
+        let section = match b {
+            0..=3 => 0,
+            20..=35 | 52..=67 | 76..=91 => 2,
+            68..=75 => 3,
+            92.. => 4,
+            _ => 1,
+        };
+        let (chord, root) = if section == 2 { chorus[b % 4] } else { verse[b % 4] };
+        // The güiro on every beat: a long stroke, then two short ones.
+        if section != 4 || b < 94 {
+            for q in 0..4 {
+                let t = t0 + q as f32 * beat;
+                guiro(&mut m, t, beat * 0.45, 0.22);
+                guiro(&mut m, t + 2.0 * s16, s16 * 0.8, 0.16);
+                guiro(&mut m, t + 3.0 * s16, s16 * 0.8, 0.16);
+            }
+            for s in [2.0f32, 6.0, 10.0] {
+                conga(&mut m, t0 + s * s16, 330.0, 0.3, 0.3);
+            }
+            for s in [12.0f32, 14.0] {
+                conga(&mut m, t0 + s * s16, 220.0, 0.35, 0.2);
+            }
+            // The clave, three then two.
+            let hits: &[f32] = if b % 2 == 0 { &[0.0, 6.0, 12.0] } else { &[4.0, 8.0] };
+            for &s in hits {
+                clave(&mut m, t0 + s * s16, 0.12);
+            }
+        }
+        if (1..=3).contains(&section) {
+            for (s, up, len) in [(0.0f32, 0.0f32, 3.5f32), (8.0, 7.0, 3.5), (14.0, -5.0, 1.5)] {
+                bass(&mut m, t0 + s * s16, len * s16, root + up, 0.45);
+            }
+        }
+        if section == 1 || section == 2 {
+            for q in [0.0f32, 2.0] {
+                kick(&mut m, t0 + q * beat, 0.6);
+            }
+            for q in [1.0f32, 3.0] {
+                snare(&mut m, t0 + q * beat, 0.25);
+            }
+            // The piano on the off-beats.
+            for s in [2.0f32, 6.0, 10.0, 14.0] {
+                for (k, &n) in chord.iter().enumerate() {
+                    pluck(&mut m, t0 + s * s16, n + 12.0, 0.08, -0.4 + 0.2 * k as f32);
+                }
+            }
+        }
+        if section == 2 {
+            if b % 16 == 4 {
+                crash(&mut m, t0, 0.18);
+            }
+            for &(e, n, l) in melody[b % 4] {
+                for (detune, pan) in [(0.0f32, -0.15f32), (0.08, 0.15)] {
+                    synth(&mut m, t0 + e * beat / 2.0, l * beat / 2.0 * 0.92, n + detune, 0.08, pan, 2600.0);
+                }
+            }
+        }
+        if b == 74 {
+            riser(&mut m, t0, bar * 2.0, 0.3);
+        }
+        if b == 94 {
+            // The end: the chord, held.
+            for (k, &n) in verse[0].0.iter().enumerate() {
+                synth(&mut m, t0, bar * 1.5, n + 12.0, 0.08, -0.2 + 0.2 * k as f32, 2600.0);
+            }
+            bass(&mut m, t0, bar * 1.5, 33.0, 0.45);
+        }
+    }
+    m.master(0.9);
+    m.fades(0.05, 3.0);
+    m
+}
+
+/// "Tidepools": ambient at 66 a minute in D major, 64 bars (3:53): slow pads, bells in an
+/// echo, a soft pulse in the middle.
+fn tidepools() -> Mix {
+    let beat = 60.0 / 66.0;
+    let bar = beat * 4.0;
+    let bars = 64;
+    let len = bars as f32 * bar + 6.0;
+    let mut m = Mix::new(len, 48_000);
+    let mut fx = Mix::new(len, 48_000);
+    // Dmaj9, Bm11, Gmaj7, A6sus: two bars each.
+    let chords: [[f32; 4]; 4] = [[50.0, 57.0, 61.0, 64.0], [47.0, 54.0, 57.0, 62.0], [43.0, 50.0, 54.0, 59.0], [45.0, 52.0, 54.0, 59.0]];
+    let roots = [38.0f32, 35.0, 31.0, 33.0];
+    let scale = [74.0f32, 76.0, 78.0, 81.0, 83.0, 86.0];
+    let mut rng = Rng(0x7e1d_e9f0_0c3a_5b21);
+    for b in 0..bars {
+        let t0 = b as f32 * bar;
+        let c = (b / 2) % 4;
+        if b % 2 == 0 {
+            pad(&mut m, t0, bar * 2.0 + 0.6, &chords[c], 0.34, 1300.0);
+            if (16..56).contains(&b) {
+                pad(&mut m, t0, bar * 2.0 + 0.6, &[chords[c][1] + 12.0, chords[c][2] + 12.0, chords[c][3] + 12.0], 0.12, 2500.0);
+            }
+            bass(&mut m, t0, bar * 2.0, roots[c], 0.22);
+        }
+        // Three bells a bar, on eighths, picked from the pentatonic scale.
+        for _ in 0..3 {
+            let e = ((rng.next() * 0.5 + 0.5) * 8.0).floor().min(7.0);
+            let n = scale[(((rng.next() * 0.5 + 0.5) * scale.len() as f32) as usize).min(scale.len() - 1)];
+            bell(&mut fx, t0 + e * beat / 2.0, n, 0.09 + 0.04 * rng.next(), rng.next() * 0.6);
+        }
+        if (8..56).contains(&b) {
+            // A heartbeat on one, and a shaker on the eighths from 16.
+            kick(&mut m, t0, 0.45);
+            kick(&mut m, t0 + beat * 0.5, 0.25);
+            kick(&mut m, t0 + beat * 2.0, 0.35);
+            if (16..48).contains(&b) {
+                for e in 0..8 {
+                    hat(&mut m, t0 + e as f32 * beat / 2.0, if e % 2 == 0 { 0.03 } else { 0.045 }, false, 0.4);
+                }
+            }
+        }
+    }
+    fx.echo(beat * 0.75, 0.5);
+    fx.echo(beat * 1.33, 0.3);
+    m.mix_in(&fx, 1.0);
+    m.master(0.85);
+    m.fades(3.0, 6.0);
     m
 }
 
@@ -817,6 +1473,54 @@ const PAPER_LYRICS: &[(u32, &str)] = &[
     (90, "burning through the night"),
     (92, "if one of them should find you"),
     (94, "let it land where you are"),
+];
+
+/// The lyrics of "Northbound", written for these fixtures: (bar, line).
+const NORTH_LYRICS: &[(u32, &str)] = &[
+    (8, "Headlights on the overpass"),
+    (10, "the motorway is breathing slow"),
+    (12, "I left a note under the glass"),
+    (14, "it only said I had to go"),
+    (16, "the radio is mostly snow"),
+    (18, "between the stations, half a song"),
+    (20, "and every sign that points to home"),
+    (22, "has had the miles wrong all along"),
+    (24, "So I'm driving northbound"),
+    (26, "till the static turns to sound"),
+    (28, "light a signal on the high ground"),
+    (30, "keep it burning, keep it burning"),
+    (32, "I'm driving northbound"),
+    (34, "where the lost ones can be found"),
+    (36, "if you see the fire from your town"),
+    (38, "you'll know I'm coming home"),
+    (40, "The service station's open late"),
+    (42, "the coffee's bitter, black and strong"),
+    (44, "the night is long and so's the wait"),
+    (46, "but I have waited for so long"),
+    (48, "the edges of the map are near"),
+    (50, "the pines are standing in a line"),
+    (52, "and every mile it's still unclear"),
+    (54, "if you were ever really mine"),
+    (56, "So I'm driving northbound"),
+    (58, "till the static turns to sound"),
+    (60, "light a signal on the high ground"),
+    (62, "keep it burning, keep it burning"),
+    (64, "I'm driving northbound"),
+    (66, "where the lost ones can be found"),
+    (68, "if you see the fire from your town"),
+    (70, "you'll know I'm coming home"),
+    (72, "Cold wind over the water"),
+    (76, "smoke up into the blue"),
+    (80, "every road gets shorter"),
+    (84, "every road leads back to you"),
+    (88, "So I'm driving northbound"),
+    (90, "till the static turns to sound"),
+    (92, "light a signal on the high ground"),
+    (94, "keep it burning, keep it burning"),
+    (96, "I'm driving northbound"),
+    (98, "where the lost ones can be found"),
+    (100, "if you see the fire from your town"),
+    (102, "you'll know I'm coming home"),
 ];
 
 fn lrc(title: &str, artist: &str, album: &str, bpm: f32, lines: &[(u32, &str)]) -> String {
@@ -896,7 +1600,7 @@ const ALBUMS: &[Album] = &[
         genre: "Ambient",
         style: Style::Orb,
         palette: &[0xdfe7f2, 0xa9bcd8, 0x5b7db1, 0xf6f1e9],
-        tracks: &[("First Light on Water", 362), ("Tidepools", 418), ("Sea Glass", 297), ("A Letter Unsent", 455), ("Low Fog", 384), ("Shoreline", 521)],
+        tracks: &[("First Light on Water", 362), ("Tidepools", 0), ("Sea Glass", 297), ("A Letter Unsent", 455), ("Low Fog", 384), ("Shoreline", 521)],
     },
     Album {
         artist: "Brass Lantern Collective",
@@ -905,7 +1609,7 @@ const ALBUMS: &[Album] = &[
         genre: "Funk",
         style: Style::Arcs,
         palette: &[0xf2e3c6, 0x7a2e1f, 0xc4512b, 0xe98a2c, 0xf3c14b, 0x4a7c59],
-        tracks: &[("Night Market", 254), ("Hot Pavement", 231), ("Paper Lanterns", 267), ("Backroom Shuffle", 245), ("Sweet Chilli", 219), ("Last Tram Home", 288), ("Neon Dumplings", 236), ("Brass Moon", 301)],
+        tracks: &[("Night Market", 254), ("Hot Pavement", 0), ("Paper Lanterns", 267), ("Backroom Shuffle", 245), ("Sweet Chilli", 219), ("Last Tram Home", 288), ("Neon Dumplings", 236), ("Brass Moon", 301)],
     },
     Album {
         artist: "Moth Garden Radio",
@@ -914,7 +1618,7 @@ const ALBUMS: &[Album] = &[
         genre: "Dream Pop",
         style: Style::Mesh,
         palette: &[0x16211b, 0x88b04b, 0xf7cac9, 0xc06c84, 0x3f7f6a],
-        tracks: &[("Overgrown", 248), ("Feral Gardens", 276), ("Honeysuckle Static", 233), ("Moth Hours", 259), ("Petal Engine", 221), ("Soft Collapse", 287), ("Greenhouse Ghosts", 305)],
+        tracks: &[("Overgrown", 248), ("Feral Gardens", 276), ("Honeysuckle Static", 0), ("Moth Hours", 259), ("Petal Engine", 221), ("Soft Collapse", 287), ("Greenhouse Ghosts", 305)],
     },
     Album {
         artist: "Ironwood Ferry",
@@ -968,7 +1672,7 @@ const ALBUMS: &[Album] = &[
         genre: "Soul",
         style: Style::Orb,
         palette: &[0x2b1406, 0x5a2d0c, 0xd4a017, 0xfff3c4],
-        tracks: &[("Gold Leaf", 238), ("Slow Burn Sunday", 261), ("Velvet Rope", 224), ("Hold the Line", 249), ("Honey in the Wound", 272), ("Morning Without You", 233), ("Gilded", 286)],
+        tracks: &[("Gold Leaf", 238), ("Slow Burn Sunday", 0), ("Velvet Rope", 224), ("Hold the Line", 249), ("Honey in the Wound", 272), ("Morning Without You", 233), ("Gilded", 286)],
     },
     Album {
         artist: "Northbound Static Club",
@@ -977,7 +1681,7 @@ const ALBUMS: &[Album] = &[
         genre: "Indie Rock",
         style: Style::Waves,
         palette: &[0x0b132b, 0x1c2541, 0x3a506b, 0x5bc0be, 0x6fffe9],
-        tracks: &[("Signal Fires", 214), ("Northbound", 236), ("Cold Open", 198), ("Satellite Town", 247), ("Paper Walls", 223), ("Ghost Frequency", 262), ("Tail Lights", 241)],
+        tracks: &[("Signal Fires", 214), ("Northbound", 0), ("Cold Open", 198), ("Satellite Town", 247), ("Paper Walls", 223), ("Ghost Frequency", 262), ("Tail Lights", 241)],
     },
     Album {
         artist: "Petal Riot",
@@ -1004,9 +1708,37 @@ const ALBUMS: &[Album] = &[
         genre: "Latin",
         style: Style::Bauhaus,
         palette: &[0xfdf0d5, 0xc1121f, 0x003049, 0xf77f00, 0x669bbc],
-        tracks: &[("Calle Luna", 213), ("Mango y Sal", 196), ("Bailando Sola", 228), ("Terraza", 205), ("Noche de Feria", 241), ("Mar Abierto", 252), ("Volver", 219)],
+        tracks: &[("Calle Luna", 213), ("Mango y Sal", 196), ("Bailando Sola", 228), ("Terraza", 205), ("Noche de Feria", 0), ("Mar Abierto", 252), ("Volver", 219)],
     },
 ];
+
+/// What the marker file names: `cargo xtask media` makes the fixtures again when it names
+/// another set (a set made before the songs it plays were added).
+const FIXTURE_SET: &str = "set 2: eight songs";
+
+/// A synthesised song: its title, its music, 24-bit (else 16), and its synced lyrics (its tempo
+/// and the lines by bar), if any.
+struct Synth {
+    title: &'static str,
+    make: fn() -> Mix,
+    bits24: bool,
+    lyrics: Option<(f32, &'static [(u32, &'static str)])>,
+}
+
+/// The songs with music: one per album the pictures play from, each its own tempo and feel.
+const SYNTHS: &[Synth] = &[
+    Synth { title: "Paper Satellites", make: paper_satellites, bits24: true, lyrics: Some((PAPER_BPM, PAPER_LYRICS)) },
+    Synth { title: "Afterglow Protocol", make: afterglow, bits24: false, lyrics: None },
+    Synth { title: "Northbound", make: northbound, bits24: false, lyrics: Some((NORTH_BPM, NORTH_LYRICS)) },
+    Synth { title: "Slow Burn Sunday", make: slow_burn, bits24: false, lyrics: None },
+    Synth { title: "Honeysuckle Static", make: honeysuckle, bits24: true, lyrics: None },
+    Synth { title: "Hot Pavement", make: hot_pavement, bits24: false, lyrics: None },
+    Synth { title: "Noche de Feria", make: noche_de_feria, bits24: false, lyrics: None },
+    Synth { title: "Tidepools", make: tidepools, bits24: true, lyrics: None },
+];
+
+/// A file's tags: (name, value).
+type Tags = Vec<(&'static str, String)>;
 
 fn encode(m: &Mix, path: &Path, tags: &[(&str, String)], bits24: bool) {
     let mut cmd = Command::new("ffmpeg");
@@ -1055,10 +1787,13 @@ fn main() {
     let t0 = std::time::Instant::now();
     let music = root.join("music");
     std::fs::create_dir_all(&music).unwrap();
+    // The songs are synthesised on three threads while the covers are drawn and the silent
+    // tracks written here; each song is made the same whichever thread makes it.
+    let mut songs: Vec<(&Synth, PathBuf, Tags, &Album)> = Vec::new();
+    let mut quiet: Vec<(PathBuf, u32, Tags)> = Vec::new();
     for (ai, a) in ALBUMS.iter().enumerate() {
         let dir = music.join(file_name(a.artist)).join(file_name(a.title));
         std::fs::create_dir_all(&dir).unwrap();
-        cover(&dir.join("cover.jpg"), a.style, a.palette, 7 + ai as u32 * 31);
         let total = a.tracks.len();
         // ReplayGain as a scanner would have written it (values made up, believable).
         let album_gain = -(3.0 + ((ai * 7) % 40) as f32 / 10.0);
@@ -1078,16 +1813,31 @@ fn main() {
                 ("REPLAYGAIN_ALBUM_PEAK", "0.988000".to_owned()),
             ];
             let path = dir.join(format!("{:02} {}.flac", i + 1, file_name(title)));
-            match title {
-                "Paper Satellites" => {
-                    encode(&paper_satellites(), &path, &tags, true);
-                    std::fs::write(path.with_extension("lrc"), lrc(title, a.artist, a.title, PAPER_BPM, PAPER_LYRICS)).unwrap();
-                }
-                "Afterglow Protocol" => encode(&afterglow(), &path, &tags, false),
-                _ => silence(&path, secs, &tags),
+            match SYNTHS.iter().find(|s| s.title == title) {
+                Some(s) => songs.push((s, path, tags, a)),
+                None => quiet.push((path, secs, tags)),
             }
         }
     }
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    std::thread::scope(|scope| {
+        for _ in 0..3 {
+            scope.spawn(|| {
+                while let Some((s, path, tags, a)) = songs.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
+                    encode(&(s.make)(), path, tags, s.bits24);
+                    if let Some((bpm, lines)) = s.lyrics {
+                        std::fs::write(path.with_extension("lrc"), lrc(s.title, a.artist, a.title, bpm, lines)).unwrap();
+                    }
+                }
+            });
+        }
+        for (ai, a) in ALBUMS.iter().enumerate() {
+            cover(&music.join(file_name(a.artist)).join(file_name(a.title)).join("cover.jpg"), a.style, a.palette, 7 + ai as u32 * 31);
+        }
+        for (path, secs, tags) in &quiet {
+            silence(path, *secs, tags);
+        }
+    });
     let logos = root.join("logos");
     std::fs::create_dir_all(&logos).unwrap();
     let colours: &[(u32, u32)] = &[
@@ -1107,8 +1857,8 @@ fn main() {
     for (i, &(bg, fg)) in colours.iter().enumerate() {
         logo(&logos.join(format!("{i:02}.png")), bg, fg, i as u32);
     }
-    // Last: the set is whole (`cargo xtask media` makes it again when this is missing).
-    std::fs::write(root.join(".mp-readme-fixtures"), "Fixtures made by readme_fixtures.
-").unwrap();
+    // Last: the set is whole (`cargo xtask media` makes it again when this is missing, or
+    // names another set).
+    std::fs::write(root.join(".mp-readme-fixtures"), format!("Fixtures made by readme_fixtures, {FIXTURE_SET}.\n")).unwrap();
     println!("fixtures in {} ({:.0} s)", root.display(), t0.elapsed().as_secs_f64());
 }

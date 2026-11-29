@@ -15,7 +15,7 @@ fn help() -> String {
 cargo xtask media [--out DIR] [--only a,b] [options]
 
 Takes the README's pictures again. Builds the app with the bench harness and the fixture tool
-(`examples/readme_fixtures`: invented albums, covers drawn by it, two synthesised songs, lyrics),
+(`examples/readme_fixtures`: invented albums, covers drawn by it, eight synthesised songs, lyrics),
 makes the fixtures once in <temp>/mp-readme-media/fixtures, runs the app with MP_BENCH=readme
 on a fresh data folder (MP_VOLUME=0, MP_WINDOW=secondary: on a second monitor, never in front),
 which writes the window's own frames (never a capture of the screen), then encodes them with
@@ -77,6 +77,10 @@ const LOOPS: &[Loop] = &[
 
 const LOOP_BUDGET: u64 = 3 * 1024 * 1024;
 
+/// The fixture set the bench expects, as its marker file names it (`FIXTURE_SET` in
+/// `examples/readme_fixtures.rs`): fixtures of an older set are made again.
+const FIXTURE_SET: &str = "set 2: eight songs";
+
 pub fn run(args: Vec<String>) -> Result<(), Fail> {
     let mut p = Parser::new("media", args);
     let mut common = Common::default();
@@ -128,7 +132,8 @@ pub fn run(args: Vec<String>) -> Result<(), Fail> {
     if fixtures.exists() && !marker.exists() {
         return Err(Fail::msg(format!("{} holds something this tool did not finish making: delete it and run again", fixtures.display())));
     }
-    if fresh && marker.exists() {
+    let current = std::fs::read_to_string(&marker).is_ok_and(|t| t.contains(FIXTURE_SET));
+    if (fresh || !current) && marker.exists() {
         std::fs::remove_dir_all(&fixtures).map_err(|e| Fail::msg(format!("could not remove {}: {e}", fixtures.display())))?;
     }
     if !marker.exists() {
