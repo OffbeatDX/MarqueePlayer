@@ -113,7 +113,7 @@ data class ActionRequest(
                     player.moveInQueue(row.position, if (row.position < current) current else current + 1)
                 }
             },
-            removeFromQueue = { player.queue.value.firstOrNull { it.uid == uid }?.let { player.removeFromQueue(it.index) } },
+            removeFromQueue = { player.queue.value.firstOrNull { it.uid == uid }?.let(player::removeFromQueue) },
         )
     }
 }

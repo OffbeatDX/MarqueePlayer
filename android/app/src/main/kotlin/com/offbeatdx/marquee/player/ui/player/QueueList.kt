@@ -1,6 +1,21 @@
 package com.offbeatdx.marquee.player.ui.player
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.horizontalDrag
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import kotlinx.coroutines.launch
+import kotlin.math.abs
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -23,13 +38,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DragHandle
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -75,9 +86,10 @@ import com.offbeatdx.marquee.player.ui.theme.Palette
 /**
  * Now Playing's Up next page (the desktop's Up next tab): the queue in play order (the shuffle order
  * while shuffle is on): what has played (dimmed), the current track with "Up next" under it (the
- * list opens there), then what comes. Drag a row by its handle to move it, swipe it away to remove
- * it, or clear everything upcoming. Tapping a row plays it; a long press opens the action sheet.
- * The service does the edits, so the saved queue and the prefetcher follow them.
+ * list opens there), then what comes. Drag a row by its handle to move it, swipe it left to remove
+ * it (the snackbar offers Undo), or clear everything upcoming. Tapping a row plays it; a long press
+ * opens the action sheet. The service does the edits, so the saved queue and the prefetcher follow
+ * them.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -180,8 +192,9 @@ fun QueueList(queue: List<QueueRow>, current: Int, player: PlayerConnection, mod
 
     LazyColumn(state = list, contentPadding = PaddingValues(bottom = 8.dp), modifier = modifier.fillMaxSize()) {
         items(history.filter { it.uid !in removed }, key = { "h${it.uid}" }, contentType = { "row" }) { row ->
-            Swipeable(onRemove = { removed = removed + row.uid; player.removeFromQueue(row.index) }, modifier = Modifier.animateItem()) {
-                QueueItem(row, dim = true, isCurrent = false, handle = null, onPlay = { player.playAt(row.index) }, onLongPress = { openActions(actionsFor(row, false)) })
+            val remove = { removed = removed + row.uid; player.removeFromQueue(row) }
+            Swipeable(onRemove = remove, modifier = Modifier.animateItem()) {
+                QueueItem(row, dim = true, isCurrent = false, handle = null, onPlay = { player.playAt(row.index) }, onLongPress = { openActions(actionsFor(row, false)) }, remove = remove)
             }
         }
         if (now != null) {
@@ -221,9 +234,10 @@ fun QueueList(queue: List<QueueRow>, current: Int, player: PlayerConnection, mod
                     onDragCancel = { endDrag(commit = false) },
                 )
             }
+            val remove = { removed = removed + row.uid; player.removeFromQueue(row) }
             Swipeable(
                 enabled = !dragging,
-                onRemove = { removed = removed + row.uid; player.removeFromQueue(row.index) },
+                onRemove = remove,
                 modifier = Modifier
                     .then(if (dragging) Modifier else Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = spring(stiffness = 600f)))
                     .zIndex(if (dragging) 1f else 0f)
@@ -242,38 +256,91 @@ fun QueueList(queue: List<QueueRow>, current: Int, player: PlayerConnection, mod
                     onLongPress = { openActions(actionsFor(row, false)) },
                     moveUp = { if (row.position > currentPos + 1) player.moveInQueue(row.position, row.position - 1) },
                     moveDown = { if (row.position < queue.lastIndex) player.moveInQueue(row.position, row.position + 1) },
+                    remove = remove,
                 )
             }
         }
     }
 }
 
-/** Swipe either way to remove (the row slides out over a red strip). */
-@OptIn(ExperimentalMaterial3Api::class)
+/** How far a row must be swiped to be removed, as a share of its width. */
+private const val REMOVE_AT = 0.45f
+
+/**
+ * Swipe a row towards the start (left) to remove it: it slides out over a red strip once let go
+ * past [REMOVE_AT] of its width, and goes back otherwise, however fast the flick (a quick one
+ * removed tracks by accident). A swipe the other way is not taken: Up next is the last page, so it
+ * goes to the pager, back to Lyrics.
+ */
 @Composable
 private fun Swipeable(onRemove: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable () -> Unit) {
     val remove by rememberUpdatedState(onRemove)
-    val state = rememberSwipeToDismissBoxState(confirmValueChange = { it == SwipeToDismissBoxValue.Settled || enabled })
-    LaunchedEffect(state.currentValue) {
-        if (state.currentValue != SwipeToDismissBoxValue.Settled) remove()
+    val offset = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    val haptics = LocalHapticFeedback.current
+    // Towards the start: left, or right in a right-to-left language.
+    val toStart = if (LocalLayoutDirection.current == LayoutDirection.Rtl) 1f else -1f
+    var width by remember { mutableIntStateOf(0) }
+    val swiped by remember { derivedStateOf { offset.value != 0f } }
+    val past by remember { derivedStateOf { width > 0 && abs(offset.value) >= width * REMOVE_AT } }
+    // A tick as the row passes the point where letting go removes it, and as it comes back.
+    var wasPast by remember { mutableStateOf(false) }
+    LaunchedEffect(past) {
+        if (past != wasPast) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        wasPast = past
     }
-    SwipeToDismissBox(
-        state = state,
-        modifier = modifier,
-        gesturesEnabled = enabled,
-        backgroundContent = {
-            // Only while a row is swiped: the rows are see-through over the glow, so a strip drawn at
-            // rest would show behind every one.
-            if (state.dismissDirection == SwipeToDismissBoxValue.Settled) return@SwipeToDismissBox
-            val toStart = state.dismissDirection == SwipeToDismissBoxValue.EndToStart
+    Box(
+        modifier
+            .onSizeChanged { width = it.width }
+            .pointerInput(enabled, toStart) {
+                if (!enabled) return@pointerInput
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    var x = offset.value
+                    val w = size.width.toFloat()
+                    fun follow(dx: Float) {
+                        x = (x + dx).let { if (toStart < 0) it.coerceIn(-w, 0f) else it.coerceIn(0f, w) }
+                        scope.launch { offset.snapTo(x) }
+                    }
+                    // Only a drag that sets off towards the start is the row's; any other is left to
+                    // the pager and the list.
+                    val start = awaitHorizontalTouchSlopOrCancellation(down.id) { change, over ->
+                        if (over * toStart > 0f) {
+                            change.consume()
+                            follow(over)
+                        }
+                    } ?: return@awaitEachGesture
+                    val released = horizontalDrag(start.id) { change ->
+                        follow(change.positionChange().x)
+                        change.consume()
+                    }
+                    scope.launch {
+                        if (released && w > 0f && abs(x) >= w * REMOVE_AT) {
+                            offset.animateTo(toStart * w, tween(160))
+                            remove()
+                        } else {
+                            offset.animateTo(0f, spring(stiffness = 800f))
+                        }
+                    }
+                }
+            },
+    ) {
+        // Only while the row is swiped: the rows are see-through over the glow, so a strip drawn at
+        // rest would show behind every one.
+        if (swiped) {
             Box(
-                Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.error.copy(alpha = 0.25f)).padding(horizontal = 24.dp),
-                contentAlignment = if (toStart) Alignment.CenterEnd else Alignment.CenterStart,
+                Modifier
+                    .matchParentSize()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(MaterialTheme.colorScheme.error.copy(alpha = if (past) 0.45f else 0.18f))
+                    .padding(horizontal = 24.dp),
+                contentAlignment = Alignment.CenterEnd,
             ) {
-                Icon(Icons.Rounded.Delete, contentDescription = null)
+                Icon(Icons.Rounded.Delete, contentDescription = null, tint = if (past) Palette.current.text else Palette.current.textDim)
             }
-        },
-    ) { content() }
+        }
+        Box(Modifier.graphicsLayer { translationX = offset.value }) { content() }
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -288,6 +355,7 @@ private fun QueueItem(
     lifted: Boolean = false,
     moveUp: (() -> Unit)? = null,
     moveDown: (() -> Unit)? = null,
+    remove: (() -> Unit)? = null,
 ) {
     val palette = Palette.current
     val haptics = LocalHapticFeedback.current
@@ -316,6 +384,8 @@ private fun QueueItem(
                 val actions = buildList {
                     moveUp?.let { add(CustomAccessibilityAction("Move up") { it(); true }) }
                     moveDown?.let { add(CustomAccessibilityAction("Move down") { it(); true }) }
+                    // The swipe's equivalent (the snackbar offers Undo).
+                    remove?.let { add(CustomAccessibilityAction("Remove from queue") { it(); true }) }
                 }
                 if (actions.isNotEmpty()) customActions = actions
             },

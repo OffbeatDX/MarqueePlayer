@@ -53,7 +53,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -124,6 +126,9 @@ import com.offbeatdx.marquee.player.ui.settings.SettingsScreen
 import com.offbeatdx.marquee.player.ui.settings.ShelvesScreen
 import com.offbeatdx.marquee.player.ui.eq.EqualizerScreen
 import com.offbeatdx.marquee.player.ui.theme.Palette
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlin.reflect.KClass
 import com.offbeatdx.marquee.player.UiRequests
@@ -203,9 +208,24 @@ fun SignedInApp(session: SessionState.SignedIn, player: PlayerConnection, onSign
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            Library.messages.collect { message ->
-                snackbar.currentSnackbarData?.dismiss()
-                snackbar.showSnackbar(message)
+            // Plain notes wait their turn; a note with a button (Undo) is replaced by the next note
+            // rather than holding it back, and comes at once itself.
+            coroutineScope {
+                var shown: Job? = null
+                var shownHasAction = false
+                Library.messages.collect { message ->
+                    if (shownHasAction || message.action != null) shown?.cancel() else shown?.join()
+                    shownHasAction = message.action != null
+                    shown = launch {
+                        snackbar.currentSnackbarData?.dismiss()
+                        val result = snackbar.showSnackbar(
+                            message.text,
+                            actionLabel = message.action,
+                            duration = if (message.action != null) SnackbarDuration.Long else SnackbarDuration.Short,
+                        )
+                        if (result == SnackbarResult.ActionPerformed) message.onAction?.invoke()
+                    }
+                }
             }
         }
     }

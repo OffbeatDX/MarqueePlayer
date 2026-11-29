@@ -234,10 +234,29 @@ class PlayerConnection(private val context: Context) {
         c.sendCustomCommand(PlaybackCommands.queueMove, Bundle().apply { putInt(PlaybackCommands.ARG_FROM, from); putInt(PlaybackCommands.ARG_TO, to) })
     }
 
-    /** Removes the entry at timeline [index] (never the current one). */
-    fun removeFromQueue(index: Int) {
+    /**
+     * Removes [row] from the queue (never the current one), and says so in the snackbar with Undo,
+     * which puts it back where it was (the service keeps the entry a while).
+     */
+    fun removeFromQueue(row: QueueRow) {
         val c = controller ?: return
-        c.sendCustomCommand(PlaybackCommands.queueRemove, Bundle().apply { putInt(PlaybackCommands.ARG_INDEX, index) })
+        if (row.index !in 0 until c.mediaItemCount) return
+        // An entry made outside the app has no id of its own: it is removed without Undo.
+        val uid = SongItems.uid(c.getMediaItemAt(row.index))
+        c.sendCustomCommand(
+            PlaybackCommands.queueRemove,
+            Bundle().apply {
+                putInt(PlaybackCommands.ARG_INDEX, row.index)
+                putLong(PlaybackCommands.ARG_UID, uid)
+            },
+        )
+        val text = if (row.title.isEmpty()) "Removed from the queue" else "Removed ${row.title}"
+        if (uid != 0L && uid == row.uid) Library.post(text, "Undo") { restoreToQueue(uid) } else Library.post(text)
+    }
+
+    /** Undo of [removeFromQueue]: entry [uid] back in its place. */
+    private fun restoreToQueue(uid: Long) {
+        controller?.sendCustomCommand(PlaybackCommands.queueRestore, Bundle().apply { putLong(PlaybackCommands.ARG_UID, uid) })
     }
 
     /** Removes everything after the current song in play order. */

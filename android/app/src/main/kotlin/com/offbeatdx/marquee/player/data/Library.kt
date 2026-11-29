@@ -322,13 +322,21 @@ object Library {
 
     // ---- Messages ----------------------------------------------------------------------------
 
-    private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
+    /** A snackbar's line, with a button ("Undo") when [action] is set: [onAction] runs when it is tapped. */
+    class Message(val text: String, val action: String? = null, val onAction: (() -> Unit)? = null)
+
+    private val _messages = MutableSharedFlow<Message>(extraBufferCapacity = 4)
 
     /** Short notes for a snackbar ("Read-only test build"). */
-    val messages: SharedFlow<String> = _messages.asSharedFlow()
+    val messages: SharedFlow<Message> = _messages.asSharedFlow()
 
     fun post(message: String) {
-        _messages.tryEmit(message)
+        _messages.tryEmit(Message(message))
+    }
+
+    /** A note with a button, shown longer ("Removed <title>" with Undo); a newer note replaces it. */
+    fun post(message: String, action: String, onAction: () -> Unit) {
+        _messages.tryEmit(Message(message, action, onAction))
     }
 
     /**
