@@ -135,7 +135,7 @@ component LyricsView inherits Rectangle {
         }
         // The lookup off, asked once: what it would send, and the answers (lyrics/mod.rs).
         if Lyrics.online == "offer": Text {
-            text: "Look them up online? For tracks without lyrics of their own, Marquee Player would send the artist, title, album and length to LRCLIB (lrclib.net), a free lyrics service. Nothing else is sent, and each track is asked about once.";
+            text: "Look them up online? This sends the artist, title, album and length to LRCLIB (lrclib.net).";
             color: Theme.text-dim;
             font-size: Theme.font-body;
             wrap: word-wrap;
@@ -544,7 +544,7 @@ export component NowPlayingPage inherits Rectangle {
                         spacing: 4px;
                         padding: 6px;
                         if Radio.heard.length == 0: Text {
-                            text: "The titles the station sends are listed here as they are heard.";
+                            text: "Titles appear here as they play.";
                             font-size: Theme.font-small;
                             color: Theme.text-faint;
                             wrap: word-wrap;

@@ -128,7 +128,7 @@ pub fn reset_offset(st: &Rc<State>) {
 pub fn save_file(st: &Rc<State>, replace: bool) {
     let Some((t, l, offset)) = crate::lyrics::shown() else { return };
     if t.is_remote() {
-        notice(st, "This track plays from the server: there is no folder beside it to save lyrics in.", "", true);
+        notice(st, "This track plays from the server: there is no folder to save into.", "", true);
         return;
     }
     let track = PathBuf::from(&t.path);
@@ -193,7 +193,7 @@ fn saved_file(st: &Rc<State>, g: u64, path: &Path, r: Result<(), SaveError>, now
 pub fn ask_tags(st: &Rc<State>) {
     let Some((t, _, _)) = crate::lyrics::shown() else { return };
     if t.is_remote() {
-        notice(st, "This track plays from the server: it has no file here whose tags could hold its lyrics.", "", true);
+        notice(st, "This track plays from the server: it has no file here.", "", true);
         return;
     }
     if !metadata::tagedit::enabled(st) {
@@ -206,7 +206,7 @@ pub fn ask_tags(st: &Rc<State>) {
     PENDING.with(|p| *p.borrow_mut() = Some((crate::lyrics::generation(), Pending::Tags)));
     notice(
         st,
-        &format!("Write these lyrics into the tags of {}? The tag editor checks the file before it replaces it, and View metadata\u{2019}s Edit history can undo it.{also}", file_name(&track)),
+        &format!("Write these lyrics into the tags of {}? View metadata\u{2019}s Edit history can undo it.{also}", file_name(&track)),
         "tags",
         false,
     );

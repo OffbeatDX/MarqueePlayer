@@ -76,13 +76,13 @@ thread_local! {
     static OFFSETS: RefCell<Option<Offsets>> = const { RefCell::new(None) };
 }
 
-pub const NONE: &str = "No lyrics for this track. A .lrc file with the same name beside it, or lyrics in its tags, show here.";
+pub const NONE: &str = "No lyrics for this track.";
 /// The offer's first line; the tab says the rest (what would be sent) under it.
 const OFFER: &str = "No lyrics for this track.";
 const LOOKING: &str = "Looking up lyrics online\u{2026}";
 const NOT_FOUND: &str = "No lyrics for this track, here or on LRCLIB.";
-const OFFLINE: &str = "LRCLIB could not be reached to look up lyrics for this track.";
-const REJECTED: &str = "You marked the lyrics found online for this track as wrong.";
+const OFFLINE: &str = "LRCLIB could not be reached.";
+const REJECTED: &str = "You marked the online lyrics as wrong.";
 const INSTRUMENTAL: &str = "Instrumental: LRCLIB lists no words for this track.";
 
 /// Start the lookup thread. Call once, with the settings loaded.
