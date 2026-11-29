@@ -2,13 +2,13 @@
     <string name="app_name">Marquee Player</string>
     <!-- Home-screen widgets: names and descriptions in the picker, and the invented samples in their previews. -->
     <string name="widget_label">Now playing</string>
-    <string name="widget_description">The song playing, with its heart, play and skip: a cover tile, a strip or a card, by its size</string>
+    <string name="widget_description">The song playing, with controls</string>
     <string name="widget_albums_label">Albums</string>
-    <string name="widget_albums_description">Albums to play with one tap: recently played, recently added, favourites, downloaded or random</string>
+    <string name="widget_albums_description">Albums to play in one tap</string>
     <string name="widget_radio_label">Radio</string>
     <string name="widget_radio_description">Your stations, one tap to play</string>
     <string name="widget_listening_label">Listening</string>
-    <string name="widget_listening_description">The time you listened today, or this week with your top artist and streak</string>
+    <string name="widget_listening_description">Time listened today or this week</string>
     <string name="widget_preview_title">Lilac Hours</string>
     <string name="widget_preview_subtitle">Seven Rooms</string>
     <string name="widget_preview_albums_source">Recently played</string>
