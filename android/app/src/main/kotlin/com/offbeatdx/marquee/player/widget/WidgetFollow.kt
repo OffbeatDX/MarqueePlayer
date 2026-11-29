@@ -27,7 +27,8 @@ import androidx.glance.appwidget.updateAll
  * - Settings > Appearance (pure black, the accent choice): every widget.
  * - A shelf the app fetched again: the Albums widgets showing it. The downloads: Albums on Downloaded.
  * - Your stations: Radio. A play counted (or the history cleared): Listening.
- * - Sign-out: the Albums and Listening widgets empty, the pictures forgotten.
+ * - Sign-out: Now playing's saved song and Random's picks forgotten (Now playing offers Shuffle all),
+ *   the Albums and Listening widgets empty, the pictures forgotten.
  * - The app's process starting: the placed widgets are drawn once from what was saved, a few seconds
  *   in. After the app was force-stopped Android shows them as errors until they are drawn again, and
  *   nothing they show may change for a long time.
@@ -78,6 +79,11 @@ object WidgetFollow {
             AppSession.client.map { it != null }.distinctUntilChanged().drop(1).collect { signedIn ->
                 if (signedIn) return@collect
                 WidgetArt.clear()
+                WidgetStore.save(app, WidgetState())
+                if (Widgets.anyPlaced(app, PlayerWidget::class.java)) {
+                    WidgetLive.data.value = WidgetLive.load(app, WidgetState(), fetch = false)
+                    PlayerWidget.updateAll(app)
+                }
                 AlbumsStore.clearPicks(app)
                 AlbumsLive.data.value = emptyMap()
                 AlbumsWidget.refresh(app, "signed out", fetch = false)

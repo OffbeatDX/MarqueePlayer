@@ -68,7 +68,7 @@ object Widgets {
     suspend fun sizes(context: Context, id: GlanceId): String = runCatching {
         val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(id)
         val o = android.appwidget.AppWidgetManager.getInstance(context).getAppWidgetOptions(appWidgetId)
-        val list = o.getParcelableArrayList(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_SIZES, android.util.SizeF::class.java)
+        val list = androidx.core.os.BundleCompat.getParcelableArrayList(o, android.appwidget.AppWidgetManager.OPTION_APPWIDGET_SIZES, android.util.SizeF::class.java)
         list?.joinToString(" / ") { "${it.width.toInt()}x${it.height.toInt()}" }
             ?: "${o.getInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)}x${o.getInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)}"
     }.getOrDefault("unknown")

@@ -9,12 +9,14 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
+import androidx.annotation.OptIn
 import androidx.core.content.ContextCompat
 import androidx.glance.action.Action
 import androidx.glance.appwidget.action.actionSendBroadcast
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionError
 import androidx.media3.session.SessionResult
@@ -93,6 +95,8 @@ class WidgetButtonReceiver : BroadcastReceiver() {
         if (kept != null) WidgetRefresh.favourite(app, kept)
     }
 
+    // SessionError's codes are Media3's unstable API (the app's own player connection reads them too).
+    @OptIn(UnstableApi::class)
     private fun withController(app: Context, action: String, intent: Intent, pending: PendingResult) {
         val main = Handler(Looper.getMainLooper())
         val token = SessionToken(app, ComponentName(app, PlaybackService::class.java))

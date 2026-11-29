@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.offbeatdx.marquee.core.widget.AlbumSource
 import com.offbeatdx.marquee.player.AppScope
 import com.offbeatdx.marquee.player.diag.AppLog
@@ -70,7 +71,8 @@ class AlbumsWidgetConfigActivity : ComponentActivity() {
         val reconfiguring = AlbumsStore.hasSource(this, id)
         val initial = AlbumsStore.source(this, id)
         setContent {
-            MarqueeTheme(pureBlack = UiSettings.pureBlack.value) {
+            val pureBlack by UiSettings.pureBlack.collectAsStateWithLifecycle()
+            MarqueeTheme(pureBlack = pureBlack) {
                 val palette = Palette.current
                 var chosen by rememberSaveable { mutableStateOf(initial.key) }
                 Surface(Modifier.fillMaxSize(), color = palette.bg) {
