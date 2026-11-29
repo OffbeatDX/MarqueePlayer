@@ -29,12 +29,16 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,20 +74,17 @@ private const val TAG = "MarqueeListening"
 /**
  * The desktop's Listening page, from what a phone can say honestly: the plays counted on this phone
  * ([PlayHistory]) for a week, a month, a year or all time, and under them the server's own most played
- * albums (every app's plays). Worked out only while the page is shown, when it opens, when the period
- * changes and after a new play is kept.
+ * albums (every app's plays). The periods are pages side by side: swipe sideways between them, or tap
+ * the switch; each keeps its place. A period is worked out only while its page is shown (or swiped
+ * towards), when it first shows and after a new play is kept.
  */
 @Composable
 fun ListeningScreen(onOpenAlbum: (String) -> Unit, onOpenArtist: (String) -> Unit) {
-    val palette = Palette.current
-    val player = LocalPlayer.current
-    var period by rememberSaveable { mutableStateOf(StatsPeriod.Week) }
+    val pager = rememberPagerState(initialPage = StatsPeriod.Week.ordinal) { StatsPeriod.entries.size }
+    val scope = rememberCoroutineScope()
     val changed by PlayHistory.changed.collectAsStateWithLifecycle()
-    var stats by remember { mutableStateOf<ListeningStats?>(null) }
-    LaunchedEffect(period, changed) {
-        val plays = PlayHistory.load()
-        stats = ListeningStats.compute(plays, period, System.currentTimeMillis(), ZoneId.systemDefault())
-    }
+    // Each period's figures, kept while the page is open so swiping back shows them at once.
+    val stats = remember { mutableStateMapOf<StatsPeriod, ListeningStats>() }
     var server by remember { mutableStateOf<List<Album>?>(null) }
     LaunchedEffect(Unit) {
         server = Library.cachedShelf(ShelfId.MostPlayed)
@@ -97,46 +98,67 @@ fun ListeningScreen(onOpenAlbum: (String) -> Unit, onOpenArtist: (String) -> Uni
     }
 
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        Column(
-            Modifier
-                .widthIn(max = 720.dp)
-                .fillMaxSize()
-                .verticalScroll(rememberKeptScrollState())
-                .padding(top = LocalScreenTop.current + 12.dp, bottom = 32.dp, start = Tokens.PageMargin, end = Tokens.PageMargin),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Text("Listening", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
-            Segmented(
-                name = "Period",
-                options = StatsPeriod.entries,
-                selected = period,
-                label = { it.title },
-                onSelect = { period = it },
-            )
-            val s = stats
-            when {
-                s == null -> Spacer(Modifier.height(120.dp))
-                s.empty -> EmptyCard(s)
-                else -> {
-                    Summary(s)
-                    Numbers(s)
-                    if (s.topArtists.isNotEmpty()) RankedCard("Top artists", s.topArtists.take(8), onClick = { r -> r.id?.let(onOpenArtist) })
-                    if (s.topAlbums.isNotEmpty()) AlbumsRow("Top albums", s.topAlbums.take(8), onOpenAlbum)
-                    if (s.topTracks.isNotEmpty()) {
-                        val tracks = s.topTracks.take(8)
-                        RankedCard(
-                            "Top tracks",
-                            tracks,
-                            action = "Play all" to { player.playSongs(s.topTracks.take(50).mapNotNull { it.song }) },
-                            onClick = { r -> player.playSongs(tracks.mapNotNull { it.song }, tracks.indexOf(r).coerceAtLeast(0)) },
-                        )
-                    }
-                    ClockCard(s)
-                }
+        Column(Modifier.widthIn(max = 720.dp).fillMaxSize()) {
+            Column(
+                Modifier.padding(top = LocalScreenTop.current + 12.dp, start = Tokens.PageMargin, end = Tokens.PageMargin),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Text("Listening", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
+                Segmented(
+                    name = "Period",
+                    options = StatsPeriod.entries,
+                    selected = StatsPeriod.entries[pager.targetPage],
+                    label = { it.title },
+                    onSelect = { scope.launch { pager.animateScrollToPage(it.ordinal) } },
+                )
             }
-            server?.filter { (it.playCount ?: 0) > 0 }?.takeIf { it.isNotEmpty() }?.let { ServerCard(it, onOpenAlbum) }
-            stats?.let { Footnote(it) }
+            // Only the page shown (and its neighbour during a swipe) is composed; the album row's
+            // sideways scroll comes first, the pager taking over at its ends.
+            HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), key = { StatsPeriod.entries[it].name }) { i ->
+                val period = StatsPeriod.entries[i]
+                LaunchedEffect(period, changed) {
+                    val plays = PlayHistory.load()
+                    stats[period] = ListeningStats.compute(plays, period, System.currentTimeMillis(), ZoneId.systemDefault())
+                }
+                PeriodPage(stats[period], server, onOpenAlbum, onOpenArtist)
+            }
         }
+    }
+}
+
+/** One period's page: its figures, then the server's most played albums (the same on every page). */
+@Composable
+private fun PeriodPage(s: ListeningStats?, server: List<Album>?, onOpenAlbum: (String) -> Unit, onOpenArtist: (String) -> Unit) {
+    val player = LocalPlayer.current
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberKeptScrollState())
+            .padding(top = 16.dp, bottom = 32.dp, start = Tokens.PageMargin, end = Tokens.PageMargin),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        when {
+            s == null -> Spacer(Modifier.height(120.dp))
+            s.empty -> EmptyCard(s)
+            else -> {
+                Summary(s)
+                Numbers(s)
+                if (s.topArtists.isNotEmpty()) RankedCard("Top artists", s.topArtists.take(8), onClick = { r -> r.id?.let(onOpenArtist) })
+                if (s.topAlbums.isNotEmpty()) AlbumsRow("Top albums", s.topAlbums.take(8), onOpenAlbum)
+                if (s.topTracks.isNotEmpty()) {
+                    val tracks = s.topTracks.take(8)
+                    RankedCard(
+                        "Top tracks",
+                        tracks,
+                        action = "Play all" to { player.playSongs(s.topTracks.take(50).mapNotNull { it.song }) },
+                        onClick = { r -> player.playSongs(tracks.mapNotNull { it.song }, tracks.indexOf(r).coerceAtLeast(0)) },
+                    )
+                }
+                ClockCard(s)
+            }
+        }
+        server?.filter { (it.playCount ?: 0) > 0 }?.takeIf { it.isNotEmpty() }?.let { ServerCard(it, onOpenAlbum) }
+        s?.let { Footnote(it) }
     }
 }
 
