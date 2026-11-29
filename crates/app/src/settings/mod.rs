@@ -382,8 +382,9 @@ pub struct Settings {
     /// The tray icon's bars move while music plays (`tray/anim.rs`).
     pub tray_animation: bool,
     /// Settings > Interface > Show technical details: format, bit depth, sample rate and
-    /// bitrate in the track lists, the player bar and now playing (`metadata/details.rs`). Off
-    /// unless turned on.
+    /// bitrate in the track lists, the player bar and now playing (`metadata/details.rs`). On
+    /// for a new install; a settings.json from before keeps the value it holds (every save
+    /// writes it).
     pub show_details: bool,
     /// Settings > Library > Allow tag editing: View metadata can change the files' tags and front
     /// covers (`metadata/tagedit.rs`, `library::edit`). Off unless the user turns it on: with it off
@@ -498,7 +499,7 @@ impl Default for Settings {
             visualizer_presets: crate::visualizer::look::UserPresets::default(),
             autoscroll: true,
             tray_animation: true,
-            show_details: false,
+            show_details: true,
             tag_editing: false,
             equalizer: EqSettings::default(),
             crossfade: CrossfadeSettings::default(),
@@ -764,6 +765,9 @@ mod tests {
         assert!(s.visualizer_look.is_none(), "its look not chosen yet");
         assert!(s.autoscroll && s.tray_animation, "middle-click scrolling and the animated tray icon are on");
         assert!(!s.tag_editing, "music files are only read unless tag editing is turned on");
+        assert!(s.show_details, "the technical details show for a new install");
+        let off: Settings = serde_json::from_str(r#"{ "show_details": false }"#).unwrap();
+        assert!(!off.show_details, "a file that says off stays off");
         assert!(!Settings::default().tag_editing);
         assert!(!s.equalizer.all.enabled && s.equalizer.all.preamp_auto && s.equalizer.all.bands.len() == 10, "the equalizer is off, flat");
         assert!(!s.crossfade.enabled && s.crossfade.album_gapless, "no crossfade; albums gapless when it is on");
