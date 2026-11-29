@@ -1,5 +1,8 @@
 package com.offbeat.marquee.player.playback
 
+import com.offbeat.marquee.core.playback.StreamQuality
+import com.offbeat.marquee.core.playback.PlayedFrom
+import com.offbeat.marquee.core.playback.QualityLine
 import android.content.ComponentName
 import android.content.Context
 import android.os.Bundle
@@ -61,6 +64,8 @@ data class NowPlaying(
      * it will go, held still until it does.
      */
     val seekPending: Boolean = false,
+    /** What plays, for the quality line (technical details); null when nothing is known of the file. */
+    val quality: QualityLine? = null,
 ) {
     /** Play or buffering-to-play: the button shows Pause. */
     val playingOrWill: Boolean get() = isPlaying || buffering
@@ -312,7 +317,16 @@ class PlayerConnection(private val context: Context) {
             index = c.currentMediaItemIndex,
             sleep = sleep,
             seekPending = pendingSeek != null,
+            quality = song?.let { qualityOf(it, extras) },
         )
+    }
+
+    /** The quality line: the service's decision for this song, once it has made one (else the original's). */
+    private fun qualityOf(song: Song, extras: Bundle): QualityLine? {
+        val mine = extras.getString(PlaybackCommands.EXTRA_QUALITY_SONG) == song.id
+        val played = extras.getString(PlaybackCommands.EXTRA_QUALITY)?.takeIf { mine }?.let { StreamQuality.fromId(it, StreamQuality.ORIGINAL) }
+        val from = extras.getString(PlaybackCommands.EXTRA_PLAYED_FROM)?.takeIf { mine }?.let { f -> PlayedFrom.entries.firstOrNull { it.name == f } }
+        return QualityLine.of(song, played, from)
     }
 
     /** The current item's song, parsed once per item. */

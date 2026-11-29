@@ -1,5 +1,6 @@
 package com.offbeat.marquee.player.playback
 
+import com.offbeat.marquee.core.playback.PlayedFrom
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -74,8 +75,24 @@ class SongSource(context: Context, private val settings: PlaybackSettings) {
         return if (unmetered) NetworkKind.Unmetered else NetworkKind.Metered
     }
 
+    /** Told (on the thread that decided) when a song's quality has been decided, for the quality line. */
+    @Volatile var onDecided: ((songId: String) -> Unit)? = null
+
+    /** The quality already decided for this song, without deciding it (null: not opened yet). */
+    fun decided(songId: String): StreamQuality? = decisions[songId]
+
+    /** Where the decided copy of this song plays from; null while it is not decided. */
+    fun playedFrom(songId: String): PlayedFrom? {
+        val key = CacheKeys.song(songId, decisions[songId] ?: return null)
+        return when {
+            isDownloaded(key) -> PlayedFrom.Downloaded
+            isCachedFully(key) -> PlayedFrom.Cached
+            else -> PlayedFrom.Streamed
+        }
+    }
+
     /** The quality this song plays in, decided on first use and then kept (see [retainOnly]). */
-    fun qualityFor(songId: String, known: SourceFile? = null): StreamQuality = decisions.computeIfAbsent(songId) {
+    fun qualityFor(songId: String, known: SourceFile? = null): StreamQuality = decisions[songId] ?: decisions.computeIfAbsent(songId) {
         val net = network()
         val file = known ?: files[songId]
         val q = SourcePicker.pick(songId, net, settings.quality, file, ::isDownloaded, ::isCachedFully)
@@ -88,7 +105,7 @@ class SongSource(context: Context, private val settings: PlaybackSettings) {
         val what = file?.let { "${it.suffix ?: "?"} ${it.bitRate ?: "?"} kbps" } ?: "file unknown"
         AppLog.i(TAG, "song $songId: ${q.id} (network ${net.name.lowercase()}, $where, $what)")
         q
-    }
+    }.also { onDecided?.invoke(songId) }
 
     /** Forget the decisions for songs that left the play window, so they are decided afresh. */
     fun retainOnly(songIds: Set<String>) {

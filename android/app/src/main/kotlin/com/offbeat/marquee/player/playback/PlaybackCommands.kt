@@ -36,6 +36,11 @@ object PlaybackCommands {
     const val EXTRA_SLEEP_ENDS_AT_WALL = "marquee.sleep.endsAt" // System.currentTimeMillis() at the end
     // The current song's favourite state (the notification's heart shows the same).
     const val EXTRA_FAVOURITE = "marquee.favourite"
+
+    /** The quality line's facts for the current song: its id, the quality decided, where it plays from. */
+    const val EXTRA_QUALITY_SONG = "marquee.quality.song"
+    const val EXTRA_QUALITY = "marquee.quality" // a StreamQuality id
+    const val EXTRA_PLAYED_FROM = "marquee.quality.from" // a PlayedFrom name
     // A seek waiting for the track to load (a live transcode can't seek until it is whole on the
     // phone): the position it will go to, in ms; absent otherwise.
     const val EXTRA_PENDING_SEEK_MS = "marquee.seek.pendingMs"

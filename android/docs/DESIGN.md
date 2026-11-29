@@ -116,7 +116,7 @@ ratings: the server's `userRating` is not read and `setRating` is never called.
 **Settings** (the desktop's sections, with what the phone has): Library (the server, sign out,
 report plays; streaming quality on Wi-Fi and mobile; downloads: quality, Wi-Fi only, space used,
 remove all; cache: cap 1/2/4/8 GB, clear, prefetch count) · Playback (volume levelling, equalizer)
-· Now playing (lyrics online) · Interface (accent from cover or fixed, pure black, Home shelves) ·
+· Now playing (lyrics online, technical details) · Interface (accent from cover or fixed, pure black, Home shelves) ·
 About.
 
 **Widget.** Shows the cover, title and artist, with previous, play/pause and next. Built

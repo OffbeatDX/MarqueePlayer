@@ -1,5 +1,8 @@
 package com.offbeat.marquee.player.ui.player
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.material.icons.rounded.Cloud
+import com.offbeat.marquee.core.playback.QualityLine
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
@@ -414,6 +417,8 @@ private fun TitleBlock(
                         .padding(vertical = 4.dp),
                 )
             }
+            val details by UiSettings.technicalDetails.collectAsStateWithLifecycle()
+            if (details) np.quality?.let { QualityRow(it) }
         }
         IconButton(onClick = onFavourite, modifier = Modifier.size(48.dp)) {
             Icon(
@@ -422,6 +427,33 @@ private fun TitleBlock(
                 tint = if (np.favourite) palette.accent else palette.text,
             )
         }
+    }
+}
+
+/**
+ * The desktop's quality line: what plays (`FLAC · 24-bit / 96 kHz`, `Opus · 128 kbps · from FLAC`),
+ * a quiet HI-RES mark, and a small cloud while the song streams (none once it is on the phone whole).
+ */
+@Composable
+private fun QualityRow(q: QualityLine) {
+    val palette = Palette.current
+    Row(
+        Modifier.padding(top = 2.dp).semantics(mergeDescendants = true) { contentDescription = q.spoken },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(q.text, style = MaterialTheme.typography.labelMedium, color = palette.textFaint, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+        if (q.hiRes) {
+            Text(
+                "HI-RES",
+                style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.8.sp),
+                color = palette.textDim,
+                modifier = Modifier
+                    .border(1.dp, palette.textFaint.copy(alpha = 0.6f), RoundedCornerShape(4.dp))
+                    .padding(horizontal = 4.dp),
+            )
+        }
+        if (q.streamed) Icon(Icons.Rounded.Cloud, contentDescription = null, tint = palette.textFaint, modifier = Modifier.size(14.dp))
     }
 }
 

@@ -134,6 +134,7 @@ fun SettingsScreen(
                 }
                 SettingsSection("Now playing") {
                     LyricsSection()
+                    DetailsSection()
                 }
                 SettingsSection("Interface") {
                     AppearanceSection()
@@ -438,6 +439,19 @@ private fun LyricsSection() {
             checked = lyricsOnline && inThisBuild,
             enabled = inThisBuild,
             onToggle = UiSettings::setLyricsOnline,
+        )
+    }
+}
+
+@Composable
+private fun DetailsSection() {
+    val on by UiSettings.technicalDetails.collectAsStateWithLifecycle()
+    SettingCard("Technical details") {
+        SwitchSettingRow(
+            name = "Show technical details",
+            hint = "What plays, under the song in Now Playing: FLAC · 24-bit / 96 kHz, or Opus · 128 kbps when transcoded, and a cloud while it streams",
+            checked = on,
+            onToggle = UiSettings::setTechnicalDetails,
         )
     }
 }

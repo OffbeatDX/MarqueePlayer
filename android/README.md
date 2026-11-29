@@ -116,6 +116,7 @@ for what both apps have ("Volume levelling", "Report plays to the server").
 | Playback > Volume levelling | Off, Track, or Album (when the album plays in order): ReplayGain, applied as player volume, so it costs nothing. |
 | Playback > Equalizer | 10-band graphic EQ with presets, or an AutoEq / Equalizer APO parametric profile. Off by default; costs battery while on (below). |
 | Now playing > Look up lyrics online | Ask LRCLIB when the server has no lyrics. Off unless you turn it on, as on the desktop: the lyrics view offers it once, for the first song without lyrics ("Look up lyrics online" or "Not now"). A phone that had turned it on keeps it on. |
+| Now playing > Show technical details | The desktop's quality line under the song in Now Playing (on by default): what plays, `FLAC · 24-bit / 96 kHz` or `MP3 · 320 kbps`, or the transcode and what it was made from (`Opus · 128 kbps · from FLAC`); a quiet `HI-RES` mark for lossless at 24 bits and 88.2 kHz or more; a small cloud while the song streams (none once it is downloaded or cached whole). |
 | Interface > Look | Accent from the cover, or a fixed one; pure black for OLED screens. |
 | Interface > Home shelves | Order and show/hide Home's shelves. |
 | About | Version, server, the app's licence (GPL-3.0-or-later), the source code's address once one is set, Share diagnostics (below), the open-source licences with the GPL and Apache texts. |

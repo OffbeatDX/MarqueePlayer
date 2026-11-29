@@ -130,6 +130,7 @@ class PlaybackService : MediaLibraryService() {
         Covers.grantTo(this, "com.android.systemui")
         widget = WidgetPusher(this, scope)
         source = SongSource(this, settings)
+        source.onDecided = { id -> scope.launch { if (id == player.currentMediaItem?.mediaId) updateQualityExtra() } }
         queueStore = QueueStore(this)
 
         eqProcessor.onReconfigureNeeded = { eqSink?.requestReconfigure() }
@@ -182,7 +183,12 @@ class PlaybackService : MediaLibraryService() {
             },
             // The radio is up for a track: whatever waits in the outbox goes with it.
             onNetworkUsed = { Sync.flushIfDue("prefetch") },
-            onCached = { id -> if (id == player.currentMediaItem?.mediaId) recheckSeek("track fetched") },
+            onCached = { id ->
+                if (id == player.currentMediaItem?.mediaId) {
+                    recheckSeek("track fetched")
+                    updateQualityExtra()
+                }
+            },
         )
         scrobbler = Scrobbler(
             scope = scope,
@@ -261,6 +267,7 @@ class PlaybackService : MediaLibraryService() {
         // quality, at the other copy's byte offset; it plays the next time the song is decided.
         scope.launch {
             Downloads.stored.collect { s ->
+                updateQualityExtra()
                 currentSong()?.id?.let {
                     val reopens = player.playbackState == Player.STATE_IDLE ||
                         (seekReload.pendingMs != null && seekItem()?.let { i -> i.prepared && !i.placeholder && !i.seekable } == true)
@@ -611,6 +618,24 @@ class PlaybackService : MediaLibraryService() {
         session.setSessionExtras(Bundle(extras))
     }
 
+    /**
+     * The current song's quality as decided (original or a transcode) and where it plays from, for
+     * Now Playing's quality line; sent only when it changes.
+     */
+    private fun updateQualityExtra() {
+        val id = player.currentMediaItem?.mediaId
+        val q = id?.let(source::decided)?.id
+        val from = id?.let(source::playedFrom)?.name
+        if (extras.getString(PlaybackCommands.EXTRA_QUALITY_SONG) == id &&
+            extras.getString(PlaybackCommands.EXTRA_QUALITY) == q &&
+            extras.getString(PlaybackCommands.EXTRA_PLAYED_FROM) == from
+        ) return
+        extras.putString(PlaybackCommands.EXTRA_QUALITY_SONG, id)
+        extras.putString(PlaybackCommands.EXTRA_QUALITY, q)
+        extras.putString(PlaybackCommands.EXTRA_PLAYED_FROM, from)
+        session.setSessionExtras(Bundle(extras))
+    }
+
     private fun clock(ms: Long): String = "%d:%02d".format(ms / 60_000, ms / 1000 % 60)
 
     /** A short line for the UI's snackbar (controllers get it as a custom command). */
@@ -667,7 +692,10 @@ class PlaybackService : MediaLibraryService() {
                 updatePrefetch()
                 updateReplayGain()
             }
-            if (events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION)) updateButtons()
+            if (events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION)) {
+                updateButtons()
+                updateQualityExtra()
+            }
             if (events.containsAny(
                     Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_PLAY_WHEN_READY_CHANGED,
                     Player.EVENT_PLAYBACK_STATE_CHANGED, Player.EVENT_TIMELINE_CHANGED,

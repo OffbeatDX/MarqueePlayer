@@ -28,6 +28,10 @@ object UiSettings {
     val lyricsOnline: StateFlow<Boolean> = _lyricsOnline.asStateFlow()
     private val _lyricsOfferDismissed = MutableStateFlow(false)
     val lyricsOfferDismissed: StateFlow<Boolean> = _lyricsOfferDismissed.asStateFlow()
+    private val _technicalDetails = MutableStateFlow(true)
+
+    /** Now Playing's quality line ("FLAC · 24-bit / 96 kHz"): on unless turned off, as on the desktop for new installs. */
+    val technicalDetails: StateFlow<Boolean> = _technicalDetails.asStateFlow()
     private val _lyricsOpen = MutableStateFlow(false)
     val lyricsOpen: StateFlow<Boolean> = _lyricsOpen.asStateFlow()
     private val _server = MutableStateFlow<String?>(null)
@@ -43,6 +47,7 @@ object UiSettings {
         _lyricsOnline.value = LyricsOnline.resolve(if (prefs.contains(KEY_LYRICS_ONLINE)) prefs.getBoolean(KEY_LYRICS_ONLINE, false) else null)
         _lyricsOfferDismissed.value = prefs.getBoolean(KEY_LYRICS_OFFER_DISMISSED, false)
         _lyricsOpen.value = prefs.getBoolean(KEY_LYRICS_OPEN, false)
+        _technicalDetails.value = prefs.getBoolean(KEY_TECHNICAL_DETAILS, true)
         _server.value = prefs.getString(KEY_SERVER, null)
     }
 
@@ -73,6 +78,11 @@ object UiSettings {
         prefs.edit().putBoolean(KEY_LYRICS_OFFER_DISMISSED, dismissed).apply()
     }
 
+    fun setTechnicalDetails(on: Boolean) {
+        _technicalDetails.value = on
+        prefs.edit().putBoolean(KEY_TECHNICAL_DETAILS, on).apply()
+    }
+
     fun setLyricsOpen(open: Boolean) {
         _lyricsOpen.value = open
         prefs.edit().putBoolean(KEY_LYRICS_OPEN, open).apply()
@@ -89,6 +99,7 @@ object UiSettings {
     private const val KEY_SHELVES = "shelves"
     private const val KEY_LYRICS_ONLINE = "lyrics_online"
     private const val KEY_LYRICS_OPEN = "lyrics_open"
+    private const val KEY_TECHNICAL_DETAILS = "technical_details"
     private const val KEY_LYRICS_OFFER_DISMISSED = "lyrics_offer_dismissed"
     private const val KEY_SERVER = "server"
 }

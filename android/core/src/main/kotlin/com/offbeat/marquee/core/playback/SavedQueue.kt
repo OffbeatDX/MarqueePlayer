@@ -59,6 +59,9 @@ fun Song.forQueue(): Song = Song(
     suffix = suffix,
     contentType = contentType,
     bitRate = bitRate,
+    bitDepth = bitDepth,
+    samplingRate = samplingRate,
+    channelCount = channelCount,
     starred = starred,
     replayGain = replayGain,
 )
