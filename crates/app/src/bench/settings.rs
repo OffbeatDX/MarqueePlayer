@@ -108,7 +108,7 @@ pub fn run() {
         crate::connections::listens::show(st, &listenbrainz::Status { state: listenbrainz::State::Reconnect, queued: 2, note: String::new(), accepting: true, refused: String::new() });
         let o = app.global::<crate::Output>();
         o.set_attention(true);
-        o.set_status("USB DAC is not connected: playing on the system default (Speakers) until it is back.".into());
+        o.set_status("USB DAC is not connected: playing on Speakers.".into());
         line(r, format!("[marks] held, Last.fm reconnect, device away: Last.fm attention {}, ListenBrainz attention {}", app.global::<crate::LastFm>().get_attention(), app.global::<crate::ListenBrainz>().get_attention()));
     });
     step!(600, |_st, app, _r| {

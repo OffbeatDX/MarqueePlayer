@@ -616,7 +616,7 @@ fn say_if_ended_early(st: &Rc<State>) {
         && duration - at >= 2.0
     {
         log::warn!("{title:?} ended at {at:.1} s of {duration:.1} s: the rest of its file could not be decoded");
-        views::flash_long(st, &format!("\u{201c}{title}\u{201d} stopped early: the rest of its file could not be read (it may be damaged or incomplete)"));
+        views::flash_long(st, &format!("\u{201c}{title}\u{201d} stopped early: the rest of its file could not be read"));
     }
 }
 

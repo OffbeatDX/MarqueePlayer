@@ -97,7 +97,7 @@ pub fn on_no_output(st: &Rc<State>, why: Option<String>) {
     match &why {
         Some(w) => {
             log::warn!("no sound output: {w}");
-            views::flash_long(st, &format!("No sound: the output device cannot be opened ({w}). Check that speakers or headphones are connected; playback goes on as soon as one is."));
+            views::flash_long(st, &format!("No sound: the output device cannot be opened ({w}). Are speakers or headphones connected?"));
         }
         None => {
             if NO_OUTPUT.with(|n| n.borrow().is_some()) {
@@ -169,7 +169,7 @@ pub fn status(s: &Settings, info: Option<&OutputInfo>, devices: Option<&[DeviceI
     };
     let present = |id: &str| devices.is_none_or(|d| d.iter().any(|d| d.id == id));
     let text = match info {
-        Some(i) if i.missing => format!("{chosen_name} is not connected: playing on the system default ({}) until it is back.", i.device),
+        Some(i) if i.missing => format!("{chosen_name} is not connected: playing on {}.", i.device),
         Some(i) => {
             let mut t = format!("Playing on {}", i.device);
             match (i.server, &i.exclusive, &i.note) {
@@ -184,7 +184,7 @@ pub fn status(s: &Settings, info: Option<&OutputInfo>, devices: Option<&[DeviceI
             t
         }
         None => match &s.output_device {
-            Some(id) if !present(id) => format!("{chosen_name} is not connected: the system default plays until it is back."),
+            Some(id) if !present(id) => format!("{chosen_name} is not connected: the system default plays."),
             _ => crate::platform::system::words().default_output.into(),
         },
     };
@@ -212,7 +212,7 @@ pub fn refresh(st: &Rc<State>) {
     });
     let failing = NO_OUTPUT.with(|n| n.borrow().clone());
     let (text, attention) = match failing {
-        Some(why) => (format!("No sound: the output device cannot be opened ({why}). Playback goes on as soon as one can be."), true),
+        Some(why) => (format!("No sound: the output device cannot be opened ({why})."), true),
         None => (text, attention),
     };
     let o = app.global::<Output>();
@@ -365,7 +365,7 @@ mod tests {
         assert_eq!(label, "USB DAC");
         assert!(text.starts_with("USB DAC is not connected"), "{text}");
         let info = OutputInfo { device: "Speakers".into(), id: "b".into(), missing: true, exclusive: None, note: None, ..Default::default() };
-        assert!(status(&s, Some(&info), Some(&devices)).1.contains("playing on the system default (Speakers)"));
+        assert!(status(&s, Some(&info), Some(&devices)).1.contains("playing on Speakers."));
         let info = OutputInfo { device: "USB DAC".into(), id: "dac".into(), missing: false, exclusive: Some("24-bit / 96 kHz".into()), note: None, ..Default::default() };
         assert_eq!(status(&s, Some(&info), None).1, "Playing on USB DAC, exclusive, 24-bit / 96 kHz.");
         let info = OutputInfo { note: Some("The device is in use by another application; playing shared".into()), exclusive: None, ..info };
