@@ -43,6 +43,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.remember
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.offbeat.marquee.player.ui.theme.Palette
 import com.offbeat.marquee.player.ui.theme.Tokens
@@ -194,26 +195,32 @@ fun <T> Segmented(
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val density = LocalDensity.current
         val pad = with(density) { 24.dp.toPx() }
-        val room = with(density) { (maxWidth - 1.dp * (options.size - 1)).toPx() }
+        val room = with(density) { (maxWidth - 2.dp * (options.size + 1)).toPx() }
         val scale = (room / (widths.sum() + pad * options.size)).coerceAtMost(1f)
         val style = if (scale < 1f) base.copy(fontSize = base.fontSize * scale) else base
+        // The desktop's Segmented (widgets.slint): a pill track (hover tint, hairline border) holding
+        // pill segments 2 dp apart; the chosen one filled with the accent, its label bold in the
+        // accent's dark text, the others dim.
         Row(
             Modifier
                 .fillMaxWidth()
                 .height(48.dp)
                 .clip(shape)
-                .border(1.dp, palette.textFaint.copy(alpha = 0.45f), shape)
+                .background(Tokens.Hover)
+                .border(1.dp, palette.border, shape)
+                .padding(2.dp)
                 .selectableGroup()
                 .semantics { contentDescription = name },
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             options.forEachIndexed { i, option ->
                 val chosen = option == selected
-                if (i > 0) Box(Modifier.fillMaxHeight().width(1.dp).background(palette.textFaint.copy(alpha = 0.45f)))
                 Box(
                     Modifier
                         .weight(widths[i] + pad)
                         .fillMaxHeight()
-                        .background(if (chosen) palette.accent.copy(alpha = 0.18f) else Color.Transparent)
+                        .clip(shape)
+                        .background(if (chosen) palette.accent else Color.Transparent)
                         .selectable(selected = chosen, role = Role.RadioButton) { if (!chosen) onSelect(option) }
                         .semantics { contentDescription = describe(option) },
                     contentAlignment = Alignment.Center,
@@ -222,8 +229,8 @@ fun <T> Segmented(
                         label(option),
                         maxLines = 1,
                         softWrap = false,
-                        style = style,
-                        color = if (chosen) palette.accent else palette.text,
+                        style = if (chosen) style.copy(fontWeight = FontWeight.Bold) else style.copy(fontWeight = FontWeight.Medium),
+                        color = if (chosen) palette.onAccent else palette.textDim,
                     )
                 }
             }
@@ -284,3 +291,20 @@ fun InfoRow(name: String, value: String) {
 /** Space between sections. */
 val SectionGap = 24.dp
 val SettingsMaxWidth = 640.dp
+
+/**
+ * One of the desktop's Settings sections (Library, Playback, Now playing, Interface, About) as a
+ * phone shows them: the section's name in small capitals, then its cards.
+ */
+@Composable
+fun SettingsSection(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(SectionGap - 8.dp)) {
+        Text(
+            title.uppercase(),
+            style = MaterialTheme.typography.labelSmall,
+            color = Palette.current.textFaint,
+            modifier = Modifier.padding(start = 4.dp).semantics { heading() },
+        )
+        content()
+    }
+}
