@@ -82,8 +82,9 @@ class RadioWidget : GlanceAppWidget() {
 
         suspend fun load(context: Context): RadioData = withContext(Dispatchers.IO) {
             val stations = Stations.yours.value
-            val onAirId = WidgetStore.current(context).onAirId
-            val onAir = stations.firstOrNull { it.mediaId == onAirId } ?: WidgetStore.current(context).stationOrNull()?.takeIf { it.mediaId == onAirId }
+            val now = WidgetStore.now(context)
+            val onAirId = now.onAirId
+            val onAir = stations.firstOrNull { it.mediaId == onAirId } ?: now.stationOrNull()?.takeIf { it.mediaId == onAirId }
             val px = WidgetArt.px(context, 64f)
             val logos = (stations + listOfNotNull(onAir)).associate { it.mediaId to WidgetArt.logo(it, px) }
             val accent = onAir?.let(WidgetArt::stationAccent) ?: Accent.FALLBACK
@@ -148,8 +149,11 @@ private fun Content(d: RadioData) {
                         Tile(s, d, grid.tileDp.dp)
                     }
                 }
-                Spacer(GlanceModifier.defaultWeight())
-                d.onAir?.let { OnAir(it, d) }
+                if (d.onAir != null) {
+                    Box(GlanceModifier.defaultWeight().padding(start = 12.dp)) { OnAir(d.onAir, d) }
+                } else {
+                    Spacer(GlanceModifier.defaultWeight())
+                }
             }
             return@WidgetCard
         }
@@ -185,8 +189,8 @@ private fun Content(d: RadioData) {
 @Composable
 private fun OnAir(s: Station, d: RadioData) {
     val context = LocalContext.current
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(GlanceModifier.width(WidgetLayouts.ON_AIR_DP.dp - 48.dp)) {
+    Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(GlanceModifier.defaultWeight()) {
             LivePill()
             Spacer(GlanceModifier.height(2.dp))
             DimText(s.name, size = 12.sp, color = Tokens.Text)

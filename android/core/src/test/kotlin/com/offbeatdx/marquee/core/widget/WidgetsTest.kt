@@ -139,6 +139,9 @@ class WidgetsTest {
         assertEquals("Live radio", v.subtitle)
         assertEquals("Add to your stations", v.heartLabel)
         val stopped = NowView.of(hasItem = true, playing = false, title = "Nightdrive FM", artist = "", album = "", station = true, favourite = true)
+        assertFalse(stopped.live)
+        assertEquals("Radio", stopped.label)
+        assertEquals("Live radio", stopped.subtitle)
         assertEquals("Play", stopped.playLabel)
         assertEquals("Remove from your stations", stopped.heartLabel)
     }

@@ -3,7 +3,6 @@ package com.offbeatdx.marquee.player.widget
 import android.content.Context
 import android.graphics.Bitmap
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.unit.Dp
@@ -74,14 +73,14 @@ class PlayerWidget : GlanceAppWidget() {
      * widget just placed) starts from the saved state, its cover from the cache only.
      */
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        if (WidgetLive.data.value == null) WidgetLive.data.value = WidgetLive.load(context, WidgetStore.current(context), fetch = false)
-        AppLog.i(TAG, "widget session: ${Widgets.sizes(context, id)}")
+        if (WidgetLive.data.value == null) {
+            // Nothing plays without the service (the process was killed): the saved song, paused.
+            WidgetLive.data.value = WidgetLive.load(context, WidgetStore.now(context), fetch = false)
+        }
+        AppLog.i(TAG, "widget session: ${Widgets.sizes(context, id)}, ${WidgetLive.data.value?.describe()}")
         provideContent {
             val d by WidgetLive.data.collectAsState()
-            d?.let {
-                SideEffect { AppLog.i(TAG, "widget drawn: ${it.describe()}") }
-                Content(it)
-            }
+            d?.let { Content(it) }
         }
     }
 
@@ -94,7 +93,8 @@ class PlayerWidget : GlanceAppWidget() {
             DpSize(110.dp, 48.dp), DpSize(180.dp, 48.dp), DpSize(250.dp, 48.dp),
             DpSize(110.dp, 90.dp), DpSize(180.dp, 90.dp), DpSize(250.dp, 90.dp),
             DpSize(110.dp, 130.dp), // the cover tile: 2×2 (and 2×3)
-            DpSize(250.dp, 130.dp), DpSize(250.dp, 180.dp), DpSize(300.dp, 240.dp), // cards: 4×2, 4×3
+            // Cards: 3×2, 4×2 (a Pixel's is 360×224), 4×3.
+            DpSize(250.dp, 130.dp), DpSize(340.dp, 130.dp), DpSize(250.dp, 200.dp), DpSize(340.dp, 200.dp), DpSize(340.dp, 280.dp), DpSize(340.dp, 340.dp),
         )
 
         suspend fun updateAll(context: Context) = PlayerWidget().updateAll(context)
@@ -256,7 +256,7 @@ private fun Strip(d: WidgetData, v: NowView, a: NowActions, coverLabel: String?,
             }
             if (parts.heart) Heart(v, a, d.look)
             PlayButton(v, a, d.look, disc = 38.dp)
-            if (parts.next) IconButton(R.drawable.widget_next, if (v.live) "Next station" else "Next", a.next, Tokens.Text, target = 44.dp)
+            if (parts.next) IconButton(R.drawable.widget_next, if (v.station) "Next station" else "Next", a.next, Tokens.Text, target = 44.dp)
         }
     }
 }
@@ -265,38 +265,65 @@ private fun Strip(d: WidgetData, v: NowView, a: NowActions, coverLabel: String?,
 @Composable
 private fun Card(d: WidgetData, v: NowView, a: NowActions, coverLabel: String?, width: Float, height: Float) {
     val inner = height.dp - 24.dp
-    val coverSize = minOf(inner, (width * 0.42f).dp, 200.dp)
+    val besideCover = minOf(inner, (width * 0.42f).dp, 200.dp)
+    // Taller than the cover beside the titles needs (4×3): the buttons get a row of their own under
+    // them, and the cover grows into the room.
+    val stacked = inner - besideCover >= 72.dp
+    val coverSize = if (stacked) minOf(inner - 72.dp, (width * 0.56f).dp, 240.dp) else besideCover
     val roomy = inner >= 130.dp
     WidgetCard(d.look, a.open, padding = 12.dp) {
-        Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-            CoverImage(d.cover, coverSize, d.look, coverLabel, a.open, radius = 10.dp)
-            Spacer(GlanceModifier.width(12.dp))
-            Column(GlanceModifier.defaultWeight().fillMaxHeight()) {
-                Column(GlanceModifier.fillMaxWidth().clickable(a.open)) {
-                    when {
-                        v.live -> LivePill()
-                        v.label != null -> AccentLabel(v.label!!, d.look)
-                    }
-                    Spacer(GlanceModifier.height(2.dp))
-                    TitleText(v.title, size = if (roomy) 16.sp else 14.sp, maxLines = if (roomy) 2 else 1)
-                    DimText(v.subtitle, size = 12.sp, maxLines = if (roomy) 2 else 1)
-                }
-                Spacer(GlanceModifier.defaultWeight())
-                if (v.shuffleAll) {
-                    Pill("Shuffle all", R.drawable.widget_shuffle, a.play, d.look, filled = true)
-                    return@Column
-                }
-                val target = if (inner < 96.dp) 40.dp else 48.dp
-                Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Heart(v, a, d.look, target)
+        if (!stacked) {
+            Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                CoverImage(d.cover, coverSize, d.look, coverLabel, a.open, radius = 10.dp)
+                Spacer(GlanceModifier.width(12.dp))
+                Column(GlanceModifier.defaultWeight().fillMaxHeight()) {
+                    CardTitles(d, v, a, roomy)
                     Spacer(GlanceModifier.defaultWeight())
-                    IconButton(R.drawable.widget_previous, if (v.live) "Previous station" else "Previous", a.previous, Tokens.Text, target = target)
-                    Spacer(GlanceModifier.defaultWeight())
-                    PlayButton(v, a, d.look, disc = if (target < 48.dp) 38.dp else 44.dp)
-                    Spacer(GlanceModifier.defaultWeight())
-                    IconButton(R.drawable.widget_next, if (v.live) "Next station" else "Next", a.next, Tokens.Text, target = target)
+                    CardControls(d, v, a, if (inner < 96.dp) 40.dp else 48.dp)
                 }
             }
+            return@WidgetCard
         }
+        Column(GlanceModifier.fillMaxSize()) {
+            Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                CoverImage(d.cover, coverSize, d.look, coverLabel, a.open, radius = 10.dp)
+                Spacer(GlanceModifier.width(14.dp))
+                Column(GlanceModifier.defaultWeight()) { CardTitles(d, v, a, roomy = true) }
+            }
+            Spacer(GlanceModifier.defaultWeight())
+            CardControls(d, v, a, 48.dp)
+        }
+    }
+}
+
+/** The label (or LIVE), the title and "artist · album"; a tap opens Now Playing. */
+@Composable
+private fun CardTitles(d: WidgetData, v: NowView, a: NowActions, roomy: Boolean) {
+    Column(GlanceModifier.fillMaxWidth().clickable(a.open)) {
+        when {
+            v.live -> LivePill()
+            v.label != null -> AccentLabel(v.label!!, d.look)
+        }
+        Spacer(GlanceModifier.height(2.dp))
+        TitleText(v.title, size = if (roomy) 16.sp else 14.sp, maxLines = if (roomy) 2 else 1)
+        DimText(v.subtitle, size = 12.sp, maxLines = if (roomy) 2 else 1)
+    }
+}
+
+/** Heart, previous, play and next, spread across; Shuffle all when there is no queue. */
+@Composable
+private fun CardControls(d: WidgetData, v: NowView, a: NowActions, target: Dp) {
+    if (v.shuffleAll) {
+        Pill("Shuffle all", R.drawable.widget_shuffle, a.play, d.look, filled = true)
+        return
+    }
+    Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Heart(v, a, d.look, target)
+        Spacer(GlanceModifier.defaultWeight())
+        IconButton(R.drawable.widget_previous, if (v.station) "Previous station" else "Previous", a.previous, Tokens.Text, target = target)
+        Spacer(GlanceModifier.defaultWeight())
+        PlayButton(v, a, d.look, disc = if (target < 48.dp) 38.dp else 44.dp)
+        Spacer(GlanceModifier.defaultWeight())
+        IconButton(R.drawable.widget_next, if (v.station) "Next station" else "Next", a.next, Tokens.Text, target = target)
     }
 }

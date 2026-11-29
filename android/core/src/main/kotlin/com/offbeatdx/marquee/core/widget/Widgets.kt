@@ -131,7 +131,7 @@ object WidgetLayouts {
 data class NowView(
     /** Nothing in the queue at all: the Shuffle all pill instead of the controls. */
     val shuffleAll: Boolean,
-    /** The small label over the title on the card: "Now playing", "Paused", or null for LIVE. */
+    /** The small label over the title on the card: "Now playing", "Paused", "Radio" (a station stopped), or null for LIVE. */
     val label: String?,
     val live: Boolean,
     val title: String,
@@ -143,6 +143,8 @@ data class NowView(
     val playIcon: PlayIcon,
     val heartLabel: String,
     val heartFilled: Boolean,
+    /** A station (playing or stopped): previous and next step through Your stations. */
+    val station: Boolean = false,
 ) {
     enum class PlayIcon { Play, Pause, Stop }
 
@@ -163,36 +165,39 @@ data class NowView(
                     playLabel = "Shuffle all", playIcon = PlayIcon.Play, heartLabel = "", heartFilled = false,
                 )
             }
-            val live = station
-            val subtitle = if (live) "Live radio" else listOf(artist, album).filter { it.isNotBlank() }.joinToString(" · ")
+            // LIVE while a station plays; a station stopped is just "Radio" until Play joins it again.
+            val live = station && playing
+            val subtitle = if (station) "Live radio" else listOf(artist, album).filter { it.isNotBlank() }.joinToString(" · ")
             return NowView(
                 shuffleAll = false,
                 label = when {
                     live -> null
+                    station -> "Radio"
                     playing -> "Now playing"
                     else -> "Paused"
                 },
                 live = live,
-                title = title.ifBlank { if (live) "Radio" else "Unknown title" },
+                title = title.ifBlank { if (station) "Radio" else "Unknown title" },
                 subtitle = subtitle,
-                shortSubtitle = if (live) "Live radio" else artist,
+                shortSubtitle = if (station) "Live radio" else artist,
                 playLabel = when {
                     !playing -> "Play"
-                    live -> "Stop"
+                    station -> "Stop"
                     else -> "Pause"
                 },
                 playIcon = when {
                     !playing -> PlayIcon.Play
-                    live -> PlayIcon.Stop
+                    station -> PlayIcon.Stop
                     else -> PlayIcon.Pause
                 },
                 heartLabel = when {
-                    live && favourite -> "Remove from your stations"
-                    live -> "Add to your stations"
+                    station && favourite -> "Remove from your stations"
+                    station -> "Add to your stations"
                     favourite -> "Remove from favourites"
                     else -> "Add to favourites"
                 },
                 heartFilled = favourite,
+                station = station,
             )
         }
     }

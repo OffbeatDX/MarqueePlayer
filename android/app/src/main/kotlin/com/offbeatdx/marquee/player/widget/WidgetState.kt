@@ -7,6 +7,7 @@ import com.offbeatdx.marquee.player.art.Covers
 import com.offbeatdx.marquee.player.data.Library
 import com.offbeatdx.marquee.player.data.Stations
 import com.offbeatdx.marquee.player.diag.AppLog
+import com.offbeatdx.marquee.player.playback.PlaybackService
 import com.offbeatdx.marquee.player.playback.SongItems
 import com.offbeatdx.marquee.player.playback.StationStreams
 import kotlinx.coroutines.CoroutineScope
@@ -85,6 +86,12 @@ object WidgetStore {
     private var held: WidgetState? = null
 
     fun current(context: Context): WidgetState = held ?: load(context).also { held = it }
+
+    /**
+     * The state as it is now: nothing plays without the playback service (the process was killed, by
+     * an update or the system), so then the saved song or station shows stopped.
+     */
+    fun now(context: Context): WidgetState = current(context).let { if (PlaybackService.alive) it else it.copy(playing = false) }
 
     private fun load(context: Context): WidgetState =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null)

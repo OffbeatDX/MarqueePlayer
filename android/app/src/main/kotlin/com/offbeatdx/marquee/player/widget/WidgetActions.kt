@@ -160,6 +160,7 @@ class WidgetButtonReceiver : BroadcastReceiver() {
             }
             // A play: held until the session has the songs (or the station) and wants to play them.
             var timelineChanged = false
+            var reported = false
             val started = {
                 val id = c.currentMediaItem?.mediaId
                 val there = if (station != null) id == station.mediaId else timelineChanged && id != null && BrowseId.parse(id) == null
@@ -168,7 +169,8 @@ class WidgetButtonReceiver : BroadcastReceiver() {
             val l = object : Player.Listener {
                 override fun onEvents(player: Player, events: Player.Events) {
                     if (events.contains(Player.EVENT_TIMELINE_CHANGED)) timelineChanged = true
-                    if (started()) {
+                    if (!done && !reported && started()) {
+                        reported = true
                         AppLog.i(TAG, "widget play started (${c.mediaItemCount} queued)")
                         main.postDelayed(finish, 500)
                     }

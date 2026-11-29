@@ -69,6 +69,21 @@ class AutoHarnessActivity : Activity() {
         // Now playing, or with `--es widget albums|radio|listening` that one. An Albums widget pinned
         // this way gets no settings screen (the launcher shows it only when added from the picker):
         // `--es source recent|added|favourites|downloaded|random` sets its source as it is placed.
+        // `--ez configureAlbums true`: the Albums widget's settings for the first one placed, as the
+        // launcher's Reconfigure opens them.
+        if (intent.getBooleanExtra("configureAlbums", false)) {
+            val manager = android.appwidget.AppWidgetManager.getInstance(this)
+            val id = manager.getAppWidgetIds(ComponentName(this, com.offbeatdx.marquee.player.widget.AlbumsWidgetReceiver::class.java)).firstOrNull()
+            log("configure albums widget: ${id ?: "none placed"}")
+            if (id != null) {
+                startActivity(
+                    Intent(this, com.offbeatdx.marquee.player.widget.AlbumsWidgetConfigActivity::class.java)
+                        .putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID, id),
+                )
+            }
+            finish()
+            return
+        }
         if (intent.getBooleanExtra("pinWidget", false)) {
             val receiver = when (intent.getStringExtra("widget")) {
                 "albums" -> com.offbeatdx.marquee.player.widget.AlbumsWidgetReceiver::class.java

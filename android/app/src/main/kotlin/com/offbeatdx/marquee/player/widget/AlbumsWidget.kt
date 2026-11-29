@@ -47,7 +47,12 @@ import com.offbeatdx.marquee.player.settings.UiSettings
 import com.offbeatdx.marquee.player.ui.theme.Tokens
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
@@ -100,7 +105,11 @@ class AlbumsWidget : GlanceAppWidget() {
             // Random's first pick is kept from then on: Home's random shelf changing doesn't change it.
             if (source == AlbumSource.Random && kept == null && albums.isNotEmpty()) AlbumsStore.setRandom(context, appWidgetId, albums)
             val px = coverPx(context)
-            val covers = albums.associate { a -> a.id to runCatching { WidgetArt.cover(context, a.coverArt, px, fetch) }.getOrNull() }
+            // A few at a time: a missing cover may be fetched (only when the app asks), never all at once.
+            val gate = Semaphore(4)
+            val covers = coroutineScope {
+                albums.map { a -> async { a.id to gate.withPermit { runCatching { WidgetArt.cover(context, a.coverArt, px, fetch) }.getOrNull() } } }.awaitAll()
+            }.toMap()
             val fromCover = albums.firstNotNullOfOrNull { covers[it.id] }?.let(WidgetArt::accentOf) ?: Accent.FALLBACK
             AlbumsData(source, albums, covers, WidgetLook(UiSettings.accent.value.effective(fromCover), UiSettings.pureBlack.value))
         }
@@ -159,11 +168,9 @@ class AlbumsWidget : GlanceAppWidget() {
             return shelves + AlbumPicks.downloaded(Downloads.pins.value.pins)
         }
 
-        /** The source changed (the settings screen): drawn again at once. */
-        suspend fun onConfigured(context: Context, appWidgetId: Int) {
-            AlbumsLive.data.update { it - appWidgetId }
+        /** The source changed (the settings screen): drawn again (what it showed stays until then). */
+        suspend fun onConfigured(context: Context, appWidgetId: Int) =
             refresh(context, "source chosen", fetch = true) { id, _ -> id == appWidgetId }
-        }
 
         private const val RANDOM_POOL = 30
     }

@@ -11,11 +11,13 @@ import com.offbeatdx.marquee.player.settings.UiSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import androidx.glance.appwidget.updateAll
 
 /**
  * What the widgets follow besides playback (which the service pushes, [WidgetPusher]): each one is
@@ -26,13 +28,30 @@ import kotlinx.coroutines.launch
  * - A shelf the app fetched again: the Albums widgets showing it. The downloads: Albums on Downloaded.
  * - Your stations: Radio. A play counted (or the history cleared): Listening.
  * - Sign-out: the Albums and Listening widgets empty, the pictures forgotten.
+ * - The app's process starting: the placed widgets are drawn once from what was saved, a few seconds
+ *   in. After the app was force-stopped Android shows them as errors until they are drawn again, and
+ *   nothing they show may change for a long time.
  */
 object WidgetFollow {
     private const val TAG = "MarqueeWidget"
+    private const val STARTUP_DRAW_DELAY_MS = 5_000L
 
     fun start(context: Context) {
         val app = context.applicationContext
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+        scope.launch {
+            // After WorkManager's own start-up (it cancels the session work of a force-stopped app,
+            // which Glance's would be if started at once).
+            delay(STARTUP_DRAW_DELAY_MS)
+            val placed = listOf(PlayerWidget::class.java, AlbumsWidget::class.java, RadioWidget::class.java, ListeningWidget::class.java)
+                .filter { Widgets.anyPlaced(app, it) }
+            if (placed.isEmpty()) return@launch
+            AppLog.i(TAG, "widgets: process started, ${placed.size} kinds placed, drawn from what was saved")
+            if (PlayerWidget::class.java in placed) PlayerWidget.updateAll(app)
+            if (AlbumsWidget::class.java in placed) AlbumsWidget().updateAll(app)
+            if (RadioWidget::class.java in placed) RadioWidget().updateAll(app)
+            if (ListeningWidget::class.java in placed) ListeningWidget().updateAll(app)
+        }
         scope.launch {
             combine(UiSettings.pureBlack, UiSettings.accent) { black, accent -> black to accent }
                 .drop(1)
