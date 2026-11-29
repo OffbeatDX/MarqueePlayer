@@ -63,10 +63,11 @@ component StationTile inherits Rectangle {
                     height: 48px;
                     border-radius: 24px;
                     background: Theme.accent;
-                    Icon { glyph: root.s.on-air ? Icons.live : Icons.play; color: Theme.accent-text; width: 26px; height: 26px; }
+                    Icon { glyph: root.s.on-air && Radio.live ? Icons.live : Icons.play; color: Theme.accent-text; width: 26px; height: 26px; }
                 }
             }
-            if root.s.on-air: Rectangle {
+            // On air and heard: after Stop the bar says "Stopped", and so does the tile.
+            if root.s.on-air && Radio.live: Rectangle {
                 x: 8px;
                 y: 8px;
                 width: 64px;
