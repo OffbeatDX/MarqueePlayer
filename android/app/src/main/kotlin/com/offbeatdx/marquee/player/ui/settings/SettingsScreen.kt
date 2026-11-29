@@ -1,5 +1,7 @@
 package com.offbeatdx.marquee.player.ui.settings
 
+import com.offbeatdx.marquee.core.settings.LibraryGrid
+
 import com.offbeatdx.marquee.core.settings.NavTab
 import com.offbeatdx.marquee.player.data.PlayHistory
 import com.offbeatdx.marquee.player.diag.AppLog
@@ -142,6 +144,7 @@ fun SettingsScreen(
                 SettingsSection("Interface") {
                     AppearanceSection()
                     HomeSection(onOpenShelves)
+                    LibrarySection()
                     BottomBarSection()
                 }
                 AboutSection(session, server, onOpenLicences)
@@ -471,6 +474,23 @@ private fun LyricsSection() {
             checked = lyricsOnline && inThisBuild,
             enabled = inThisBuild,
             onToggle = UiSettings::setLyricsOnline,
+        )
+    }
+}
+
+/** The Library's cover size: three a row by default, two larger (one more each on a tablet or in landscape). */
+@Composable
+private fun LibrarySection() {
+    val grid by UiSettings.libraryGrid.collectAsStateWithLifecycle()
+    SettingCard("Library") {
+        SegmentedSettingRow(
+            name = "Cover size",
+            hint = "Small fits three albums a row, Large two (four or three on a tablet or in landscape)",
+            options = LibraryGrid.entries,
+            selected = grid,
+            label = { it.title },
+            onSelect = UiSettings::setLibraryGrid,
+            describe = { "${it.title} covers" },
         )
     }
 }

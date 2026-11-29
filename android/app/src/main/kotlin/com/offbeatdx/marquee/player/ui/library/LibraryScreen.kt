@@ -1,5 +1,12 @@
 package com.offbeatdx.marquee.player.ui.library
 
+import androidx.compose.ui.platform.LocalConfiguration
+import com.offbeatdx.marquee.core.settings.LibraryGrid
+import com.offbeatdx.marquee.player.settings.UiSettings
+import com.offbeatdx.marquee.player.ui.components.Pill
+import com.offbeatdx.marquee.player.ui.components.SegmentedSwitch
+import com.offbeatdx.marquee.player.ui.components.SmallChip
+
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.AssistChip
 import androidx.compose.foundation.rememberScrollState
@@ -89,7 +96,6 @@ import com.offbeatdx.marquee.player.ui.components.LoadingOrError
 import com.offbeatdx.marquee.player.ui.components.LocalScreenTop
 import com.offbeatdx.marquee.player.ui.components.LocalWide
 import com.offbeatdx.marquee.player.ui.components.PlaylistRow
-import com.offbeatdx.marquee.player.ui.home.AlbumCellMin
 import com.offbeatdx.marquee.player.ui.theme.Palette
 import com.offbeatdx.marquee.player.ui.theme.Tokens
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -132,37 +138,29 @@ fun LibraryScreen(
             // "Downloaded") rather than squeezing them.
             Row(
                 Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (tab == LibraryTab.Albums || tab == LibraryTab.Artists) {
-                    FilterChip(
+                    SmallChip(
+                        "Favourites",
                         selected = favourites,
                         onClick = { favourites = !favourites; if (favourites) downloaded = false },
-                        label = { Text("Favourites", maxLines = 1, softWrap = false) },
-                        leadingIcon = {
-                            Icon(if (favourites) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, contentDescription = null, modifier = Modifier.size(18.dp))
-                        },
-                        colors = chipColors(),
+                        leading = if (favourites) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                     )
                 }
                 if (tab == LibraryTab.Albums || tab == LibraryTab.Playlists) {
                     // What is pinned for offline: from the phone, no network needed.
-                    FilterChip(
+                    SmallChip(
+                        "Downloaded",
                         selected = downloaded,
                         onClick = { downloaded = !downloaded; if (downloaded) favourites = false },
-                        label = { Text("Downloaded", maxLines = 1, softWrap = false) },
-                        leadingIcon = { Icon(Icons.Rounded.DownloadForOffline, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                        colors = chipColors(),
+                        leading = Icons.Rounded.DownloadForOffline,
                     )
                 }
                 // The bottom bar's tabs left out (Settings > Interface > Bottom bar) open from here.
                 for ((label, open) in pages) {
-                    AssistChip(
-                        onClick = open,
-                        label = { Text(label, maxLines = 1, softWrap = false) },
-                        trailingIcon = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                    )
+                    SmallChip(label, selected = null, onClick = open, trailing = Icons.AutoMirrored.Rounded.KeyboardArrowRight)
                 }
             }
         }
@@ -181,13 +179,13 @@ fun LibraryScreen(
                 modifier = Modifier.fillMaxWidth().padding(end = 12.dp),
             )
         } else {
-            Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = Tokens.PageMargin, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = Tokens.PageMargin, end = Tokens.PageMargin, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Title()
                 Spacer(Modifier.weight(1f))
                 sortButton(false)
             }
-            tabs(Modifier.fillMaxWidth())
-            Box(Modifier.padding(horizontal = Tokens.PageMargin, vertical = 2.dp)) { chips() }
+            tabs(Modifier.fillMaxWidth().padding(horizontal = Tokens.PageMargin))
+            Box(Modifier.padding(horizontal = Tokens.PageMargin)) { chips() }
         }
         Box(Modifier.weight(1f)) {
             when (tab) {
@@ -238,61 +236,18 @@ private fun Title() {
     Text("Library", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
 }
 
-@Composable
-private fun chipColors() = FilterChipDefaults.filterChipColors(
-    selectedContainerColor = Palette.current.accent.copy(alpha = 0.18f),
-    selectedLabelColor = Palette.current.accent,
-    selectedLeadingIconColor = Palette.current.accent,
-)
-
-/**
- * The four tabs share the width equally while their labels fit; with a large font (2.0 clipped
- * them to "Albu", "Playli") they become a scrolling row instead, each as wide as its label.
- */
+/** The desktop's switch for the four tabs, each the same width (labels shrink to fit a large font). */
 @Composable
 private fun Tabs(tab: LibraryTab, modifier: Modifier, onTab: (LibraryTab) -> Unit) {
-    val palette = Palette.current
-    val style = MaterialTheme.typography.labelLarge
-    val measurer = rememberTextMeasurer()
-    val widest = remember(style, measurer) { LibraryTab.entries.maxOf { measurer.measure(it.title, style, maxLines = 1).size.width } }
-    val indicator = @Composable { positions: List<TabPosition> ->
-        TabRowDefaults.SecondaryIndicator(Modifier.tabIndicatorOffset(positions[tab.ordinal]), color = palette.accent)
-    }
-    val tabs = @Composable {
-        for (t in LibraryTab.entries) {
-            Tab(
-                selected = t == tab,
-                onClick = { onTab(t) },
-                text = { Text(t.title, maxLines = 1, softWrap = false, style = style) },
-                selectedContentColor = palette.accent,
-                unselectedContentColor = palette.textDim,
-            )
-        }
-    }
-    BoxWithConstraints(modifier) {
-        // A tab pads its label by 16 dp on each side.
-        val fits = with(LocalDensity.current) { (widest.toDp() + 32.dp) * LibraryTab.entries.size <= maxWidth }
-        if (fits) {
-            TabRow(
-                selectedTabIndex = tab.ordinal,
-                containerColor = androidx.compose.ui.graphics.Color.Transparent,
-                contentColor = palette.text,
-                divider = {},
-                indicator = indicator,
-                tabs = tabs,
-            )
-        } else {
-            ScrollableTabRow(
-                selectedTabIndex = tab.ordinal,
-                containerColor = androidx.compose.ui.graphics.Color.Transparent,
-                contentColor = palette.text,
-                edgePadding = 0.dp,
-                divider = {},
-                indicator = indicator,
-                tabs = tabs,
-            )
-        }
-    }
+    SegmentedSwitch(
+        name = "Library",
+        options = LibraryTab.entries,
+        selected = tab,
+        label = { it.title },
+        onSelect = onTab,
+        modifier = modifier,
+        equal = true,
+    )
 }
 
 @Composable
@@ -305,11 +260,14 @@ private fun SortMenu(sort: AlbumSort, compact: Boolean, onSort: (AlbumSort) -> U
                 Icon(Icons.AutoMirrored.Rounded.Sort, contentDescription = "Sort albums: ${sort.title}", tint = palette.textDim)
             }
         } else {
-            TextButton(onClick = { open = true }, modifier = Modifier.heightIn(min = 48.dp)) {
-                Icon(Icons.AutoMirrored.Rounded.Sort, contentDescription = null, tint = palette.textDim, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(sort.title, color = palette.textDim, style = MaterialTheme.typography.labelLarge)
-            }
+            Pill(
+                sort.title,
+                onClick = { open = true },
+                icon = Icons.AutoMirrored.Rounded.Sort,
+                small = true,
+                onClickLabel = "Sort albums",
+                textColor = palette.textDim,
+            )
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             Text("Sort albums by", style = MaterialTheme.typography.labelSmall, color = palette.textDim, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
@@ -328,8 +286,17 @@ private fun SortMenu(sort: AlbumSort, compact: Boolean, onSort: (AlbumSort) -> U
 
 private val gridPadding = PaddingValues(start = Tokens.PageMargin, end = Tokens.PageMargin, top = 8.dp, bottom = 24.dp)
 
+/** The Library's grid: the cover size setting's columns for the window's width (three, or two; one more when wide). */
+@Composable
+private fun libraryCells(): Pair<GridCells, Boolean> {
+    val grid by UiSettings.libraryGrid.collectAsStateWithLifecycle()
+    val width = LocalConfiguration.current.screenWidthDp
+    return GridCells.Fixed(grid.columns(width)) to (grid == LibraryGrid.Small)
+}
+
 @Composable
 private fun AlbumsGrid(vm: LibraryViewModel, state: AlbumsState, onOpenAlbum: (String) -> Unit) {
+    val (cells, dense) = libraryCells()
     // A new sort starts at the top; a rotation keeps the place.
     val grid = rememberSaveable(state.sort, saver = LazyGridState.Saver) { LazyGridState() }
     val articles by vm.articles.collectAsStateWithLifecycle()
@@ -350,17 +317,17 @@ private fun AlbumsGrid(vm: LibraryViewModel, state: AlbumsState, onOpenAlbum: (S
     }
     Box(Modifier.fillMaxSize()) {
         LazyVerticalGrid(
-            columns = GridCells.Adaptive(AlbumCellMin),
+            columns = cells,
             state = grid,
             contentPadding = gridPadding,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (dense) 10.dp else 14.dp),
+            verticalArrangement = Arrangement.spacedBy(if (dense) 10.dp else 14.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
             // Positional cells: the list is in a fixed order, and cells fill in as pages arrive.
             items(state.count, contentType = { "album" }) { i ->
                 val album = state.albumAt(i)
-                if (album == null) AlbumPlaceholderTile() else AlbumTile(album, onOpenAlbum)
+                if (album == null) AlbumPlaceholderTile() else AlbumTile(album, onOpenAlbum, dense = dense)
             }
         }
         if (state.sort.pagesByOffset) {
@@ -376,6 +343,7 @@ private fun AlbumsGrid(vm: LibraryViewModel, state: AlbumsState, onOpenAlbum: (S
 
 @Composable
 private fun FavouriteAlbums(vm: LibraryViewModel, onOpenAlbum: (String) -> Unit, onOpenSongs: () -> Unit) {
+    val (cells, dense) = libraryCells()
     val starred by vm.starred.collectAsStateWithLifecycle()
     val overrides by Library.favourites.collectAsStateWithLifecycle()
     val sort by LibraryPrefs.sort.collectAsStateWithLifecycle()
@@ -390,10 +358,10 @@ private fun FavouriteAlbums(vm: LibraryViewModel, onOpenAlbum: (String) -> Unit,
     }
     val songCount = s.song.count { Library.isFavourite(it.id, it.starred, overrides) }
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(AlbumCellMin),
+        columns = cells,
         contentPadding = gridPadding,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (dense) 10.dp else 14.dp),
+        verticalArrangement = Arrangement.spacedBy(if (dense) 10.dp else 14.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
         item(key = "songs", span = { GridItemSpan(maxLineSpan) }, contentType = "songs") {
@@ -402,7 +370,7 @@ private fun FavouriteAlbums(vm: LibraryViewModel, onOpenAlbum: (String) -> Unit,
         if (albums.isEmpty()) {
             item(key = "empty", span = { GridItemSpan(maxLineSpan) }) { Empty("No favourite albums yet.") }
         }
-        items(albums, key = { it.id }, contentType = { "album" }) { a -> AlbumTile(a, onOpenAlbum) }
+        items(albums, key = { it.id }, contentType = { "album" }) { a -> AlbumTile(a, onOpenAlbum, dense = dense) }
     }
 }
 
@@ -452,6 +420,7 @@ private fun FavouriteSongsRow(count: Int, onOpen: () -> Unit) {
 /** The downloaded albums, in the current sort, from the pins alone (works offline). */
 @Composable
 private fun DownloadedAlbums(vm: LibraryViewModel, onOpenAlbum: (String) -> Unit, onManage: () -> Unit) {
+    val (cells, dense) = libraryCells()
     val pins by Downloads.pins.collectAsStateWithLifecycle()
     val sort by LibraryPrefs.sort.collectAsStateWithLifecycle()
     val articles by vm.articles.collectAsStateWithLifecycle()
@@ -459,17 +428,17 @@ private fun DownloadedAlbums(vm: LibraryViewModel, onOpenAlbum: (String) -> Unit
         sort.sortLocally(pins.pins.filter { it.kind == PinKind.Album }.map(Downloads::albumOf), articles, vm.randomSeed)
     }
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(AlbumCellMin),
+        columns = cells,
         contentPadding = gridPadding,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (dense) 10.dp else 14.dp),
+        verticalArrangement = Arrangement.spacedBy(if (dense) 10.dp else 14.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
         item(key = "manage", span = { GridItemSpan(maxLineSpan) }, contentType = "manage") { ManageDownloadsRow(onManage) }
         if (albums.isEmpty()) {
             item(key = "empty", span = { GridItemSpan(maxLineSpan) }) { Empty("No albums downloaded yet. Download one from its page or with a long press.") }
         }
-        items(albums, key = { it.id }, contentType = { "album" }) { a -> AlbumTile(a, onOpenAlbum) }
+        items(albums, key = { it.id }, contentType = { "album" }) { a -> AlbumTile(a, onOpenAlbum, dense = dense) }
     }
 }
 

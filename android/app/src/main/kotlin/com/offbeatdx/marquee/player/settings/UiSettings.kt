@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import com.offbeatdx.marquee.core.settings.AccentChoice
 import com.offbeatdx.marquee.core.settings.ShelfLayout
+import com.offbeatdx.marquee.core.settings.LibraryGrid
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -40,6 +41,10 @@ object UiSettings {
     val technicalDetails: StateFlow<Boolean> = _technicalDetails.asStateFlow()
     private val _lyricsOpen = MutableStateFlow(false)
     val lyricsOpen: StateFlow<Boolean> = _lyricsOpen.asStateFlow()
+    private val _libraryGrid = MutableStateFlow(LibraryGrid.DEFAULT)
+
+    /** How large the Library's covers are (Settings > Interface > Library covers): three a row, or two. */
+    val libraryGrid: StateFlow<LibraryGrid> = _libraryGrid.asStateFlow()
     private val _server = MutableStateFlow<String?>(null)
 
     /** "Navidrome 0.64.2" (or the API version for another server), as the last ping answered; null before one. */
@@ -55,7 +60,13 @@ object UiSettings {
         _lyricsOpen.value = prefs.getBoolean(KEY_LYRICS_OPEN, false)
         _technicalDetails.value = prefs.getBoolean(KEY_TECHNICAL_DETAILS, true)
         _bottomBar.value = BottomBarTabs.decode(prefs.getString(KEY_BOTTOM_BAR_HIDDEN, null))
+        _libraryGrid.value = LibraryGrid.decode(prefs.getString(KEY_LIBRARY_GRID, null))
         _server.value = prefs.getString(KEY_SERVER, null)
+    }
+
+    fun setLibraryGrid(grid: LibraryGrid) {
+        _libraryGrid.value = grid
+        prefs.edit().putString(KEY_LIBRARY_GRID, grid.key).apply()
     }
 
     fun setPureBlack(on: Boolean) {
@@ -116,4 +127,5 @@ object UiSettings {
     private const val KEY_BOTTOM_BAR_HIDDEN = "bottom_bar_hidden"
     private const val KEY_LYRICS_OFFER_DISMISSED = "lyrics_offer_dismissed"
     private const val KEY_SERVER = "server"
+    private const val KEY_LIBRARY_GRID = "library_grid"
 }

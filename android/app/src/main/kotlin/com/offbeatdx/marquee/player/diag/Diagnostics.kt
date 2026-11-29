@@ -147,6 +147,7 @@ object Diagnostics {
             "Lyrics: look up online" to onOff(UiSettings.lyricsOnline.value) + if (UiSettings.lyricsOfferDismissed.value) " (offer dismissed)" else "",
             "Bottom bar left out" to UiSettings.bottomBar.value.encode().ifEmpty { "nothing" },
             "Technical details" to onOff(UiSettings.technicalDetails.value),
+            "Library cover size" to UiSettings.libraryGrid.value.title,
             "Library sort" to LibraryPrefs.sort.value.title,
         )
     }

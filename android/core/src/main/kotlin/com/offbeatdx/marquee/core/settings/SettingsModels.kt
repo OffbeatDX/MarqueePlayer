@@ -221,3 +221,27 @@ data class BottomBarTabs(val hidden: Set<NavTab> = emptySet()) {
             BottomBarTabs(text.orEmpty().split(',').mapNotNull { k -> NavTab.entries.firstOrNull { it.key == k.trim() } }.toSet())
     }
 }
+
+/**
+ * How large the Library's album covers are (Settings > Interface > Library covers): the desktop is a
+ * dense wall of covers, so three a row on a phone by default, two when chosen larger; a window at
+ * least [WIDE_DP] wide (a tablet, a phone on its side) has one more a row.
+ */
+enum class LibraryGrid(val key: String, val title: String) {
+    Small("small", "Small"),
+    Large("large", "Large"),
+    ;
+
+    /** Covers a row in a window [widthDp] wide. */
+    fun columns(widthDp: Int): Int {
+        val phone = if (this == Large) 2 else 3
+        return if (widthDp >= WIDE_DP) phone + 1 else phone
+    }
+
+    companion object {
+        const val WIDE_DP = 600
+        val DEFAULT = Small
+
+        fun decode(text: String?): LibraryGrid = entries.firstOrNull { it.key == text } ?: DEFAULT
+    }
+}
