@@ -807,7 +807,7 @@ export component MetadataPanel inherits Rectangle {
                         spacing: 10px;
                         Icon { y: (parent.height - self.height) / 2; width: 16px; height: 16px; glyph: Icons.edit; color: root.has-draft ? Theme.accent : Theme.text-faint; }
                         Text {
-                            text: root.has-draft ? Meta.draft-text + " \u{b7} not written to the files yet" : "Tag editing is on: Enter or F2 edits the field at the cursor. Nothing is written until you save.";
+                            text: root.has-draft ? Meta.draft-text + " \u{b7} not written to the files yet" : "Enter or F2 edits the field at the cursor. Nothing is written until you save.";
                             font-size: Theme.font-small;
                             font-weight: root.has-draft ? 600 : 400;
                             color: root.has-draft ? Theme.text : Theme.text-faint;

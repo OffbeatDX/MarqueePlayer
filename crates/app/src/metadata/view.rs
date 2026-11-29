@@ -330,7 +330,7 @@ pub enum FileRead {
 }
 
 /// What View metadata says of a track only the server has, where a file's tags would be.
-pub const FROM_SERVER: &str = "From the server: this track has no file here, so there are no tags to read or edit. What is shown is what the library knows of it from the server's catalog.";
+pub const FROM_SERVER: &str = "From the server: this track has no file here, so no tags to read or edit.";
 
 #[derive(Clone, Debug)]
 pub struct ReadFile {
@@ -446,9 +446,9 @@ pub fn library_lines(t: &TrackInput) -> Vec<Line> {
         let own = s.album_artist.clone();
         if compilation && !own.as_deref().is_some_and(names::is_various) {
             album_artist.note = if s.compilation {
-                "A compilation: this file is flagged as part of one, so its album is one album under Various Artists".into()
+                "A compilation: this file is flagged as part of one, so its album is under Various Artists".into()
             } else {
-                "A compilation: its tracks have no album artist tag and name different artists, so they are one album under Various Artists".into()
+                "A compilation: different artists and no album artist tag, so one album under Various Artists".into()
             };
         } else if let Some(own) = own {
             if names::norm(&own) != names::norm(&tr.album_artist) {
@@ -482,7 +482,7 @@ pub fn library_lines(t: &TrackInput) -> Vec<Line> {
                     if a.date.as_deref() != Some(d.as_str()) {
                         let same_year = a.date.as_deref().and_then(|x| x.get(..4)) == d.get(..4);
                         note = if same_year {
-                            format!("The album's: this file says {}; of its tracks' dates the fullest of the most common year is taken", q(d))
+                            format!("The album's: this file says {}", q(d))
                         } else {
                             format!("The album's, as most of its tracks have it: this file says {}", q(d))
                         };
@@ -530,7 +530,7 @@ pub fn library_lines(t: &TrackInput) -> Vec<Line> {
         } else if s.from_name.track {
             pos.note = format!("No track number tag: from the file's name, {}", q(&stem));
         } else if let Some(raw) = &s.track_raw {
-            pos.note = format!("The track number tag is {}, not a number (a vinyl side and position?): the album orders it by file name", q(raw));
+            pos.note = format!("The track number tag is {}, not a number: ordered by file name", q(raw));
         }
     }
     v.push(pos);
@@ -541,7 +541,7 @@ pub fn library_lines(t: &TrackInput) -> Vec<Line> {
             && !same_album(&a.key, s, path)
         {
             g = if drafted.is_some() {
-                g.with_note("Once saved, this file belongs to another album: the library moves it there (its plays, favourites and playlists go with it)")
+                g.with_note("Once saved, this file moves to another album, with its plays and favourites")
             } else {
                 g.with_note("By its tags now, this file belongs to another album; the next scan moves it").attention(true)
             };
@@ -769,7 +769,7 @@ fn edit_lines(f: &Field, blocks: &[BlockKind], fields: &[Field], draft: Option<&
 fn history_lines(e: &EditView) -> Vec<Line> {
     let mut v = vec![Line::heading("Edit history")];
     if e.history.is_empty() {
-        v.push(Line::note("No saves of these files are kept. Every save you make here can be undone from this list while it is kept (Settings > Library).", false));
+        v.push(Line::note("No saves of these files are kept.", false));
     }
     for (i, (when, what, n, undone)) in e.history.iter().enumerate() {
         let mut l = Line::field(when, what.clone());
@@ -832,7 +832,7 @@ pub fn track_lines(t: &TrackInput) -> Vec<Line> {
         }
         FileRead::Missing => {
             v.push(Line::heading("Tags"));
-            v.push(Line::note("The file is not there: it was moved or deleted after the last scan, or its drive is not connected. What the library knows is above.", true));
+            v.push(Line::note("The file is not there: moved, deleted, or on a drive not connected.", true));
             None
         }
         FileRead::Unreadable(e) => {
@@ -1334,7 +1334,7 @@ pub fn album_lines(a: &AlbumInput) -> Vec<Line> {
     v.push(mark(Line::field("Title", f.title.clone()), most(Some(&f.title), |b| b.album.clone())));
     let mut aa = Line::field(if f.artists.len() > 1 { "Album artists" } else { "Album artist" }, f.album_artist.clone());
     if f.compilation {
-        aa.note = "A compilation: its tracks name different artists without an album artist tag, or are flagged as one".into();
+        aa.note = "A compilation: flagged as one, or different artists without an album artist tag".into();
     } else if f.artists.len() > 1 {
         aa.note = format!("{}: the album is on each one's page", f.artists.join(", "));
     } else if !briefs.is_empty() && briefs.iter().all(|b| b.album_artist.is_none()) {
@@ -1470,7 +1470,7 @@ pub fn album_lines(a: &AlbumInput) -> Vec<Line> {
     if pending > 0 {
         v.push(Line::note(format!("Reading the tags of {}\u{2026} {} of {} done", tracks_n(facts.len()), facts.len() - pending, facts.len()), false));
     } else if checks.summary.is_empty() {
-        v.push(Line::note("The tracks agree: one album, album artist, date, genre and release; numbered without gaps; one format; ReplayGain on all or none.", false));
+        v.push(Line::note("The tracks agree: nothing to fix.", false));
     }
 
     v.push(Line::heading("Tracks"));
@@ -3098,9 +3098,9 @@ fn show_review(st: &Rc<State>) {
         let undo = r.undoes.is_some();
         let title = if undo { format!("Undo this save? {files} change back") } else { format!("Save these changes? {files} will change") };
         let note = if undo {
-            "Each file is put back as it was before that save, if it is still as the save left it; one changed since is left alone and named.".to_owned()
+            "Each file goes back to how it was before that save; one changed since is left alone and named.".to_owned()
         } else {
-            "Each file is written as a copy beside it and checked (its other tags, pictures and audio unchanged) before it takes the file's place; a file that does not check out is left as it is. Every save can be undone from Edit history.".to_owned()
+            "Each file is checked before it is replaced; one that fails is left as it is. Edit history can undo the save.".to_owned()
         };
         Some((title, note, lines.iter().map(|l| to_row(l, false, &[], None)).collect::<Vec<_>>(), n))
     })
