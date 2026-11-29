@@ -31,7 +31,7 @@ fun StationHeart(station: Station, modifier: Modifier = Modifier) {
     IconButton(
         onClick = {
             when (Stations.toggleKept(station)) {
-                null -> Library.post("Your server's stations are kept by your server")
+                null -> Library.post("Server stations are kept on the server")
                 true -> Library.post("Added to your stations")
                 false -> Library.post("Removed from your stations")
             }

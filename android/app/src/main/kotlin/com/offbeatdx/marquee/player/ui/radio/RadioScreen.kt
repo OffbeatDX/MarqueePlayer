@@ -164,7 +164,7 @@ fun RadioScreen() {
                     }
                     if (BuildConfig.READ_ONLY) {
                         Text(
-                            "Test build: stations, logos and the directory come only from a local stand-in (127.0.0.1); no station's server or radio-browser.info is reached.",
+                            "Test build: stations come from a local stand-in only",
                             style = MaterialTheme.typography.bodySmall,
                             color = palette.textDim,
                             modifier = Modifier.padding(top = 4.dp),
@@ -193,7 +193,7 @@ fun RadioScreen() {
                                     onAir = onAir?.mediaId == s.mediaId,
                                     onPlay = { player.playStation(s) },
                                     onLongPress = {
-                                        if (s.source == StationSource.Server) Library.post("Your server's stations are changed on the server (Navidrome: Settings > Radios)")
+                                        if (s.source == StationSource.Server) Library.post("Edit server stations on the server (Navidrome: Settings > Radios)")
                                         else editing = s
                                     },
                                 )
@@ -201,10 +201,10 @@ fun RadioScreen() {
                         }
                     }
                     val serverNote = when {
-                        server == null && failed -> "Couldn't ask your server for its stations."
-                        server == null && !NetworkMonitor.online -> "Offline: your server's stations show once it is reached."
-                        server == null -> "Asking your server for its stations…"
-                        yours.isEmpty() -> "None yet: heart a station below, or add one by its address with Stream URL. Your server's stations (Navidrome: Settings > Radios) show here too."
+                        server == null && failed -> "Couldn't load your server's stations."
+                        server == null && !NetworkMonitor.online -> "Offline: server stations show once online."
+                        server == null -> "Loading server stations…"
+                        yours.isEmpty() -> "None yet: heart a station below, or add a Stream URL."
                         else -> null
                     }
                     if (serverNote != null) Note(serverNote)
@@ -262,15 +262,15 @@ fun RadioScreen() {
             }
             item(key = "status") {
                 val status = when {
-                    !StationDirectory.available -> "This test build has no directory stand-in: push one to files/radio-directory-test-url.txt (see the README's Testing section)."
-                    search.searching && results == null -> "Asking radio-browser.info…"
+                    !StationDirectory.available -> "Test build: no directory stand-in (see the README)."
+                    search.searching && results == null -> "Searching…"
                     search.error != null -> search.error + if (NetworkMonitor.online) "." else ": you're offline."
                     results == null -> null
                     results.isEmpty() -> "Nothing found."
                     else -> {
                         val hidden = results.size - (shown?.size ?: 0)
                         "${results.size} ${if (results.size == 1) "station" else "stations"}" +
-                            (if (hidden > 0) ", $hidden this phone can't play hidden" else "")
+                            (if (hidden > 0) ", $hidden hidden" else "")
                     }
                 }
                 if (status != null) {
@@ -297,7 +297,7 @@ fun RadioScreen() {
             }
             item(key = "foot") {
                 Text(
-                    "Playing a station connects to that station's own server; a station on plain http is not encrypted. Stations are never scrobbled and never count as plays.",
+                    "Stations play from their own servers; http ones aren't encrypted. Never scrobbled.",
                     style = MaterialTheme.typography.bodySmall,
                     color = palette.textFaint,
                     modifier = Modifier.padding(horizontal = Tokens.PageMargin, vertical = 16.dp),
@@ -453,11 +453,6 @@ private fun EditStationDialog(s: Station, onDismiss: () -> Unit) {
         title = { Text(s.name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    if (s.source == StationSource.Directory) "From the radio-browser.info directory, kept on this phone." else "Added on this phone by its address.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = palette.textDim,
-                )
                 OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Name") }, singleLine = true, colors = colors)
             }
         },
@@ -546,7 +541,7 @@ private fun AddStationDialog(onDismiss: () -> Unit, onAdd: (String, String) -> U
                     placeholder = { Text("https://…") },
                     singleLine = true,
                     isError = error != null,
-                    supportingText = { Text(error ?: "MP3, AAC, Ogg, FLAC or HLS (.m3u8), or a .pls / .m3u that points to one") },
+                    supportingText = { Text(error ?: "MP3, AAC, Ogg, FLAC, HLS, .pls or .m3u") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                     colors = colors,
                 )
@@ -590,15 +585,10 @@ fun StationSheet(np: NowPlaying, onBackToQueue: () -> Unit, onDismiss: () -> Uni
             Spacer(Modifier.height(12.dp))
             if (np.queueAside) {
                 OutlinedButton(onClick = { onBackToQueue(); onDismiss() }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Back to the queue") }
-                Text(
-                    "Your queue waits where it was, its song and place kept.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = palette.textDim,
-                    modifier = Modifier.padding(top = 6.dp, bottom = 12.dp),
-                )
+                Spacer(Modifier.height(12.dp))
             }
             if (np.stationHeard.isEmpty()) {
-                Text("No titles yet: they show as the station sends them.", style = MaterialTheme.typography.bodyMedium, color = palette.textDim)
+                Text("No titles yet", style = MaterialTheme.typography.bodyMedium, color = palette.textDim)
             } else {
                 np.stationHeard.forEachIndexed { i, t ->
                     Text(
