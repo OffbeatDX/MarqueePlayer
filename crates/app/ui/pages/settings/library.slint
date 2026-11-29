@@ -91,8 +91,11 @@ component ServerSettings inherits VerticalLayout {
             enabled: LastFm.connected || ListenBrainz.connected;
             hint: LastFm.connected || ListenBrainz.connected
                 ? (Server.plex ? "Send plays of streamed Plex tracks to your connected scrobbling services."
-                    : "To Last.fm and ListenBrainz. Off: this app tells them nothing of the tracks it plays from the server (nor, while plays are reported to the server, of your files the server also has), so a server that scrobbles them itself does not make them count twice.")
+                    : "Off when your server already scrobbles to Last.fm or ListenBrainz, so plays don't count twice.")
                 : "Neither Last.fm nor ListenBrainz is connected in this app (Settings > Connections), so there is nothing to scrobble twice.";
+            more: (LastFm.connected || ListenBrainz.connected) && !Server.plex
+                ? "To Last.fm and ListenBrainz. Off: this app tells them nothing of the tracks it plays from the server (nor, while plays are reported to the server, of your files the server also has)."
+                : "";
             checked: Server.lastfm-scrobbles;
             toggled => { Actions.server-toggle(2); }
         }
@@ -206,7 +209,7 @@ export component LibrarySection inherits VerticalLayout {
         title: "Tag editing";
         SwitchRow {
             divider: false;
-            label: "Edit tags";
+            label: "Allow tag editing";
             hint: "Lets the app change your music files: their tags and front covers, from View metadata. Off: it only reads them.";
             more: "Nothing is written until you review and save. Each file is written as a copy beside it and checked (its other tags, pictures and audio unchanged) before it takes the file's place; one that does not check out is left as it was. Every save can be undone from View metadata's Edit history while it is kept.";
             checked: Library.tag-editing;

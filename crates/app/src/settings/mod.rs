@@ -381,7 +381,7 @@ pub struct Settings {
     /// bitrate in the track lists, the player bar and now playing (`metadata/details.rs`). Off
     /// unless turned on.
     pub show_details: bool,
-    /// Settings > Library > Edit tags: View metadata can change the files' tags and front
+    /// Settings > Library > Allow tag editing: View metadata can change the files' tags and front
     /// covers (`metadata/tagedit.rs`, `library::edit`). Off unless the user turns it on: with it off
     /// the app only ever reads music files.
     pub tag_editing: bool,

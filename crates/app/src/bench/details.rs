@@ -4,7 +4,7 @@
 //! album pages (uniform, hi-res, VBR, mixed with and without a main format, surround),
 //! now playing and the player bar for each format of the mixed album (shared mode only:
 //! exclusive mode is never opened here), the artist's top tracks, search and its "See
-//! all" page, a playlist, Settings > Playback and > Window, "View metadata", and the
+//! all" page, a playlist, Settings > Playback and > Interface, "View metadata", and the
 //! minimum window size with and without the sidebar pinned (where the column steps
 //! aside). The player bar's states, at the minimum size and maximized (`bar_steps`): its
 //! line for each kind of format, hovered for its tip, and the Sound panel on a tagged and an

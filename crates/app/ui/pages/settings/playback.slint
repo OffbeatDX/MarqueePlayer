@@ -73,21 +73,21 @@ export component PlaybackSection inherits VerticalLayout {
         title: "Volume levelling";
         SettingRow {
             divider: false;
-            label: "ReplayGain";
-            hint: "Evens out loudness between tracks, or keeps an album's own dynamics.";
+            label: "Volume levelling";
+            hint: "Evens out loudness between tracks (Track), or keeps an album's own dynamics (Album).";
             more: "Track or album gain from R128 and REPLAYGAIN tags; Opus and FLAC are matched to -18 LUFS. Files without tags play unadjusted. The Sound panel (the player bar's equalizer icon) changes it too.";
             Segmented {
-                label: "ReplayGain";
+                label: "Volume levelling";
                 options: ["Off", "Track", "Album"];
                 selected: Player.gain-mode == "Off" ? 0 : Player.gain-mode == "Album" ? 2 : 1;
                 chosen(i) => { Actions.set-gain-mode(i); }
             }
         }
         SettingRow {
-            label: "Preamp";
+            label: "Levelling preamp";
             hint: "Added to ReplayGain, for a library that is quiet or loud overall.";
             Stepper {
-                label: "Preamp";
+                label: "Levelling preamp";
                 value: Player.preamp;
                 step(d) => { Actions.preamp-step(d); }
             }

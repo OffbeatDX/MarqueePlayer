@@ -196,7 +196,7 @@ pub fn run() {
         steps.push((ms, Box::new(move |st: &Rc<State>, app: &AppWindow| f(st, app, &r))));
     };
 
-    // ---- Auto-hide player bar ------------------------------------------------------
+    // ---- Hide the player bar while playing ---------------------------------------------
     step(500, Box::new(|st, app, r| {
         let (w, h) = size(app);
         line(r, format!("window {w}x{h} logical, scale {}", app.window().scale_factor()));

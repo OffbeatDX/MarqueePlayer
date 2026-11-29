@@ -190,7 +190,7 @@ pub fn ask_tags(st: &Rc<State>) {
         return;
     }
     if !metadata::tagedit::enabled(st) {
-        notice(st, "Saving into the tags needs Settings > Library > Edit tags.", "", true);
+        notice(st, "Saving into the tags needs Settings > Library > Allow tag editing.", "", true);
         return;
     }
     let track = PathBuf::from(&t.path);

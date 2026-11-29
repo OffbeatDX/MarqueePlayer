@@ -121,7 +121,7 @@ page = 180
 backdrop = 600
 # The sidebar stays out this long after the pointer leaves it.
 sidebar_linger = 250
-# With Settings > Auto-hide player bar: the bar stays this long once nothing holds it.
+# With Settings > Interface > Hide the player bar while playing: the bar stays this long once nothing holds it.
 bar_linger = 600
 "##;
 

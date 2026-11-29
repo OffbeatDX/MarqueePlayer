@@ -11,13 +11,13 @@ export component SystemSection inherits VerticalLayout {
     SettingCard {
         SettingRow {
             divider: false;
-            label: "Close button";
+            label: "Closing the window";
             hint: Player.no-tray
                 ? "There is no tray on this desktop, so closing quits. (On GNOME, an AppIndicator extension adds one.)"
-                : "Hide to tray keeps the music playing; open it again, or quit, from the tray icon.";
+                : "The music keeps playing in the tray; open the window again, or quit, from the tray icon.";
             Segmented {
-                label: "Close button";
-                options: ["Hide to tray", "Quit"];
+                label: "Closing the window";
+                options: ["Keep playing in the tray", "Quit"];
                 selected: Player.close-quits ? 1 : 0;
                 chosen(i) => {
                     if (i == 1) != Player.close-quits { Actions.toggle-close-action(); }
@@ -44,12 +44,12 @@ export component SystemSection inherits VerticalLayout {
             }
         }
         SettingRow {
-            label: "Click on the tray icon";
+            label: "Clicking the tray icon";
             hint: Player.tray-click-shows
                 ? "Shows the window. The middle button plays the next track; the wheel sets the volume."
                 : "Plays or pauses; a double click shows or hides the window. The middle button plays the next track; the wheel sets the volume.";
             Segmented {
-                label: "Click on the tray icon";
+                label: "Clicking the tray icon";
                 options: ["Play/pause", "Show window"];
                 selected: Player.tray-click-shows ? 1 : 0;
                 chosen(i) => {

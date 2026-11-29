@@ -1,6 +1,6 @@
 //! Tag editing in View metadata (metadata/view.rs; the writing itself is `library::edit`).
 //!
-//! Off unless Settings > Library > Edit tags is on: with it off, nothing here runs and the
+//! Off unless Settings > Library > Allow tag editing is on: with it off, nothing here runs and the
 //! panel is the read-only viewer. With it on, a field's values (or a track row of an
 //! album's table, or the album's fields for every track) are edited in place; nothing is
 //! written until Save. Edits are a draft (`Draft`): per file, per field, the values it

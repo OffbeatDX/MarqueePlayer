@@ -355,10 +355,10 @@ export component NowPlayingSection inherits VerticalLayout {
             toggled => { Actions.toggle-visualizer(); }
         }
         SettingRow {
-            label: "Where";
+            label: "Where it shows";
             hint: (Visualizer.placement == 0 ? (Visualizer.ring ? "Behind the page: around the cover, its ripples fading out under the page." : Visualizer.tall ? "Behind the whole page: the line along its foot, the sparks rising behind the cover and the panel." : "A band behind the cover and the panel, faint enough to read over.") : Visualizer.placement == 1 ? "A tab of its own beside Up next and Lyrics." : "The whole page, with the cover and title in the corner.") + (Keys.visualizer-place == "" ? "" : " " + Keys.visualizer-place + " moves it on.");
             Segmented {
-                label: "Where";
+                label: "Where it shows";
                 options: ["Behind", "In the panel", "Full page"];
                 selected: Visualizer.placement;
                 chosen(i) => { Actions.viz-choose("placement", i); }
@@ -392,8 +392,7 @@ export component NowPlayingSection inherits VerticalLayout {
             }
         }
         SettingRow {
-            label: "Defaults";
-            find-key: "Presets";
+            label: "Reset the visualizer";
             hint: Visualizer.fps-auto ? "Classic, behind the page, with the automatic frame rate. Your presets stay." : "Classic, behind the page, at the display's frame rate. Your presets stay.";
             TextButton { text: "Reset"; glyph: Icons.refresh; label: "Reset the visualizer to its defaults"; clicked => { Actions.viz-reset(); } }
         }

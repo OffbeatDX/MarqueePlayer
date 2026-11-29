@@ -35,12 +35,12 @@ export component InterfaceSection inherits VerticalLayout {
         SwitchRow {
             label: "Show technical details";
             hint: "Format, bit depth, sample rate and bitrate beside tracks, in the player bar and on Now playing.";
-            more: "Also what reaches the output device and the ReplayGain adjustment, on Now playing and in Output. A track's View metadata shows the file's details either way.";
+            more: "Also what reaches the output device and the ReplayGain adjustment, on Now playing and in Settings > Playback. A track's View metadata shows the file's details either way.";
             checked: Player.show-details;
             toggled => { Actions.toggle-details(); }
         }
         SwitchRow {
-            label: "Auto-hide player bar";
+            label: "Hide the player bar while playing";
             hint: "Slides the bar away while playing; point at the bottom of the window to bring it back.";
             checked: Player.bar-autohide;
             toggled => { Actions.toggle-bar-autohide(); }

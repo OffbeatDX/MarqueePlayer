@@ -147,7 +147,7 @@ do nothing, and no writing code path can be reached (`MP_BENCH=editing` checks i
 
 ## Tag editing
 
-Settings > Library > Edit tags (off by default; `settings.json` `tag_editing`) lets View
+Settings > Library > Allow tag editing (off by default; `settings.json` `tag_editing`) lets View
 metadata change files: their tags and their front cover. The hint says so plainly: "Lets the
 app change your music files". The app side is `metadata/view.rs` (the panel's rows, editing in
 place) and `metadata/tagedit.rs` (the draft, the save thread); the writing is `library::edit`.

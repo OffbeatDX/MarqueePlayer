@@ -37,13 +37,14 @@ const SETTINGS: &[(&str, usize, &str)] = &[
     ("Rescan", LIBRARY, "scan scanning refresh update library status progress unreadable files skipped broken"),
     ("Remove missing tracks", LIBRARY, "held back missing deleted guard prune clean"),
     ("Server", LIBRARY, "plex token navidrome subsonic opensubsonic server remote network nas home sign in sign out log in connect address url user password account sync catalog streaming"),
+    ("Music library", LIBRARY, "plex server library section music choose select use library sync"),
     ("Sync favourites with the server", LIBRARY, "navidrome subsonic server favourite favorite heart hearts star starred two-way both ways write back"),
     ("Report plays to the server", LIBRARY, "navidrome subsonic server plays play count counts history now playing scrobble scrobbling"),
     ("Scrobble server tracks from this app", LIBRARY, "plex navidrome subsonic server last.fm lastfm last fm listenbrainz listen brainz listens scrobbling twice double duplicate"),
-    ("Edit tags", LIBRARY, "tag editing editor write change modify fix metadata title artist album cover art picture retag tagger"),
+    ("Allow tag editing", LIBRARY, "edit tags tag editing editor write change modify fix metadata title artist album cover art picture retag tagger"),
     ("Undo history", LIBRARY, "tag editing undo revert journal edits saves clear disk space size"),
-    ("ReplayGain", PLAYBACK, "volume levelling leveling loudness normalize normalise gain track album r128 lufs"),
-    ("Preamp", PLAYBACK, "gain db decibel louder quieter replaygain"),
+    ("Volume levelling", PLAYBACK, "replaygain replay gain volume levelling leveling loudness normalize normalise gain track album r128 lufs"),
+    ("Levelling preamp", PLAYBACK, "preamp gain db decibel louder quieter replaygain volume levelling"),
     ("Clipping protection", PLAYBACK, "peak clip clipping distortion replaygain"),
     ("Limit loud peaks", PLAYBACK, "limiter crackle distortion clipping loud mastering"),
     ("Crossfade", PLAYBACK, "cross fade fading blend mix overlap transition dj between tracks gap gapless"),
@@ -65,9 +66,14 @@ const SETTINGS: &[(&str, usize, &str)] = &[
     ("Presets", NOW_PLAYING, "visualizer look preset classic prism skyline calm bonfire halo saturn eclipse reset"),
     ("Your presets", NOW_PLAYING, "visualizer look preset save mine own rename update delete share send copy paste clipboard chat export import file mpviz"),
     ("Style", NOW_PLAYING, "visualizer bars line ring radial circle halo cover jacket ripples sparks embers bonfire fire saturn dust orbit eclipse flare variant kind"),
-    ("Where", NOW_PLAYING, "visualizer placement behind panel tab full page fullscreen full screen position mode shift+v"),
+    ("Where it shows", NOW_PLAYING, "visualizer where placement behind panel tab full page fullscreen full screen position mode shift+v"),
     ("Colours", NOW_PLAYING, "visualizer colors colours gradient palette accent cover rainbow prism classic custom"),
+    ("Custom colours", NOW_PLAYING, "visualizer custom colors colours gradient foot middle top own pick"),
+    ("Colour by", NOW_PLAYING, "visualizer color by colour by height frequency gradient across up"),
     ("Reflection", NOW_PLAYING, "visualizer mirror reflection reflex"),
+    ("Reflection height", NOW_PLAYING, "visualizer reflection reflex size tall short"),
+    ("Reflection strength", NOW_PLAYING, "visualizer reflection reflex bright brightness faint strong"),
+    ("Mirror", NOW_PLAYING, "visualizer symmetric symmetrical middle centre center both sides"),
     ("Detail", NOW_PLAYING, "visualizer bars resolution width count fine coarse"),
     ("Peak caps", NOW_PLAYING, "visualizer peaks caps hold"),
     ("Speed", NOW_PLAYING, "visualizer motion smoothing smooth snappy fast slow decay"),
@@ -77,16 +83,18 @@ const SETTINGS: &[(&str, usize, &str)] = &[
     ("Intensity", NOW_PLAYING, "visualizer ring halo swing peaks motion movement bigger smaller ripples"),
     ("Opacity", NOW_PLAYING, "visualizer prominence opacity faint strong strength transparency transparent see-through dim behind the page"),
     ("Frame rate", NOW_PLAYING, "visualizer fps frames 30 60 auto automatic battery laptop cpu low power mode"),
+    ("Reset the visualizer", NOW_PLAYING, "visualizer defaults default reset restore classic presets start over"),
     ("Home shelves", INTERFACE, "home page shelves edit order hide recently added random explore favourites"),
     ("Sidebar", INTERFACE, "home sidebar navigation menu left entries items pages links show hide remove albums artists genres labels search playlists now playing radio"),
+    ("Your playlists", INTERFACE, "home sidebar playlists list under the entries show hide drop drag"),
     ("Interface size", INTERFACE, "window zoom zoom in zoom out scale scaling bigger smaller larger text size font size magnify ui dpi display pinch ctrl plus minus 100% accessibility"),
-    ("Close button", SYSTEM, "window tray quit exit minimize close window background"),
-    ("Click on the tray icon", SYSTEM, "window tray notification area taskbar icon click double click play pause show hide window middle wheel scroll volume next"),
+    ("Closing the window", SYSTEM, "window close button hide to tray keep playing quit exit minimize close window background"),
+    ("Clicking the tray icon", SYSTEM, "window click on the tray icon tray notification area taskbar icon click double click play pause show hide window middle wheel scroll volume next"),
     // Its name is the platform's (`find_in`'s `named`).
     ("Start with Windows", SYSTEM, "window startup autostart auto start login sign in boot launch tray minimized"),
     ("Default app for music files", SYSTEM, "window default apps associations file types open with mp3 flac register choose"),
     ("Animated tray icon", SYSTEM, "window tray notification area taskbar icon animation moving bars"),
-    ("Auto-hide player bar", INTERFACE, "window player bar hide controls bottom"),
+    ("Hide the player bar while playing", INTERFACE, "window auto-hide autohide auto hide player bar controls bottom slide away"),
     ("Show technical details", INTERFACE, "window format codec bitrate kbps sample rate khz bit depth 24-bit hi-res lossless flac mp3 channels quality audio properties info"),
     ("Middle-click scrolling", INTERFACE, "window autoscroll auto scroll middle mouse button wheel click pan browser"),
     ("Last.fm", CONNECTIONS, "scrobble scrobbling account api key secret connect disconnect lastfm last fm services accounts"),
@@ -99,11 +107,14 @@ const SETTINGS: &[(&str, usize, &str)] = &[
     ("Version", ABOUT, "about version number build release update copy bug report system windows renderer edition portable installed copyright"),
     ("Report a problem", ABOUT, "diagnostics copy diagnostics crash crashed closed problem bug report support help log send error"),
     ("Settings", ABOUT, "where files data folder location appdata settings.json config configuration open folder"),
+    ("Theme", ABOUT, "where files theme.toml colours colors accent glass blur motion look appdata"),
     ("Library database", ABOUT, "where files data folder location appdata library.db sqlite schema backup plays favourites playlists disk space size"),
     ("Art cache", ABOUT, "where files cache covers artwork images thumbnails localappdata disk space size delete"),
     ("Lyrics cache", ABOUT, "where files cache lrclib localappdata disk space size delete"),
     ("Log", ABOUT, "where files marquee-player.log logging diagnostics problem bug report"),
     ("Albums", ABOUT, "library statistics stats count tracks total length duration hours size how many"),
+    ("Tracks", ABOUT, "library statistics stats count songs files number total"),
+    ("Length", ABOUT, "library statistics stats total duration hours days playing time"),
     ("Built with", ABOUT, "acknowledgements credits open source licences licenses third-party slint symphonia opus sqlite skia"),
 ];
 
@@ -117,6 +128,14 @@ fn offered(label: &str) -> bool {
         "Sync favourites with the server" | "Report plays to the server" => {
             crate::state::with(|st| st.app.upgrade().is_none_or(|app| !app.global::<crate::Server>().get_plex())).unwrap_or(true)
         }
+        // Library > Server > Music library: Plex's libraries, once signed in to Plex.
+        "Music library" => crate::state::with(|st| {
+            st.app.upgrade().is_some_and(|app| {
+                let s = app.global::<crate::Server>();
+                s.get_plex() && s.get_signed_in()
+            })
+        })
+        .unwrap_or(false),
         // Settings > Library > Music from the server, shown once there is a server or a cache.
         "Streaming quality" | "Keep downloaded tracks" | "Downloaded tracks" => crate::server::streaming::settings_shown(),
         _ => true,
@@ -187,17 +206,18 @@ mod tests {
     fn finds_by_name_and_by_what_it_is_about() {
         assert_eq!(find("exclusive"), vec![Hit { label: crate::platform::system::words().exclusive_title.into(), section: PLAYBACK }]);
         assert_eq!(labels("Lyrics online"), vec!["Look up lyrics online"]);
-        assert_eq!(labels("normalise"), vec!["ReplayGain"]);
+        assert_eq!(labels("normalise"), vec!["Volume levelling"]);
+        assert_eq!(labels("replaygain")[0], "Volume levelling", "found by its old name");
         // Only where the system has it (Windows), and the default apps only when installed
         // (never in a test run).
         let autostart = crate::platform::integration::autostart(crate::edition::get()).is_some();
         let start = crate::platform::system::words().autostart;
         // The moving tray icon only where the tray takes one (not macOS).
-        let mut tray = vec!["Click on the tray icon", "Animated tray icon", "Close button", start];
+        let mut tray = vec!["Clicking the tray icon", "Animated tray icon", "Closing the window", start];
         tray.retain(|&l| (l != "Animated tray icon" || crate::platform::system::TRAY_ANIMATES) && (l != start || autostart));
         assert_eq!(labels("tray"), tray);
-        assert_eq!(labels("tray click"), vec!["Click on the tray icon"]);
-        assert_eq!(labels("double click"), vec!["Click on the tray icon"]);
+        assert_eq!(labels("tray click"), vec!["Clicking the tray icon"]);
+        assert_eq!(labels("double click"), vec!["Clicking the tray icon"]);
         assert_eq!(labels("autostart").len(), usize::from(autostart));
         // Found under the platform's name, the label its row shows.
         if autostart {
@@ -229,11 +249,34 @@ mod tests {
         assert_eq!(labels("bug report"), vec!["Version", "Report a problem", "Log"]);
         assert_eq!(labels("crash"), vec!["Report a problem"]);
         assert_eq!(labels("disk space"), vec!["Undo history", "Library database", "Art cache", "Lyrics cache"]);
-        assert_eq!(labels("tag editing"), vec!["Review and save tag edits (View metadata, with tag editing on)", "Edit tags", "Undo history"], "the setting, its history and its key");
+        assert_eq!(labels("tag editing"), vec!["Allow tag editing", "Review and save tag edits (View metadata, with tag editing on)", "Undo history"], "the setting, its key and its history");
+        assert_eq!(labels("edit tags")[0], "Allow tag editing", "found by its old name");
         assert_eq!(labels("how many tracks"), vec!["Albums"]);
-        assert_eq!(labels("appdata"), vec!["Settings", "Library database", "Art cache", "Lyrics cache"]);
+        assert!(labels("tracks").contains(&"Tracks".to_owned()));
+        assert_eq!(labels("theme"), vec!["Theme"]);
+        assert_eq!(labels("appdata"), vec!["Settings", "Theme", "Library database", "Art cache", "Lyrics cache"]);
         assert_eq!(labels("hide genres"), vec!["Sidebar"]);
         assert!(labels("sidebar").contains(&"Sidebar".to_owned()), "and the sidebar's pin key");
+        // The rows the search used to miss.
+        for (q, label) in [
+            ("your playlists", "Your playlists"),
+            ("mirror", "Mirror"),
+            ("colour by", "Colour by"),
+            ("custom colours", "Custom colours"),
+            ("reflection height", "Reflection height"),
+            ("reflection strength", "Reflection strength"),
+            ("reset the visualizer", "Reset the visualizer"),
+            ("auto-hide", "Hide the player bar while playing"),
+            ("close button", "Closing the window"),
+        ] {
+            assert_eq!(labels(q)[0], label, "{q}");
+        }
+        // A moved row is found by its old section's name too.
+        assert!(labels("output").contains(&"Output device".to_owned()));
+        assert!(labels("window").contains(&"Interface size".to_owned()));
+        assert!(labels("window").contains(&"Closing the window".to_owned()));
+        assert!(labels("home").contains(&"Sidebar".to_owned()));
+        assert!(labels("lyrics").contains(&"Look up lyrics online".to_owned()));
     }
 
     /// The server's stream cache is found once its card is shown (a server or a cache), and
@@ -269,8 +312,8 @@ mod tests {
     #[test]
     fn every_word_must_match_and_case_and_accents_are_ignored() {
         assert!(find("exclusive tray").is_empty());
-        assert_eq!(labels("PREAMP"), vec!["Preamp", "Equalizer preamp"]);
-        assert_eq!(labels("préamp"), vec!["Preamp", "Equalizer preamp"]);
+        assert_eq!(labels("PREAMP"), vec!["Levelling preamp", "Equalizer preamp"]);
+        assert_eq!(labels("préamp"), vec!["Levelling preamp", "Equalizer preamp"]);
         assert!(find("   ").is_empty());
     }
 

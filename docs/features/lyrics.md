@@ -30,7 +30,7 @@ kept; a file moved or renamed outside the app starts again at 0). Hidden for pla
   path of what was written. A track that plays from the server has no folder: refused, said why.
   After a save the lyrics are read again; when the file is what the track now reads, they show as
   its own (no longer "from LRCLIB") and the offset goes back to 0, being in the stamps.
-- *Save into the file's tags…* (only with Settings > Library > Edit tags on, never for a server's
+- *Save into the file's tags…* (only with Settings > Library > Allow tag editing on, never for a server's
   track): asked first under the lyrics, then the same text goes in as the file's lyrics item
   (Vorbis LYRICS, or the UNSYNCEDLYRICS it already has; ID3v2 USLT, language kept or `XXX`; MP4
   ©lyr; a WAV or AIFF with only INFO or text chunks gets ID3v2.3 as for any edit) through the tag

@@ -74,7 +74,7 @@ pushed; `git push --no-verify` skips it once, and deleting the file uninstalls i
 On first start, add a music folder or connect a music server (Settings > Library, or the
 two buttons on the empty home page, Add folder and Connect a server).
 Music folders are only ever read, unless the user turns on tag editing (Settings > Library >
-Edit tags; see [Tag editing](features/metadata.md#tag-editing)).
+Allow tag editing; see [Tag editing](features/metadata.md#tag-editing)).
 
 ## Slint
 
