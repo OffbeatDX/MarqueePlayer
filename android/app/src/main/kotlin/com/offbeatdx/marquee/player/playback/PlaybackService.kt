@@ -74,6 +74,7 @@ import com.offbeatdx.marquee.player.offline.Downloads
 import com.offbeatdx.marquee.player.session.AppSession
 import com.offbeatdx.marquee.player.sync.Sync
 import com.offbeatdx.marquee.player.widget.WidgetPusher
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -126,6 +127,11 @@ class PlaybackService : MediaLibraryService() {
     private var periodicSave: Job? = null
     private var saveJob: Job? = null
     private var restored = false
+    /**
+     * Completed once the saved queue is back (or there was none). A station chosen as the service
+     * starts (a widget's tile) waits for it, so the queue it sets aside is the saved one, not nothing.
+     */
+    private val restoredOnce = CompletableDeferred<Unit>()
     /** A saved play order waiting for its items (playback resumption hands the items over first). */
     private var pendingShuffleOrder: List<Int>? = null
     /** The last entries removed from the queue, by entry id, with their places: for Undo. A new queue forgets them. */
@@ -135,6 +141,7 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onCreate() {
         super.onCreate()
+        alive = true
         PlaybackSettings.init(this)
         // The system's media controls read the session's artwork URIs without connecting through
         // onConnect on Android 12 (and some makers' builds), so they never got the grant: logcat filled
@@ -240,6 +247,7 @@ class PlaybackService : MediaLibraryService() {
             }
             restoreIfEmpty(saved)
             restored = true
+            restoredOnce.complete(Unit)
         }
         scope.launch {
             var signedIn = false
@@ -690,6 +698,7 @@ class PlaybackService : MediaLibraryService() {
         // Nothing is read any more: removals held back for the songs it was on happen now.
         Downloads.setPlaying(emptySet())
         scope.cancel()
+        alive = false
         super.onDestroy()
     }
 
@@ -1122,6 +1131,7 @@ class PlaybackService : MediaLibraryService() {
      */
     private fun playStation(station: Station) {
         scope.launch {
+            restoredOnce.await()
             val stream = try {
                 withContext(Dispatchers.IO) { StationStreams.resolve(station) }
             } catch (e: IOException) {
@@ -1557,12 +1567,20 @@ class PlaybackService : MediaLibraryService() {
         else -> "queue changed"
     }
 
-    private companion object {
-        const val TAG = "MarqueePlayback"
-        const val SAVE_EVERY_MS = 30_000L
+    companion object {
+        /**
+         * Whether the service runs in this process: a widget drawn by the system after the process
+         * was killed (an update, a crash) shows the saved song paused, not playing.
+         */
+        @Volatile
+        var alive = false
+            private set
+
+        private const val TAG = "MarqueePlayback"
+        private const val SAVE_EVERY_MS = 30_000L
         /** Removed entries kept for Undo (the snackbar offers the last one). */
-        const val REMOVED_KEPT = 8
-        val NETWORK_IO_ERRORS = setOf(
+        private const val REMOVED_KEPT = 8
+        private val NETWORK_IO_ERRORS = setOf(
             PlaybackException.ERROR_CODE_IO_UNSPECIFIED,
             PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
             PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT,
