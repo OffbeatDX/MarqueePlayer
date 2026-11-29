@@ -179,7 +179,9 @@ The runner (`crates/bench-runner`, never shipped):
   `mini-strip-short.png` and `mini-strip-short-hover.png` (a short title and artist, at rest and
   hovered), `mini-strip-long.png`, `mini-back.png`. Then
   `mini-check`, the next start on the same data folder: the strip again at its spot, and
-  the same key back to the full window (`mini-restored.png`).
+  the same key back to the full window (`mini-restored.png`). On Wayland, which tells no app
+  where its window is, the checks of the strip's spot expect none. X11 with no window manager
+  (the headless session's Xvfb) maximizes nothing, so the maximized cases fail there.
 - **`mac-chrome`** (`bench/mac_chrome.rs`, the `core` set, macOS only): the window's chrome as
   the system shows it, captured by `screencapture -l` of the app's own window (traffic lights
   included; `chrome-*.png`). The title bar's row: the traffic lights measured from their

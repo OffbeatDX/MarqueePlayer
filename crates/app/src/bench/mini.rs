@@ -69,6 +69,11 @@ fn size(app: &AppWindow) -> (f32, f32) {
     (s.width, s.height)
 }
 
+/// Linux on Wayland, where the compositor places the strip and tells no one where.
+fn wayland() -> bool {
+    cfg!(target_os = "linux") && std::env::var_os("WAYLAND_DISPLAY").is_some()
+}
+
 fn is_strip(app: &AppWindow) -> bool {
     let (w, h) = size(app);
     (w - crate::mini::STRIP_W).abs() <= 1.0 && (h - crate::mini::STRIP_H).abs() <= 1.0
@@ -398,7 +403,8 @@ pub fn run() {
         check(r, "Esc: the full window back", !crate::mini::active() && !app.global::<Chrome>().get_mini() && !app.global::<Chrome>().get_hold_full(), format!("hold {}", app.global::<Chrome>().get_hold_full()));
         check(r, "at its exact placement and size", full.is_some_and(|(p, sz)| now == Some(p) && (sz.0 - s.0).abs() <= 1.0 && (sz.1 - s.1).abs() <= 1.0), format!("{now:?}"));
         let spot = st.settings.borrow().mini.position;
-        check(r, "the strip's spot kept", spot.is_some() && spot == SPOT.with(Cell::get), format!("{spot:?}"));
+        // (Wayland tells no client where its window is: no spot there.)
+        check(r, "the strip's spot kept", (spot.is_some() || wayland()) && spot == SPOT.with(Cell::get), format!("{spot:?}"));
         snapshot(app, "mini-back");
     });
     step!(500, |st, _app, _r| crate::mini::toggle(st));
@@ -442,7 +448,8 @@ pub fn run() {
         let at = crate::mini::position_now(st);
         let spot = SPOT.with(Cell::get).unwrap_or_default();
         let margin = (crate::mini::MARGIN * app.window().scale_factor()).round() as i32;
-        check(r, "a spot half off its monitor: the strip just inside it", crate::mini::active() && is_strip(app) && at.is_some_and(|[x, y]| x <= spot[0] + margin && y == spot[1]), format!("{at:?} (asked {:?})", [spot[0] + 200, spot[1]]));
+        let inside = if wayland() { at.is_none() } else { at.is_some_and(|[x, y]| x <= spot[0] + margin && y == spot[1]) };
+        check(r, "a spot half off its monitor: the strip just inside it", crate::mini::active() && is_strip(app) && inside, format!("{at:?} (asked {:?})", [spot[0] + 200, spot[1]]));
         // The tray menu's "Mini player": back.
         crate::mini::from_tray(st);
     });
@@ -618,7 +625,9 @@ pub fn run_check() {
         report_strip(st, app, r, "start");
         let saved = st.settings.borrow().mini.position;
         check(r, "the app closed as the strip opens as it", crate::mini::active() && is_strip(app), format!("{:?}", size(app)));
-        check(r, "at its spot", crate::mini::position_now(st) == saved, format!("{:?} (saved {saved:?})", crate::mini::position_now(st)));
+        // (Wayland: the compositor places it, and says nowhere.)
+        let at = crate::mini::position_now(st);
+        check(r, "at its spot", if wayland() { at.is_none() } else { at == saved }, format!("{at:?} (saved {saved:?})"));
         check(r, "the full window's placement kept", st.settings.borrow().window.is_some(), format!("{:?}", st.settings.borrow().window));
         snapshot(app, "mini-restored");
         app.invoke_focus_shortcuts();

@@ -41,9 +41,12 @@ pub fn maximize(_hwnd: *mut std::ffi::c_void) {
     if enabled() {
         with_app(|app| app.window().set_maximized(true));
         // A compositor may ignore a maximize that comes before it first configured the
-        // window (Weston does): ask again a moment later.
+        // window (Weston does): ask again a moment later. Not once the window is the mini
+        // player's strip (the app closed as it opens as it, `mini::restore_at_start`).
         slint::Timer::single_shot(std::time::Duration::from_millis(300), || {
-            with_app(|app| app.window().set_maximized(true));
+            if !crate::mini::active() {
+                with_app(|app| app.window().set_maximized(true));
+            }
         });
         // X11 with no window manager (the headless session's Xvfb): nothing maximizes a
         // window there, and the bench's pages would be laid out for 1440 x 900 on X11 but for
@@ -54,7 +57,7 @@ pub fn maximize(_hwnd: *mut std::ffi::c_void) {
             with_app(|app| {
                 app.window().with_winit_window(|w| {
                     let x11 = std::env::var_os("WAYLAND_DISPLAY").is_none();
-                    if x11 && !w.is_maximized() && SIZED.load(Ordering::Relaxed) == sized
+                    if x11 && !w.is_maximized() && SIZED.load(Ordering::Relaxed) == sized && !crate::mini::active()
                         && let Some(m) = w.current_monitor()
                     {
                         log::info!("MP_WINDOW=secondary: not maximized (no window manager): filling the screen, {}x{}", m.size().width, m.size().height);
