@@ -5,6 +5,7 @@ import androidx.compose.material.icons.rounded.Stop
 import com.offbeatdx.marquee.player.ui.radio.LivePill
 import com.offbeatdx.marquee.player.ui.radio.StationSheet
 import com.offbeatdx.marquee.player.ui.radio.StationArt
+import com.offbeatdx.marquee.player.ui.radio.StationHeart
 import com.offbeatdx.marquee.player.playback.PlaybackSettings
 import com.offbeatdx.marquee.core.playback.ReplayGainMode
 import androidx.compose.material.icons.rounded.GraphicEq
@@ -578,7 +579,8 @@ private fun Controls(np: NowPlaying, player: PlayerConnection, compact: Boolean 
                 tint = if (np.shuffle) palette.accent else palette.textDim,
             )
         }
-        IconButton(onClick = { player.previous() }, enabled = !np.live, modifier = Modifier.size(skip)) {
+        // While a station plays, Previous and Next step through Your stations.
+        IconButton(onClick = { player.previous() }, enabled = np.hasPrevious, modifier = Modifier.size(skip)) {
             Icon(Icons.Rounded.SkipPrevious, contentDescription = "Previous", modifier = Modifier.size(36.dp))
         }
         FilledIconButton(
@@ -649,6 +651,8 @@ private fun BottomRow(
             IconButton(onClick = onStation, modifier = Modifier.size(48.dp)) {
                 Icon(Icons.Rounded.Radio, contentDescription = "On this station, and back to the queue", tint = palette.textDim)
             }
+            // A station's heart: Your stations (the desktop's player bar).
+            np.station?.let { StationHeart(it) }
         } else {
             IconButton(onClick = onFavourite, modifier = Modifier.size(48.dp)) {
                 Icon(

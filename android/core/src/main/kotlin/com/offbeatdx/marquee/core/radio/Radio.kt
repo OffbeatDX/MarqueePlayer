@@ -119,6 +119,22 @@ object StationPlayability {
         list.sortedBy { whyNot(it, hlsSupported) != null }
 }
 
+/**
+ * Previous and Next while a station plays (the desktop's): the station [by] steps away from [current]
+ * in [yours], round the end; the first (Next) or the last (Previous) when [current] isn't one of them;
+ * null when there are none.
+ */
+fun stepThrough(yours: List<Station>, current: Station?, by: Int): Station? {
+    if (yours.isEmpty()) return null
+    val at = current?.let { c -> yours.indexOfFirst { it.mediaId == c.mediaId } } ?: -1
+    val i = when {
+        at >= 0 -> Math.floorMod(at + by, yours.size)
+        by > 0 -> 0
+        else -> yours.size - 1
+    }
+    return yours[i]
+}
+
 /** 14k, 6.2k, 1.3M; under a thousand, the number. */
 fun shortCount(n: Long): String = when {
     n < 1_000 -> n.toString()

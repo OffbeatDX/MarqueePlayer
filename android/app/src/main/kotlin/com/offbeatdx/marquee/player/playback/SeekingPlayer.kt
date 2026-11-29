@@ -32,6 +32,12 @@ class SeekingPlayer(
      */
     var stationMetadata: ((MediaMetadata) -> MediaMetadata?)? = null
 
+    /** Whether a radio station is on air: Previous and Next then step through Your stations ([stationStep]). */
+    var stationOnAir: (() -> Boolean)? = null
+    var stationStep: ((Int) -> Unit)? = null
+
+    private fun station(): Boolean = stationOnAir?.invoke() == true && stationStep != null
+
     override fun getMediaMetadata(): MediaMetadata {
         val m = super.getMediaMetadata()
         return stationMetadata?.invoke(m) ?: m
@@ -43,6 +49,17 @@ class SeekingPlayer(
 
     override fun getAvailableCommands(): Player.Commands {
         val commands = super.getAvailableCommands()
+        if (station()) {
+            // One item, live: Previous and Next are the station's (the notification, Bluetooth, Auto).
+            return commands.buildUpon()
+                .addAll(
+                    Player.COMMAND_SEEK_TO_PREVIOUS,
+                    Player.COMMAND_SEEK_TO_NEXT,
+                    Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,
+                    Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
+                )
+                .build()
+        }
         if (!needsHelp()) return commands
         return commands.buildUpon()
             .addAll(
@@ -90,8 +107,24 @@ class SeekingPlayer(
         seekTo(if (duration != C.TIME_UNSET) target.coerceAtMost(duration) else target)
     }
 
+    override fun seekToNext() {
+        if (station()) return stationStep!!(1)
+        super.seekToNext()
+    }
+
+    override fun seekToNextMediaItem() {
+        if (station()) return stationStep!!(1)
+        super.seekToNextMediaItem()
+    }
+
+    override fun seekToPreviousMediaItem() {
+        if (station()) return stationStep!!(-1)
+        super.seekToPreviousMediaItem()
+    }
+
     /** ExoPlayer skips back a track at once in a live stream; a song restarts first, as usual. */
     override fun seekToPrevious() {
+        if (station()) return stationStep!!(-1)
         if (!needsHelp()) return super.seekToPrevious()
         if (exo.hasPreviousMediaItem() && exo.currentPosition <= exo.maxSeekToPreviousPosition) {
             exo.seekToPreviousMediaItem()

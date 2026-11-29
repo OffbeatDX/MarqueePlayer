@@ -90,6 +90,22 @@ class RadioTest {
     }
 
     @Test
+    fun previousAndNextStepThroughYourStationsRoundTheEnd() {
+        val a = Station("1", "A", "https://a/", source = StationSource.Server)
+        val b = Station("k", "B", "https://b/", source = StationSource.Phone)
+        val c = Station("9617a958", "C", "http://c/", source = StationSource.Directory)
+        val yours = listOf(a, b, c)
+        assertEquals(b, stepThrough(yours, a, 1))
+        assertEquals(a, stepThrough(yours, c, 1))
+        assertEquals(c, stepThrough(yours, a, -1))
+        assertEquals("a renamed station is still itself", c, stepThrough(yours, b.copy(name = "Renamed"), 1))
+        val other = Station("x", "Not kept", "https://x/", source = StationSource.Directory)
+        assertEquals("from a station not among them: the first", a, stepThrough(yours, other, 1))
+        assertEquals("or the last", c, stepThrough(yours, other, -1))
+        assertNull(stepThrough(emptyList(), a, 1))
+    }
+
+    @Test
     fun countsAreShortAsOnTheMockup() {
         assertEquals("999", shortCount(999))
         assertEquals("3.9k", shortCount(3_912))

@@ -256,8 +256,18 @@ class PlayerConnection(private val context: Context) {
         }
     }
 
-    fun next() = controller?.seekToNext()
-    fun previous() = controller?.seekToPrevious()
+    fun next() {
+        if (_state.value.live) stepStation(1) else controller?.seekToNext()
+    }
+
+    fun previous() {
+        if (_state.value.live) stepStation(-1) else controller?.seekToPrevious()
+    }
+
+    /** While a station plays, Previous and Next go through Your stations (the service picks which). */
+    private fun stepStation(by: Int) {
+        controller?.sendCustomCommand(PlaybackCommands.stationStep, Bundle().apply { putInt(PlaybackCommands.ARG_BY, by) })
+    }
     fun seekTo(ms: Long) = controller?.seekTo(ms)
 
     /** Jumps to a queue entry (by its index in queue order) and plays. */
@@ -334,7 +344,8 @@ class PlayerConnection(private val context: Context) {
             snapshotAtElapsedMs = SystemClock.elapsedRealtime(),
             speed = c.playbackParameters.speed,
             durationMs = duration,
-            hasNext = c.hasNextMediaItem(),
+            // A station steps through Your stations either way.
+            hasNext = station != null || c.hasNextMediaItem(),
             hasPrevious = item != null,
             shuffle = c.shuffleModeEnabled,
             repeatMode = c.repeatMode,

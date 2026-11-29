@@ -41,6 +41,9 @@ object PlaybackCommands {
     const val PLAY_STATION = "marquee.PLAY_STATION" // ARG_STATION (Station JSON)
     const val BACK_TO_QUEUE = "marquee.BACK_TO_QUEUE"
     const val ARG_STATION = "station"
+    /** Previous (ARG_BY -1) or Next (1) while a station plays: through Your stations. */
+    const val STATION_STEP = "marquee.STATION_STEP"
+    const val ARG_BY = "by"
 
     /** The station on air (JSON), what it says is playing, the titles heard, and whether a queue waits under it. */
     const val EXTRA_STATION = "marquee.station.onAir"
@@ -66,6 +69,7 @@ object PlaybackCommands {
     val notice = SessionCommand(NOTICE, Bundle.EMPTY)
     val playStation = SessionCommand(PLAY_STATION, Bundle.EMPTY)
     val backToQueue = SessionCommand(BACK_TO_QUEUE, Bundle.EMPTY)
+    val stationStep = SessionCommand(STATION_STEP, Bundle.EMPTY)
 
     fun sleepArgs(minutes: Int): Bundle = Bundle().apply { putInt(ARG_MINUTES, minutes) }
 }

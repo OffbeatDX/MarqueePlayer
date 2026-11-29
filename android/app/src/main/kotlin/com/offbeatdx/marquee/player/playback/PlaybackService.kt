@@ -8,6 +8,8 @@ import com.offbeatdx.marquee.core.playback.withAdded
 import com.offbeatdx.marquee.core.radio.IcyTitle
 import com.offbeatdx.marquee.core.radio.Station
 import com.offbeatdx.marquee.player.data.PlayHistory
+import com.offbeatdx.marquee.player.data.StationDirectory
+import com.offbeatdx.marquee.player.data.Stations
 import android.app.PendingIntent
 import android.content.Intent
 import android.media.audiofx.AudioEffect
@@ -173,6 +175,8 @@ class PlaybackService : MediaLibraryService() {
         )
         sessionPlayer = SeekingPlayer(player, ::onSeekInItem)
         sessionPlayer.stationMetadata = ::stationMetadata
+        sessionPlayer.stationOnAir = ::stationPlaying
+        sessionPlayer.stationStep = ::stepStation
         session = MediaLibrarySession.Builder(this, sessionPlayer, sessionCallback)
             .setSessionActivity(
                 PendingIntent.getActivity(
@@ -1068,16 +1072,21 @@ class PlaybackService : MediaLibraryService() {
 
     private fun stationPlaying(): Boolean = Station.isStationId(player.currentMediaItem?.mediaId)
 
-    /** Plays [station] live: the queue is set aside where it is (current song, position), to come back to. */
+    /**
+     * Plays [station] live, chosen by the user (a tap, Previous or Next): the queue is set aside where
+     * it is (current song, position), to come back to. A directory station's play is counted there
+     * (its click), once for this choice; a reconnect never counts again.
+     */
     private fun playStation(station: Station) {
         scope.launch {
             val stream = try {
-                withContext(Dispatchers.IO) { StationStreams.resolve(station.streamUrl) }
+                withContext(Dispatchers.IO) { StationStreams.resolve(station) }
             } catch (e: IOException) {
                 AppLog.w(TAG, "radio: couldn't open the station's playlist (${e.javaClass.simpleName})")
                 notice("Couldn't reach ${station.name}")
                 return@launch
             }
+            StationDirectory.click(station)
             if (!stationPlaying()) aside = snapshot()
             stationRetry?.cancel()
             onAir = station
@@ -1085,13 +1094,27 @@ class PlaybackService : MediaLibraryService() {
             stationHeard.clear()
             stationFailures = 0
             prefetcher.stop()
-            AppLog.i(TAG, "radio: on air (${station.source.name.lowercase()} station), queue of ${aside?.songs?.size ?: 0} set aside")
+            AppLog.i(TAG, "radio: on air (${station.source.name.lowercase()} station${if (stream.hls) ", HLS" else ""}), queue of ${aside?.songs?.size ?: 0} set aside")
             player.setMediaItems(listOf(StationStreams.toMediaItem(station, stream)))
             player.prepare()
             player.play()
             publishStation()
             updateButtons()
         }
+    }
+
+    /**
+     * Previous or Next while a station plays: the station before or after it in Your stations (the
+     * desktop's), round the end; the first or the last when the one on air isn't one of them.
+     */
+    private fun stepStation(by: Int) {
+        val next = Stations.step(onAir, by)
+        if (next == null) {
+            notice("Heart a station to step through your stations")
+            return
+        }
+        AppLog.i(TAG, "radio: ${if (by > 0) "next" else "previous"} station")
+        playStation(next)
     }
 
     /** "Back to the queue": the station ends and the queue set aside plays on from where it was. */
@@ -1288,6 +1311,7 @@ class PlaybackService : MediaLibraryService() {
                 .add(PlaybackCommands.queueClearUpcoming)
                 .add(PlaybackCommands.playStation)
                 .add(PlaybackCommands.backToQueue)
+                .add(PlaybackCommands.stationStep)
                 .build()
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
                 .setAvailableSessionCommands(commands)
@@ -1312,6 +1336,7 @@ class PlaybackService : MediaLibraryService() {
                 PlaybackCommands.QUEUE_CLEAR_UPCOMING -> clearUpcoming()
                 PlaybackCommands.PLAY_STATION -> Station.decode(args.getString(PlaybackCommands.ARG_STATION))?.let(::playStation)
                 PlaybackCommands.BACK_TO_QUEUE -> backToQueue()
+                PlaybackCommands.STATION_STEP -> if (stationPlaying()) stepStation(if (args.getInt(PlaybackCommands.ARG_BY) < 0) -1 else 1)
                 else -> return Futures.immediateFuture(SessionResult(SessionError.ERROR_NOT_SUPPORTED))
             }
             return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))

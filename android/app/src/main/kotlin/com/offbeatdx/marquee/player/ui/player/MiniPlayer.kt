@@ -2,6 +2,7 @@ package com.offbeatdx.marquee.player.ui.player
 
 import androidx.compose.material.icons.rounded.Stop
 import com.offbeatdx.marquee.player.ui.radio.StationArt
+import com.offbeatdx.marquee.player.ui.radio.StationHeart
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -166,6 +167,8 @@ fun MiniPlayer(
                     )
                 }
             }
+            // A station's heart (Your stations), as on the desktop's player bar.
+            if (np.station != null) StationHeart(np.station)
             IconButton(onClick = onTogglePlay, modifier = Modifier.size(48.dp)) {
                 Icon(
                     if (np.playingOrWill) (if (np.live) Icons.Rounded.Stop else Icons.Rounded.Pause) else Icons.Rounded.PlayArrow,
