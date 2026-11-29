@@ -63,8 +63,34 @@ pub fn config(s: &Settings) -> OutputConfig {
     OutputConfig { device: s.output_device.clone(), exclusive: s.exclusive }
 }
 
+/// Bench builds with `MP_BENCH_DEVICE_NAMES=generic`: the devices' names replaced by plain ones
+/// as they come (the default "Speakers", the next "Headphones", then "Output 3" and on), so
+/// pictures taken on a machine name none of its own devices (`bench/readme.rs`).
+#[cfg(feature = "bench")]
+fn generic_names() -> bool {
+    std::env::var("MP_BENCH_DEVICE_NAMES").as_deref() == Ok("generic")
+}
+
+#[cfg(feature = "bench")]
+fn generic_name(list: &[DeviceInfo], id: &str) -> String {
+    let others = list.iter().filter(|d| !d.default).position(|d| d.id == id);
+    match others {
+        Some(0) => "Headphones".to_owned(),
+        Some(n) => format!("Output {}", n + 2),
+        None => "Speakers".to_owned(),
+    }
+}
+
 /// The engine opened its output (`Event::Output`).
 pub fn on_info(st: &Rc<State>, info: OutputInfo) {
+    #[cfg(feature = "bench")]
+    let info = {
+        let mut info = info;
+        if generic_names() {
+            info.device = DEVICES.with(|d| d.borrow().as_deref().map(|l| generic_name(l, &info.id))).unwrap_or_else(|| "Speakers".to_owned());
+        }
+        info
+    };
     let was_missing = INFO.with(|i| i.borrow().as_ref().is_some_and(|i| i.missing));
     // A reopen for another sample rate reports again with the same note: said once.
     let old_note = INFO.with(|i| i.borrow().as_ref().and_then(|i| i.note.clone()));
@@ -150,6 +176,12 @@ fn list_then(f: impl FnOnce(&Rc<State>, &[DeviceInfo]) + Send + 'static) {
                 log::warn!("listing output devices: {e}");
                 Vec::new()
             });
+            #[cfg(feature = "bench")]
+            let list: Vec<DeviceInfo> = if generic_names() {
+                list.iter().map(|d| DeviceInfo { name: generic_name(&list, &d.id), ..d.clone() }).collect()
+            } else {
+                list
+            };
             state::post(move |st| {
                 if LISTED.with(|l| l.replace(l.get().max(n))) < n {
                     DEVICES.with(|d| *d.borrow_mut() = Some(list.clone()));

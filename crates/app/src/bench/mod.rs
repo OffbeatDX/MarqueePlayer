@@ -89,6 +89,8 @@
 //!   the page, live updating, and where they show.
 //! - `MP_BENCH=stats`: the Listening page (`bench/stats.rs`): plays written into the library,
 //!   each range checked against SQL of its own, live refreshing, snapshots.
+//! - `MP_BENCH=readme`: the README's screenshots and loops (`bench/readme.rs`), taken from the
+//!   frames the app draws; `cargo xtask media` runs it and makes the WebP files.
 //!
 //! Results and PNG snapshots go to `MP_BENCH_OUT` (default: the current folder). The
 //! app quits when the run is over.
@@ -116,6 +118,7 @@ mod player_bar; // cleanup: the auto-hiding player bar, the queue, sorting, the 
 mod playlist; // playlist (second part): Shuffle and playlist name clashes
 mod radio; // radio: internet radio against a stand-in directory and stations
 mod radio_page; // radio (last part): the Radio page on a realistic directory and its logos
+mod readme; // readme: the README's screenshots and loops, from the app's own frames
 mod row_hover; // row-hover: a track row's hover under its play button
 mod selection; // playlist (last part): the selection of track lists
 mod server; // server: a Navidrome server against a stand-in
@@ -400,6 +403,7 @@ pub fn install(app: &AppWindow) {
             "listenbrainz" => crate::bench::listenbrainz::run(),
             "stats" => crate::bench::stats::run(),
             "radio" => crate::bench::radio::run(),
+            "readme" => crate::bench::readme::run(),
             "perf" => crate::bench::perf::run(frames.clone()),
             _ => tour(),
         }

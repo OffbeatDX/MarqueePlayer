@@ -104,13 +104,19 @@ impl Mock {
     /// Start one that lists the realistic first page (`mock_page.rs`), its PNG logos from the
     /// files in `real` when given. No audio.
     pub fn start_page(real: Option<&Path>) -> std::io::Result<Mock> {
-        Self::serve_with(None, Some(real))
+        Self::serve_with(None, Some(Box::new(|base: &str| super::mock_page::build(base, real))))
     }
 
-    fn serve_with(audio: Option<(Vec<u8>, Vec<u8>)>, page: Option<Option<&Path>>) -> std::io::Result<Mock> {
+    /// Start one that lists the page `page` makes for its address (its stations, and the logos
+    /// it answers): the README's pictures' invented stations (`bench/readme.rs`). No audio.
+    pub fn start_with(page: impl FnOnce(&str) -> super::mock_page::Page) -> std::io::Result<Mock> {
+        Self::serve_with(None, Some(Box::new(page)))
+    }
+
+    fn serve_with<'a>(audio: Option<(Vec<u8>, Vec<u8>)>, page: Option<Box<dyn FnOnce(&str) -> super::mock_page::Page + 'a>>) -> std::io::Result<Mock> {
         let listener = TcpListener::bind("127.0.0.1:0")?;
         let base = format!("http://{}", listener.local_addr()?);
-        let page = page.map(|real| super::mock_page::build(&base, real));
+        let page = page.map(|make| make(&base));
         let expect = page.as_ref().map(|p| p.expect.clone()).unwrap_or_default();
         let mock = Mock { base: base.clone(), clicks: Arc::default(), connections: Arc::default(), stop: Arc::default(), expect };
         let (mp3, ogg) = audio.unwrap_or_default();

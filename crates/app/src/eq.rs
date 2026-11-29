@@ -482,6 +482,13 @@ pub fn set_gain(st: &Rc<State>, i: usize, db: f32) {
     }
 }
 
+/// Bench only: the ten sliders at these gains as they are, not snapped to the half dB (the
+/// README's loop moves them smoothly, `bench/readme.rs`).
+#[cfg(feature = "bench")]
+pub fn bench_set_graphic(st: &Rc<State>, gains: [f32; 10]) {
+    edit(st, |c| c.bands = presets::graphic(&gains).iter().map(from_band).collect());
+}
+
 /// Graphic or every band. Only the view changes: a setting the sliders cannot show stays
 /// as it is (they show the closest they come, and say so).
 pub fn set_mode(st: &Rc<State>, parametric: bool) {
