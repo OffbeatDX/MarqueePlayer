@@ -28,17 +28,21 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.min
-import com.offbeatdx.marquee.player.art.Backdrop
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import com.offbeatdx.marquee.player.art.CoverImage
 import com.offbeatdx.marquee.player.ui.theme.Palette
 import com.offbeatdx.marquee.player.ui.theme.Tokens
 
 /**
- * A page of songs under a cover: albums, playlists, favourite songs. Portrait: the cover, the
- * [info] block and [buttons] over the blurred art, then the [rows]. Wide: the header in a pane on
- * the left that always fits its height (on a short window the cover sits beside the text, and the
- * pane scrolls if it still can't fit), the buttons heading the rows on the right, where they stay
- * in view.
+ * A page of songs under a cover: albums, playlists, favourite songs. Portrait: the cover beside the
+ * [info] block over the page's glow (the desktop's album header), the [buttons] under them, then the
+ * [rows], so the first tracks show without scrolling. Wide: the header in a pane on the left that
+ * always fits its height (on a short window the cover sits beside the text, and the pane scrolls if
+ * it still can't fit), the buttons heading the rows on the right, where they stay in view. [onMore]
+ * adds ⋯ at the top right (the long-press sheet).
  */
 @Composable
 fun CollectionPage(
@@ -49,6 +53,7 @@ fun CollectionPage(
     buttons: @Composable (Modifier) -> Unit,
     rows: LazyListScope.() -> Unit,
     coverModifier: Modifier = Modifier,
+    onMore: (() -> Unit)? = null,
 ) {
     val top = LocalScreenTop.current
     val palette = Palette.current
@@ -66,7 +71,6 @@ fun CollectionPage(
         if (wide) {
             Row(Modifier.fillMaxSize()) {
                 BoxWithConstraints(Modifier.weight(0.42f).fillMaxHeight()) {
-                    Backdrop(coverArt, palette.backdropTint, Modifier.matchParentSize())
                     // Below the back button; what is left decides the layout.
                     val headerTop = top + 60.dp
                     val paneWidth = maxWidth
@@ -101,31 +105,26 @@ fun CollectionPage(
                 }
             }
         } else BoxWithConstraints(Modifier.fillMaxSize()) {
-            // The cover also shrinks with the height left, so the buttons stay in the first screen:
-            // on a 360 x 640 dp phone (bar, mini player, three-button navigation) the cover alone
-            // filled it. About 250 dp is kept for the title lines and the buttons.
-            val coverCap = max(120.dp, maxHeight - top - 56.dp - 250.dp)
+            val coverSize = clampDp((maxWidth - Tokens.PageMargin * 2) * 0.38f, 104.dp, 168.dp)
             LazyColumn(Modifier.fillMaxSize(), state = compactList, contentPadding = PaddingValues(bottom = 24.dp)) {
                 item(key = "header", contentType = "header") {
-                    Box {
-                        Backdrop(coverArt, palette.backdropTint, Modifier.matchParentSize())
-                        Box(Modifier.matchParentSize().background(Brush.verticalGradient(0.6f to Color.Transparent, 1f to palette.bg)))
-                        BoxWithConstraints(Modifier.padding(top = top + 56.dp).padding(horizontal = Tokens.PageMargin)) {
-                            val width = maxWidth
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                    Cover(coverArt, coverDescription, min(min(width * 0.72f, 300.dp), coverCap), coverModifier)
-                                }
-                                Column(Modifier.padding(top = 14.dp)) { info(false) }
-                                buttons(Modifier.padding(top = 10.dp, bottom = 8.dp))
-                            }
+                    Column(Modifier.padding(top = top + 60.dp).padding(horizontal = Tokens.PageMargin)) {
+                        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            Cover(coverArt, coverDescription, coverSize, coverModifier)
+                            Column(Modifier.weight(1f)) { info(false) }
                         }
+                        buttons(Modifier.padding(top = 10.dp, bottom = 2.dp))
                     }
                 }
                 rows()
             }
         }
         BackButton(onBack, Modifier.padding(top = top + 4.dp, start = 8.dp))
+        if (onMore != null) {
+            IconButton(onClick = onMore, modifier = Modifier.align(Alignment.TopEnd).padding(top = top + 4.dp, end = 8.dp).size(48.dp)) {
+                Icon(Icons.Rounded.MoreHoriz, contentDescription = "More actions", tint = palette.text)
+            }
+        }
     }
 }
 
@@ -136,7 +135,7 @@ private fun Cover(coverArt: String?, description: String, size: Dp, modifier: Mo
     CoverImage(
         coverArt,
         modifier.size(size),
-        shape = RoundedCornerShape(Tokens.RadiusCard),
+        shape = RoundedCornerShape(10.dp),
         contentDescription = description,
     )
 }

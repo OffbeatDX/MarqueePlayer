@@ -61,6 +61,12 @@ data class QualityLine(val text: String, val hiRes: Boolean, val streamed: Boole
 
         private data class Codec(val name: String, val lossless: Boolean)
 
+        /** The codec's name and whether it is lossless ("FLAC" to true), from the file's suffix; null when unknown. */
+        fun codecName(suffix: String?, contentType: String?): Pair<String, Boolean>? = codecOf(suffix, contentType)?.let { it.name to it.lossless }
+
+        /** "mono", "5.1", "7.1", "3 channels"; null for stereo or unknown (the usual case says nothing). */
+        fun channelsText(n: Int?): String? = channels(n)
+
         /** The format by the file's suffix (as Navidrome gives it), or a transcode's format name. */
         private fun codecOf(suffix: String?, contentType: String?): Codec? {
             val type = contentType?.lowercase().orEmpty()

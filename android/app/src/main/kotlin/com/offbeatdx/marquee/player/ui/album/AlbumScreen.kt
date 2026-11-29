@@ -6,6 +6,12 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import com.offbeatdx.marquee.core.library.ArtistCredit
+import com.offbeatdx.marquee.core.playback.AlbumFormat
+import com.offbeatdx.marquee.player.ui.actions.ActionRequest
+import com.offbeatdx.marquee.player.ui.actions.LocalItemActions
+import com.offbeatdx.marquee.player.ui.components.AccentLabel
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -117,6 +123,9 @@ fun AlbumScreen(id: String, onBack: () -> Unit, onOpenArtist: (String) -> Unit) 
     }
     val songs = album.song
     val rows = remember(songs) { rowsOf(songs) }
+    // The album's format line, from the songs' details this page already has.
+    val format = remember(songs) { AlbumFormat.summary(songs) }
+    val openActions = LocalItemActions.current
     val favourite = Library.isFavourite(album.id, album.starred, favourites)
     val play = { index: Int, shuffled: Boolean -> player.playSongs(songs, index, shuffled) }
     val toggleFavourite = { scope.launch { Library.setFavourite(Item.OfAlbum(album), !favourite) }; Unit }
@@ -125,9 +134,10 @@ fun AlbumScreen(id: String, onBack: () -> Unit, onOpenArtist: (String) -> Unit) 
         coverDescription = "Cover of ${album.name}",
         onBack = onBack,
         coverModifier = Modifier.itemGestures(Item.OfAlbum(album), onClick = {}, place = ActionPlace(onOwnPage = true), role = null),
-        info = { wide -> Info(album, wide, onOpenArtist) },
+        info = { wide -> Info(album, format, wide, onOpenArtist) },
         buttons = { m -> AlbumButtons(album, favourite, play, toggleFavourite, m) },
-        rows = { tracks(rows, play) },
+        rows = { tracks(rows, album.artist, play) },
+        onMore = { openActions(ActionRequest(item = Item.OfAlbum(album), place = ActionPlace(onOwnPage = true))) },
     )
 }
 
@@ -147,7 +157,7 @@ private fun rowsOf(songs: List<Song>): List<ListRow> {
     return out
 }
 
-private fun LazyListScope.tracks(rows: List<ListRow>, play: (Int, Boolean) -> Unit) {
+private fun LazyListScope.tracks(rows: List<ListRow>, albumArtist: String?, play: (Int, Boolean) -> Unit) {
     items(
         rows,
         key = { r -> if (r is ListRow.Track) "t${r.index}-${r.song.id}" else "d${(r as ListRow.Disc).number}" },
@@ -160,28 +170,34 @@ private fun LazyListScope.tracks(rows: List<ListRow>, play: (Int, Boolean) -> Un
                 color = Palette.current.textDim,
                 modifier = Modifier.padding(start = Tokens.PageMargin, top = 18.dp, bottom = 6.dp).semantics { heading() },
             )
-            is ListRow.Track -> SongRow(r.song, SongLead.Number(r.song.track), onClick = { play(r.index, false) })
+            is ListRow.Track -> SongRow(
+                r.song,
+                SongLead.Number(r.song.track),
+                onClick = { play(r.index, false) },
+                dense = true,
+                credit = ArtistCredit.extra(r.song.artist, albumArtist),
+            )
         }
     }
 }
 
-/** "ALBUM", the title, the artist (opens it), then year, track count and length. */
+/** "Album", the title, the artist (opens it), then year, track count and length, and the format line. */
 @Composable
-private fun Info(album: Album, wide: Boolean, onOpenArtist: (String) -> Unit) {
+private fun Info(album: Album, format: String?, wide: Boolean, onOpenArtist: (String) -> Unit) {
     val palette = Palette.current
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text("Album", style = MaterialTheme.typography.labelSmall, color = palette.accent)
+    Column {
+        AccentLabel("Album")
         Text(
             album.name,
             style = if (wide) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.displaySmall,
-            maxLines = if (wide) 3 else 4,
+            maxLines = if (wide) 3 else 3,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.semantics { heading() },
+            modifier = Modifier.padding(top = 2.dp).semantics { heading() },
         )
         album.artist?.let { artist ->
             Text(
                 artist,
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleSmall,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
@@ -199,26 +215,26 @@ private fun Info(album: Album, wide: Boolean, onOpenArtist: (String) -> Unit) {
                 if (tracks == 1) "1 track" else "$tracks tracks",
                 formatLength(length),
             ).joinToString(" · "),
-            style = MaterialTheme.typography.bodyMedium,
-            color = palette.textDim,
+            style = MaterialTheme.typography.bodySmall,
+            color = palette.textFaint,
         )
+        // Hidden when the server says nothing of the files.
+        if (format != null) Text(format, style = MaterialTheme.typography.bodySmall, color = palette.textFaint)
     }
 }
 
-/** Play, Shuffle, the heart and Download (with its progress ring). */
+/** Play and Shuffle as pills, then the heart and Download (with its progress ring) on the right. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AlbumButtons(album: Album, favourite: Boolean, play: (Int, Boolean) -> Unit, onFavourite: () -> Unit, modifier: Modifier = Modifier) {
     val palette = Palette.current
-    // A FlowRow: with a large font on a narrow phone the last buttons wrap to a second line
-    // instead of falling off the edge (font size 2.0 at 360 dp hid Download).
-    FlowRow(
-        modifier,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        AccentButton("Play", Icons.Rounded.PlayArrow, onClick = { play(0, false) }, enabled = album.song.isNotEmpty())
-        QuietButton("Shuffle", Icons.Rounded.Shuffle, onClick = { play(0, true) }, enabled = album.song.isNotEmpty())
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        // A FlowRow: with a large font on a narrow phone Shuffle wraps under Play instead of pushing
+        // the heart and Download off the edge.
+        FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AccentButton("Play", Icons.Rounded.PlayArrow, onClick = { play(0, false) }, enabled = album.song.isNotEmpty())
+            QuietButton("Shuffle", Icons.Rounded.Shuffle, onClick = { play(0, true) }, enabled = album.song.isNotEmpty())
+        }
         IconButton(onClick = onFavourite, modifier = Modifier.size(48.dp)) {
             Icon(
                 if (favourite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,

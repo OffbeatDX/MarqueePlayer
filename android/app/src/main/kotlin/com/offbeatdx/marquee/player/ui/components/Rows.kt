@@ -1,6 +1,7 @@
 package com.offbeatdx.marquee.player.ui.components
 
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.sp
 
@@ -143,6 +144,12 @@ fun SongRow(
     modifier: Modifier = Modifier,
     showAlbum: Boolean = false,
     place: ActionPlace = ActionPlace(),
+    /**
+     * An album page's row: 48 dp, one line, the artist only when it differs from the album's (as
+     * [credit], "feat. …"), the playing track in the accent with the small level glyph.
+     */
+    dense: Boolean = false,
+    credit: String? = null,
 ) {
     val palette = Palette.current
     val current = LocalPlaying.current.value.songId == song.id
@@ -152,7 +159,7 @@ fun SongRow(
     Row(
         modifier
             .fillMaxWidth()
-            .heightIn(min = 56.dp)
+            .heightIn(min = if (dense) 48.dp else 56.dp)
             .alpha(if (playable) 1f else 0.38f)
             .itemGestures(
                 Item.OfSong(song),
@@ -160,21 +167,43 @@ fun SongRow(
                 onClickLabel = if (playable) "Play from here" else null,
                 place = place,
             )
-            .padding(horizontal = Tokens.PageMargin, vertical = 6.dp),
+            .padding(horizontal = Tokens.PageMargin, vertical = if (dense) 4.dp else 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         when (lead) {
-            is SongLead.Number -> Box(Modifier.width(28.dp), contentAlignment = Alignment.CenterStart) {
+            is SongLead.Number -> Box(Modifier.width(if (dense) 22.dp else 28.dp), contentAlignment = if (dense) Alignment.CenterEnd else Alignment.CenterStart) {
                 if (current) {
-                    Icon(Icons.Rounded.GraphicEq, contentDescription = "Playing", tint = palette.accent, modifier = Modifier.size(20.dp))
+                    LevelGlyph(palette.accent, Modifier.semantics { contentDescription = "Playing" })
                 } else {
-                    Text(lead.n?.toString() ?: "·", color = palette.textFaint, style = MaterialTheme.typography.bodyMedium)
+                    Text(lead.n?.toString() ?: "·", color = palette.textFaint, style = if (dense) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium)
                 }
             }
             SongLead.Cover -> CoverImage(song.coverArt, Modifier.size(44.dp), shape = RoundedCornerShape(6.dp))
         }
-        Column(Modifier.weight(1f)) {
+        if (dense) {
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    song.title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (current) palette.accent else palette.text,
+                    fontWeight = if (current) FontWeight.SemiBold else FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (credit != null) {
+                    Text(
+                        credit,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.textDim,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(start = 6.dp).weight(1f, fill = false),
+                    )
+                }
+            }
+        } else Column(Modifier.weight(1f)) {
             Text(
                 song.title,
                 style = MaterialTheme.typography.bodyLarge,
@@ -194,7 +223,7 @@ fun SongRow(
         if (offline.isDownloaded(song.id)) {
             Icon(Icons.Rounded.DownloadDone, contentDescription = "Downloaded", tint = palette.textDim, modifier = Modifier.size(16.dp))
         }
-        Text(formatTime((song.duration ?: 0) * 1000L), color = palette.textDim, style = MaterialTheme.typography.bodySmall)
+        Text(formatTime((song.duration ?: 0) * 1000L), color = if (dense) palette.textFaint else palette.textDim, style = MaterialTheme.typography.bodySmall)
     }
 }
 
