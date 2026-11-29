@@ -132,7 +132,7 @@ fun EqualizerScreen(onBack: () -> Unit) {
             Row(Modifier.fillMaxSize().padding(end = Tokens.PageMargin, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(0.85f).fillMaxHeight()) {
                     Header(onBack)
-                    OnOffRow(s, compact = true)
+                    OnOffRow(s)
                     // No taller than its width allows (a tablet in landscape drew it 200 x 500 dp).
                     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(start = Tokens.PageMargin, top = 4.dp)) {
                         EqCurve(s.bands, s.enabled, Modifier.fillMaxWidth().height(min(maxHeight, maxWidth / 1.3f)))
@@ -159,7 +159,7 @@ fun EqualizerScreen(onBack: () -> Unit) {
                     .height(maxOf(boxHeight, minPortrait)).padding(bottom = 8.dp),
             ) {
                 Header(onBack)
-                OnOffRow(s, compact = false)
+                OnOffRow(s)
                 EqCurve(
                     s.bands, s.enabled,
                     Modifier.fillMaxWidth().height(if (short) 110.dp else 150.dp).padding(horizontal = Tokens.PageMargin),
@@ -196,7 +196,7 @@ private fun Header(onBack: () -> Unit) {
 
 /** The switch, with what it costs, and that a system equalizer app works too. */
 @Composable
-private fun OnOffRow(s: EqSetting, compact: Boolean) {
+private fun OnOffRow(s: EqSetting) {
     val palette = Palette.current
     Row(
         Modifier
@@ -208,14 +208,7 @@ private fun OnOffRow(s: EqSetting, compact: Boolean) {
     ) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
             Text(if (s.enabled) "On · ${s.label}" else "Off", style = MaterialTheme.typography.bodyLarge, color = if (s.enabled) palette.accent else palette.text)
-            Text("Uses more battery: audio offload is off while the equalizer is on.", style = MaterialTheme.typography.bodySmall, color = palette.textDim)
-            if (!compact) {
-                Text(
-                    "Off by default. A system equalizer app (such as Wavelet) also works with Marquee.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = palette.textFaint,
-                )
-            }
+            Text("Uses more battery while on", style = MaterialTheme.typography.bodySmall, color = palette.textDim)
         }
         Switch(checked = s.enabled, onCheckedChange = null)
     }
@@ -314,7 +307,7 @@ private fun ProfilePanel(s: EqSetting, actions: ImportActions, modifier: Modifie
         val pre = p.preampDb?.let { "preamp ${dbLabel(it)} dB" } ?: "automatic preamp"
         Text("${p.bands.size} ${if (p.bands.size == 1) "filter" else "filters"} · $pre", style = MaterialTheme.typography.bodyMedium)
         if (p.notes.isNotEmpty()) {
-            Text("Read in a particular way or left out:", style = MaterialTheme.typography.labelMedium, color = palette.textDim)
+            Text("Notes", style = MaterialTheme.typography.labelMedium, color = palette.textDim)
             for (n in p.notes.take(12)) Text(n, style = MaterialTheme.typography.bodySmall, color = palette.textDim)
             if (p.notes.size > 12) Text("… and ${p.notes.size - 12} more", style = MaterialTheme.typography.bodySmall, color = palette.textFaint)
         }
@@ -323,7 +316,7 @@ private fun ProfilePanel(s: EqSetting, actions: ImportActions, modifier: Modifie
             TextButton(onClick = actions.pick, modifier = Modifier.heightIn(min = 48.dp)) { Text("Import another") }
             TextButton(onClick = actions.paste, modifier = Modifier.heightIn(min = 48.dp)) { Text("Paste") }
         }
-        Text("One profile is kept: importing another replaces it.", style = MaterialTheme.typography.bodySmall, color = palette.textFaint)
+        Text("Importing another replaces this one.", style = MaterialTheme.typography.bodySmall, color = palette.textFaint)
         Spacer(Modifier.height(8.dp))
     }
 }

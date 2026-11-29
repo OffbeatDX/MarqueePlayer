@@ -22,7 +22,7 @@ data class Levelling(val gainDb: Double?, val figure: String, val line: String) 
             val applied = if (volume >= 1f) 0.0 else 20 * log10(volume.toDouble())
             val usedTrackGain = mode == ReplayGainMode.Album && !(albumInOrder && rg?.albumGain != null)
             val line = when {
-                gain > 0.05 && applied > -0.05 -> "A quiet song: the phone can only turn it down, so it plays as mastered."
+                gain > 0.05 && applied > -0.05 -> "A quiet song: it plays as mastered."
                 applied < gain - 0.05 -> "Same loudness, lowered to this song's peak."
                 usedTrackGain && rg?.albumGain == null -> "No album tag: this song's track gain."
                 usedTrackGain -> "Not played as an album: this song's track gain."

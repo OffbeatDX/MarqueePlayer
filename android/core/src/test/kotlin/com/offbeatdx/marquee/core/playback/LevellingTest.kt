@@ -46,7 +46,7 @@ class LevellingTest {
         // +4 dB wanted: the player can only turn down.
         val quiet = Levelling.of(ReplayGainMode.Track, ReplayGain(trackGain = 4.0, trackPeak = 0.5), albumInOrder = false)
         assertEquals("0 dB", quiet.figure)
-        assertEquals("A quiet song: the phone can only turn it down, so it plays as mastered.", quiet.line)
+        assertEquals("A quiet song: it plays as mastered.", quiet.line)
         // −1 dB wanted, but the peak (1.25 of full scale) needs about −1.9 dB.
         val peaky = Levelling.of(ReplayGainMode.Track, ReplayGain(trackGain = -1.0, trackPeak = 1.25), albumInOrder = false)
         assertEquals("−1.9 dB", peaky.figure)
