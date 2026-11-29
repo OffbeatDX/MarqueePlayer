@@ -2,8 +2,10 @@
 
 What the desktop Marquee Player does (as of 29 November 2026: `docs/features/*.md`, the README, the
 screenshots in `docs/images`, the day's merged work), what the Android app does, and what was
-decided for a phone. "Now" items were done on `feature/android-parity`; "Later" items are worth doing
-but did not fit; "Not for a phone" says why not.
+decided for a phone. "Now" items were done on `feature/android-parity`, each in its own commit with
+its tests, and tried on the headless test emulator (the server read-only; LRCLIB and the radio
+station through local stand-ins); "Later" items are worth doing but did not fit; "Not for a phone"
+says why not.
 
 ## Decided now
 
@@ -13,7 +15,7 @@ but did not fit; "Not for a phone" says why not.
 | **Sound panel**: one compact card for levelling (Off / Track / Album, the gain on this song in large figures, one short line), the equalizer (its curve small, the preset chosen in place, a switch) and the output device | ReplayGain in Settings; a lit "EQ" in Now Playing opening the equalizer | **Now**, as a bottom sheet from a Sound button in Now Playing (lit while levelling or the equalizer is on, replacing the "EQ" marker). Output: not a choice on a phone (Android routes it); left out rather than shown half-right |
 | **Equalizer**: draggable curve points | 10 sliders under the curve (graphic EQ, presets, APO import) | **Already there** in substance: the sliders are the graphic EQ's points and the curve follows them. Dragging points on a 360 dp curve would be fiddly next to sliders that already fit a thumb. Later, if wanted |
 | **Listening** page: week / month / year / all time, totals with changes, top artists / albums / tracks, the listening clock, streaks | None; plays only went to the server | **Now.** A play history kept on the phone (a play counts as the desktop's and the scrobbler's: 75 % or 4 minutes), with the time really heard. Week / Month / Year / All time: hours, plays, artists, albums, the change from the period before, the streak, top artists / albums / tracks, the listening clock (weekday × hour). The page says what it counts ("on this phone, since …"). Under it, the server's most played albums (`getAlbumList2` frequent: every app's plays), labelled so. No server writes |
-| **Internet radio**: stations beside the queue (the queue set aside), the station's titles (ICY), LIVE, Play/Stop, never scrobbled, radio-browser.info search, streams added by URL | None | **Now**: the server's own stations (`getInternetRadioStations`, read-only) and stations added on the phone by URL, played as live streams (`.pls` / `.m3u` followed to their stream) with the station's titles, LIVE in the player and the notification, Play/Stop, "Back to the queue", the titles heard this session; never scrobbled, never in the play history. HTTPS streams only (the app allows no cleartext). **Later**: radio-browser.info search, station logos, Previous/Next through stations, Auto's Stations folder |
+| **Internet radio**: stations beside the queue (the queue set aside), the station's titles (ICY), LIVE, Play/Stop, never scrobbled, radio-browser.info search, streams added by URL | None | **Now**: the server's own stations (`getInternetRadioStations`, read-only) and stations added on the phone by URL, played as live streams (`.pls` / `.m3u` followed to their stream) with the station's titles, LIVE in the player and the notification, Play/Stop, "Back to the queue", the titles heard this session; never scrobbled, never in the play history. HTTPS streams only (the app allows no cleartext). Stop lets go of the stream (the notification goes with it); a pause for a call only waits. **Later**: radio-browser.info search, station logos, Previous/Next through stations, Auto's Stations folder |
 | **Lyrics** online lookup off by default, offered once in the Lyrics tab ("No lyrics for this track. Look them up online?…") | "Look up online" on by default | **Now**: off by default, offered once in the lyrics view with the desktop's words; Not now remembers it. A phone that turned it on keeps it on. The README's privacy section says so |
 | **Sidebar entries** toggleable (Settings > Interface > Sidebar) | Bottom bar: Home, Library, Search | **Now**: the bottom bar (or rail) gains Radio and Listening; Settings > Interface > Bottom bar has a switch for each tab but Home (Settings stays behind Home's gear). A tab left out still opens from Library's header |
 | **Settings in 9 sections** with plainer labels ("Volume levelling", "Report plays to the server"…) | One list: Account, Streaming, Downloads, Cache, Playback, Appearance, Home, Lyrics, About | **Now**: Library (the server, streaming, downloads, cache, listening history), Playback (volume levelling, equalizer), Now playing (lyrics, technical details), Interface (look, Home, bottom bar), About, with the desktop's names where it has the same setting. Nothing removed; stored keys unchanged |
@@ -43,6 +45,8 @@ but did not fit; "Not for a phone" says why not.
 | Album page format line (`FLAC · 16-bit / 44.1 kHz`, `Mixed formats`) | Cheap once the quality line is in; needs every song's details on the album page |
 | Listening: genres, "first listened", "forgotten favourites", the period arrows | The first version keeps to the numbers that are honest from the start (a new history is empty) |
 | Crossfade | DESIGN.md says no crossfade (gapless albums, offload); unchanged |
+| Radio in Android Auto (a Stations folder), plain `http://` stations | Auto needs its own browse node and tests in the harness; cleartext would need a per-station exception to the app's no-cleartext rule |
+| Listening on the widget or in Auto | Not asked for; the page is enough for now |
 
 ## Not for a phone
 
