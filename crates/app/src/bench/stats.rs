@@ -289,7 +289,7 @@ pub fn run() {
         });
         step!(1500, |_st, app, r| {
             let s = app.global::<ListenStats>();
-            let head = format!("{:?} / {:?}", s.get_head().iter().map(|x| x.to_string()).collect::<Vec<_>>(), s.get_note().to_string());
+            let head = format!("{:?}", s.get_head().iter().map(|x| x.to_string()).collect::<Vec<_>>());
             check(r, "as is: the page shows the library's plays", !s.get_empty() && !s.get_loading(), head);
             snapshot(app, "stats-00-as-is");
         });
@@ -306,7 +306,7 @@ pub fn run() {
         let s = app.global::<ListenStats>();
         line(r, "[empty]".into());
         check(r, "nothing played: the page says so", s.get_empty() && !s.get_loading() && s.get_kicker() == "LISTENING", format!("{:?}", s.get_head().iter().map(|x| x.to_string()).collect::<Vec<_>>()));
-        check(r, "and says how plays are counted", s.get_hero_note().contains("three quarters"), s.get_hero_note().to_string());
+        check(r, "and says the page fills in", s.get_hero_note().contains("fills in"), s.get_hero_note().to_string());
         snapshot(app, "stats-01-empty");
     });
 
@@ -321,7 +321,6 @@ pub fn run() {
     });
     step!(2500, |st, app, r| {
         let s = app.global::<ListenStats>();
-        check(r, "estimated: the note says the hours are estimated", s.get_note().starts_with("Hours are estimated"), s.get_note().to_string());
         let tip = s.get_tiles().row_data(0).map(|t| t.tip.to_string()).unwrap_or_default();
         check(r, "estimated: the hours' tooltip says so", tip == "Estimated from the tracks' lengths", tip);
         s.invoke_choose_range(2);
@@ -350,7 +349,6 @@ pub fn run() {
             verify(st, app, r, i, 0);
             let s = app.global::<ListenStats>();
             line(r, format!("  head: {}", s.get_head().iter().map(|x| x.to_string()).collect::<String>()));
-            line(r, format!("  note: {}", s.get_note()));
             snapshot(app, &format!("stats-{name}-1"));
             app.global::<Nav>().set_page_scroll(-700.0);
         });

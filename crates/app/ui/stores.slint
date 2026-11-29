@@ -1665,8 +1665,6 @@ export global ListenStats {
     in-out property <[ListenRank]> firsts;
     in-out property <string> firsts-empty;
     in-out property <[ListenRank]> forgotten;
-    // How the hours were counted, when some are estimated.
-    in-out property <string> note;
     callback choose-range(int);
     // -1 the period before, +1 the one after.
     callback step(int);

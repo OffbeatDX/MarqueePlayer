@@ -307,7 +307,7 @@ fn show_answer(st: &Rc<State>, a: Answer) {
     s.set_head(ModelRc::new(VecModel::from(head.iter().map(|h| SharedString::from(h.as_str())).collect::<Vec<_>>())));
     s.set_hero_note(
         if stats.first_play.is_none() {
-            "A play counts once a track has played three quarters of its length, or four minutes. Play some music and this page fills in: the hours you listened, your artists, albums and tracks, and the hours of the day you listen at."
+            "Play some music and this page fills in."
         } else {
             ""
         }
@@ -324,7 +324,6 @@ fn show_answer(st: &Rc<State>, a: Answer) {
     s.set_heat(ModelRc::new(VecModel::from(w.heat())));
     s.set_insight(ModelRc::new(VecModel::from(w.insight().into_iter().map(SharedString::from).collect::<Vec<_>>())));
     s.set_genres(ModelRc::new(VecModel::from(w.genres())));
-    s.set_note(w.note().into());
 
     // The lists, their covers to come.
     let album = |id: i64| a.albums.get(&id);
@@ -535,7 +534,6 @@ pub mod words {
         s: &'a Stats,
         now: i64,
         today: i64,
-        offset: &'a dyn Fn(i64) -> i64,
     }
 
     pub struct Chart {
@@ -549,11 +547,7 @@ pub mod words {
     impl<'a> Words<'a> {
         pub fn new(s: &'a Stats, now: i64, offset: &'a dyn Fn(i64) -> i64) -> Self {
             let today = Clock { offset }.day_of(now);
-            Words { s, now, today, offset }
-        }
-
-        fn clock(&self) -> Clock<'_> {
-            Clock { offset: self.offset }
+            Words { s, now, today }
         }
 
         fn p(&self) -> &ls::Period {
@@ -760,7 +754,7 @@ pub mod words {
                 tip: tip.into(),
             };
             let tip = if t.estimated == 0 {
-                "The time heard: pauses and skipped parts left out"
+                "The time heard, pauses and skips left out"
             } else if t.estimated == t.plays {
                 "Estimated from the tracks' lengths"
             } else {
@@ -772,12 +766,12 @@ pub mod words {
                 tile("play", "Plays", thousands(t.plays), "", self.change(t.plays, prev.map(|p| p.plays)), ""),
                 tile("person", "Artists", thousands(t.artists), "", self.change(t.artists, prev.map(|p| p.artists)), ""),
                 tile("albums", "Albums", thousands(t.albums), "", self.change(t.albums, prev.map(|p| p.albums)), ""),
-                tile("flame", "Current streak", thousands(s.current_streak), if s.current_streak == 1 { "day" } else { "days" }, (0, String::new(), format!("longest {}", count(longest, "day", "days"))), "Days in a row with a play, up to today"),
+                tile("flame", "Current streak", thousands(s.current_streak), if s.current_streak == 1 { "day" } else { "days" }, (0, String::new(), format!("longest {}", count(longest, "day", "days"))), ""),
             ];
             tiles.push(if s.period.range == Range::All {
                 tile("sparkle", "Longest streak", thousands(longest), if longest == 1 { "day" } else { "days" }, (0, String::new(), self.streak_dates()), "")
             } else {
-                tile("sparkle", "New to you", thousands(s.new_artists), if s.new_artists == 1 { "artist" } else { "artists" }, (0, String::new(), "first played in this period".into()), "Artists you had never played before")
+                tile("sparkle", "New to you", thousands(s.new_artists), if s.new_artists == 1 { "artist" } else { "artists" }, (0, String::new(), "first played".into()), "")
             });
             tiles
         }
@@ -941,25 +935,6 @@ pub mod words {
             }
         }
 
-        /// Under the page, when some of its hours are estimated: from when they are exact.
-        pub fn note(&self) -> String {
-            let s = self.s;
-            if s.totals.estimated == 0 {
-                return String::new();
-            }
-            match s.exact_since {
-                Some(t) if t >= s.period.from => {
-                    let day = self.clock().day_of(t);
-                    let (y, m, d) = civil_from_days(day);
-                    format!(
-                        "Hours before {d} {} {y} are estimated from the tracks' lengths: the time each play was actually heard is kept from that day on.",
-                        MONTHS[m as usize - 1]
-                    )
-                }
-                Some(_) => "Some of these hours are estimated from the tracks' lengths (plays whose heard time was not kept).".into(),
-                None => "Hours are estimated from the tracks' lengths: the plays so far are from before Marquee Player kept how long each was heard. From now on each play counts the time actually heard.".into(),
-            }
-        }
     }
 
     fn about_cap(about: &str) -> String {
@@ -1060,14 +1035,10 @@ mod tests {
         let w = Words::new(&s, now, &utc);
         assert!(w.head().concat().starts_with("You listened about 126 hours"));
         assert_eq!(w.tiles()[0].tip, "Partly estimated from the tracks' lengths");
-        assert!(w.note().starts_with("Hours before 20 November 2026 are estimated"), "{}", w.note());
         s.exact_since = None;
         s.totals.estimated = s.totals.plays;
         let w = Words::new(&s, now, &utc);
         assert_eq!(w.tiles()[0].tip, "Estimated from the tracks' lengths");
-        assert!(w.note().starts_with("Hours are estimated from the tracks' lengths"));
-        s.totals.estimated = 0;
-        assert_eq!(Words::new(&s, now, &utc).note(), "");
     }
 
     #[test]

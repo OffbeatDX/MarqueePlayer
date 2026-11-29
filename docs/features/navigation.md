@@ -400,17 +400,17 @@ and back, as far as the first play). Top to bottom:
 - **Top artists** (8, **See all** for 25), **Top albums** (6, **See all** for 24) and **Top
   tracks** (8, **Play all**); a click opens the artist's or the album's page (a track's album), a
   double click on a track plays the top tracks from it;
-- **Listening clock**: every hour of every weekday, stronger the more plays, under it the busiest
-  hour, the evenings' (18 to 24) and the weekends' share of the plays, and the quietest hour;
+- **Listening clock**: every hour of every weekday, stronger the more plays, under it "Busiest
+  Sun 21:00 · evenings 40% · weekends 30% · quietest 04:00" (evenings are 18 to 24);
 - **Genres**: the eight with the most plays, the rest as "Other", and the plays of tracks with no
-  genre tag, as shares of the period's plays;
+  genre tag, as shares of the period's plays ("No genre tags." when none has one);
 - **First listened**: the albums first played in the period (the five played most since, by the
   day they were first played; all time: each year's, by its most played album), each with a play
   button; **Forgotten favourites**: favourite tracks not played for six months (or never played,
   and a favourite for as long), the longest silent first, each with a play button, and **Play
   all**, shuffled.
 
-Nothing played yet, the page says how a play is counted and shows nothing else. Narrower than
+Nothing played yet, the page says "Play some music and this page fills in." and shows nothing else. Narrower than
 about 1,080 px (the window less a pinned sidebar), the cards stand one under the other.
 
 **How it is counted.** A play is one the app counted (three quarters of the track or four
@@ -421,9 +421,8 @@ since schema 14: pauses left out, a seek counted by the time played rather than 
 jumped, and a crossfade's overlap counted once (for the track coming in). It is written when the
 play counts and brought up to date every 5 s and when the track stops, so a crash loses a few
 seconds of it at most. A play from before has no heard time, and the track's length is counted
-for it; the hours' tooltip says when hours are estimated so, and a line under the page says from
-which day they are exact ("Hours before 28 November 2026 are estimated from the tracks'
-lengths…"), or, right after the update, that all of them are estimated. Days, hours and
+for it; the hours' tooltip says when hours are estimated so ("Estimated from the tracks'
+lengths", "Partly estimated…"), and the sentence at the top says "about". Days, hours and
 weekdays are the local time at the moment of the play (stored as UTC), daylight saving and
 travel included; weeks start on Monday. An artist is a track's credited artist, not one it
 features; a track with two genres counts half a play in each.
