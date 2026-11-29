@@ -769,8 +769,12 @@ class PlaybackService : MediaLibraryService() {
         }
 
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
-            // A station can't be paused and resumed later: Stop lets go of the stream, Play joins it again, live.
-            if (!playWhenReady && stationPlaying()) scope.launch { if (!player.playWhenReady && stationPlaying()) player.stop() }
+            // A station can't be paused and resumed later: Stop lets go of the stream, Play joins it again,
+            // live. A pause for a call or another app's sound (audio focus) only waits, as Android resumes it.
+            if (!playWhenReady && stationPlaying() && reason != Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS) {
+                scope.launch { if (!player.playWhenReady && stationPlaying()) player.stop() }
+            }
+            if (playWhenReady && stationPlaying() && player.playbackState == Player.STATE_IDLE) player.prepare()
             // Paused through deep sleep, the timer's delay stood still: its end is checked on the real clock.
             if (playWhenReady && sleepTimer.recheck()) AppLog.i(TAG, "sleep timer: its time ran out while paused, cancelled")
             if (!playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM &&
