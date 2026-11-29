@@ -22,6 +22,18 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ColumnScope
+import com.offbeatdx.marquee.core.offline.PinKind
+import com.offbeatdx.marquee.player.data.Item
+import com.offbeatdx.marquee.player.data.LyricsOffsetsStore
+import com.offbeatdx.marquee.player.ui.components.DownloadButton
+import com.offbeatdx.marquee.player.ui.components.GlowKind
+import com.offbeatdx.marquee.player.ui.components.SegmentedSwitch
+import com.offbeatdx.marquee.player.ui.components.coverGlow
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
@@ -91,6 +103,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
@@ -126,11 +139,17 @@ import kotlinx.coroutines.launch
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.offbeatdx.marquee.player.ui.components.ThemedSnackbarHost
 
+/** Now Playing's pages, as the switch at its top names them (the desktop's tabs). */
+private enum class NpPage(val title: String) { Cover("Cover"), Lyrics("Lyrics"), UpNext("Up next") }
+
 /**
- * Now Playing: a full-screen sheet over the blurred cover. Swipe it down or go Back (predictive back
- * shrinks it as the gesture goes) to close it. Portrait: the cover, then title, seek bar and
- * controls in the lower part. Landscape: the cover on the left at full height, the rest on the right.
- * The Lyrics button puts the lyrics in the cover's place in both (see [LyricsPanel]).
+ * Now Playing: a full-screen sheet over the glow from the cover. Swipe it down or go Back
+ * (predictive back shrinks it as the gesture goes) to close it. At its top, the desktop's tabs as a
+ * switch: Cover, Lyrics and Up next (swipe sideways between them too); the Sound button top right.
+ * The seek bar and the controls stay under every page, so a song can be paused or skipped from the
+ * lyrics or the queue. Portrait: the page, then the controls. Landscape: the page on the left at
+ * full height, the switch, titles and controls on the right. A station has no lyrics or queue: its
+ * tile stays in the cover's place and the switch is not shown.
  */
 @Composable
 fun NowPlayingScreen(
@@ -150,7 +169,6 @@ fun NowPlayingScreen(
     var backProgress by remember { mutableFloatStateOf(0f) }
     var height by remember { mutableIntStateOf(1) }
     // Saveable: an open sheet stays open across a rotation.
-    var showQueue by rememberSaveable { mutableStateOf(false) }
     var showSleep by rememberSaveable { mutableStateOf(false) }
     var showSound by rememberSaveable { mutableStateOf(false) }
     var showStation by rememberSaveable { mutableStateOf(false) }
@@ -163,11 +181,21 @@ fun NowPlayingScreen(
     val focusManager = LocalFocusManager.current
     LaunchedEffect(Unit) { focusManager.clearFocus(force = true) }
 
-    // Lyrics: shown in place of the cover, remembered between openings. Looked up only while shown
-    // and the app is in the foreground; the next track's once, ahead, while the view stays open.
-    val lyricsWanted by UiSettings.lyricsOpen.collectAsStateWithLifecycle()
-    // A station has no lyrics: its tile stays in the cover's place.
-    val lyricsOpen = lyricsWanted && !np.live
+    // The page: Lyrics or Cover as last time (the same setting as before), Up next for this opening.
+    val lyricsWanted = remember { UiSettings.lyricsOpen.value }
+    val pager = rememberPagerState(initialPage = if (lyricsWanted) NpPage.Lyrics.ordinal else NpPage.Cover.ordinal) { NpPage.entries.size }
+    LaunchedEffect(pager.settledPage) {
+        when (NpPage.entries[pager.settledPage]) {
+            NpPage.Cover -> if (UiSettings.lyricsOpen.value) UiSettings.setLyricsOpen(false)
+            NpPage.Lyrics -> if (!UiSettings.lyricsOpen.value) UiSettings.setLyricsOpen(true)
+            NpPage.UpNext -> Unit
+        }
+    }
+    val openPage = { page: NpPage -> scope.launch { pager.animateScrollToPage(page.ordinal) }; Unit }
+
+    // Lyrics are looked up only while their page shows and the app is in the foreground; the next
+    // track's once, ahead, while it stays open.
+    val lyricsOpen = !np.live && pager.currentPage == NpPage.Lyrics.ordinal
     val eq by EqStore.setting.collectAsStateWithLifecycle()
     val lyricsVm: LyricsViewModel = viewModel()
     val lyricsState by lyricsVm.state.collectAsStateWithLifecycle()
@@ -179,6 +207,7 @@ fun NowPlayingScreen(
         if (lyricsActive && cur != null) lyricsVm.show(cur, next) else lyricsVm.hide()
     }
     DisposableEffect(lyricsVm) { onDispose { lyricsVm.hide() } }
+    val offsets by LyricsOffsetsStore.offsets.collectAsStateWithLifecycle()
     val lyrics = @Composable { modifier: Modifier ->
         LyricsPanel(
             state = lyricsState,
@@ -189,12 +218,16 @@ fun NowPlayingScreen(
             onRetry = lyricsVm::retry,
             onAcceptOffer = lyricsVm::acceptOffer,
             onDismissOffer = lyricsVm::dismissOffer,
+            offsetMs = offsets[np.songId],
+            onOffset = { LyricsOffsetsStore.set(np.songId, it) },
             modifier = modifier,
         )
     }
-    val toggleLyrics = { UiSettings.setLyricsOpen(!lyricsOpen) }
     val replayGain by PlaybackSettings.replayGainFlow.collectAsStateWithLifecycle()
     val soundLit = soundChanged(replayGain, eq)
+    val onFavourite = rememberFavouriteToggle(player)
+    // The song playing, for its download button (a station has none).
+    val song = remember(np.songId, np.index, queue) { queue.firstOrNull { it.index == np.index && it.songId == np.songId }?.song }
 
     PredictiveBackHandler { progress ->
         try {
@@ -206,15 +239,30 @@ fun NowPlayingScreen(
         }
     }
 
-    val onFavourite: () -> Unit = remember(player, scope) {
-        {
-            scope.launch {
-                when (player.toggleFavourite()) {
-                    FavouriteResult.ReadOnly -> Library.postReadOnly()
-                    FavouriteResult.Failed -> Library.post("Couldn't change the favourite")
-                    FavouriteResult.Done -> Unit
-                }
-            }
+    val bottomRow = @Composable {
+        BottomRow(
+            np = np,
+            song = song,
+            onFavourite = onFavourite,
+            onStation = { showStation = true },
+            onSleep = { showSleep = true },
+            onEqualizer = onOpenEqualizer,
+            onOpenAlbum = onOpenAlbum,
+            onOpenArtist = onOpenArtist,
+        )
+    }
+    val switch = @Composable { modifier: Modifier ->
+        if (!np.live) {
+            SegmentedSwitch(
+                name = "Now playing",
+                options = NpPage.entries,
+                selected = NpPage.entries[pager.targetPage],
+                label = { it.title },
+                onSelect = { openPage(it) },
+                modifier = modifier,
+                equal = true,
+                trackHeight = 32.dp,
+            )
         }
     }
 
@@ -231,6 +279,8 @@ fun NowPlayingScreen(
                 clip = p > 0f || dragY.value > 0f
             }
             .background(palette.bg)
+            // The glow from the cover over the whole page (none with pure black).
+            .coverGlow(palette.accent, palette.pureBlack, GlowKind.NowPlaying)
             .draggable(
                 state = rememberDraggableState { d -> scope.launch { dragY.snapTo((dragY.value + d).coerceAtLeast(0f)) } },
                 orientation = Orientation.Vertical,
@@ -239,14 +289,13 @@ fun NowPlayingScreen(
                 },
             ),
     ) {
-        Backdrop(np.coverArt, palette.backdropTint, Modifier.fillMaxSize())
         BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             if (maxWidth > maxHeight) {
-                // Landscape: the cover at full height on the left, everything else on the right.
+                // Landscape: the page at full height on the left, everything else on the right.
                 // A short window (a 16:9 phone on its side: 360 dp, less the status bar) gets a one-line
-                // title and a smaller play button, or the bottom row (lyrics, queue) fell off the screen.
+                // title and a smaller play button, or the bottom row fell off the screen.
                 val short = maxHeight < 400.dp
-                // The cover is as tall as the window, but leaves the controls at least 300 dp of width:
+                // The page is as tall as the window, but leaves the controls at least 300 dp of width:
                 // a full-height cover on a 640 dp wide phone squeezed them until repeat was cut off.
                 val coverSize = max(96.dp, min(maxHeight - 32.dp, maxWidth - 32.dp - 24.dp - 300.dp))
                 Row(
@@ -254,23 +303,27 @@ fun NowPlayingScreen(
                     horizontalArrangement = Arrangement.spacedBy(24.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    // Lyrics take the cover's place, so the title and controls stay where they are and
-                    // stay in reach (pause, seek) while reading.
-                    when {
-                        np.station != null -> StationArt(np.station, coverSize, radius = 12.dp)
-                        lyricsOpen -> lyrics(Modifier.fillMaxHeight().width(coverSize))
-                        else -> SwipeCover(np, player, Modifier.size(coverSize))
+                    if (np.station != null) {
+                        StationArt(np.station, coverSize, radius = 12.dp)
+                    } else {
+                        Pages(pager, Modifier.fillMaxHeight().width(coverSize)) { page ->
+                            when (page) {
+                                NpPage.Cover -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { TrackCover(np, Modifier.size(coverSize)) }
+                                NpPage.Lyrics -> lyrics(Modifier.fillMaxSize())
+                                NpPage.UpNext -> QueueList(queue, np.index, player)
+                            }
+                        }
                     }
                     Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Spacer(Modifier.weight(1f))
+                            Box(Modifier.weight(1f)) { switch(Modifier.widthIn(max = 360.dp)) }
                             SoundButton(soundLit, replayGain, eq.enabled) { showSound = true }
                             CloseButton(onClose)
                         }
-                        TitleBlock(np, onFavourite, onOpenAlbum, onOpenArtist, compact = short)
+                        TitleBlock(np, onOpenAlbum, onOpenArtist, compact = short)
                         if (np.live) LiveBar(aboveControls) else SeekBar(np, { player.seekTo(it) }, aboveControls)
                         Controls(np, player, compact = short)
-                        BottomRow(np, lyricsOpen, toggleLyrics, onQueue = { if (np.live) showStation = true else showQueue = true }, onSleep = { showSleep = true }, onOpenEqualizer, onOpenAlbum, onOpenArtist)
+                        bottomRow()
                     }
                 }
             } else {
@@ -278,35 +331,48 @@ fun NowPlayingScreen(
                 // controls otherwise spread across the whole width.
                 Column(
                     Modifier.align(Alignment.TopCenter).fillMaxHeight().widthIn(max = 600.dp).fillMaxWidth()
-                        .padding(horizontal = 24.dp),
+                        .padding(horizontal = 20.dp),
                 ) {
                     Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         CloseButton(onClose)
-                        Text(
-                            "Now playing",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = palette.textDim,
-                            modifier = Modifier.weight(1f),
-                            textAlign = TextAlign.Center,
-                        )
-                        // As wide as the close button, so the title stays centred.
+                        Box(Modifier.weight(1f).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+                            if (np.live) {
+                                Text("Now playing", style = MaterialTheme.typography.labelMedium, color = palette.textDim)
+                            } else {
+                                switch(Modifier.widthIn(max = 300.dp))
+                            }
+                        }
+                        // As wide as the close button, so the switch stays centred.
                         SoundButton(soundLit, replayGain, eq.enabled) { showSound = true }
                     }
-                    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        when {
-                            np.station != null -> StationArt(np.station, min(maxWidth, maxHeight - 16.dp), radius = 12.dp)
-                            lyricsOpen -> lyrics(Modifier.fillMaxSize().padding(vertical = 8.dp))
-                            else -> SwipeCover(np, player, Modifier.size(min(maxWidth, maxHeight - 16.dp)))
+                    if (np.station != null) {
+                        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            StationArt(np.station, min(maxWidth, maxHeight - 16.dp), radius = 12.dp)
+                        }
+                        TitleBlock(np, onOpenAlbum, onOpenArtist)
+                    } else {
+                        Pages(pager, Modifier.weight(1f).fillMaxWidth()) { page ->
+                            when (page) {
+                                NpPage.Cover -> Column(Modifier.fillMaxSize()) {
+                                    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                        TrackCover(np, Modifier.size(min(maxWidth, maxHeight - 16.dp)))
+                                    }
+                                    TitleBlock(np, onOpenAlbum, onOpenArtist)
+                                }
+                                NpPage.Lyrics -> Column(Modifier.fillMaxSize()) {
+                                    SmallNowRow(np)
+                                    lyrics(Modifier.weight(1f).fillMaxWidth())
+                                }
+                                NpPage.UpNext -> QueueList(queue, np.index, player, Modifier.padding(top = 4.dp))
+                            }
                         }
                     }
-                    TitleBlock(np, onFavourite, onOpenAlbum, onOpenArtist)
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(6.dp))
                     if (np.live) LiveBar(aboveControls) else SeekBar(np, { player.seekTo(it) }, aboveControls)
-                    Spacer(Modifier.height(4.dp))
                     Controls(np, player)
-                    Spacer(Modifier.height(16.dp))
-                    BottomRow(np, lyricsOpen, toggleLyrics, onQueue = { if (np.live) showStation = true else showQueue = true }, onSleep = { showSleep = true }, onOpenEqualizer, onOpenAlbum, onOpenArtist)
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(10.dp))
+                    bottomRow()
+                    Spacer(Modifier.height(6.dp))
                 }
             }
         }
@@ -321,9 +387,34 @@ fun NowPlayingScreen(
     )
 
     if (showStation && np.live) StationSheet(np, onBackToQueue = player::backToQueue, onDismiss = { showStation = false })
-    if (showQueue) QueueSheet(queue, np.index, player, onDismiss = { showQueue = false })
     if (showSound) SoundSheet(np, queue, onOpenEqualizer = { showSound = false; onOpenEqualizer() }, onDismiss = { showSound = false })
     if (showSleep) SleepSheet(np.sleep, onChoose = { player.setSleepTimer(it); showSleep = false }, onDismiss = { showSleep = false })
+}
+
+/**
+ * The three pages side by side; swiping sideways moves between them, as the switch does. Only the
+ * page shown (and its neighbour during a swipe) is composed.
+ */
+@Composable
+private fun Pages(pager: PagerState, modifier: Modifier, content: @Composable (NpPage) -> Unit) {
+    HorizontalPager(pager, modifier, key = { NpPage.entries[it].name }) { i -> content(NpPage.entries[i]) }
+}
+
+/** Over the lyrics: the song small, so the page says what it is without the big cover. */
+@Composable
+private fun SmallNowRow(np: NowPlaying) {
+    val palette = Palette.current
+    Row(
+        Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp).semantics(mergeDescendants = true) { },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        CoverImage(np.coverArt, Modifier.size(44.dp), shape = RoundedCornerShape(6.dp))
+        Column(Modifier.weight(1f)) {
+            Text(np.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (np.artist.isNotEmpty()) Text(np.artist, style = MaterialTheme.typography.bodySmall, color = palette.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
 }
 
 /** The current track and the next one in play order, as lyrics lookups take them. */
@@ -344,117 +435,95 @@ private fun CloseButton(onClose: () -> Unit) {
     }
 }
 
-/**
- * The big cover. Swiping it sideways skips (the old cover slides out, the new one in); a track
- * change from anywhere slides the same way, by direction in the queue.
- */
+/** The big cover; a track change slides the new one in, by direction in the queue. */
 @Composable
-private fun SwipeCover(np: NowPlaying, player: PlayerConnection, modifier: Modifier) {
-    val scope = rememberCoroutineScope()
-    val dragX = remember { Animatable(0f) }
+private fun TrackCover(np: NowPlaying, modifier: Modifier) {
     var lastIndex by remember { mutableIntStateOf(np.index) }
     val forward = np.index >= lastIndex
     SideEffect { lastIndex = np.index }
-    Box(
-        modifier
-            .pointerInput(np.hasNext) {
-                detectHorizontalDragGestures(
-                    onDragEnd = {
-                        val w = size.width.toFloat()
-                        scope.launch {
-                            when {
-                                dragX.value < -w * 0.25f && np.hasNext -> { dragX.animateTo(-w, tween(140)); player.next(); dragX.snapTo(0f) }
-                                dragX.value > w * 0.25f -> { dragX.animateTo(w, tween(140)); player.previous(); dragX.snapTo(0f) }
-                                else -> dragX.animateTo(0f, tween(180))
-                            }
-                        }
-                    },
-                    onDragCancel = { scope.launch { dragX.animateTo(0f) } },
-                ) { change, amount ->
-                    change.consume()
-                    scope.launch { dragX.snapTo(dragX.value + amount) }
-                }
-            }
-            .graphicsLayer { translationX = dragX.value },
-    ) {
-        AnimatedContent(
-            targetState = np.songId to np.coverArt,
-            transitionSpec = {
-                val dir = if (forward) 1 else -1
-                (slideInHorizontally(tween(220)) { it * dir } + fadeIn(tween(220))) togetherWith
-                    (slideOutHorizontally(tween(220)) { -it * dir } + fadeOut(tween(160))) using SizeTransform(clip = false)
-            },
-            label = "cover",
-        ) { (_, cover) ->
-            CoverImage(
-                cover,
-                Modifier.fillMaxSize(),
-                shape = RoundedCornerShape(12.dp),
-                contentDescription = "Cover of ${np.album}",
-            )
-        }
+    AnimatedContent(
+        targetState = np.songId to np.coverArt,
+        transitionSpec = {
+            val dir = if (forward) 1 else -1
+            (slideInHorizontally(tween(220)) { it * dir / 3 } + fadeIn(tween(220))) togetherWith
+                (slideOutHorizontally(tween(220)) { -it * dir / 3 } + fadeOut(tween(160))) using SizeTransform(clip = false)
+        },
+        modifier = modifier,
+        label = "cover",
+    ) { (_, cover) ->
+        CoverImage(
+            cover,
+            Modifier.fillMaxSize(),
+            shape = RoundedCornerShape(12.dp),
+            contentDescription = "Cover of ${np.album}",
+        )
     }
 }
 
+/**
+ * The desktop's titles, centred: the title, "artist · album" (each opens its page), then the
+ * quality line small and faint (Settings > Now playing > Show technical details). A station shows
+ * its LIVE pill and name instead of the album.
+ */
 @Composable
 private fun TitleBlock(
     np: NowPlaying,
-    onFavourite: () -> Unit,
     onOpenAlbum: (String) -> Unit,
     onOpenArtist: (String) -> Unit,
     compact: Boolean = false,
 ) {
     val palette = Palette.current
-    Row(Modifier.fillMaxWidth().padding(top = if (compact) 0.dp else 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                np.title,
-                style = MaterialTheme.typography.headlineSmall,
-                maxLines = if (compact) 1 else 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.semantics { heading() },
-            )
-            Text(
-                np.artist,
-                style = MaterialTheme.typography.titleMedium,
-                color = palette.text.copy(alpha = 0.85f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .clickable(enabled = np.artistId != null, role = Role.Button, onClickLabel = "Open artist") { np.artistId?.let(onOpenArtist) }
-                    .padding(vertical = 4.dp),
-            )
+    Column(Modifier.fillMaxWidth().padding(top = if (compact) 0.dp else 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            np.title,
+            style = MaterialTheme.typography.headlineSmall,
+            textAlign = TextAlign.Center,
+            maxLines = if (compact) 1 else 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.semantics { heading() },
+        )
+        Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+            val meta = MaterialTheme.typography.bodyMedium
+            if (np.artist.isNotEmpty()) {
+                Text(
+                    np.artist,
+                    style = meta,
+                    color = palette.text.copy(alpha = 0.8f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .heightIn(min = 48.dp)
+                        .clickable(enabled = np.artistId != null, role = Role.Button, onClickLabel = "Open artist") { np.artistId?.let(onOpenArtist) }
+                        .wrapContentHeight(Alignment.CenterVertically),
+                )
+            }
             if (np.station != null) {
-                Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    LivePill()
-                    // The station's name, unless the line above already is it.
-                    if (np.artist != np.station.name) {
-                        Spacer(Modifier.width(8.dp))
-                        Text(np.station.name, style = MaterialTheme.typography.bodyMedium, color = palette.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
+                Spacer(Modifier.width(8.dp))
+                LivePill()
+                // The station's name, unless the line already is it.
+                if (np.artist != np.station.name) {
+                    Spacer(Modifier.width(8.dp))
+                    Text(np.station.name, style = meta, color = palette.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 }
             } else if (np.album.isNotEmpty()) {
+                if (np.artist.isNotEmpty()) Text(" · ", style = meta, color = palette.textDim)
                 Text(
                     np.album,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = meta,
                     color = palette.textDim,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
+                        .weight(1f, fill = false)
+                        .heightIn(min = 48.dp)
                         .clickable(enabled = np.albumId != null, role = Role.Button, onClickLabel = "Open album") { np.albumId?.let(onOpenAlbum) }
-                        .padding(vertical = 4.dp),
+                        .wrapContentHeight(Alignment.CenterVertically),
                 )
             }
-            val details by UiSettings.technicalDetails.collectAsStateWithLifecycle()
-            if (details) np.quality?.let { QualityRow(it) }
         }
-        if (!np.live) IconButton(onClick = onFavourite, modifier = Modifier.size(48.dp)) {
-            Icon(
-                if (np.favourite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                contentDescription = if (np.favourite) "Remove from favourites" else "Add to favourites",
-                tint = if (np.favourite) palette.accent else palette.text,
-            )
-        }
+        val details by UiSettings.technicalDetails.collectAsStateWithLifecycle()
+        if (details) np.quality?.let { QualityRow(it, Modifier.offset(y = (-10).dp)) }
     }
 }
 
@@ -474,14 +543,14 @@ private fun LiveBar(modifier: Modifier) {
  * a quiet HI-RES mark, and a small cloud while the song streams (none once it is on the phone whole).
  */
 @Composable
-private fun QualityRow(q: QualityLine) {
+private fun QualityRow(q: QualityLine, modifier: Modifier = Modifier) {
     val palette = Palette.current
     Row(
-        Modifier.padding(top = 2.dp).semantics(mergeDescendants = true) { contentDescription = q.spoken },
+        modifier.semantics(mergeDescendants = true) { contentDescription = q.spoken },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text(q.text, style = MaterialTheme.typography.labelMedium, color = palette.textFaint, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+        Text(q.text, style = MaterialTheme.typography.labelMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium), color = palette.textFaint, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
         if (q.hiRes) {
             Text(
                 "HI-RES",
@@ -500,7 +569,7 @@ private fun QualityRow(q: QualityLine) {
 private fun Controls(np: NowPlaying, player: PlayerConnection, compact: Boolean = false) {
     val palette = Palette.current
     val skip = if (compact) 48.dp else 56.dp
-    val play = if (compact) 56.dp else 72.dp
+    val play = if (compact) 56.dp else 66.dp
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = player::toggleShuffle, enabled = !np.live, modifier = Modifier.size(48.dp).graphicsLayer { alpha = if (np.live) 0f else 1f }) {
             Icon(
@@ -521,7 +590,7 @@ private fun Controls(np: NowPlaying, player: PlayerConnection, compact: Boolean 
             Icon(
                 if (np.playingOrWill) (if (np.live) Icons.Rounded.Stop else Icons.Rounded.Pause) else Icons.Rounded.PlayArrow,
                 contentDescription = if (np.playingOrWill) (if (np.live) "Stop" else "Pause") else "Play",
-                modifier = Modifier.size(if (compact) 32.dp else 40.dp),
+                modifier = Modifier.size(if (compact) 30.dp else 34.dp),
             )
         }
         IconButton(onClick = { player.next() }, enabled = np.hasNext, modifier = Modifier.size(skip)) {
@@ -558,13 +627,16 @@ private fun SoundButton(lit: Boolean, replayGain: ReplayGainMode, eqOn: Boolean,
     }
 }
 
-/** Lyrics (on or off), Queue, Sleep timer and ⋯ (go to the album or artist, the equalizer). */
+/**
+ * The bottom row: the heart, the sleep timer, the download and ⋯ (go to the album or artist, the
+ * equalizer). For a station: its titles and Back to the queue, the sleep timer and ⋯.
+ */
 @Composable
 private fun BottomRow(
     np: NowPlaying,
-    lyricsOpen: Boolean,
-    onLyrics: () -> Unit,
-    onQueue: () -> Unit,
+    song: com.offbeatdx.marquee.core.subsonic.Song?,
+    onFavourite: () -> Unit,
+    onStation: () -> Unit,
     onSleep: () -> Unit,
     onEqualizer: () -> Unit,
     onOpenAlbum: (String) -> Unit,
@@ -572,18 +644,25 @@ private fun BottomRow(
 ) {
     val palette = Palette.current
     var menu by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        if (!np.live) IconButton(
-            onClick = onLyrics,
-            modifier = Modifier.size(48.dp).semantics { stateDescription = if (lyricsOpen) "Showing" else "Hidden" },
-        ) {
-            Icon(Icons.Rounded.Lyrics, contentDescription = "Lyrics", tint = if (lyricsOpen) palette.accent else palette.textDim)
-        }
-        IconButton(onClick = onQueue, modifier = Modifier.size(48.dp)) {
-            if (np.live) Icon(Icons.Rounded.Radio, contentDescription = "On this station, and back to the queue", tint = palette.textDim)
-            else Icon(Icons.AutoMirrored.Rounded.QueueMusic, contentDescription = "Queue", tint = palette.textDim)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround, verticalAlignment = Alignment.CenterVertically) {
+        if (np.live) {
+            IconButton(onClick = onStation, modifier = Modifier.size(48.dp)) {
+                Icon(Icons.Rounded.Radio, contentDescription = "On this station, and back to the queue", tint = palette.textDim)
+            }
+        } else {
+            IconButton(onClick = onFavourite, modifier = Modifier.size(48.dp)) {
+                Icon(
+                    if (np.favourite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                    contentDescription = if (np.favourite) "Remove from favourites" else "Add to favourites",
+                    tint = if (np.favourite) palette.accent else palette.textDim,
+                )
+            }
         }
         SleepButton(np.sleep, onSleep)
+        if (!np.live) {
+            if (song != null) DownloadButton(Item.OfSong(song), PinKind.Song, song.id, song.title)
+            else Spacer(Modifier.size(48.dp))
+        }
         Box {
             IconButton(onClick = { menu = true }, modifier = Modifier.size(48.dp)) {
                 Icon(Icons.Rounded.MoreHoriz, contentDescription = "More", tint = palette.textDim)

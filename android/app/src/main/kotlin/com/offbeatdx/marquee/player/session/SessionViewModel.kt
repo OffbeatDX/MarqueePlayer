@@ -18,6 +18,7 @@ import com.offbeatdx.marquee.player.diag.AppLog
 import com.offbeatdx.marquee.player.offline.Downloads
 import com.offbeatdx.marquee.player.sync.Sync
 import com.offbeatdx.marquee.player.data.LyricsRepo
+import com.offbeatdx.marquee.player.data.LyricsOffsetsStore
 import com.offbeatdx.marquee.player.settings.LibraryPrefs
 import com.offbeatdx.marquee.player.settings.UiSettings
 import com.offbeatdx.marquee.player.playback.MediaStores
@@ -129,7 +130,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
                 // What was kept from this server goes with it.
                 "outbox" to { withContext(Dispatchers.IO) { Sync.clear() } }, // again: a write that raced the first
                 "library" to { Library.clear() },
-                "lyrics" to { withContext(Dispatchers.IO) { LyricsRepo.clear() } },
+                "lyrics" to { withContext(Dispatchers.IO) { LyricsRepo.clear(); LyricsOffsetsStore.clear() } },
                 "history" to { PlayHistory.clear() },
                 "stations" to { withContext(Dispatchers.IO) { Stations.clearServer() } },
                 "settings" to { withContext(Dispatchers.IO) { LibraryPrefs.clearRecent(); UiSettings.setServer(null) } },

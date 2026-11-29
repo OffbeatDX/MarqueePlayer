@@ -23,16 +23,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DragHandle
-import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -45,6 +41,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import com.offbeatdx.marquee.player.ui.components.LevelGlyph
+import com.offbeatdx.marquee.player.ui.components.Pill
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -69,19 +70,18 @@ import com.offbeatdx.marquee.player.playback.QueueRow
 import com.offbeatdx.marquee.player.ui.actions.ActionRequest
 import com.offbeatdx.marquee.player.ui.actions.LocalItemActions
 import com.offbeatdx.marquee.player.ui.components.formatTime
-import com.offbeatdx.marquee.player.ui.components.DarkSheetBars
 import com.offbeatdx.marquee.player.ui.theme.Palette
 
 /**
- * The queue in play order (the shuffle order while shuffle is on): what has played (dimmed), the
- * current track pinned at the top with "Up next" under it, then what comes. Drag a row by its
- * handle to move it, swipe it away to remove it, or clear everything upcoming. Tapping a row plays
- * it; a long press opens the action sheet. The service does the edits, so the saved queue and the
- * prefetcher follow them.
+ * Now Playing's Up next page (the desktop's Up next tab): the queue in play order (the shuffle order
+ * while shuffle is on): what has played (dimmed), the current track with "Up next" under it (the
+ * list opens there), then what comes. Drag a row by its handle to move it, swipe it away to remove
+ * it, or clear everything upcoming. Tapping a row plays it; a long press opens the action sheet.
+ * The service does the edits, so the saved queue and the prefetcher follow them.
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun QueueSheet(queue: List<QueueRow>, current: Int, player: PlayerConnection, onDismiss: () -> Unit) {
+fun QueueList(queue: List<QueueRow>, current: Int, player: PlayerConnection, modifier: Modifier = Modifier) {
     val palette = Palette.current
     val currentPos = queue.indexOfFirst { it.index == current }.coerceAtLeast(0)
     val history = if (queue.isEmpty()) emptyList() else queue.subList(0, currentPos)
@@ -95,7 +95,7 @@ fun QueueSheet(queue: List<QueueRow>, current: Int, player: PlayerConnection, on
     val latestUpcoming = rememberUpdatedState(upcoming)
     var removed by remember(queue) { mutableStateOf(emptySet<Long>()) }
     val list = rememberLazyListState(initialFirstVisibleItemIndex = history.size)
-    // The current track at the top on opening (the first layout can come before the sheet has its height).
+    // The current track at the top on opening (the first layout can come before the page has its height).
     LaunchedEffect(Unit) { list.scrollToItem(history.size) }
     var dragUid by remember { mutableStateOf<Long?>(null) }
     var dragOffset by remember { mutableFloatStateOf(0f) }
@@ -178,83 +178,71 @@ fun QueueSheet(queue: List<QueueRow>, current: Int, player: PlayerConnection, on
         queueUid = row.uid,
     )
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = palette.surface,
-    ) {
-        DarkSheetBars()
-        Text(
-            "Queue · ${queue.size} ${if (queue.size == 1) "track" else "tracks"}",
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp).semantics { heading() },
-        )
-        LazyColumn(state = list, contentPadding = PaddingValues(bottom = 16.dp), modifier = Modifier.fillMaxSize()) {
-            items(history.filter { it.uid !in removed }, key = { "h${it.uid}" }, contentType = { "row" }) { row ->
-                Swipeable(onRemove = { removed = removed + row.uid; player.removeFromQueue(row.index) }, modifier = Modifier.animateItem()) {
-                    QueueItem(row, dim = true, isCurrent = false, handle = null, onPlay = { player.playAt(row.index) }, onLongPress = { openActions(actionsFor(row, false)) })
-                }
+    LazyColumn(state = list, contentPadding = PaddingValues(bottom = 8.dp), modifier = modifier.fillMaxSize()) {
+        items(history.filter { it.uid !in removed }, key = { "h${it.uid}" }, contentType = { "row" }) { row ->
+            Swipeable(onRemove = { removed = removed + row.uid; player.removeFromQueue(row.index) }, modifier = Modifier.animateItem()) {
+                QueueItem(row, dim = true, isCurrent = false, handle = null, onPlay = { player.playAt(row.index) }, onLongPress = { openActions(actionsFor(row, false)) })
             }
-            if (now != null) {
-                stickyHeader(key = "now", contentType = "now") {
-                    Column(Modifier.background(palette.surface)) {
-                        QueueItem(now, dim = false, isCurrent = true, handle = null, onPlay = {}, onLongPress = { openActions(actionsFor(now, true)) })
-                        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                "Up next · ${upcoming.size - upcoming.count { it.uid in removed }}",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = palette.textDim,
-                                modifier = Modifier.weight(1f).semantics { heading() },
-                            )
-                            if (upcoming.isNotEmpty()) {
-                                TextButton(onClick = { player.clearUpcoming() }) { Text("Clear upcoming") }
-                            }
+        }
+        if (now != null) {
+            item(key = "now", contentType = "now") {
+                Column {
+                    QueueItem(now, dim = false, isCurrent = true, handle = null, onPlay = {}, onLongPress = { openActions(actionsFor(now, true)) })
+                    Row(Modifier.fillMaxWidth().padding(start = 12.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "Up next · ${upcoming.size - upcoming.count { it.uid in removed }}",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = palette.textDim,
+                            modifier = Modifier.weight(1f).semantics { heading() },
+                        )
+                        if (upcoming.isNotEmpty()) {
+                            Pill("Clear upcoming", onClick = { player.clearUpcoming() }, small = true, textColor = palette.textDim)
                         }
                     }
                 }
             }
-            items(upcoming.filter { it.uid !in removed }, key = { "u${it.uid}" }, contentType = { "row" }) { row ->
-                val dragging = dragUid == row.uid
-                val handle = Modifier.pointerInput(row.uid) {
-                    detectDragGestures(
-                        onDragStart = {
-                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                            dragOrder = latestUpcoming.value.map { it.uid }
-                            dragUid = row.uid
-                            dragOffset = 0f
-                        },
-                        onDrag = { change, amount ->
-                            change.consume()
-                            dragOffset += amount.y
-                            moveIfPassed()
-                        },
-                        onDragEnd = { endDrag(commit = true) },
-                        onDragCancel = { endDrag(commit = false) },
-                    )
-                }
-                Swipeable(
-                    enabled = !dragging,
-                    onRemove = { removed = removed + row.uid; player.removeFromQueue(row.index) },
-                    modifier = Modifier
-                        .then(if (dragging) Modifier else Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = spring(stiffness = 600f)))
-                        .zIndex(if (dragging) 1f else 0f)
-                        .graphicsLayer {
-                            translationY = if (dragging) dragOffset else 0f
-                            shadowElevation = if (dragging) 12f else 0f
-                        },
-                ) {
-                    QueueItem(
-                        row,
-                        dim = false,
-                        isCurrent = false,
-                        handle = handle,
-                        lifted = dragging,
-                        onPlay = { player.playAt(row.index) },
-                        onLongPress = { openActions(actionsFor(row, false)) },
-                        moveUp = { if (row.position > currentPos + 1) player.moveInQueue(row.position, row.position - 1) },
-                        moveDown = { if (row.position < queue.lastIndex) player.moveInQueue(row.position, row.position + 1) },
-                    )
-                }
+        }
+        items(upcoming.filter { it.uid !in removed }, key = { "u${it.uid}" }, contentType = { "row" }) { row ->
+            val dragging = dragUid == row.uid
+            val handle = Modifier.pointerInput(row.uid) {
+                detectDragGestures(
+                    onDragStart = {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        dragOrder = latestUpcoming.value.map { it.uid }
+                        dragUid = row.uid
+                        dragOffset = 0f
+                    },
+                    onDrag = { change, amount ->
+                        change.consume()
+                        dragOffset += amount.y
+                        moveIfPassed()
+                    },
+                    onDragEnd = { endDrag(commit = true) },
+                    onDragCancel = { endDrag(commit = false) },
+                )
+            }
+            Swipeable(
+                enabled = !dragging,
+                onRemove = { removed = removed + row.uid; player.removeFromQueue(row.index) },
+                modifier = Modifier
+                    .then(if (dragging) Modifier else Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = spring(stiffness = 600f)))
+                    .zIndex(if (dragging) 1f else 0f)
+                    .graphicsLayer {
+                        translationY = if (dragging) dragOffset else 0f
+                        shadowElevation = if (dragging) 12f else 0f
+                    },
+            ) {
+                QueueItem(
+                    row,
+                    dim = false,
+                    isCurrent = false,
+                    handle = handle,
+                    lifted = dragging,
+                    onPlay = { player.playAt(row.index) },
+                    onLongPress = { openActions(actionsFor(row, false)) },
+                    moveUp = { if (row.position > currentPos + 1) player.moveInQueue(row.position, row.position - 1) },
+                    moveDown = { if (row.position < queue.lastIndex) player.moveInQueue(row.position, row.position + 1) },
+                )
             }
         }
     }
@@ -274,9 +262,12 @@ private fun Swipeable(onRemove: () -> Unit, modifier: Modifier = Modifier, enabl
         modifier = modifier,
         gesturesEnabled = enabled,
         backgroundContent = {
+            // Only while a row is swiped: the rows are see-through over the glow, so a strip drawn at
+            // rest would show behind every one.
+            if (state.dismissDirection == SwipeToDismissBoxValue.Settled) return@SwipeToDismissBox
             val toStart = state.dismissDirection == SwipeToDismissBoxValue.EndToStart
             Box(
-                Modifier.fillMaxSize().background(MaterialTheme.colorScheme.error.copy(alpha = 0.25f)).padding(horizontal = 24.dp),
+                Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.error.copy(alpha = 0.25f)).padding(horizontal = 24.dp),
                 contentAlignment = if (toStart) Alignment.CenterEnd else Alignment.CenterStart,
             ) {
                 Icon(Icons.Rounded.Delete, contentDescription = null)
@@ -303,12 +294,13 @@ private fun QueueItem(
     Row(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 60.dp)
+            .heightIn(min = 56.dp)
+            .clip(RoundedCornerShape(10.dp))
             .background(
                 when {
                     isCurrent -> palette.accent.copy(alpha = 0.14f)
                     lifted -> palette.surfaceHi
-                    else -> palette.surface
+                    else -> Color.Transparent
                 },
             )
             .combinedClickable(
@@ -318,7 +310,7 @@ private fun QueueItem(
                 onLongClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onLongPress() },
                 onClick = onPlay,
             )
-            .padding(start = 20.dp, end = if (handle != null) 4.dp else 20.dp, top = 6.dp, bottom = 6.dp)
+            .padding(start = 12.dp, end = if (handle != null) 0.dp else 12.dp, top = 5.dp, bottom = 5.dp)
             .semantics {
                 selected = isCurrent
                 val actions = buildList {
@@ -331,10 +323,11 @@ private fun QueueItem(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         val alpha = if (dim) 0.55f else 1f
-        CoverImage(row.coverArt, Modifier.size(44.dp).graphicsLayer { this.alpha = alpha }, shape = RoundedCornerShape(6.dp))
+        CoverImage(row.coverArt, Modifier.size(42.dp).graphicsLayer { this.alpha = alpha }, shape = RoundedCornerShape(6.dp))
         Column(Modifier.weight(1f)) {
             Text(
                 row.title,
+                style = MaterialTheme.typography.bodyMedium,
                 color = (if (isCurrent) palette.accent else palette.text).copy(alpha = alpha),
                 fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Normal,
                 maxLines = 1,
@@ -342,7 +335,7 @@ private fun QueueItem(
             )
             Text(row.artist, style = MaterialTheme.typography.bodySmall, color = palette.textDim.copy(alpha = alpha), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        if (isCurrent) Icon(Icons.Rounded.GraphicEq, contentDescription = "Playing", tint = palette.accent, modifier = Modifier.size(20.dp))
+        if (isCurrent) LevelGlyph(palette.accent, Modifier.semantics { contentDescription = "Playing" })
         Text(formatTime(row.durationMs), style = MaterialTheme.typography.bodySmall, color = palette.textDim.copy(alpha = alpha))
         if (handle != null) {
             Box(handle.size(48.dp), contentAlignment = Alignment.Center) {

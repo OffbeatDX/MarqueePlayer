@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -213,6 +212,7 @@ fun <T> SegmentedSwitch(
                 .selectableGroup()
                 .semantics { contentDescription = name },
             horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             options.forEachIndexed { i, option ->
                 val chosen = option == selected
@@ -221,7 +221,6 @@ fun <T> SegmentedSwitch(
                     Modifier
                         .weight(if (equal) 1f else widths[i] + pad)
                         .heightIn(min = 48.dp)
-                        .fillMaxHeight()
                         .selectable(chosen, interaction, indication = null, role = Role.RadioButton) { if (!chosen) onSelect(option) }
                         .semantics { contentDescription = describe(option) },
                     contentAlignment = Alignment.Center,

@@ -9,6 +9,13 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.stateDescription
+import com.offbeatdx.marquee.core.lyrics.LyricsTiming
+import com.offbeatdx.marquee.core.lyrics.shiftedBy
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -76,10 +83,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 
 /**
- * The lyrics in Now Playing, in place of the cover. Synced lyrics follow playback (the current line
- * in the accent, a third of the way down); a tap on a line plays from it; scrolling by hand stops the
- * following until "Back to current line" or 5 s of rest. Plain lyrics just scroll. Pulling down asks
- * the server again.
+ * Now Playing's Lyrics page. Synced lyrics follow playback (the current line in the accent, a third
+ * of the way down, the lines already sung faded); a tap on a line plays from it; scrolling by hand
+ * stops the following until "Back to current line" or 5 s of rest. Plain lyrics just scroll. Under
+ * them, a slim row with the desktop's timing −/+ ([offsetMs], this song's, positive later; synced
+ * lyrics only) and where they came from. Pulling down asks the server again.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -92,6 +100,8 @@ fun LyricsPanel(
     onRetry: () -> Unit,
     onAcceptOffer: () -> Unit,
     onDismissOffer: () -> Unit,
+    offsetMs: Long,
+    onOffset: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // A state for another song (the view model has not caught up with a skip yet) shows as loading.
@@ -99,8 +109,12 @@ fun LyricsPanel(
     PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = onRefresh, modifier = modifier) {
         when (ui) {
             LyricsUi.Loading -> Message(busy = true, text = "Looking for lyrics…")
-            is LyricsUi.Shown -> Box(Modifier.fillMaxSize()) {
-                if (ui.lyrics.synced) SyncedLyrics(ui.lyrics, np, onSeek) else PlainLyrics(ui.lyrics)
+            is LyricsUi.Shown -> Column(Modifier.fillMaxSize()) {
+                val shown = remember(ui.lyrics, offsetMs) { ui.lyrics.shiftedBy(offsetMs) }
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    if (shown.synced) SyncedLyrics(shown, np, onSeek) else PlainLyrics(shown)
+                }
+                LyricsFooter(shown, offsetMs, onOffset)
             }
             LyricsUi.Instrumental -> Message(text = "Instrumental", note = "From LRCLIB")
             is LyricsUi.NotFound -> Message(
@@ -186,15 +200,58 @@ private fun OnlineOffer(onAccept: () -> Unit, onDismiss: () -> Unit) {
     }
 }
 
-/** A small "From your server" / "From LRCLIB" under the lyrics. */
+/**
+ * The slim row under the lyrics: the desktop's timing (− and + move this song's lyrics 0.1 s, a long
+ * press 1 s; the figure resets it) for synced lyrics, and where they came from.
+ */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun SourceLabel(source: LyricsSource, modifier: Modifier = Modifier) {
-    Text(
-        if (source == LyricsSource.Server) "From your server" else "From LRCLIB",
-        style = MaterialTheme.typography.labelSmall,
-        color = Palette.current.textFaint,
-        modifier = modifier,
-    )
+private fun LyricsFooter(lyrics: Lyrics, offsetMs: Long, onOffset: (Long) -> Unit) {
+    val palette = Palette.current
+    val small = MaterialTheme.typography.labelMedium
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (lyrics.synced) {
+            Text("Timing", style = small, color = palette.textFaint, modifier = Modifier.padding(start = 4.dp, end = 2.dp))
+            val step = { by: Long -> onOffset(LyricsTiming.nudge(offsetMs, by)) }
+            TimingButton("\u2212", "Show the lyrics earlier", onClick = { step(-LyricsTiming.STEP_MS) }, onLongClick = { step(-LyricsTiming.BIG_STEP_MS) })
+            Box(
+                Modifier
+                    .heightIn(min = 48.dp)
+                    .clickable(enabled = offsetMs != 0L, role = Role.Button, onClickLabel = "Reset the timing") { onOffset(0) }
+                    .semantics { stateDescription = "Lyrics timing ${LyricsTiming.spoken(offsetMs)}" },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    LyricsTiming.text(offsetMs),
+                    style = small,
+                    color = if (offsetMs != 0L) palette.accent else palette.textDim,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
+            }
+            TimingButton("+", "Show the lyrics later", onClick = { step(LyricsTiming.STEP_MS) }, onLongClick = { step(LyricsTiming.BIG_STEP_MS) })
+        }
+        Spacer(Modifier.weight(1f))
+        Text(
+            if (lyrics.source == LyricsSource.Server) "From your server" else "From LRCLIB",
+            style = small.copy(fontWeight = FontWeight.Medium),
+            color = palette.textFaint,
+            modifier = Modifier.padding(end = 4.dp),
+        )
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun TimingButton(symbol: String, label: String, onClick: () -> Unit, onLongClick: () -> Unit) {
+    Box(
+        Modifier
+            .size(48.dp)
+            .combinedClickable(role = Role.Button, onClickLabel = label, onLongClickLabel = "$label by a second", onLongClick = onLongClick, onClick = onClick)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(symbol, style = MaterialTheme.typography.titleMedium, color = Palette.current.textDim)
+    }
 }
 
 /** Fades the list out at its top and bottom edges (drawn once per frame of scrolling, no blur). */
@@ -216,13 +273,12 @@ private fun PlainLyrics(lyrics: Lyrics) {
             itemsIndexed(lyrics.lines, contentType = { _, _ -> "line" }) { _, line ->
                 Text(
                     line.text,
-                    style = MaterialTheme.typography.bodyLarge.copy(fontSize = 18.sp, lineHeight = 26.sp),
+                    style = MaterialTheme.typography.bodyLarge.copy(fontSize = 18.sp, lineHeight = 26.sp, fontWeight = FontWeight.Medium),
                     color = palette.text.copy(alpha = 0.9f),
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
                 )
             }
         }
-        SourceLabel(lyrics.source, Modifier.padding(start = 4.dp, top = 4.dp))
     }
 }
 
@@ -334,7 +390,6 @@ private fun SyncedLyrics(lyrics: Lyrics, np: NowPlaying, onSeek: (Long) -> Unit)
                 )
             }
         }
-        SourceLabel(lyrics.source, Modifier.padding(start = 4.dp, top = 4.dp))
     }
 }
 
@@ -346,8 +401,8 @@ private fun LyricLineText(text: String, state: LineState, timeLabel: String?, on
     val color by animateColorAsState(
         when (state) {
             LineState.Current -> palette.accent
-            LineState.Past -> palette.text.copy(alpha = 0.38f)
-            LineState.Upcoming -> palette.text.copy(alpha = 0.72f)
+            LineState.Past -> palette.text.copy(alpha = 0.26f)
+            LineState.Upcoming -> palette.text.copy(alpha = 0.5f)
         },
         tween(250),
         label = "lineColor",
@@ -355,14 +410,14 @@ private fun LyricLineText(text: String, state: LineState, timeLabel: String?, on
     val scale by animateFloatAsState(if (state == LineState.Current) 1.06f else 1f, tween(250), label = "lineScale")
     Text(
         text.ifBlank { "♪" },
-        style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp, lineHeight = 30.sp),
+        style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, lineHeight = 27.sp),
         fontWeight = if (state == LineState.Current) FontWeight.Bold else FontWeight.SemiBold,
         color = color,
         modifier = Modifier
             .fillMaxWidth()
             .clickable(role = Role.Button, onClickLabel = timeLabel?.let { "Play from $it" }, onClick = onClick)
             // Room on the right for the current line's slight enlargement.
-            .padding(start = 4.dp, end = 24.dp, top = 8.dp, bottom = 8.dp)
+            .padding(start = 4.dp, end = 24.dp, top = 7.dp, bottom = 7.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale

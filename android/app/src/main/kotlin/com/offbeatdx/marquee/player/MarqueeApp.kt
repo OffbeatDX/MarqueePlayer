@@ -10,6 +10,7 @@ import com.offbeatdx.marquee.player.art.Art
 import com.offbeatdx.marquee.player.art.Images
 import com.offbeatdx.marquee.player.data.Library
 import com.offbeatdx.marquee.player.data.LyricsRepo
+import com.offbeatdx.marquee.player.data.LyricsOffsetsStore
 import com.offbeatdx.marquee.player.diag.AppLog
 import com.offbeatdx.marquee.player.eq.EqStore
 import com.offbeatdx.marquee.player.net.NetworkMonitor
@@ -38,6 +39,7 @@ class MarqueeApp : Application(), SingletonImageLoader.Factory {
         Downloads.init(this)
         Availability.init(this)
         LyricsRepo.init(this)
+        LyricsOffsetsStore.init(this)
         PlayHistory.init(this)
         Stations.init(this)
         Art.init(this)
