@@ -72,9 +72,17 @@ fn check_shuffled(st: &State, app: &AppWindow, r: &mut String, how: &str, id: i6
 }
 
 /// The middle of the Shuffle button of the sidebar's first playlist (chrome.slint: the
-/// panel's horizontal padding (8 px), its head, eight items, the PLAYLISTS heading; 232 px wide).
-fn sidebar_shuffle_at() -> (f32, f32) {
-    (232.0 - 8.0 - 31.0 + 14.0, 478.0)
+/// panel's horizontal padding (8 px), its head, the entries shown, the PLAYLISTS heading; 232 px
+/// wide).
+fn sidebar_shuffle_at(app: &AppWindow) -> (f32, f32) {
+    (232.0 - 8.0 - 31.0 + 14.0, first_playlist_y(app))
+}
+
+/// The middle of the sidebar's first playlist row: 478 px under eight entries, 44 px lower for
+/// each entry more (Settings > Home chooses them: `SidebarEntries.shown`).
+fn first_playlist_y(app: &AppWindow) -> f32 {
+    let entries = app.global::<crate::SidebarEntries>().get_shown().row_count();
+    478.0 + 44.0 * (entries as f32 - 8.0)
 }
 
 /// Pixels inside a logical rectangle of the window (for checking whether a scrolling
@@ -185,13 +193,13 @@ pub fn run(report: String, big: i64) {
     }));
     // Once the sidebar has slid in.
     step(&mut steps, 500, Box::new(|_, app, _| {
-        let (x, y) = sidebar_shuffle_at();
+        let (x, y) = sidebar_shuffle_at(app);
         app.window().dispatch_event(WindowEvent::PointerMoved { position: LogicalPosition::new(x, y) });
     }));
     step(&mut steps, 500, Box::new(|st, app, r| {
         snapshot(app, "sidebar-playlist-hover");
         let first = app.global::<crate::Playlists>().get_list().row_data(0);
-        let (x, y) = sidebar_shuffle_at();
+        let (x, y) = sidebar_shuffle_at(app);
         let position = LogicalPosition::new(x, y);
         app.window().dispatch_event(WindowEvent::PointerPressed { position, button: PointerEventButton::Left });
         app.window().dispatch_event(WindowEvent::PointerReleased { position, button: PointerEventButton::Left });
@@ -216,18 +224,20 @@ pub fn run(report: String, big: i64) {
     }));
     // Hover the long playlist (row 1: 42 px below row 0); wait 150 ms (still in dwell).
     step(&mut steps, 200, Box::new(|_, app, _| {
-        app.window().dispatch_event(WindowEvent::PointerMoved { position: LogicalPosition::new(90.0, 520.0) });
+        app.window().dispatch_event(WindowEvent::PointerMoved { position: LogicalPosition::new(90.0, first_playlist_y(app) + 42.0) });
     }));
     step(&mut steps, 150, Box::new(|_, app, _| {
         snapshot(app, "sidebar-marquee-0-start");
-        let px = region_pixels(app, 48.0, 506.0, 156.0, 534.0);
+        let y = first_playlist_y(app);
+        let px = region_pixels(app, 48.0, y + 28.0, 156.0, y + 56.0);
         IDS.with(|i| i.borrow_mut().marquee_start = px);
     }));
     // Past the 450 ms dwell and well into the scroll: pixels in the text slot must differ.
     step(&mut steps, 1300, Box::new(|_, app, r| {
         snapshot(app, "sidebar-marquee-1-mid");
         let start = IDS.with(|i| i.borrow().marquee_start.clone());
-        let mid = region_pixels(app, 48.0, 506.0, 156.0, 534.0);
+        let y = first_playlist_y(app);
+        let mid = region_pixels(app, 48.0, y + 28.0, 156.0, y + 56.0);
         let diff = start.iter().zip(mid.iter()).filter(|(a, b)| a != b).count();
         verdict(&mut r.borrow_mut(), "hovering a truncated playlist name scrolls it", !start.is_empty() && diff > 20, format!("{diff} pixels moved of {}", start.len()));
     }));
