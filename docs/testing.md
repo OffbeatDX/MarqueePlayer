@@ -256,6 +256,7 @@ feature (`--features bench`) or a test build; the rest work in every build:
 | `MP_BENCH_EDITION=installed\|installed-all` | Bench builds only: act as the installed edition (for you, for everyone) without any registration: the installer's mutex and quit event, the Default apps button, About's line |
 | `MP_BENCH_DETAILS=off` | With `details`: the same views with the setting off (`off-*` snapshots), and no name prompts |
 | `MP_BENCH_MINI_SECS=<s>` | With `mini`: how long each CPU round lasts, the full window and the strip in turn (default 8, from 2 to 120) |
+| `MP_BENCH_STATS_AS_IS=1` | With `stats`: first the Listening page on the library as it came, its plays kept (one an older version upgraded, in a data folder of its own: `stats-00-as-is`), then the usual steps, which replace its plays |
 | `MP_BENCH_DETAILS=bar` | With `details`: only the player bar's line (each kind of format, hovered for its tip) and its Sound panel on a tagged and an untagged song, with the equalizer on Bass boost but off (opened with Enter and Space, half way through its fade in and out, the gain and the short line, its foot, levelling and the equalizer changed from it and from Settings, Tab round it in the card's order, Esc, a click outside; checked against the settings and the line's tip); then its two lists from the keyboard: the presets (the picker's, in its order, the one playing checked, each with its curve; the next one chosen with Down and Enter, the equalizer turned on as the picker does, the curve changed; `Custom` first after an edit), Tab out of an open list, the devices (Settings > Output's list, listed again; the system default device chosen by its own row and the system default again, so nothing plays elsewhere, never exclusive mode), one list at a time, Esc closing the list and then the panel, each list's last row (the equalizer page, Settings > Output), and the card inside the window with each list open (`d-bar-*-sound-presets`, `-devices`, `-presets-custom`, `-preset-chosen`); at 960 x 620 and maximized (`bench-details-bar.txt`, `d-bar-*` snapshots, a count of failed checks) |
 | `MP_BENCH_TRAY_SECS=<s>` | How long `tray` plays with the tray animation off, then on (default 30 each) |
 | `MP_VIZ_DRAW=none\|minimal` | Measurement only: analyse without drawing, or redraw a 1 px rectangle per frame instead of the bars |
@@ -356,7 +357,9 @@ album's plays, artists new to you, the current streak and the forgotten favourit
 while the page is shown (one request a second later, both counted), one counted on Home (no
 request), Play your top 50, `library::stats::compute` timed per range, 960 x 620 under
 `MP_WINDOW=secondary` (`stats-narrow-*.png`), and a 4 s track played to its end, whose play must
-have about 4 s heard. A count of failed checks ends `bench-stats.txt`.
+have about 4 s heard. A count of failed checks ends `bench-stats.txt`. With `MP_BENCH_STATS_AS_IS=1`
+it opens the page on the library as it came before any of that (`stats-00-as-is.png`): how a
+library made by an older version looks once upgraded, run on a copy of its data folder.
 
 `MP_BENCH=viz-styles` and `viz-cost` (`bench/viz_styles.rs`) run on the visualizer's fixtures: three
 albums of synthetic audio, each with its own cover (so accents and palettes differ): the test

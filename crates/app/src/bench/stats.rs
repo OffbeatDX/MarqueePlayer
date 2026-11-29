@@ -279,6 +279,22 @@ pub fn run() {
     }
     let secondary = std::env::var("MP_WINDOW").as_deref() == Ok("secondary");
 
+    // ---- the library as it came (MP_BENCH_STATS_AS_IS: an upgraded one, its plays kept) -------
+    if std::env::var_os("MP_BENCH_STATS_AS_IS").is_some() {
+        step!(1000, |st, _app, r| {
+            let count = |sql: &str| st.db.query_row(sql, [], |row| row.get::<_, i64>(0)).unwrap_or(-1);
+            let (plays, unheard) = (count("SELECT COUNT(*) FROM plays"), count("SELECT COUNT(*) FROM plays WHERE listened_ms IS NULL"));
+            line(r, format!("[as is] {plays} plays in the library as it came, {unheard} without a heard time"));
+            views::go(st, Page::Listening);
+        });
+        step!(1500, |_st, app, r| {
+            let s = app.global::<ListenStats>();
+            let head = format!("{:?} / {:?}", s.get_head().iter().map(|x| x.to_string()).collect::<Vec<_>>(), s.get_note().to_string());
+            check(r, "as is: the page shows the library's plays", !s.get_empty() && !s.get_loading(), head);
+            snapshot(app, "stats-00-as-is");
+        });
+    }
+
     // ---- nothing played yet ---------------------------------------------------------------
     step!(1000, |st, _app, r| {
         let (albums, tracks) = library::query::counts(&st.db).unwrap_or_default();
