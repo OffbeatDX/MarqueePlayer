@@ -305,7 +305,7 @@ pub fn run() {
         for q in ["zoom", "interface size", "bigger text", "pinch"] {
             views::settings_filter(st, q);
             let hits: Vec<String> = app.global::<SettingsView>().get_hits().iter().map(|h| format!("{} ({})", h.label, h.section_name)).collect();
-            let ok = hits.iter().any(|h| h == "Interface size (Window)");
+            let ok = hits.iter().any(|h| h == "Interface size (Interface)");
             check(r, &format!("Find a setting \"{q}\" finds it"), ok, format!("{hits:?}"));
         }
         views::settings_filter(st, "interface size");

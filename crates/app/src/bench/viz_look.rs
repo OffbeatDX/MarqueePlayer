@@ -363,9 +363,9 @@ pub fn run() {
             app.invoke_focus_shortcuts();
         });
         step!(300, |_st, app, r| {
-            // The filter box, the list, the switch, Where, Opacity, the presets, Presets, Reset,
-            // Style, Colours, Detail...
-            tabs(app, 11);
+            // The filter box, the list, the Lyrics card's More and switch, the switch, Where,
+            // Opacity, the presets, Presets, Reset, Style, Colours, Detail...
+            tabs(app, 13);
             let v = app.global::<SettingsView>();
             check(r, "Tab moves down the column; the preview stays held", app.global::<Nav>().get_page_scroll() < 0.0 && v.get_pin_cover() > 0.0, format!("scroll {}", app.global::<Nav>().get_page_scroll()));
         });
@@ -518,8 +518,9 @@ pub fn run() {
         });
         step!(600, |st, app, r| {
             let before = look(st);
-            // The filter box, the list, the switch, Where, Opacity; Left: 5% down.
-            tabs(app, 5);
+            // The filter box, the list, the Lyrics card's More and switch, the switch, Where,
+            // Opacity; Left: 5% down.
+            tabs(app, 7);
             press(app, Key::LeftArrow, &[]);
             press(app, Key::LeftArrow, &[]);
             let after = look(st);
@@ -587,8 +588,9 @@ pub fn run() {
         // Save as, by the keyboard: Tab to Presets, Enter, Enter on "Save as preset…", the
         // name typed over the one offered, Enter.
         step!(600, |_st, app, _r| {
-            // The filter box, the list, the switch, Where, Opacity, the presets, Presets.
-            tabs(app, 7);
+            // The filter box, the list, the Lyrics card's More and switch, the switch, Where,
+            // Opacity, the presets, Presets.
+            tabs(app, 9);
             press(app, Key::Return, &[]);
         });
         step!(400, |_st, app, r| {
