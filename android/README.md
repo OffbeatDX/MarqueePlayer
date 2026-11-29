@@ -123,6 +123,7 @@ for what both apps have ("Volume levelling", "Report plays to the server").
 | Now playing > Show technical details | The desktop's quality line under the song in Now Playing (on by default): what plays, `FLAC · 24-bit / 96 kHz` or `MP3 · 320 kbps`, or the transcode and what it was made from (`Opus · 128 kbps · from FLAC`); a quiet `HI-RES` mark for lossless at 24 bits and 88.2 kHz or more; a small cloud while the song streams (none once it is downloaded or cached whole). |
 | Interface > Look | Accent from the cover, or a fixed one; pure black for OLED screens. |
 | Interface > Home shelves | Order and show/hide Home's shelves. |
+| Interface > Library > Cover size | Small (three albums a row, the default) or Large (two); one more each on a tablet or in landscape. |
 | Interface > Bottom bar | The desktop's sidebar switches for the phone's bottom bar (or rail): Search, Radio and Listening can be left out (Home and Library always show). A tab left out still opens from a chip in Library's header. |
 | About | Version, server, the app's licence (GPL-3.0-or-later), the source code's address once one is set, Share diagnostics (below), the open-source licences with the GPL and Apache texts. |
 
@@ -236,13 +237,16 @@ The server first (OpenSubsonic `getLyricsBySongId`, synced when it has them), th
 until you turn it on: the first song without lyrics offers it in the lyrics view, saying what would be
 sent ("Not now" keeps it off and the offer away; Settings > Now playing has the switch). Answers are
 cached on the phone, including "none", so a song is looked up once. Synced lyrics follow playback
-and a tap seeks to the line.
+and a tap seeks to the line. They are Now Playing's Lyrics page (the switch at its top: Cover,
+Lyrics, Up next), with the controls still under them; the row under synced lyrics has the desktop's
+timing − and + (0.1 s a tap, 1 s a long press, the figure resets it; positive is later), kept for
+that song on the phone, and says where the lyrics came from.
 
 ## Privacy
 
 - **Stored on the phone, in the app's private storage:** the session (salt and token, encrypted with
   a Keystore key), settings (SharedPreferences: `session`, `ui`, `playback`, `library`, `eq`,
-  `downloads`), the plays counted on the phone for the Listening page (`files/plays.jsonl`), radio stations (SharedPreferences `radio`: yours, and the server's as last listed), the last server answers (`files/responses`), the queue, favourites and the outbox,
+  `downloads`), the plays counted on the phone for the Listening page (`files/plays.jsonl`), radio stations (SharedPreferences `radio`: yours, and the server's as last listed), the lyrics timing set per song (`files/lyrics-offsets.json`), the last server answers (`files/responses`), the queue, favourites and the outbox,
   downloads and their covers (`files/downloads`), the caches (`cache/media`, `cache/covers`,
   `cache/lyrics`, `cache/art`). App backups are off. Sign out deletes all of it.
 - **Sent anywhere:** only to your server; to a radio station's own server while you play it (its
