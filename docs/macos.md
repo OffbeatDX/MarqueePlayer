@@ -1,288 +1,93 @@
 # macOS
 
-macOS is the third system beside Windows and Linux: one source tree, the system's own parts
-behind the same platform seam (`crates/app/src/platform/macos/`, with what it shares with
-Linux in `platform/unix/`; `player_core::output` for sound; `library::dirwatch` for folder
-watching). Windows and Linux are unchanged by it.
-
-**State of the port.** The macOS code, its packaging and its CI jobs were written on Windows,
-without a Mac. What could be checked there was: the release tool's macOS code type-checks
-for `aarch64-apple-darwin` and its pure parts (Info.plist, the `.icns` container, reading
-`otool`'s output) are unit-tested on Windows; the workflows pass `actionlint` and
-`shellcheck`. Nothing of it has been built, run or heard on a Mac yet: the first run of the
-Desktop workflow with macOS chosen, and of the Release workflow, is the first build. Where
-this page says how something behaves on macOS, that is how the code was written to behave;
-it is **to be confirmed on a Mac** unless [What was tested](#what-was-tested-and-what-was-not)
-says otherwise.
+macOS 11 Big Sur or newer. The released package is for Apple Silicon; macOS is newer and less
+tested than Windows and Linux (see [What was tested](#what-was-tested-and-what-was-not)).
 
 ## Building
-
-On macOS 11 or newer, Apple Silicon or Intel:
 
     xcode-select --install                 # the Xcode command line tools (clang, codesign, hdiutil...)
     brew install cmake                     # for libopus
     rustup toolchain install 1.99.1        # the same toolchain as Windows and Linux
     cargo build -p marquee-player --release      # target/release/MarqueePlayer
 
-Xcode itself is not needed, nor Homebrew beyond CMake (any CMake on PATH does). The first
-build downloads Skia's prebuilt binaries for macOS, as on the other systems. AppKit and
-Foundation are reached through the objc2 bindings, which need no SDK headers and no
-bindgen. Tests: `cargo test --workspace --release`, with `ffmpeg` on PATH for the fixtures
-(`brew install ffmpeg-full` and put its `bin` on PATH: Homebrew's plain `ffmpeg` has no libvorbis encoder, which the Ogg Vorbis fixtures need; ffmpeg 8 or newer for the MP4 gapless check). `cargo xtask check`
-runs the checks before a push as on the other systems.
+Xcode itself is not needed; any CMake on PATH does. Tests: `cargo test --workspace --release`
+with ffmpeg 8 or newer on PATH (`brew install ffmpeg-full`: the plain `ffmpeg` formula has no
+libvorbis encoder, which the fixtures need). `cargo xtask check` runs the checks before a push.
 
-`cargo build` and `cargo xtask build` make a bare binary, not an app bundle: it runs from a
-terminal (`./MarqueePlayer`), without the bundle's icon, identifier and document types.
-The app bundle is made by `cargo xtask release` ([The package](#the-package)).
-
-## Running, and what it needs
-
-macOS 11 Big Sur or newer (`LSMinimumSystemVersion`, and the deployment target the release
-builds for). Everything the binary links is part of macOS: the system library, Core Audio,
-AppKit, Foundation, Metal and the other frameworks; the release refuses a binary that links
-anything else (a Homebrew library picked up by a build script, for instance). The release
-package is for **Apple Silicon only** for now; `cargo xtask release` on an Intel Mac makes an
-`x86_64` package of the same kind, but none is built or published.
+`cargo build` makes a bare binary that runs from a terminal; the app bundle comes from
+`cargo xtask release`.
 
 ## The package
 
 `cargo xtask release` on a Mac (`crates/xtask/src/release/macos.rs`) makes
-`dist/MarqueePlayer-<version>-macos-arm64.dmg` (`x86_64` on an Intel Mac), a disk image with
-`MarqueePlayer.app` and a link to `/Applications` to drag it onto, and keeps the binary
-before stripping and its `MarqueePlayer.dSYM` in `dist/symbols/<version>/macos/` (never
-shipped: they hold the build's paths; they symbolicate a crash report). The bundle:
+`dist/MarqueePlayer-<version>-macos-arm64.dmg` (`x86_64` on an Intel Mac, not published): a disk
+image with `MarqueePlayer.app` and a link to `/Applications`. The unstripped binary and its
+`.dSYM` go to `dist/symbols/<version>/macos/` (never shipped).
 
     MarqueePlayer.app/Contents/
-        Info.plist                      written by the release (below)
+        Info.plist                      written by the release
         PkgInfo
-        MacOS/MarqueePlayer             the dist build, stripped (strip -S -x)
-        Resources/MarqueePlayer.icns    the app's icon art (src/tray/icon_art.rs) on macOS' icon grid
+        MacOS/MarqueePlayer             the dist build, stripped
+        Resources/MarqueePlayer.icns    made by the release from the app's icon art
         Resources/README.md             packaging/user-README.md
         Resources/LICENSE.txt           packaging/LICENSE.txt
         Resources/THIRD-PARTY-NOTICES.txt
-        _CodeSignature/                 the signature
+        _CodeSignature/
 
-- **Info.plist** is generated by the release (`info_plist`), not kept in the tree: bundle
-  identifier `app.marqueeplayer.MarqueePlayer` (the app's `platform::APP_ID`), name "Marquee
-  Player", the release number as `CFBundleShortVersionString` and `CFBundleVersion`,
-  `LSMinimumSystemVersion` 11.0, `NSHighResolutionCapable`, the Music category, a copyright
-  line, and one document type (role Viewer, rank Alternate: Finder offers the app under Open
-  With but never makes it the default player) for the extensions the scanner takes
-  (`library::scan::AUDIO_EXTS`; a test keeps the two lists equal, and the identifier equal to
-  `APP_ID`). Not `LSUIElement`: the app has a Dock icon. Playlist files are not a document
-  type: the app imports them from a drop on its window, not from a launch.
-- **The icon** is the same artwork as the Windows and Linux icons, drawn at 824 of 1024 units
-  in the middle of the square, as Apple's grid has it, so it sits in the Dock at the size of
-  the system's icons. The `macos_icon` example (`crates/app/examples/macos_icon.rs`) writes the
-  PNGs; the release packs them into the `.icns` itself (entries `icp4`, `icp5`, `ic07` to
-  `ic14`), so `iconutil` is not needed.
-- **The signature** is ad hoc (`codesign --force --deep -s -`): Apple Silicon runs no
-  unsigned code, and an ad-hoc signature needs no Apple account. It says nothing about who
-  made the app, so Gatekeeper treats the download as from an unidentified developer
-  ([First launch](#first-launch)). The release then verifies the signature
-  (`codesign --verify --deep --strict`) and starts the signed binary once (`--version`).
-- **A real identity**: with `MP_CODESIGN_IDENTITY` set to a "Developer ID Application: ..."
-  identity in the keychain, the bundle is signed with it (hardened runtime, secure
-  timestamp), and the disk image too. Notarisation (`xcrun notarytool submit --wait`, then
-  `xcrun stapler staple`) is not done: it needs an Apple developer account. The place is
-  marked in `macos.rs` (`sign`).
-- **The disk image** is `hdiutil create -fs HFS+ -format UDZO` from a folder with the bundle
-  (copied with `ditto`, which keeps the signature intact) and the `/Applications` link, then
-  `hdiutil verify`. `hdiutil` is tried three times: it fails now and then with "Resource busy"
-  on a loaded machine.
-
-What the release checks besides what it checks on every system ([Version and
-releases](releases.md#version-and-releases)): the Xcode command line tools (it takes Apple's
-tools from `/usr/bin`, never Homebrew's binutils), the libraries the binary links (`otool -L`:
-only `/usr/lib` and `/System/Library`), the minimum macOS it was built for (`otool -l`,
-`LC_BUILD_VERSION`: 11.0; the build sets `MACOSX_DEPLOYMENT_TARGET`), `plutil -lint` on the
-Info.plist, and the leaked-path check on the stripped binary.
+- **Info.plist**: identifier `app.marqueeplayer.MarqueePlayer`, minimum macOS 11.0, and one
+  document type (Viewer, rank Alternate: offered under Open With, never made the default) for
+  the extensions the scanner takes. Tests keep both in step with the code.
+- **Signature**: ad hoc (`codesign -s -`), verified and launched once by the release. With
+  `MP_CODESIGN_IDENTITY` set to a "Developer ID Application: ..." identity, the bundle and the
+  image are signed with it (hardened runtime). Notarisation is not done (it needs an Apple
+  developer account).
+- **Checks**: the Xcode command line tools; the binary links only `/usr/lib` and
+  `/System/Library`; it was built for macOS 11.0; `plutil -lint` on the Info.plist; the
+  leaked-path check.
 
 ### First launch
 
-The app is signed ad hoc and not notarised, so the first time it is opened from a download,
-Gatekeeper stops it ("Apple could not verify..." or "...cannot be opened because the developer
-cannot be verified"). Once allowed, it opens normally from then on. Either:
+The app is not notarised, so Gatekeeper stops it the first time ("Apple could not verify..."):
 
-- **macOS 15 Sequoia and later**: open it once (it is refused), then System Settings > Privacy
-  & Security, scroll to Security, **Open Anyway** next to Marquee Player, and confirm.
-- **macOS 11 to 14**: right-click (or Control-click) the app in Applications > **Open**, then
-  Open in the dialog. (Sequoia removed this shortcut.)
-- **Any version, in Terminal**: `xattr -dr com.apple.quarantine /Applications/MarqueePlayer.app`,
-  which removes the download's quarantine mark (do this only for a copy you downloaded from
-  this project's own releases).
+- **macOS 15 Sequoia and later**: open it once, then System Settings > Privacy & Security >
+  **Open Anyway** next to Marquee Player, and confirm.
+- **macOS 11 to 14**: right-click the app in Applications > **Open**, then Open.
+- **Any version, in Terminal**: `xattr -dr com.apple.quarantine /Applications/MarqueePlayer.app`
+  (only for a copy downloaded from this project's releases).
+
+After that it opens normally.
 
 ## What is different on macOS
 
-The owner's decisions for the port, and how the code carries them out:
-
-- **The window: the system's traffic lights over the app's own caption**
-  (`platform/macos/window.rs`). The title bar is transparent and the content runs under it,
-  so the page reaches the top edge as on Windows and Linux, while close, minimize and zoom are
-  the system's buttons at the top left; the app hides its own caption buttons and keeps that
-  corner free (the sidebar shows no "Marquee" title there). Dragging the caption strip moves the window (AppKit's own drag), a double click
-  does what System Settings > Desktop & Dock says (zoom, minimize or nothing); resizing, the
-  shadow and the rounded corners are the system frame's. There is no window menu (the menu
-  bar's Window menu has Minimize, Zoom and Bring All to Front).
-- **The title bar's row instead of the pill** (`NavPill` flat when `Chrome.native-caption`,
-  `TitleStrip`; `window::update_caption`). The sidebar button, back, forward and the page's
-  name sit flat after the traffic lights, as Mac apps put theirs: on the lights' centre line
-  (`Chrome.caption-mid`) and 12 points after the green one (`caption-inset`, `CAPTION_GAP`),
-  both measured from the buttons' own frames when the window is made and whenever it resizes,
-  goes in or out of full screen, changes scale factor or interface size (the lights keep their
-  size when the app's grows: their points are divided by the zoom). No pill: a strip behind the
-  row is clear while the page is at its top and frosted like the sidebars (the solid surface
-  over the visualizer's Metal underlay, as the pill had) once the page scrolls under it, so the
-  controls stay readable. The row's empty space and the title move the window; so does the top
-  of the sidebar, whose pin sits on the same line. In full screen the row starts at the left;
-  with the sidebar pinned, after it; at 200% the controls are taller than the title bar and sit
-  just under and after the lights. Chosen from three variants (the flat row and its scroll
-  strip; a permanent frosted title bar, which would cover the top edge the page reaches; a
-  quieter pill on the same line, the pill the owner wanted gone); Windows and Linux keep the
-  floating pill.
-- **Command in the role of Ctrl** for every shortcut (as Slint makes it), the remappable pin
-  keys included; **Cmd+Q quits** (as do the Dock's Quit and logging out, which end the session
-  as Windows' session end does). One default differs: the mini player is **Option+Cmd+M**
-  (`⌥⌘M` in Settings > Keys, as Apple's Music opens its MiniPlayer), not Cmd+M, which is
-  Window > Minimize. Option+Cmd is otherwise kept free, as Ctrl+Alt is elsewhere; Option+Cmd+M
-  can be given back to the mini player in Settings > Keys after it was changed. Cmd+, (Settings),
-  Cmd+W (Close Window), Cmd+M, Cmd+Q and Cmd+H are fixed keys: the menu bar's.
-- **The menu bar** (`ui/platform/macos/window.slint`, `platform/macos/menus.rs`): the
-  application menu (About, Settings…, Services, Hide, Hide Others, Show All, Quit), File, Edit,
-  View, Controls and Window, as listed in [Navigation and keys](features/navigation.md#the-menu-bar-macos).
-  It is Slint's `MenuBar`, which Slint hands to AppKit through muda; it is only in the macOS
-  build: `crates/ui/build.rs` points the `@platform` import at `ui/platform/macos` there and at
-  `ui/platform/other` (an empty `PlatformWindow`) elsewhere, so the Windows and Linux UI is
-  generated exactly as before (checked: the same generated code, byte for byte, as a plain
-  `Window`; Slint's `MenuBar` would otherwise make the Windows window opaque and add a hidden
-  Slint-drawn bar on Linux). Every item calls what the app's key or button calls. Its keys are
-  the key map's, refreshed whenever Settings > Keys changes them: Command and Option chords
-  only (a plain key would be taken from the focused control), none for the text-editing chords
-  while a text field has the keyboard (`Focus.typing`), none while Settings > Keys waits for a
-  key. A menu's key is taken by AppKit before the window's `keyDown:` (and by Slint before the
-  focused control when it comes through the window), so it never also reaches the app's own
-  key handler. Undo, Redo, Cut, Copy, Paste and Select All send their key to the focused control
-  with the menu's keys off meanwhile, so a text field, a list and Settings > Equalizer do with
-  them what they did with the key. There is no Help menu: the app has no help or issue links
-  of its own to put in one.
-- **Sound: Core Audio, shared mode only** (`player-core/src/output/coreaudio.rs`): an output
-  audio unit (AUHAL) on the chosen device or the system default, fed from a lock-free ring by
-  Core Audio's real-time callback (no allocation, locking or blocking call in it). The ring
-  itself is kept filled to 100 ms or four callbacks, whatever the device holds beyond it
-  (`output/ring.rs`): a high-latency output (Bluetooth, AirPlay, HDMI) no longer leaves it a
-  sliver per callback, which crackled for the rest of the stream. Seeks and stops cut in the
-  callback, so the depth does not delay them; a pause, the volume and the equalizer act after
-  it. Whether the device is still there is asked after a device notification, not on every
-  write. The log says the output's transport (built-in, Bluetooth, USB...) and the parts of
-  its delay at every open, each underrun with where it fell in the track, and a summary at
-  most every 10 s when it changed (underruns, the ring's lowest, the device's delay and
-  quantum); Copy diagnostics' "Sound:" line has the underruns and the delay. The stream
-  is the track's own rate; the unit converts it to the device's rate (set in Audio MIDI
-  Setup), which the technical details show, so the app never resamples. Gapless within a
-  rate; seek, play-now and stop are click-free cuts (5 ms fades), as with PipeWire. Devices are
-  listed by UID and name and followed as they come and go and as the default changes (a
-  chosen device that is gone means the default meanwhile, and back when it returns). **No
-  exclusive or bit-perfect output**: hog mode and switching the device's rate are not
-  implemented, so Settings > Playback has no Exclusive mode switch on macOS (the output device's
-  More says why).
-- **Secrets in a 0600 file**, not the Keychain: the server and ListenBrainz credentials are
-  written as on Linux (`platform/unix/secret.rs`), readable by the user only.
-- **Data in `~/Library/Application Support/MarqueePlayer`** (settings, library, state, log),
-  the caches (safe to delete) in `~/Library/Caches/MarqueePlayer`. There is no portable
-  edition on macOS; `MP_DATA_DIR` still puts everything in one folder.
-- **Media keys and Now Playing through souvlaki** (`platform/macos/media.rs`): Control
-  Center's Now Playing, the lock screen, the Touch Bar and the keyboard's media keys, as
-  souvlaki serves Windows' media overlay.
-- **The tray is a menu-bar status item** (`platform/macos/tray.rs`, Slint's `SystemTrayIcon`):
-  a click opens its menu, as every status item's does, with the same menu as on the other
-  systems; there is no click-to-play, middle button or wheel on it. It is the icon alone
-  (`Tray.shown-title` empty; elsewhere the tray's title stays "Marquee Player"), its tooltip
-  says what plays, and its button's accessibility label is "Marquee Player" for VoiceOver (set
-  on the `NSStatusBarButton` once Slint has made it). Closing the window keeps
-  the app in the menu bar when that is set; clicking the Dock icon brings the window back, and
-  the full window back from the mini player's strip (the reopen Apple event, sent on every
-  click of a running app's icon: `platform/macos/appleevents.rs`).
-- **Open at login through a LaunchAgent** (`platform/macos/integration.rs`):
-  `~/Library/LaunchAgents/app.marqueeplayer.MarqueePlayer.plist`, which starts the bundle's
-  executable in the menu bar. System Settings > General > Login Items lists it as a background
-  item; turned off there, it does not start.
-- **One instance per data folder** through a Unix socket, as on Linux (`platform/unix/instance.rs`).
-  Files opened from the Finder, dropped on the Dock icon or chosen in Open With start no
-  second process: AppKit sends the running app an open-documents Apple event, which the app
-  takes from the Apple event manager (winit does not pass it on) and handles as a second
-  launch's files (`platform/macos/appleevents.rs`).
-- **Files**: the folder watcher is an FSEvents stream per watched folder (`library::dirwatch`,
-  `fsevents.rs`; it reports real paths, given back under the path asked for). File names are
-  compared as the file system does, case and Unicode normalisation ignored. Tag editing keeps a
-  file's extended attributes, as on Linux.
-- **The Finder, links, the clipboard** (`platform/macos/shell.rs`): "Show in Finder"
-  (`open -R`), folders and web pages with `open`, the general pasteboard for Copy and Paste.
-- **Rendering**: Skia on Metal. Any change draws the whole window again there, so while a
-  track plays the seek bar moves with the time label, once a second, rather than at every
-  pixel (a short track, whose bar would jump more than 3 logical pixels in a second, steps by
-  that; `platform::system::SEEK_STEP`). Skia has no MSAA there, and draws a large
-  anti-aliased path on the CPU, so at a scale factor of 2 or more the visualizer's fills are
-  drawn without anti-aliasing and its line and glow smoothed in passes of strokes without it,
-  which the GPU draws (`VIZ_FILLS_ALIASED_AT_2X`, `VIZ_LINES_IN_PASSES_AT_2X`; the halo's
-  CPU a frame 22% less, the pictures alike but at the edges, [Visualizer](features/visualizer.md)). **Fonts**: the system's UI font (San Francisco) unless
-  `theme.toml`'s `font_family` names another.
-- **The visualizer at 30 frames a second on the battery** (`platform/macos/system.rs`,
-  `visualizer::look::fps_in_effect`). Since every frame redraws the whole window, only fewer
-  frames make it cheaper (measured on an M5 MacBook Air, 60 against 30: the app's CPU 9.8% to
-  5.9% of a core with bars, 19.4% to 10.6% with the halo; the chip's power 0.79 W to 0.55 W and
-  1.36 W to 0.80 W). Settings > Now playing > Frame rate offers **Auto** before Up to 60 and 30,
-  and Auto is what a user has who never chose: up to 60 on the power adapter, 30 on the battery
-  and in Low Power Mode (on the adapter too: it is the user asking the Mac to spend less). The
-  line under it says the rate now and why. It follows the power as it changes, from IOKit's
-  limited-power notification and Foundation's power state notification (no polling): the
-  running timer takes the new interval from its next frame, without a gap. A rate chosen stays
-  on any power. A settings file of an earlier build cannot say whether its `"fps": "full"` was
-  chosen (it was written for everyone who changed anything in the look); it reads as Auto, and
-  `"half"` as 30 chosen. Choosing Up to 60 now writes `"fps_chosen": true` beside it. Windows
-  and Linux offer no Auto and store and draw as before (`platform::system::power` is `None`
-  there). `MP_POWER=battery` (or `mains`, `low-power`) states the power in bench and test builds.
-- **Words**: "Show in Finder", "Exclusive mode" (not available), "Open at login"
-  (`platform::Words`).
-- **Test windows** (`MP_WINDOW=secondary`, `platform/macos/devwindow.rs`) open on the second
-  display when there is one and never take the focus, as on Windows.
+- **Window**: the system's traffic lights at the top left; the sidebar button, Back, Forward and
+  the page's name sit in the title bar's row instead of the pill.
+- **Keys**: Command where Windows and Linux use Ctrl. The mini player is `Option+Cmd+M`
+  (`Cmd+M` minimizes). `Cmd+,`, `Cmd+W`, `Cmd+M`, `Cmd+Q` and `Cmd+H` are fixed.
+- **Menu bar**: Marquee Player, File, Edit, View, Controls and Window (see
+  [the menu bar](features/navigation.md#the-menu-bar-macos)).
+- **Sound**: Core Audio, shared mode only. macOS converts to the device's rate (set in Audio MIDI
+  Setup); there is no exclusive or bit-perfect mode.
+- **Menu bar icon** instead of a tray icon: a click opens its menu; it does not animate. Clicking
+  the Dock icon brings the window back.
+- **Open at login**: a LaunchAgent (`~/Library/LaunchAgents/app.marqueeplayer.MarqueePlayer.plist`),
+  listed under System Settings > General > Login Items.
+- **Files**: data in `~/Library/Application Support/MarqueePlayer`, caches (safe to delete) in
+  `~/Library/Caches/MarqueePlayer`. No portable edition. Sign-ins are kept in a file only you can
+  read (mode 0600), not the Keychain.
+- **Media keys** and Control Center's Now Playing work.
+- **Visualizer**: Settings > Now playing > Frame rate has **Auto**: 60 frames a second on power,
+  30 on battery and in Low Power Mode.
+- While a track plays, the seek bar moves once a second (each change redraws the whole window).
 
 ## CI
 
-`.github/workflows/desktop.yml` runs `cargo xtask check` on `macos-latest` (Apple Silicon)
-by hand (Actions > Desktop > Run workflow, choosing the systems) and from every release that
-builds macOS; nothing runs for a push or a pull request, on any system. The job installs CMake and
-ffmpeg from Homebrew when the image lacks them. `.github/workflows/release.yml` builds the disk
-image on `macos-latest` with the other packages ([Version and
+`.github/workflows/desktop.yml` runs `cargo xtask check` on `macos-latest` when started by hand
+(Actions > Desktop > Run workflow, choosing the systems) and for releases that build macOS.
+`.github/workflows/release.yml` builds the disk image ([Version and
 releases](releases.md#version-and-releases)).
 
 ## What was tested, and what was not
 
-On a Mac (Apple Silicon, 2026-11-29), the title bar's row, the status item and the menu bar:
-`MP_BENCH=mac-chrome` ([Testing](testing.md)) passes; the row was compared in captures of the
-real window (`screencapture -l`) before and after. Not run on a Mac: full screen itself (the
-row's position for it is the same code with the lights absent; entering full screen in a test
-would take over a Space on the user's screen), and VoiceOver reading the status item (its label
-is checked, not heard).
-
-Tested, on Windows:
-
-- `cargo check -p xtask --target aarch64-apple-darwin` (the release tool's macOS code compiles
-  for macOS) and clippy over it with `-D warnings`;
-- the unit tests of `release/macos.rs`: the Info.plist's keys and that it names the app's
-  `APP_ID` and the scanner's extensions, the `.icns` container (layout, lengths, refusing a PNG
-  of the wrong size), reading `otool -L` and `otool -l`;
-- the `macos_icon` example's PNGs (it runs anywhere), looked at;
-- the two workflows with `actionlint` 1.7.7 and `shellcheck` 0.10, and their shell steps
-  (choosing the systems, comparing the numbers) run in bash with made-up inputs.
-
-Not tested, because there was no Mac: everything that runs on macOS. To be confirmed on the
-first CI runs and on a Mac, roughly in this order:
-
-- that the workspace builds for macOS at all (C dependencies: libopus through CMake, SQLite;
-  Skia's prebuilt download; the objc2 code) and its tests and clippy pass there;
-- the release's steps: rustc making the `.dSYM` (`split-debuginfo = packed`) and cargo putting
-  it in `target/dist/`, `strip`, `codesign`, `hdiutil` on a CI runner, the minimum-OS check;
-- the app itself: the window and its traffic lights, Core Audio playback and device changes,
-  Now Playing and the media keys, the status item, Open at login, Finder's Open With and the
-  Dock, the folder watcher, tag editing, the icon in the Dock and Finder, first launch through
-  Gatekeeper on macOS 15.
+Built, run and played on an Apple Silicon Mac; `MP_BENCH=mac-chrome` ([Testing](testing.md))
+checks the title bar's row, the menu bar icon and the menu bar. Not checked yet: full screen,
+VoiceOver on the menu bar icon, an Intel Mac, and a signed and notarised build.

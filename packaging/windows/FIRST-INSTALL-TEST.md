@@ -41,7 +41,7 @@ made by `cargo xtask release`) and a folder of a few music files into it (copy a
    DLLs, README.md, LICENSE.txt, THIRD-PARTY-NOTICES.txt, unins000.exe.
 5. Right-click an .mp3: Open with lists Marquee Player (with its icon). Double-click the .flac
    you made default: it plays in the running app (no second window).
-6. In the app: Settings > About says "Installed for you". Settings > Window: "Default app for
+6. In the app: Settings > About says "Installed for you". Settings > System: "Default app for
    music files" with "Choose default apps…" (opens the same page); "Start with Windows" off.
    Turn it on, sign out and in (Sandbox: skip): the app is in the tray, no window. Task
    Manager > Startup apps lists Marquee Player.

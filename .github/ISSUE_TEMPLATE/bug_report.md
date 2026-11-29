@@ -22,4 +22,4 @@ labels: bug
 ```
 ```
 
-**Which app**: desktop (Windows / Linux) or Android
+**Which app**: desktop (Windows / Linux / macOS) or Android

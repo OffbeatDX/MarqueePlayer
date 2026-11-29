@@ -26,7 +26,7 @@ renderer and the sound output. Settings > About > Copy gives one line with the s
    dialog, or an error.
 3. **Sound through PipeWire.** Play an album. *Expected:* it plays on your usual output. In
    your desktop's volume mixer (KDE: the speaker icon in the panel, then the applications tab)
-   "Marquee Player" appears with the app's icon, with its own volume slider. Settings > Window >
+   "Marquee Player" appears with the app's icon, with its own volume slider. Settings > Interface >
    Show technical details on; Now playing shows `Output: PipeWire, 48 kHz, not resampled` (or the
    rate your system runs at). *Report:* silence, crackles, the app missing from the mixer, or what
    the Output line says.
@@ -35,7 +35,7 @@ renderer and the sound output. Settings > About > Copy gives one line with the s
 5. **Another sample rate.** Play the 96 kHz (or 44.1 kHz) track, then a 48 kHz one. *Expected:*
    both play; at the change of rate a short fade, not a click. The Output line says
    `Output: PipeWire, 48 kHz (PipeWire resamples from 96 kHz)` unless your PipeWire allows 96 kHz.
-   Then Settings > Output > Bit-perfect playback on, and play the 96 kHz track again. *Expected:*
+   Then Settings > Playback > Bit-perfect playback on, and play the 96 kHz track again. *Expected:*
    either `Output: PipeWire, 96 kHz, bit-perfect rate, not resampled`, or a note saying PipeWire's
    allowed rates leave 96 kHz out (most distributions allow only 48 kHz until
    `default.clock.allowed-rates` is set). *Report:* what the line says each time, and any glitch.
@@ -44,8 +44,8 @@ renderer and the sound output. Settings > About > Copy gives one line with the s
    the bars move in time with the music (not ahead of or behind it). *Report:* a delay you can
    hear or see, or clicks.
 7. **Switching outputs.** With music playing, plug in or switch to other headphones (or choose
-   another output in Settings > Output). *Expected:* playback moves to it within a fraction of a
-   second and goes on from where it was. Choose a device in Settings > Output, unplug it while
+   another output in Settings > Playback). *Expected:* playback moves to it within a fraction of a
+   second and goes on from where it was. Choose a device in Settings > Playback, unplug it while
    playing: *expected:* it goes on on the default and the pill says so; plug it back: it returns.
    *Report:* silence, a restart from the beginning, or a stuck "not connected".
 8. **The window frame.** Drag the top strip: the window moves (and snaps to a screen edge as
@@ -57,8 +57,8 @@ renderer and the sound output. Settings > About > Copy gives one line with the s
    arrow; GNOME: only with the AppIndicator extension). While playing, its bars move. Left click:
    the window comes back. Right click: Play/Pause, Next, Previous, Show, About, Quit, all working.
    Hover: the playing track's title. Close the window: it hides; the tray brings it back.
-   *Without a tray* (GNOME without the extension): closing the window quits, and Settings > Window
-   > Close button says so. *Report:* no icon on KDE, a wrong or blurry icon, a menu entry that
+   *Without a tray* (GNOME without the extension): closing the window quits, and Settings > System
+   > Closing the window says so. *Report:* no icon on KDE, a wrong or blurry icon, a menu entry that
    does nothing, or the window gone with no way back.
 10. **Media keys and the media applet.** Press the keyboard's play/pause and next keys. Open
     the Plasma media applet (or the lock screen). *Expected:* the keys work; the applet shows the
@@ -102,7 +102,7 @@ renderer and the sound output. Settings > About > Copy gives one line with the s
     "Nothing to paste".
 19. **The equalizer's device is the default.** Settings > Equalizer: the device it names (and
     "Separate setting for ...") is the one your desktop calls the default output (KDE: the
-    speaker icon in the panel), before anything plays and while playing; Settings > Output says
+    speaker icon in the panel), before anything plays and while playing; Settings > Playback says
     "Playing on" the same. Change the default in the panel (to headphones, a Bluetooth device, an
     equalizer's virtual sink if you have one), while playing, paused and stopped: *expected:* the
     sound moves and both pages name the new one within a second. Switch a Bluetooth headset's
