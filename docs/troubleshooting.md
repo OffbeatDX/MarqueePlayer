@@ -56,7 +56,7 @@ a fuzz test or a bench runner scenario; see [The bench runner](testing.md#the-be
   gone from the server, the sign-in refused), the pill says why and the queue moves on as for a
   damaged file; two tracks in a row failing the same way (the server unreachable) stop playback
   there. A download cut by a crash is completed from where it was at the next play, never played as
-  whole (see [Streaming](features/lyrics.md#streaming); `streaming/tests.rs` and `MP_BENCH=streaming` against a local mock).
+  whole (see [Streaming](features/navidrome.md#streaming); `streaming/tests.rs` and `MP_BENCH=streaming` against a local mock).
 - **No sound device**: the engine says so once (`Event::NoOutput`) when the device cannot be opened or
   started, and again when it can (the pill, and Settings > Playback's status), retrying meanwhile; the
   track never sits "playing" in silence without a word (`tests/output_switch.rs`).

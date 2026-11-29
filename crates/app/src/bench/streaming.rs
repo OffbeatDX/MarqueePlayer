@@ -61,7 +61,7 @@ const SONGS: &[Song] = &[
     Song { id: "s-slow", title: "Slow Start", album: 2, file: 2, suffix: "opus", content_type: "audio/ogg", seconds: 20.0 },
     Song { id: "s-seek", title: "Seek Far", album: 2, file: 0, suffix: "flac", content_type: "audio/flac", seconds: 20.0 },
     // FLAC: its seek bisects, so a resumed position is a range. (An MP3's accurate seek reads
-    // every frame up to the place, so there it waits for the download: docs/features/lyrics.md, "Streaming".)
+    // every frame up to the place, so there it waits for the download: docs/features/navidrome.md, "Streaming".)
     Song { id: "s-resume", title: "Resumed", album: 2, file: 0, suffix: "flac", content_type: "audio/flac", seconds: 20.0 },
     Song { id: "s-gone", title: "Gone Song", album: 2, file: 1, suffix: "mp3", content_type: "audio/mpeg", seconds: 20.0 },
     Song { id: "s-unc1", title: "Uncached One", album: 2, file: 1, suffix: "mp3", content_type: "audio/mpeg", seconds: 20.0 },
