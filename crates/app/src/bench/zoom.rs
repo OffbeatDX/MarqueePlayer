@@ -10,7 +10,7 @@
 //! - the keys through the window's own key dispatch: Ctrl+=, Ctrl+Shift++ (a US keyboard's
 //!   +), Ctrl++ (the keypad's), Ctrl+-, Ctrl+0, the pill after each; remapped in Settings >
 //!   Keys' editor (its capture, as a key press reaches it) and reset;
-//! - Settings > Window > Interface size (its callback, the text it shows) and "Find a
+//! - Settings > Interface > Interface size (its callback, the text it shows) and "Find a
 //!   setting" (the setting, and the keys' actions);
 //! - Ctrl and the wheel (the handler the window hook calls);
 //! - a pinch, its fingers handed to the handler winit's touch events go to: the zoom live,
@@ -283,10 +283,10 @@ pub fn run() {
         chord(app, "0", false);
     });
 
-    // ---- Settings > Window and "Find a setting" ---------------------------------------------
+    // ---- Settings > Interface and "Find a setting" ---------------------------------------------
     step!(400, |st, _app, _r| {
         views::go(st, Page::Settings);
-        views::settings_section(st, settings::nav::WINDOW);
+        views::settings_section(st, settings::nav::INTERFACE);
     });
     step!(800, |st, app, r| {
         app.global::<Actions>().invoke_zoom_step(1);

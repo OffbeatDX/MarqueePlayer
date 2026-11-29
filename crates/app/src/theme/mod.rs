@@ -78,7 +78,7 @@ bar_height = 88
 page_margin = 40
 
 [visualizer]
-# Settings > Visualizer chooses the style, colours, reflection, motion and where it shows;
+# Settings > Now playing chooses the style, colours, reflection, motion and where it shows;
 # a choice made there wins over this file. These keys still apply: `height` is the band's
 # height behind the page (above its reflection), `bar_width` and `bar_gap` the bars' size
 # at Medium detail, and the rest are what the Classic look (the default) uses.
@@ -98,7 +98,7 @@ reflection_opacity = 0.55
 peaks = true
 
 [autoscroll]
-# Middle-click scrolling (Settings > Window). Around the anchor, this many px on each
+# Middle-click scrolling (Settings > Interface). Around the anchor, this many px on each
 # side scroll nothing; it is also how far the pointer must go with the button held for
 # the release to end it.
 dead_zone = 15
@@ -111,7 +111,7 @@ max_speed = 12000
 
 [tray]
 # The tray icon's bars follow the music this many times a second while it plays
-# (Settings > Window > Animated tray icon).
+# (Settings > System > Animated tray icon).
 fps = 5
 
 [motion]

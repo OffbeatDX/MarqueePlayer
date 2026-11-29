@@ -391,9 +391,9 @@ pub fn run() {
             views::go(st, Page::Settings);
         })));
     }
-    // Settings > Visualizer (the lyrics switch is in Settings > Lyrics now).
+    // Settings > Now playing (the lyrics switch is in Settings > Now playing now).
     steps.push((500, Box::new(move |st, _| {
-        views::settings_section(st, crate::settings::nav::VISUALIZER);
+        views::settings_section(st, crate::settings::nav::NOW_PLAYING);
     })));
     steps.push((400, Box::new(move |_, app| {
         snapshot(app, "set-01-now-playing");

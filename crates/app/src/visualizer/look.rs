@@ -1,4 +1,4 @@
-//! The visualizer's look and where it shows: the choices Settings > Visualizer offers, the
+//! The visualizer's look and where it shows: the choices Settings > Now playing offers, the
 //! presets that set them all at once, the colour schemes, and how they are saved
 //! (`settings.json`, `"visualizer_look"`). Pure and unit-tested; `visualizer/mod.rs` runs it,
 //! `visualizer/draw.rs` draws it.

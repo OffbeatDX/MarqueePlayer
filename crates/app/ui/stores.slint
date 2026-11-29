@@ -204,7 +204,7 @@ export global Chrome {
     // only when the interface size would not let that fit the monitor (zoom.rs).
     in-out property <length> min-width: 960px;
     in-out property <length> min-height: 620px;
-    // Settings > Window > Interface size, percent, and as shown ("110%").
+    // Settings > Interface > Interface size, percent, and as shown ("110%").
     in-out property <int> zoom: 100;
     in-out property <string> zoom-text: "100%";
     callback minimize();
@@ -413,21 +413,21 @@ export global Player {
     in-out property <bool> shuffle;
     in-out property <bool> favourite;
     in-out property <bool> bar-autohide;
-    // Settings > Window: the tray icon's bars move while music plays.
+    // Settings > System: the tray icon's bars move while music plays.
     in-out property <bool> tray-animation: true;
     // Whether the system's tray takes a moving icon (not macOS: platform::system::TRAY_ANIMATES).
     in-out property <bool> tray-animation-offered: true;
-    // Settings > Window > Start with Windows (edition.rs, platform::integration): offered
+    // Settings > System > Start with Windows (edition.rs, platform::integration): offered
     // where the system has it; on when this exe is in the startup list. The portable edition
     // says what it writes.
     in-out property <bool> autostart-offered;
     in-out property <bool> autostart;
     in-out property <bool> portable;
-    // Settings > Window > Default app for music files: the installed edition only.
+    // Settings > System > Default app for music files: the installed edition only.
     in-out property <bool> default-apps-offered;
     // Whether the player bar is up (app.slint decides; the sidebars leave it room).
     in-out property <bool> bar-up: true;
-    // Settings > Window > Show technical details, and the playing track's (metadata/details.rs):
+    // Settings > Interface > Show technical details, and the playing track's (metadata/details.rs):
     // for the player bar with their units ("FLAC · 24-bit / 96 kHz", "Opus · 157 kbps"), and
     // narrow where those do not fit ("FLAC · 24/96"), with its HI-RES and server marks and
     // its tooltip (the full line, then what reaches the device, a line each); in full for now
@@ -451,7 +451,7 @@ export global Player {
     // A track from the server is loading: not started yet, or waiting for its download
     // (playback.rs, `show_loading`).
     in-out property <bool> buffering;
-    // Settings > Playback > Music from the server (server/streaming.rs): shown once there is a server
+    // Settings > Library > Music from the server (server/streaming.rs): shown once there is a server
     // or a cache; the cap ("2 GB") and the space used ("340 MB used").
     in-out property <bool> stream-shown;
     in-out property <string> stream-quality: "Original";
@@ -829,7 +829,7 @@ export global Visualizer {
     // The band behind the page: its reflection's height as a share of the bars' (0: none).
     in-out property <float> refl-share;
 
-    // Settings > Visualizer: the preset (its index in `presets`: the built-in ones, then
+    // Settings > Now playing: the preset (its index in `presets`: the built-in ones, then
     // the user's; -1 for Custom) and its name, and each choice as the index of its option.
     in-out property <int> preset;
     in-out property <string> look-name: "Classic";
@@ -913,8 +913,8 @@ export global Visualizer {
 // section is part of the history entry (nav.rs, Route::Settings), not one of its own:
 // Back leaves Settings, and returns to the section it left.
 export global SettingsView {
-    // 0 Library, 1 Playback, 2 Equalizer, 3 Output, 4 Lyrics, 5 Visualizer, 6 Home,
-    // 7 Window, 8 Connections, 9 Keys, 10 About (settings::nav::SECTIONS).
+    // 0 Library, 1 Playback, 2 Equalizer, 3 Now playing, 4 Interface, 5 System,
+    // 6 Connections, 7 Keys, 8 About (settings::nav::SECTIONS).
     in-out property <int> section;
     // What is typed in "Find a setting", and what it finds (empty filter: none).
     in-out property <string> filter;
@@ -968,7 +968,7 @@ export global AboutView {
     in property <string> credits-note;
 }
 
-// Settings > Output (output.rs).
+// Settings > Playback (output.rs).
 export global Output {
     // The choice: "System default" or the device's name.
     in-out property <string> device-label: "System default";
@@ -1100,7 +1100,7 @@ export global Backdrop {
 // panels over the page raise `top-layer` so what is under them does not count. The area
 // holding an axis scrolls itself each frame at `vx` / `vy` while the mode is on.
 export global Autoscroll {
-    // Settings > Window > Middle-click scrolling.
+    // Settings > Interface > Middle-click scrolling.
     in-out property <bool> enabled: true;
     in-out property <bool> on;
     // The middle press, in window coordinates.
@@ -1147,7 +1147,7 @@ export global Actions {
     callback open-artist-at(int);
     // A hero shelf (by its place in the settings) features its album at this index.
     callback hero-select(int, int);
-    // Settings > Home > Sidebar: an entry (its id) shown or left out.
+    // Settings > Interface > Sidebar: an entry (its id) shown or left out.
     callback sidebar-toggle(string);
     callback open-playlist(int);
     // A playlist in the sidebar, ordinary or smart: play it from its first track, or shuffled.
@@ -1197,7 +1197,7 @@ export global Actions {
     callback crossfade-step(int);
     callback crossfade-album-toggle();
     callback crossfade-skip-toggle();
-    // Settings > Playback > Music from the server.
+    // Settings > Library > Music from the server.
     callback stream-quality-step(int);
     callback stream-cap-step(int);
     callback stream-clear();
@@ -1244,7 +1244,7 @@ export global Actions {
     callback sound-list-opened();
     callback sound-preset(int);
     callback sound-device(int);
-    // Settings > Output: the device menu, under its button; exclusive mode on or off.
+    // Settings > Playback: the device menu, under its button; exclusive mode on or off.
     callback output-menu(length, length);
     callback toggle-exclusive();
     // Play from a line of synced lyrics.
@@ -1266,7 +1266,7 @@ export global Actions {
     // A visualizer stage was shown or resized, or the panel's tab chosen (visualizer/mod.rs
     // decides whether to run).
     callback visualizer-wake();
-    // Settings > Visualizer (visualizer/mod.rs): a preset by index; a choice ("style",
+    // Settings > Now playing (visualizer/mod.rs): a preset by index; a choice ("style",
     // "colours", "colour_by", "detail", "motion", "placement", "fps") by the index of its
     // option; a switch ("reflection", "peaks", "mirror"); a stepper ("size", "strength",
     // "sensitivity", "opacity": where it shows now) by +1 or -1; a custom colour's slot
@@ -1279,7 +1279,7 @@ export global Actions {
     callback viz-reset();
     // Now playing's visualizer menu, at a window point (from the keyboard: true).
     callback viz-menu(length, length, bool);
-    // Settings > Visualizer's preset menu (visualizer/presets.rs), under its button; the preview's
+    // Settings > Now playing's preset menu (visualizer/presets.rs), under its button; the preview's
     // answer to a pasted or imported preset ("add", "replace", "keep", "use", "cancel").
     callback viz-presets-menu(length, length);
     callback viz-trial(string);
@@ -1300,7 +1300,7 @@ export global Actions {
     callback toggle-prevent-clipping();
     callback toggle-close-action();
     callback toggle-tray-click();
-    // Settings > Window.
+    // Settings > Interface and System.
     callback toggle-autoscroll();
     callback toggle-tray-animation();
     callback toggle-autostart();
@@ -1386,7 +1386,7 @@ export global Actions {
     callback shelf-open(int);
     callback shelf-page-reshuffle();
     callback toggle-bar-autohide();
-    // Settings > Window > Interface size: a step of the ladder (+1 / -1), or 0 for 100%.
+    // Settings > Interface > Interface size: a step of the ladder (+1 / -1), or 0 for 100%.
     callback zoom-step(int);
 
     // Settings: show a section (replaces the history entry's section; scroll to the top);
@@ -1599,7 +1599,9 @@ export global PlatformWords {
     in-out property <string> exclusive-title: "Exclusive mode";
     in-out property <string> exclusive-hint;
     in-out property <string> exclusive-more;
-    // Settings > Window, the setting that starts the app with the session.
+    // Settings > System: what the section is about, and the setting that starts the app with
+    // the session.
+    in-out property <string> system-blurb;
     in-out property <string> autostart: "Start with Windows";
     in-out property <string> autostart-more: "Windows' Startup apps (Settings > Apps > Startup, or Task Manager) can turn it off too; turned off there, it shows off here.";
 }

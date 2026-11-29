@@ -1,4 +1,4 @@
-//! The visualizer's presets the user makes (Settings > Visualizer, the preset menu): save
+//! The visualizer's presets the user makes (Settings > Now playing, the preset menu): save
 //! the look under a name, rename, update to the look now, delete; and share one as text
 //! (copy, paste: one line a chat message carries, `visualizer/share.rs`) or as a file (export,
 //! import). A pasted or imported preset is shown in the preview first and added only when
@@ -84,7 +84,7 @@ fn look_now(st: &State) -> Option<(String, Look)> {
 
 // ---- The menu -------------------------------------------------------------------------------
 
-/// Settings > Visualizer's preset menu: what can be done with the presets.
+/// Settings > Now playing's preset menu: what can be done with the presets.
 pub fn menu_entries(st: &State) -> Vec<crate::menus::Entry> {
     use crate::menus::{Act, Entry};
     let mut v = vec![Entry::Item { label: "Save as preset\u{2026}".into(), act: Act::VizSave }];
@@ -320,9 +320,9 @@ fn read(st: &Rc<State>, text: &str, file: Option<String>) {
             },
         ),
         Ok(shared) => {
-            // Shown in Settings > Visualizer's preview: go there if pasted from elsewhere.
+            // Shown in Settings > Now playing's preview: go there if pasted from elsewhere.
             if !crate::visualizer::shown(st) {
-                views::settings_section(st, crate::settings::nav::VISUALIZER);
+                views::settings_section(st, crate::settings::nav::NOW_PLAYING);
             }
             start_trial(st, shared, file);
         }

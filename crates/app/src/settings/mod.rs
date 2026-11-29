@@ -146,7 +146,7 @@ pub enum CloseAction {
     Quit,
 }
 
-/// What a click on the tray icon does (Settings > Window; `tray/mod.rs`). The middle button,
+/// What a click on the tray icon does (Settings > System; `tray/mod.rs`). The middle button,
 /// the wheel and the menu are the same either way.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -377,7 +377,7 @@ pub struct Settings {
     pub autoscroll: bool,
     /// The tray icon's bars move while music plays (`tray/anim.rs`).
     pub tray_animation: bool,
-    /// Settings > Window > Show technical details: format, bit depth, sample rate and
+    /// Settings > Interface > Show technical details: format, bit depth, sample rate and
     /// bitrate in the track lists, the player bar and now playing (`metadata/details.rs`). Off
     /// unless turned on.
     pub show_details: bool,
@@ -392,7 +392,7 @@ pub struct Settings {
     pub crossfade: CrossfadeSettings,
     /// Settings > Connections > Discord (`connections/presence.rs`). Off unless turned on.
     pub discord: DiscordSettings,
-    /// Settings > Playback > Music from the server: the most the stream cache keeps, in MB
+    /// Settings > Library > Music from the server: the most the stream cache keeps, in MB
     /// (`server/streaming.rs`; least recently played files go first).
     pub stream_cache_mb: u64,
     /// Target bitrate for new server streams. An absent value plays the original file.
@@ -420,10 +420,10 @@ pub struct Settings {
     /// (`edition::follow_drive`). Never written by the other editions.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub portable_volume: Option<String>,
-    /// Settings > Window > Interface size: the whole window's zoom, percent (`zoom.rs`; 70 to
+    /// Settings > Interface > Interface size: the whole window's zoom, percent (`zoom.rs`; 70 to
     /// 200, a value outside them clamped when it applies).
     pub zoom: u32,
-    /// Settings > Home > Sidebar: the sidebar's entries left out, by their id (chrome.slint,
+    /// Settings > Interface > Sidebar: the sidebar's entries left out, by their id (chrome.slint,
     /// `SidebarEntries`). Everything shows when it is empty, as in files from before it existed;
     /// an id this version does not have (a later version's page) is kept and does nothing, and
     /// the entries that always show (Home, Settings) ignore it.

@@ -137,7 +137,7 @@ pub fn run() {
         line(r, format!("window {}x{} physical, scale {}", size.width, size.height, app.window().scale_factor()));
         line(r, format!("library: {:?} (albums, tracks)", library::query::counts(&st.db)));
         views::go(st, Page::Settings);
-        views::settings_section(st, crate::settings::nav::OUTPUT);
+        views::settings_section(st, crate::settings::nav::PLAYBACK);
     }));
     step(1500, Box::new(|_st, app, r| {
         line(r, format!("[output] settings: {}", output_line(app)));

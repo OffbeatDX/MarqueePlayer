@@ -293,7 +293,7 @@ pub fn run(st: &Rc<State>, s: Shortcut) {
         Action::ZoomOut => crate::zoom::step_by(st, -1),
         Action::ZoomReset => crate::zoom::step_by(st, 0),
         Action::MiniPlayer => crate::mini::toggle(st),
-        // Only on Settings > Equalizer, and on Settings > Visualizer for its look (elsewhere
+        // Only on Settings > Equalizer, and on Settings > Now playing for its look (elsewhere
         // Ctrl+C and Ctrl+V do nothing, as before).
         Action::EqCopy | Action::EqPaste => {
             if crate::eq::shown(st) {

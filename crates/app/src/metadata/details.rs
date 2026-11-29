@@ -1,11 +1,11 @@
-//! Settings > Window > Show technical details, and the file details of "View metadata".
+//! Settings > Interface > Show technical details, and the file details of "View metadata".
 //!
 //! With the setting on (off by default): the player bar shows the playing track's details
 //! with their units ("Opus · 157 kbps", "FLAC · 24-bit / 96 kHz", a HI-RES mark from 24-bit
 //! / 88.2 kHz up; "FLAC · 24/96" where the bar is too narrow for the words), and hovering
 //! them says it all; now playing shows them in full ("FLAC · 24-bit / 96 kHz · 2,915 kbps")
 //! and, under it, what reaches the device and the ReplayGain adjustment ("Output: 96 kHz,
-//! exclusive, 24-bit · ReplayGain −6.2 dB, track"), which Settings > Output shows too. With
+//! exclusive, 24-bit · ReplayGain −6.2 dB, track"), which Settings > Playback shows too. With
 //! the equalizer changing the sound it says so ("· Equalizer: Bass boost"), so the line
 //! never reads as untouched when it is not.
 //! Track lists get a quiet column (`rows.rs`), album pages a summary line (`views.rs`).
@@ -353,7 +353,7 @@ fn current_stream(st: &State) -> Option<StreamInfo> {
     st.player.stream_info(token)
 }
 
-/// Fill the player bar's and now playing's details, and Settings > Output's line, for
+/// Fill the player bar's and now playing's details, and Settings > Playback's line, for
 /// what plays now. Cleared with the setting off.
 pub fn now_playing(st: &Rc<State>) {
     let Some(app) = st.app.upgrade() else { return };

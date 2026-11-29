@@ -308,7 +308,7 @@ pub struct Words {
     /// About's Copy: what the line names ("Windows"), and its button's label.
     pub copy_names: &'static str,
     pub copy_label: &'static str,
-    /// Settings > Output, the line under "System default".
+    /// Settings > Playback, the line under "System default".
     pub default_output: &'static str,
     /// The exclusive setting's name, hint and "More".
     pub exclusive_title: &'static str,
@@ -316,7 +316,9 @@ pub struct Words {
     pub exclusive_more: &'static str,
     /// Where a standalone copy keeps its files: "user profile", "home folder".
     pub profile: &'static str,
-    /// Settings > Window, the setting that starts the app with the session: "Start with
+    /// Settings > System: what the section is about (its blurb).
+    pub system_blurb: &'static str,
+    /// Settings > System, the setting that starts the app with the session: "Start with
     /// Windows", "Open at login".
     pub autostart: &'static str,
     /// Its "More": where the system's own settings show it.

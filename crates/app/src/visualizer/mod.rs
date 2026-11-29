@@ -343,7 +343,7 @@ pub(crate) fn update(st: &Rc<State>, f: impl FnOnce(&mut VizSettings, &ThemeViz)
     restyle(st);
 }
 
-/// Settings > Visualizer and the menus: a preset by its index in the picker's list (the
+/// Settings > Now playing and the menus: a preset by its index in the picker's list (the
 /// built-in ones, `Preset::ALL`, then the user's).
 pub fn choose_preset(st: &Rc<State>, i: usize) {
     if let Some(&p) = Preset::ALL.get(i) {
@@ -495,7 +495,7 @@ pub fn custom_step(st: &Rc<State>, slot: usize, by: i32) {
     });
 }
 
-/// Settings > Visualizer > Reset: Classic (or Calm, with Windows' animations off),
+/// Settings > Now playing > Reset: Classic (or Calm, with Windows' animations off),
 /// behind the page, at the display's rate. The user's presets stay.
 pub fn reset(st: &Rc<State>) {
     crate::visualizer::presets::drop_trial(st);
@@ -519,7 +519,7 @@ fn pct_text(v: f32) -> String {
     format!("{}%", (v * 100.0).round())
 }
 
-/// The settings as the UI shows them (Settings > Visualizer, the stage's layout).
+/// The settings as the UI shows them (Settings > Now playing, the stage's layout).
 pub fn publish(st: &Rc<State>) {
     let Some(app) = st.app.upgrade() else { return };
     let s = settings(st);
@@ -706,16 +706,16 @@ fn stage(st: &State, app: &AppWindow) -> Option<Where> {
             Placement::Panel => app.global::<Visualizer>().get_tab().then_some(Where::Panel),
             Placement::Page => Some(Where::Page),
         },
-        Page::Settings if app.global::<SettingsView>().get_section() == crate::settings::nav::VISUALIZER as i32 && app.global::<SettingsView>().get_filter().is_empty() => Some(Where::Preview),
+        Page::Settings if app.global::<SettingsView>().get_section() == crate::settings::nav::NOW_PLAYING as i32 && app.global::<SettingsView>().get_filter().is_empty() => Some(Where::Preview),
         _ => None,
     }
 }
 
-/// Settings > Visualizer is shown (not the filter's results over it).
+/// Settings > Now playing is shown (not the filter's results over it).
 pub fn shown(st: &State) -> bool {
     st.app.upgrade().is_some_and(|app| {
         app.global::<Nav>().get_page() == Page::Settings
-            && app.global::<SettingsView>().get_section() == crate::settings::nav::VISUALIZER as i32
+            && app.global::<SettingsView>().get_section() == crate::settings::nav::NOW_PLAYING as i32
             && app.global::<SettingsView>().get_filter().is_empty()
     })
 }

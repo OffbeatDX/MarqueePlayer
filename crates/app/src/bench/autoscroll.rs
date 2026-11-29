@@ -619,9 +619,9 @@ pub fn run() {
         views::refresh_player_settings(st);
         views::go(st, Page::Settings);
     });
-    step!(600, |st, _app, _r, _| views::settings_section(st, crate::settings::nav::WINDOW));
+    step!(600, |st, _app, _r, _| views::settings_section(st, crate::settings::nav::INTERFACE));
     step!(800, |_st, app, r, fails| {
-        snapshot(app, "as-13-settings-window");
+        snapshot(app, "as-13-settings-interface");
         // The window strip along the top: a middle click there scrolls the page under it
         // (here: nothing to scroll), never moves the window.
         move_to(app, 600.0, 10.0);

@@ -1,0 +1,84 @@
+// Settings > Interface: how the app looks and behaves (its size, what it shows), the home
+// page's shelves and what the sidebar lists.
+
+import { Page } from "../../types.slint";
+import { Nav, Player, Actions, Autoscroll, Chrome } from "../../stores.slint";
+import { SidebarEntries } from "../../chrome.slint";
+import { Icons, TextButton, Stepper, SettingCard, SettingRow, SwitchRow } from "../../widgets.slint";
+import { SectionHead } from "parts.slint";
+
+export component InterfaceSection inherits VerticalLayout {
+    spacing: 16px;
+    SectionHead { title: "Interface"; blurb: "How the app looks and behaves: its size, what it shows, the home page and the sidebar."; }
+    SettingCard {
+        title: "Display";
+        SettingRow {
+            divider: false;
+            label: "Interface size";
+            hint: "Everything in the window larger or smaller: text, covers, buttons and spacing.";
+            more: "Also Ctrl+Plus, Ctrl+Minus and Ctrl+0 (Settings > Keys), Ctrl and the mouse wheel, or two fingers pinched on a touchscreen. It multiplies the display's own scaling.";
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: end;
+                Stepper {
+                    label: "Interface size";
+                    value: Chrome.zoom-text;
+                    step(d) => { Actions.zoom-step(d); }
+                }
+                TextButton {
+                    text: "Reset";
+                    label: "Interface size back to 100%";
+                    clicked => { Actions.zoom-step(0); }
+                }
+            }
+        }
+        SwitchRow {
+            label: "Show technical details";
+            hint: "Format, bit depth, sample rate and bitrate beside tracks, in the player bar and on Now playing.";
+            more: "Also what reaches the output device and the ReplayGain adjustment, on Now playing and in Output. A track's View metadata shows the file's details either way.";
+            checked: Player.show-details;
+            toggled => { Actions.toggle-details(); }
+        }
+        SwitchRow {
+            label: "Auto-hide player bar";
+            hint: "Slides the bar away while playing; point at the bottom of the window to bring it back.";
+            checked: Player.bar-autohide;
+            toggled => { Actions.toggle-bar-autohide(); }
+        }
+        SwitchRow {
+            label: "Middle-click scrolling";
+            hint: "Middle-click a list or page, then move the pointer to scroll; click again to stop.";
+            more: "As in web browsers: the further the pointer is from where you clicked, the faster it goes. Hold the button and drag to scroll only until you let go. Esc, the wheel or any click stops it.";
+            checked: Autoscroll.enabled;
+            toggled => { Actions.toggle-autoscroll(); }
+        }
+    }
+    SettingCard {
+        SettingRow {
+            divider: false;
+            label: "Home shelves";
+            hint: "Reorder, hide or add shelves; change their titles, layouts and sizes.";
+            TextButton { text: "Edit shelves"; glyph: Icons.chevron-right; label: "Edit the home shelves"; clicked => { Nav.go(Page.shelves); } }
+        }
+    }
+    SettingCard {
+        SettingRow {
+            divider: false;
+            label: "Sidebar";
+            hint: "The pages the sidebar lists. One left out still opens from wherever else links to it.";
+        }
+        for e in SidebarEntries.all: SwitchRow {
+            label: e.text;
+            hint: e.hint;
+            checked: !e.hidden || e.fixed;
+            enabled: !e.fixed;
+            toggled => { Actions.sidebar-toggle(e.id); }
+        }
+        SwitchRow {
+            label: "Your playlists";
+            hint: "The list of playlists under the entries, which also takes dragged albums and tracks. Left out, the Playlists page lists them.";
+            checked: SidebarEntries.playlists-list;
+            toggled => { Actions.sidebar-toggle("playlists_list"); }
+        }
+    }
+}

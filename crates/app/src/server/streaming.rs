@@ -1362,7 +1362,7 @@ pub fn step_quality(st: &std::rc::Rc<crate::state::State>, d: i32) {
     refresh_ui(st);
 }
 
-/// Whether Settings > Playback > Music from the server is shown (`refresh_ui`), for "Find a
+/// Whether Settings > Library > Music from the server is shown (`refresh_ui`), for "Find a
 /// setting" (`settingsnav`).
 static SETTINGS_SHOWN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
@@ -1370,7 +1370,7 @@ pub fn settings_shown() -> bool {
     SETTINGS_SHOWN.load(Ordering::Relaxed)
 }
 
-/// Settings > Playback > Music from the server: shown once there is a server or a cache, with
+/// Settings > Library > Music from the server: shown once there is a server or a cache, with
 /// the space used (as last counted: no look at the folder here, on the UI thread) and the cap.
 pub fn refresh_ui(st: &std::rc::Rc<crate::state::State>) {
     show(st, used());

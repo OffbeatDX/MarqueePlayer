@@ -8,9 +8,10 @@ import { Icon, Icons, SearchField, FocusRing, FocusTarget, SettingCard, Hairline
 import { EqualizerSection, EqPinnedCurve } from "../../eq.slint";
 import { SectionHead } from "parts.slint";
 import { LibrarySection } from "library.slint";
-import { PlaybackSection, OutputSection, LyricsSection } from "playback.slint";
-import { VizPreview, VisualizerSection } from "visualizer.slint";
-import { HomeSection, WindowSection } from "window.slint";
+import { PlaybackSection } from "playback.slint";
+import { VizPreview, NowPlayingSection } from "now-playing.slint";
+import { InterfaceSection } from "interface.slint";
+import { SystemSection } from "system.slint";
 import { ConnectionsSection } from "connections.slint";
 import { KeysSection } from "keys.slint";
 import { AboutSection } from "about.slint";
@@ -40,23 +41,21 @@ global SettingsLayout {
         { name: "Library", glyph: Icons.folder },
         { name: "Playback", glyph: Icons.play },
         { name: "Equalizer", glyph: Icons.graphic-eq },
-        { name: "Output", glyph: Icons.speaker },
-        { name: "Lyrics", glyph: Icons.note },
-        { name: "Visualizer", glyph: Icons.equalizer },
-        { name: "Home", glyph: Icons.home },
-        { name: "Window", glyph: Icons.desktop },
+        { name: "Now playing", glyph: Icons.expand },
+        { name: "Interface", glyph: Icons.desktop },
+        { name: "System", glyph: Icons.settings },
         { name: "Connections", glyph: Icons.link },
         { name: "Keys", glyph: Icons.keyboard },
         { name: "About", glyph: Icons.info },
     ];
     // A section with something to act on carries a dot in the list: missing tracks held
-    // back (Library), not playing where chosen (Output), Last.fm needing a reconnect or
+    // back (Library), not playing where chosen (Playback), Last.fm needing a reconnect or
     // Discord refusing the application ID (Connections).
     public pure function marked(i: int) -> bool {
-        return (i == 0 && (Library.held != "" || Server.held != "" || Server.attention)) || (i == 3 && Output.attention) || (i == 8 && (LastFm.attention || ListenBrainz.attention || Discord.attention));
+        return (i == 0 && (Library.held != "" || Server.held != "" || Server.attention)) || (i == 1 && Output.attention) || (i == 6 && (LastFm.attention || ListenBrainz.attention || Discord.attention));
     }
     public pure function mark-text(i: int) -> string {
-        return i == 0 ? (Library.held != "" || Server.held != "" ? "missing tracks held back" : "the server needs you to sign in again") : i == 3 ? "not playing on the chosen device" : "needs attention";
+        return i == 0 ? (Library.held != "" || Server.held != "" ? "missing tracks held back" : "the server needs you to sign in again") : i == 1 ? "not playing on the chosen device" : "needs attention";
     }
     public function step(by: int) {
         Actions.settings-section(clamp(SettingsView.section + by, 0, self.sections.length - 1));
@@ -275,13 +274,13 @@ export component SettingsPage inherits Rectangle {
     private property <length> col-y: root.wide ? root.body-y : root.body-y + SettingsLayout.strip-height;
     // The filter box ends where the column does, on the title's line.
     private property <length> find-width: clamp(root.col-x + root.col-width - root.margin - title.preferred-width - 24px, 150px, 260px);
-    // A section's pinned card (Visualizer: its preview; Equalizer: its curve), which stays in
+    // A section's pinned card (Now playing: the visualizer's preview; Equalizer: its curve), which stays in
     // view while the column scrolls. With room right of the column, it sits there, level with the
     // section's first card. Otherwise it sits at its place under the section's title
     // (SettingsView.pin-slot, kept free by the section) and, once the column scrolls past
     // it, is held at the column's top, the column cut under it, so what scrolls on goes
     // under it rather than behind it. Drawn once either way.
-    private property <bool> pins: SettingsView.filter == "" && (SettingsView.section == 5 || SettingsView.section == 2);
+    private property <bool> pins: SettingsView.filter == "" && (SettingsView.section == 3 || SettingsView.section == 2);
     private property <bool> eq-pin: SettingsView.section == 2;
     private property <length> side-x: root.col-x + root.col-width + SettingsLayout.gap;
     private property <length> side-width: min(root.eq-pin ? SettingsLayout.eq-pin-width : SettingsLayout.pin-width, root.width - root.side-x - root.margin);
@@ -367,14 +366,12 @@ export component SettingsPage inherits Rectangle {
             if SettingsView.filter == "" && SettingsView.section == 0: LibrarySection { }
             if SettingsView.filter == "" && SettingsView.section == 1: PlaybackSection { }
             if SettingsView.filter == "" && SettingsView.section == 2: EqualizerSection { }
-            if SettingsView.filter == "" && SettingsView.section == 3: OutputSection { }
-            if SettingsView.filter == "" && SettingsView.section == 4: LyricsSection { }
-            if SettingsView.filter == "" && SettingsView.section == 5: VisualizerSection { }
-            if SettingsView.filter == "" && SettingsView.section == 6: HomeSection { }
-            if SettingsView.filter == "" && SettingsView.section == 7: WindowSection { }
-            if SettingsView.filter == "" && SettingsView.section == 8: ConnectionsSection { }
-            if SettingsView.filter == "" && SettingsView.section == 9: KeysSection { }
-            if SettingsView.filter == "" && SettingsView.section == 10: AboutSection { }
+            if SettingsView.filter == "" && SettingsView.section == 3: NowPlayingSection { }
+            if SettingsView.filter == "" && SettingsView.section == 4: InterfaceSection { }
+            if SettingsView.filter == "" && SettingsView.section == 5: SystemSection { }
+            if SettingsView.filter == "" && SettingsView.section == 6: ConnectionsSection { }
+            if SettingsView.filter == "" && SettingsView.section == 7: KeysSection { }
+            if SettingsView.filter == "" && SettingsView.section == 8: AboutSection { }
         }
     }
     }

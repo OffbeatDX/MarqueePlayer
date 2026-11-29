@@ -283,7 +283,7 @@ export component NowPlayingPage inherits Rectangle {
     // The technical details' two lines under the title take their room from the cover.
     private property <length> details-room: Player.show-details && Player.details-full != "" ? (Player.details-output != "" ? 44px : 22px) : 0px;
     private property <length> art: min(self.height - 260px - self.details-room, (self.width - 480px) * 0.9, 620px);
-    // Where the visualizer shows (Settings > Visualizer, or the menu of the button at the
+    // Where the visualizer shows (Settings > Now playing, or the menu of the button at the
     // top right): behind the page, as a tab of the panel, or the full page.
     private property <bool> behind: Player.visualizer && Visualizer.placement == 0;
     private property <bool> in-panel: Player.visualizer && Visualizer.placement == 1;

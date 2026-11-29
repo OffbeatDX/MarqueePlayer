@@ -534,7 +534,7 @@ fn sidebar(frames: Rc<RefCell<Frames>>, keepalive: Rc<Timer>) {
             }
         })));
     }
-    // The playlists' list left out (Settings > Home), the sidebar out: the entries in place,
+    // The playlists' list left out (Settings > Interface), the sidebar out: the entries in place,
     // the list and its heading gone; then back as it was.
     steps.push((600, Box::new(|st, app| {
         app.global::<Nav>().set_sidebar_forced(true);

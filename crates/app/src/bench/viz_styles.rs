@@ -1,5 +1,5 @@
 //! `MP_BENCH=viz-styles`: every visualizer preset in every placement, the colour schemes,
-//! the minimum window, Settings > Visualizer, Now playing's visualizer menu, moments of the
+//! the minimum window, Settings > Now playing, Now playing's visualizer menu, moments of the
 //! realistic fixtures and a strip of consecutive frames; `vs-*.png` and checks in
 //! `bench-viz-styles.txt` (a count of failed checks at its end).
 //!
@@ -415,11 +415,11 @@ pub fn run() {
         });
     }
 
-    // ---- Settings > Visualizer ----------------------------------------------------------------
+    // ---- Settings > Now playing ----------------------------------------------------------------
     if part("settings") {
         step!(150, |st, app, _r| {
             show(st, app, Preset::Classic, Placement::Behind);
-            views::settings_section(st, settings::nav::VISUALIZER);
+            views::settings_section(st, settings::nav::NOW_PLAYING);
         });
         step!(1200, |_st, app, r| {
             snapshot(app, "vs-settings-playing");
@@ -447,7 +447,7 @@ pub fn run() {
         step!(150, |st, app, _r| {
             app.global::<Nav>().set_page_scroll(0.0);
             crate::visualizer::choose_preset(st, 0);
-            views::settings_section(st, settings::nav::VISUALIZER);
+            views::settings_section(st, settings::nav::NOW_PLAYING);
             app.invoke_focus_shortcuts();
         });
         // The filter box, the section list, the switch, Where, Opacity, the presets.
@@ -473,7 +473,7 @@ pub fn run() {
         // The minimum size.
         step!(150, |st, _app, _r| {
             size_window(st, 960, 620);
-            views::settings_section(st, settings::nav::VISUALIZER);
+            views::settings_section(st, settings::nav::NOW_PLAYING);
         });
         shot!(1200, "vs-settings-min".into());
         step!(150, |st, _app, _r| {

@@ -550,7 +550,7 @@ fn set_gain(st: &Rc<State>, gain: GainSetting) {
     views::refresh_player_settings(st);
 }
 
-/// Settings > Visualizer > Visualizer, its key, or Now playing's visualizer menu.
+/// Settings > Now playing > Visualizer, its key, or Now playing's visualizer menu.
 pub fn toggle_visualizer(st: &Rc<State>) {
     {
         let mut s = st.settings.borrow_mut();
@@ -636,6 +636,7 @@ fn set_platform_words(app: &AppWindow) {
     p.set_exclusive_title(w.exclusive_title.into());
     p.set_exclusive_hint(w.exclusive_hint.into());
     p.set_exclusive_more(w.exclusive_more.into());
+    p.set_system_blurb(w.system_blurb.into());
     p.set_autostart(w.autostart.into());
     p.set_autostart_more(w.autostart_more.into());
 }
@@ -1252,7 +1253,7 @@ fn wire(app: &AppWindow) {
     a.on_crossfade_album_toggle(|| crossfade_edit(|c| c.album_gapless = !c.album_gapless));
     a.on_crossfade_skip_toggle(|| crossfade_edit(|c| c.on_skip = !c.on_skip));
 
-    // Settings > Playback > Music from the server (server/streaming.rs).
+    // Settings > Library > Music from the server (server/streaming.rs).
     a.on_stream_quality_step(|d| {
         state::with(|st| server::streaming::step_quality(st, d));
     });

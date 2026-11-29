@@ -33,7 +33,7 @@ pub enum Act {
     /// A file or folder, selected in a new Explorer window (`explorer.rs`).
     ShowInExplorer(String),
     SortAlbums(AlbumSort),
-    /// Settings > Output: a device by id, or the system default.
+    /// Settings > Playback: a device by id, or the system default.
     SetOutput(Option<String>),
     /// Save a playlist as M3U8; true: paths relative to the file.
     ExportPlaylist(i64, bool),
@@ -67,7 +67,7 @@ pub enum Act {
     VizSettings,
     /// Its opacity where it shows now, in percent.
     VizOpacity(u32),
-    /// Settings > Visualizer's preset menu (visualizer/presets.rs).
+    /// Settings > Now playing's preset menu (visualizer/presets.rs).
     VizSave,
     VizRename,
     VizUpdate,
@@ -562,7 +562,7 @@ pub fn show_plain(st: &Rc<State>, entries: Vec<Entry>, x: f32, y: f32, from_keys
     show(st, entries, x, y, from_keys);
 }
 
-/// A menu of entries built elsewhere (Settings > Output's devices), at a window point.
+/// A menu of entries built elsewhere (Settings > Playback's devices), at a window point.
 pub fn show_entries(st: &Rc<State>, entries: Vec<Entry>, x: f32, y: f32) {
     show(st, entries, x, y, false);
     if let Some(app) = st.app.upgrade() {
@@ -765,7 +765,7 @@ pub fn activate(st: &Rc<State>, i: i32, sub: i32) {
                 crate::toggle_visualizer(st);
             }
         }
-        Act::VizSettings => views::settings_section(st, crate::settings::nav::VISUALIZER),
+        Act::VizSettings => views::settings_section(st, crate::settings::nav::NOW_PLAYING),
         Act::VizOpacity(p) => {
             crate::visualizer::set_opacity(st, p);
             if !st.settings.borrow().visualizer {

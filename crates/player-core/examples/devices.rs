@@ -1,4 +1,4 @@
-//! List the render devices, as Settings > Output shows them. Opens nothing.
+//! List the render devices, as Settings > Playback shows them. Opens nothing.
 //!
 //!     cargo run --release -p player-core --example devices
 

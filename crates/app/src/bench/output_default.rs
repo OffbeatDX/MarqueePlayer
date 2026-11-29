@@ -2,7 +2,7 @@
 //! Output and PipeWire itself see it, when the default changes while the app runs: at start,
 //! playing, paused and stopped, the default is moved between the headless session's two null
 //! sinks with `wpctl set-default`, and each time the three must agree: the equalizer's device
-//! (`Equalizer.device`), Settings > Output (the menu's "System default (…)" and "Playing on …"),
+//! (`Equalizer.device`), Settings > Playback (the menu's "System default (…)" and "Playing on …"),
 //! and the sink the stream is really linked to (`pw-dump`: the links from the app's node).
 //!
 //! It changes the default only between "Test Speakers" and "Test Headphones"
@@ -103,7 +103,7 @@ fn agree(c: &C, st: &Rc<State>, app: &AppWindow, when: &str, stream: bool) {
     let name_of = |id: &str| devices.iter().find(|d| d.id == id).map(|d| d.name.clone()).unwrap_or_else(|| id.to_owned());
     let want_name = name_of(&want);
     let listed = devices.iter().find(|d| d.default).map(|d| d.id.clone());
-    check(c, &format!("{when}: Settings > Output's list marks the default PipeWire says"), listed.as_deref() == Some(want.as_str()), format!("listed {listed:?}, PipeWire {want}"));
+    check(c, &format!("{when}: Settings > Playback's list marks the default PipeWire says"), listed.as_deref() == Some(want.as_str()), format!("listed {listed:?}, PipeWire {want}"));
     let eq = app.global::<Equalizer>().get_device().to_string();
     check(c, &format!("{when}: the equalizer names the default"), eq == want_name, format!("equalizer {eq:?}, default {want_name:?}"));
     let id = crate::eq::device_id(&st.settings.borrow());
@@ -112,7 +112,7 @@ fn agree(c: &C, st: &Rc<State>, app: &AppWindow, when: &str, stream: bool) {
         let linked = pw_linked(&objects);
         check(c, &format!("{when}: the stream is linked to the default"), linked == [want.clone()], format!("{linked:?}"));
         let status = app.global::<Output>().get_status().to_string();
-        check(c, &format!("{when}: Settings > Output says it plays there"), status.starts_with(&format!("Playing on {want_name}")), status);
+        check(c, &format!("{when}: Settings > Playback says it plays there"), status.starts_with(&format!("Playing on {want_name}")), status);
         let info = crate::output::info().map(|i| (i.id, i.device));
         check(c, &format!("{when}: the engine reports it"), info.as_ref().is_some_and(|(i, _)| i == &want), format!("{info:?}"));
     }

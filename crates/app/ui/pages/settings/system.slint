@@ -1,0 +1,67 @@
+// Settings > System: how the app fits in with the system: closing the window, the tray icon
+// (the menu bar on macOS), starting with the session and the music files.
+
+import { Player, Actions, PlatformWords } from "../../stores.slint";
+import { Icons, TextButton, Segmented, SettingCard, SettingRow, SwitchRow } from "../../widgets.slint";
+import { SectionHead } from "parts.slint";
+
+export component SystemSection inherits VerticalLayout {
+    spacing: 16px;
+    SectionHead { title: "System"; blurb: PlatformWords.system-blurb; }
+    SettingCard {
+        SettingRow {
+            divider: false;
+            label: "Close button";
+            hint: Player.no-tray
+                ? "There is no tray on this desktop, so closing quits. (On GNOME, an AppIndicator extension adds one.)"
+                : "Hide to tray keeps the music playing; open it again, or quit, from the tray icon.";
+            Segmented {
+                label: "Close button";
+                options: ["Hide to tray", "Quit"];
+                selected: Player.close-quits ? 1 : 0;
+                chosen(i) => {
+                    if (i == 1) != Player.close-quits { Actions.toggle-close-action(); }
+                }
+            }
+        }
+        if Player.autostart-offered: SwitchRow {
+            label: PlatformWords.autostart;
+            hint: Player.portable
+                ? "Opens in the tray when you sign in. This copy is portable: its location goes in Windows' startup list, the one thing it writes outside its folder."
+                : "Opens in the tray when you sign in, ready for the media keys.";
+            more: PlatformWords.autostart-more;
+            checked: Player.autostart;
+            toggled => { Actions.toggle-autostart(); }
+        }
+        if Player.default-apps-offered: SettingRow {
+            label: "Default app for music files";
+            hint: "Marquee Player is in Open with for every format it plays. Windows lets you choose it as the default in its own settings.";
+            more: "Windows 11 opens Marquee Player's page in Default apps; Windows 10 opens the Default apps page, where you choose by file type, or Marquee Player under Set defaults by app.";
+            TextButton {
+                text: "Choose default apps\u{2026}";
+                label: "Choose default apps for Marquee Player in Windows' settings";
+                clicked => { Actions.choose-default-apps(); }
+            }
+        }
+        SettingRow {
+            label: "Click on the tray icon";
+            hint: Player.tray-click-shows
+                ? "Shows the window. The middle button plays the next track; the wheel sets the volume."
+                : "Plays or pauses; a double click shows or hides the window. The middle button plays the next track; the wheel sets the volume.";
+            Segmented {
+                label: "Click on the tray icon";
+                options: ["Play/pause", "Show window"];
+                selected: Player.tray-click-shows ? 1 : 0;
+                chosen(i) => {
+                    if (i == 1) != Player.tray-click-shows { Actions.toggle-tray-click(); }
+                }
+            }
+        }
+        if Player.tray-animation-offered: SwitchRow {
+            label: "Animated tray icon";
+            hint: "The tray icon's bars move with the music while it plays, and rest when it stops.";
+            checked: Player.tray-animation;
+            toggled => { Actions.toggle-tray-animation(); }
+        }
+    }
+}

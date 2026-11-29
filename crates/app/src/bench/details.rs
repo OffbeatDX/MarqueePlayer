@@ -4,7 +4,7 @@
 //! album pages (uniform, hi-res, VBR, mixed with and without a main format, surround),
 //! now playing and the player bar for each format of the mixed album (shared mode only:
 //! exclusive mode is never opened here), the artist's top tracks, search and its "See
-//! all" page, a playlist, Settings > Output and > Window, "View metadata", and the
+//! all" page, a playlist, Settings > Playback and > Window, "View metadata", and the
 //! minimum window size with and without the sidebar pinned (where the column steps
 //! aside). The player bar's states, at the minimum size and maximized (`bar_steps`): its
 //! line for each kind of format, hovered for its tip, and the Sound panel on a tagged and an
@@ -254,15 +254,15 @@ pub fn run() {
     });
     step!(300, |st, _app, _r| {
         views::go(st, Page::Settings);
-        views::settings_section(st, settings::nav::OUTPUT);
+        views::settings_section(st, settings::nav::PLAYBACK);
     });
     step!(900, move |_st, app, r| {
-        line(r, format!("[settings] Output status {:?} / {:?}", app.global::<Output>().get_status().to_string(), app.global::<Output>().get_stream().to_string()));
-        snapshot(app, &format!("{p}-settings-output"));
+        line(r, format!("[settings] Playback: output status {:?} / {:?}", app.global::<Output>().get_status().to_string(), app.global::<Output>().get_stream().to_string()));
+        snapshot(app, &format!("{p}-settings-playback"));
     });
-    step!(300, |st, _app, _r| views::settings_section(st, settings::nav::WINDOW));
+    step!(300, |st, _app, _r| views::settings_section(st, settings::nav::INTERFACE));
     step!(900, move |_st, app, _r| {
-        snapshot(app, &format!("{p}-settings-window"));
+        snapshot(app, &format!("{p}-settings-interface"));
     });
 
     // ---- View metadata's File rows (what Properties showed; whatever the setting) --------
@@ -675,12 +675,12 @@ fn list_state(app: &AppWindow, devices: bool) -> String {
 /// as the picker turns it on, the curve and the thumbnail changed, the list closed and the
 /// focus back on the preset). Tab leaves the open list for the switch, then (the closed list
 /// of devices passed over) the output; Enter there opens the devices and closes the presets.
-/// The devices as Settings > Output lists them (listed again on opening), the system default
+/// The devices as Settings > Playback lists them (listed again on opening), the system default
 /// checked: the system default device chosen by its own row and the system default again
 /// (the same device either way, so nothing is played elsewhere; never exclusive mode). Then
 /// an edited setting: "Custom" first and checked; Esc closes the list, Esc again the panel.
 /// Last, each list's last row: "Edit equalizer…" opens the equalizer page and "Output
-/// settings…" Settings > Output, each closing the panel.
+/// settings…" Settings > Playback, each closing the panel.
 fn list_steps(steps: &mut Vec<Step>, r: &Report, at: &'static str) {
     macro_rules! step {
         ($ms:expr, $f:expr) => {{
@@ -768,7 +768,7 @@ fn list_steps(steps: &mut Vec<Step>, r: &Report, at: &'static str) {
         check(r, &format!("[lists {at}] Enter on the output opens the devices, and closes the presets"), s.get_list() == 2 && s.get_focused() == 5, list_state(app, true));
         check(
             r,
-            &format!("[lists {at}] the devices are Settings > Output's, the system default checked"),
+            &format!("[lists {at}] the devices are Settings > Playback's, the system default checked"),
             listed.is_some() && rows == want && rows.first().is_some_and(|l| l.starts_with("System default")) && s.get_devices_checked() == 0 && set.output_device.is_none(),
             format!("Settings {want:?} | {}", list_state(app, true)),
         );
@@ -796,7 +796,7 @@ fn list_steps(steps: &mut Vec<Step>, r: &Report, at: &'static str) {
         let set = st.settings.borrow();
         check(
             r,
-            &format!("[lists {at}] the default device chosen by its row, as Settings > Output does, never exclusive"),
+            &format!("[lists {at}] the default device chosen by its row, as Settings > Playback does, never exclusive"),
             set.output_device.as_deref() == Some(id.as_str()) && set.output_device_name.is_some() && !set.exclusive && app.global::<Output>().get_device_label() != "System default",
             format!("setting {:?} exclusive {}, {}", set.output_device_name, set.exclusive, list_state(app, true)),
         );
@@ -871,7 +871,7 @@ fn list_steps(steps: &mut Vec<Step>, r: &Report, at: &'static str) {
         app.invoke_focus_sound();
         press(app, Key::Return, &[]);
     });
-    // The last row of the devices: Settings > Output.
+    // The last row of the devices: Settings > Playback.
     step!(300, move |_st, app, _r| press(app, Key::Backtab, &[Key::Shift]));
     step!(300, move |_st, app, _r| press(app, Key::Return, &[]));
     step!(600, move |_st, app, _r| {
@@ -882,8 +882,8 @@ fn list_steps(steps: &mut Vec<Step>, r: &Report, at: &'static str) {
         let section = app.global::<crate::SettingsView>().get_section();
         check(
             r,
-            &format!("[lists {at}] \"Output settings\u{2026}\": Settings > Output, the panel closed"),
-            app.global::<Nav>().get_page() == Page::Settings && section == settings::nav::OUTPUT as i32 && !app.global::<Sound>().get_open() && st.settings.borrow().output_device.is_none(),
+            &format!("[lists {at}] \"Output settings\u{2026}\": Settings > Playback, the panel closed"),
+            app.global::<Nav>().get_page() == Page::Settings && section == settings::nav::PLAYBACK as i32 && !app.global::<Sound>().get_open() && st.settings.borrow().output_device.is_none(),
             format!("section {section}, {}", sound_state(st, app)),
         );
         views::go(st, Page::Home);

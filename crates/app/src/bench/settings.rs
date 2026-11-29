@@ -3,7 +3,8 @@
 //!
 //! - every section at the window's size (`set-NN-<section>`);
 //! - the states the section list marks: missing tracks held back (Library), Last.fm needing
-//!   a reconnect, Discord connected and refusing, the chosen output device away (shown through the same calls the app
+//!   a reconnect, Discord connected and refusing, the chosen output device away (Playback;
+//!   shown through the same calls the app
 //!   makes, nothing is removed or sent);
 //! - the keyboard: Tab to the filter box, the section list and into a section; the
 //!   arrows moving through the list; a switch and a segmented control from the keys;
@@ -114,7 +115,7 @@ pub fn run() {
     step!(600, |_st, app, _r| {
         snapshot(app, "mark-02-lastfm-reconnect");
     });
-    step!(300, |st, _app, _r| views::settings_section(st, nav::OUTPUT));
+    step!(300, |st, _app, _r| views::settings_section(st, nav::PLAYBACK));
     step!(600, |_st, app, _r| {
         snapshot(app, "mark-03-output-away");
     });
@@ -189,8 +190,10 @@ pub fn run() {
         press(app, Key::Home, &[]);
         line(r, format!("[keys] End: section {end}; Home: {}", where_(st, app)));
         press(app, Key::DownArrow, &[]);
-        // Into Playback: ReplayGain's "More", then its segmented control.
-        tabs(app, 2);
+        // Into Playback, past the output (its device, the exclusive switch's "More" and the
+        // switch) and Crossfade's "More" and switch: ReplayGain's "More", then its segmented
+        // control.
+        tabs(app, 7);
     });
     step!(500, |st, app, r| {
         snapshot(app, "key-04-into-playback");
@@ -288,17 +291,17 @@ pub fn run() {
     step!(800, |st, app, r| {
         views::go(st, Page::Settings);
         line(r, format!("[history] Settings opened from the sidebar: {} (expect Keys, top)", where_(st, app)));
-        let is = matches!(st.history.borrow().current, Route::Settings(7));
+        let is = matches!(st.history.borrow().current, Route::Settings(nav::KEYS));
         line(r, format!("[history] route is Settings(Keys): {is}"));
     });
     step!(400, |st, app, r| {
-        views::settings_section(st, nav::HOME);
-        line(r, format!("[history] Home section; Edit shelves -> {}", where_(st, app)));
+        views::settings_section(st, nav::INTERFACE);
+        line(r, format!("[history] Interface section; Edit shelves -> {}", where_(st, app)));
         views::go(st, Page::Shelves);
     });
     step!(800, |st, app, r| {
         views::back(st);
-        line(r, format!("[history] Back from the shelf editor: {} (expect Home)", where_(st, app)));
+        line(r, format!("[history] Back from the shelf editor: {} (expect Interface)", where_(st, app)));
     });
 
     // ---- pinned sidebars, hidden bar ----------------------------------------------------

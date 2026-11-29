@@ -1,8 +1,8 @@
-// Settings > Library, with the server.
+// Settings > Library, with the server and the music streamed from it.
 
 import { Theme } from "../../theme.slint";
-import { Library, Actions, LastFm, ListenBrainz, Server } from "../../stores.slint";
-import { Icon, Icons, IconButton, TextButton, SettingCard, SettingRow, SwitchRow, StatusNote, Hairline } from "../../widgets.slint";
+import { Library, Player, Actions, LastFm, ListenBrainz, Server } from "../../stores.slint";
+import { Icon, Icons, IconButton, TextButton, Stepper, SettingCard, SettingRow, SwitchRow, StatusNote, Hairline } from "../../widgets.slint";
 import { SectionHead, ServiceHead } from "parts.slint";
 import { ServerSignIn } from "server-signin.slint";
 
@@ -173,6 +173,35 @@ export component LibrarySection inherits VerticalLayout {
         }
     }
     ServerSettings { }
+    // Shown once there is a server or a cache (server::streaming::settings_shown).
+    if Player.stream-shown: SettingCard {
+        title: "Music from the server";
+        SettingRow {
+            divider: false;
+            label: "Streaming quality";
+            hint: "Lower MP3 bitrates use less bandwidth. Changes apply to the next stream.";
+            Stepper {
+                label: "Streaming quality";
+                value: Player.stream-quality;
+                step(d) => { Actions.stream-quality-step(d); }
+            }
+        }
+        SettingRow {
+            label: "Keep downloaded tracks";
+            hint: "Tracks from the server are kept here, to play again without downloading them.";
+            more: "A track plays as it downloads; the next one in the queue is fetched ahead, so they follow without a gap. The least recently played go first when the space is used; the tracks playing and next are never removed.";
+            Stepper {
+                label: "Keep downloaded tracks";
+                value: Player.stream-cap;
+                step(d) => { Actions.stream-cap-step(d); }
+            }
+        }
+        SettingRow {
+            label: "Downloaded tracks";
+            hint: Player.stream-used;
+            TextButton { text: "Clear"; label: "Clear the tracks downloaded from the server"; clicked => { Actions.stream-clear(); } }
+        }
+    }
     SettingCard {
         title: "Tag editing";
         SwitchRow {

@@ -346,6 +346,7 @@ pub const WORDS: crate::platform::Words = crate::platform::Words {
     exclusive_hint: "Not available on macOS: playback shares the device with other apps, through Core Audio.",
     exclusive_more: "Core Audio plays at the device's own rate (Audio MIDI Setup sets it) and converts each track to it. Volume, ReplayGain and the equalizer apply in the app; the technical details say the rate the device runs at.",
     profile: "home folder",
+    system_blurb: "How Marquee Player fits in with macOS: closing the window, the menu bar, and opening at login.",
     autostart: "Open at login",
     autostart_more: "A LaunchAgent in your Library (LaunchAgents) starts it. System Settings > General > Login Items lists it as a background item; turned off there, it does not start at login.",
 };

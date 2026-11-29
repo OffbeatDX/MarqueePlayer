@@ -1,6 +1,6 @@
 //! The lists the player bar's Sound panel opens in its card (chrome.slint `SoundList`): the
 //! equalizer's presets, as its preset picker offers them, and the output devices, as the
-//! device menu of Settings > Output offers them. Each is filled as it opens and again while it
+//! device menu of Settings > Playback offers them. Each is filled as it opens and again while it
 //! is open, whenever what it lists changed (the equalizer's refresh, the output's); a row
 //! chosen there goes the way the picker or the device menu goes (`eq::choose`,
 //! `output::choose`). Nothing is done while the panel or the list is closed.
@@ -120,7 +120,7 @@ pub fn choose_preset(st: &Rc<State>, i: i32) {
     crate::eq::choose(st, &name);
 }
 
-/// A device chosen in the list: played on as Settings > Output's menu does it.
+/// A device chosen in the list: played on as Settings > Playback's menu does it.
 pub fn choose_device(st: &Rc<State>, i: i32) {
     let Some(id) = DEVICE_ROWS.with(|k| k.borrow().get(usize::try_from(i).ok()?).cloned()) else { return };
     crate::output::choose(st, id);

@@ -1,49 +1,39 @@
-// Settings > Playback, Output and Lyrics.
+// Settings > Playback: where music plays (the output), how one track goes into the next, and
+// how loud each plays.
 
-import { Player, Actions, Output, Lyrics, PlatformWords } from "../../stores.slint";
+import { Player, Actions, Output, PlatformWords } from "../../stores.slint";
 import { Icons, TextButton, Segmented, Stepper, SettingCard, SettingRow, SwitchRow, StatusNote } from "../../widgets.slint";
 import { SectionHead } from "parts.slint";
 
-// ---- Playback ------------------------------------------------------------------
-
 export component PlaybackSection inherits VerticalLayout {
     spacing: 16px;
-    SectionHead { title: "Playback"; blurb: "How loud tracks play, and how one goes into the next."; }
+    SectionHead { title: "Playback"; blurb: "Where music plays, how one track goes into the next, and how loud each plays. The player bar's Sound panel changes the device and the levelling too."; }
+    // The device playing, and the stream's format; a problem puts a dot on Playback in the list.
+    StatusNote {
+        glyph: Output.attention ? Icons.warning : Icons.speaker;
+        attention: Output.attention;
+        text: Output.status;
+        detail: Output.stream;
+    }
     SettingCard {
+        title: "Output";
         SettingRow {
             divider: false;
-            label: "ReplayGain";
-            hint: "Evens out loudness between tracks, or keeps an album's own dynamics.";
-            more: "Track or album gain from R128 and REPLAYGAIN tags; Opus and FLAC are matched to -18 LUFS. Files without tags play unadjusted. The Sound panel (the player bar's equalizer icon) changes it too.";
-            Segmented {
-                label: "ReplayGain";
-                options: ["Off", "Track", "Album"];
-                selected: Player.gain-mode == "Off" ? 0 : Player.gain-mode == "Album" ? 2 : 1;
-                chosen(i) => { Actions.set-gain-mode(i); }
-            }
-        }
-        SettingRow {
-            label: "Preamp";
-            hint: "Added to ReplayGain, for a library that is quiet or loud overall.";
-            Stepper {
-                label: "Preamp";
-                value: Player.preamp;
-                step(d) => { Actions.preamp-step(d); }
+            label: "Output device";
+            hint: "Where music plays.";
+            TextButton {
+                text: Output.device-label;
+                glyph: Icons.collapse;
+                label: "Output device: " + Output.device-label + ". Choose another";
+                clicked => { Actions.output-menu(self.absolute-position.x, self.absolute-position.y + self.height + 6px); }
             }
         }
         SwitchRow {
-            label: "Clipping protection";
-            hint: "Never turns a track up past its loudest peak.";
-            more: "Uses the peak values in a track's tags, and caps the preamp too. Tracks without peak tags play as adjusted.";
-            checked: Player.prevent-clipping;
-            toggled => { Actions.toggle-prevent-clipping(); }
-        }
-        SwitchRow {
-            label: "Limit loud peaks";
-            hint: "Some tracks are mastered so loud they crackle. This lowers just those peaks.";
-            more: "Also what the equalizer's boosts and two tracks crossfading would take past full scale: the limiter comes after them, so it sees what plays.";
-            checked: Player.limit-peaks;
-            toggled => { Actions.toggle-limit-peaks(); }
+            label: PlatformWords.exclusive-title;
+            hint: PlatformWords.exclusive-hint;
+            more: PlatformWords.exclusive-more;
+            checked: Output.exclusive;
+            toggled => { Actions.toggle-exclusive(); }
         }
     }
     SettingCard {
@@ -79,82 +69,42 @@ export component PlaybackSection inherits VerticalLayout {
             toggled => { Actions.crossfade-skip-toggle(); }
         }
     }
-    if Player.stream-shown: SettingCard {
-        title: "Music from the server";
+    SettingCard {
+        title: "Volume levelling";
         SettingRow {
             divider: false;
-            label: "Streaming quality";
-            hint: "Lower MP3 bitrates use less bandwidth. Changes apply to the next stream.";
-            Stepper {
-                label: "Streaming quality";
-                value: Player.stream-quality;
-                step(d) => { Actions.stream-quality-step(d); }
+            label: "ReplayGain";
+            hint: "Evens out loudness between tracks, or keeps an album's own dynamics.";
+            more: "Track or album gain from R128 and REPLAYGAIN tags; Opus and FLAC are matched to -18 LUFS. Files without tags play unadjusted. The Sound panel (the player bar's equalizer icon) changes it too.";
+            Segmented {
+                label: "ReplayGain";
+                options: ["Off", "Track", "Album"];
+                selected: Player.gain-mode == "Off" ? 0 : Player.gain-mode == "Album" ? 2 : 1;
+                chosen(i) => { Actions.set-gain-mode(i); }
             }
         }
         SettingRow {
-            label: "Keep downloaded tracks";
-            hint: "Tracks from the server are kept here, to play again without downloading them.";
-            more: "A track plays as it downloads; the next one in the queue is fetched ahead, so they follow without a gap. The least recently played go first when the space is used; the tracks playing and next are never removed.";
+            label: "Preamp";
+            hint: "Added to ReplayGain, for a library that is quiet or loud overall.";
             Stepper {
-                label: "Keep downloaded tracks";
-                value: Player.stream-cap;
-                step(d) => { Actions.stream-cap-step(d); }
-            }
-        }
-        SettingRow {
-            label: "Downloaded tracks";
-            hint: Player.stream-used;
-            TextButton { text: "Clear"; label: "Clear the tracks downloaded from the server"; clicked => { Actions.stream-clear(); } }
-        }
-    }
-}
-
-// ---- Output --------------------------------------------------------------------
-
-export component OutputSection inherits VerticalLayout {
-    spacing: 16px;
-    SectionHead { title: "Output"; blurb: "Where music plays, and how the device is opened."; }
-    StatusNote {
-        glyph: Output.attention ? Icons.warning : Icons.speaker;
-        attention: Output.attention;
-        text: Output.status;
-        detail: Output.stream;
-    }
-    SettingCard {
-        title: "Device";
-        SettingRow {
-            label: "Output device";
-            hint: "Where music plays.";
-            TextButton {
-                text: Output.device-label;
-                glyph: Icons.collapse;
-                label: "Output device: " + Output.device-label + ". Choose another";
-                clicked => { Actions.output-menu(self.absolute-position.x, self.absolute-position.y + self.height + 6px); }
+                label: "Preamp";
+                value: Player.preamp;
+                step(d) => { Actions.preamp-step(d); }
             }
         }
         SwitchRow {
-            label: PlatformWords.exclusive-title;
-            hint: PlatformWords.exclusive-hint;
-            more: PlatformWords.exclusive-more;
-            checked: Output.exclusive;
-            toggled => { Actions.toggle-exclusive(); }
+            label: "Clipping protection";
+            hint: "Never turns a track up past its loudest peak.";
+            more: "Uses the peak values in a track's tags, and caps the preamp too. Tracks without peak tags play as adjusted.";
+            checked: Player.prevent-clipping;
+            toggled => { Actions.toggle-prevent-clipping(); }
         }
-    }
-}
-
-// ---- Lyrics --------------------------------------------------------------------
-
-export component LyricsSection inherits VerticalLayout {
-    spacing: 16px;
-    SectionHead { title: "Lyrics"; blurb: "The Lyrics tab of Now playing: a track's own lyrics, or found online."; }
-    SettingCard {
         SwitchRow {
-            divider: false;
-            label: "Look up lyrics online";
-            hint: "For a track without a .lrc file or lyrics in its tags, sends its artist, title, album and length to LRCLIB (lrclib.net). Nothing is sent while this is off.";
-            more: "LRCLIB is a free lyrics service. It is asked a few seconds after a track starts, and nothing else is sent. Answers are kept on this PC, so each track is asked about once. Lyrics of a track's own always win.";
-            checked: Player.lyrics-online;
-            toggled => { Actions.toggle-lyrics-online(); }
+            label: "Limit loud peaks";
+            hint: "Some tracks are mastered so loud they crackle. This lowers just those peaks.";
+            more: "Also what the equalizer's boosts and two tracks crossfading would take past full scale: the limiter comes after them, so it sees what plays.";
+            checked: Player.limit-peaks;
+            toggled => { Actions.toggle-limit-peaks(); }
         }
     }
 }

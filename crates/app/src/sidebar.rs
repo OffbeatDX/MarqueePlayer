@@ -1,4 +1,4 @@
-//! Settings > Home > Sidebar: which of the sidebar's entries it lists. The entries themselves
+//! Settings > Interface > Sidebar: which of the sidebar's entries it lists. The entries themselves
 //! (their ids, glyphs, names and pages) are in chrome.slint, `SidebarEntries.all`: a page added
 //! later is one line there, and its switch comes with it. settings.json keeps the ids left out
 //! (`sidebar_hidden`), so everything shows by default and an entry added later shows until the
@@ -40,7 +40,7 @@ fn same(model: &ModelRc<SidebarEntry>, entries: &[SidebarEntry]) -> bool {
     model.row_count() == entries.len() && model.iter().zip(entries).all(|(a, b)| a == *b)
 }
 
-/// Its switch in Settings > Home: the entry `id` shown, or left out (or the playlists' list,
+/// Its switch in Settings > Interface: the entry `id` shown, or left out (or the playlists' list,
 /// `PLAYLISTS_LIST`). A fixed entry, or one the
 /// sidebar does not have, is left as it is.
 pub fn toggle(st: &Rc<State>, id: &str) {

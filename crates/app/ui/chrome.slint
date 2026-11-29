@@ -115,7 +115,7 @@ component NavItem inherits Rectangle {
     FocusRing { shown: fs.has-focus; radius: Theme.radius-control; inset: true; }
 }
 
-// The sidebar's entries, in order. Settings > Home lists the same, with a switch for each one
+// The sidebar's entries, in order. Settings > Interface lists the same, with a switch for each one
 // not fixed; `hidden` and `shown` follow the settings (views.rs, `refresh_sidebar`). A new
 // page's entry is one line here: its id (its name in settings.json), glyph, name, page, and
 // where else the page opens from (said beside its switch). The sidebar marks an entry as the
@@ -136,7 +136,7 @@ export global SidebarEntries {
     // The entries the sidebar shows: all of them until the settings are read.
     in-out property <[SidebarEntry]> shown: all;
     // The playlists listed under the entries (and the heading over them), or left out
-    // (Settings > Home: `sidebar_hidden` has "playlists_list"; sidebar.rs).
+    // (Settings > Interface: `sidebar_hidden` has "playlists_list"; sidebar.rs).
     in-out property <bool> playlists-list: true;
 }
 
@@ -323,7 +323,7 @@ export component Sidebar inherits Rectangle {
                         clicked => { Nav.sidebar-pinned = !Nav.sidebar-pinned; Nav.pins-changed(); }
                     }
                 }
-                // Left out (Settings > Home), an entry is not there at all: Tab never stops on it.
+                // Left out (Settings > Interface), an entry is not there at all: Tab never stops on it.
                 for e in SidebarEntries.shown: NavItem {
                     glyph: e.glyph;
                     text: e.text;
@@ -332,7 +332,7 @@ export component Sidebar inherits Rectangle {
                     clicked => { Nav.sidebar-forced = false; Nav.go(e.page); }
                 }
                 Rectangle { height: 14px; }
-                // Left out (Settings > Home), the heading and the list take no room: the space
+                // Left out (Settings > Interface), the heading and the list take no room: the space
                 // under the entries goes to the filler after them.
                 pl-head := HorizontalLayout {
                     visible: SidebarEntries.playlists-list;
@@ -351,7 +351,7 @@ export component Sidebar inherits Rectangle {
                         width: parent.width;
                         alignment: start;
                         spacing: 2px;
-                        // Left out (Settings > Home), the playlists go; the stations stay.
+                        // Left out (Settings > Interface), the playlists go; the stations stay.
                         if SidebarEntries.playlists-list: VerticalLayout {
                             spacing: 2px;
                             for p in Playlists.list: NavItem {
@@ -485,7 +485,7 @@ export component Sidebar inherits Rectangle {
     }
 }
 
-// The playing track's format under the artist (Settings > Window > Show technical details),
+// The playing track's format under the artist (Settings > Interface > Show technical details),
 // with its units: "Opus · 157 kbps", "FLAC · 24-bit / 96 kHz" with a quiet HI-RES mark, a
 // cloud after a server track's. Where the words do not fit, the narrow form ("FLAC · 24/96"),
 // and where even that does not, the narrow form without the mark. Hovering it says it all:
@@ -1097,7 +1097,7 @@ component SoundFoot inherits Rectangle {
 // does), the equalizer (its curve small, its preset, a switch), and at its foot the output
 // (where it plays and what reaches the device). The preset opens the list of presets under
 // it, the foot the list of devices over it (`SoundList`, one at a time; each ends with a row
-// to the full equalizer or Settings > Output); a row chosen there applies at once, the way
+// to the full equalizer or Settings > Playback); a row chosen there applies at once, the way
 // Settings does it, and the list closes. Each changes the same settings Settings does and
 // shows them as they are, wherever they were changed. Above the bar, its right edge at the
 // button's and a notch pointing at it, inside the window, growing upwards as a list opens.
@@ -1371,7 +1371,8 @@ export component SoundPanel inherits Rectangle {
                     chosen(i, k) => {
                         if i >= self.rows.length {
                             root.close(false);
-                            Actions.settings-section(3);
+                            // Settings > Playback, where the output is (settings::nav::PLAYBACK).
+                            Actions.settings-section(1);
                         } else {
                             Actions.sound-device(i);
                             root.show-list(0, k);
@@ -1506,7 +1507,7 @@ export component PlayerBar inherits Rectangle {
                         }
                     }
                     ArtistLinks { text: Player.artist; ref-id: Player.track-id; tabbable: Player.has-track; zone: "bar"; }
-                    // Technical details (Settings > Window): quiet, under the artist.
+                    // Technical details (Settings > Interface): quiet, under the artist.
                     if Player.show-details && Player.has-track && Player.details-short != "": QualityLine { }
                 }
                 if Radio.on-air: VerticalLayout {

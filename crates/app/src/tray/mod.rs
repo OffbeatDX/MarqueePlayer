@@ -2,7 +2,7 @@
 //! (`trayanim`), and what the mouse does on it. The icon itself is the system's
 //! (`platform::tray`), which hands back `TrayEvent`s.
 //!
-//! The mouse, with Settings > Window > "Click on the tray icon" on Play/pause (the
+//! The mouse, with Settings > System > "Click on the tray icon" on Play/pause (the
 //! default): a click plays or pauses (with nothing playing it starts the queue, as the
 //! Play button does); a double click shows the window, or hides it if it is shown; the
 //! middle button skips to the next track; the wheel changes the volume in the volume keys'

@@ -7,7 +7,7 @@
 //!   bright: "Paper", nearly monochrome: "Graphite"), at both sizes; the hub where the cover
 //!   is. `MP_HALO_SHAPE=square` (outside) draws it after the cover's rounded square instead,
 //!   for comparing (`vl-halo-square-*`).
-//! - The pinned preview of Settings > Visualizer: beside the column on a wide page, held at
+//! - The pinned preview of Settings > Now playing: beside the column on a wide page, held at
 //!   the column's top on a narrow one, while the column scrolls (by the wheel's offset and by
 //!   Tab), drawn once, still while nothing plays; "Find a setting" over it; the equalizer's
 //!   section without it.
@@ -317,7 +317,7 @@ pub fn run() {
             show(st, app, Preset::Classic, Placement::Behind);
             playback::play_tracks(st, album(st, "Night Shift"), 0);
             playback::seek(st, 6.0);
-            views::settings_section(st, settings::nav::VISUALIZER);
+            views::settings_section(st, settings::nav::NOW_PLAYING);
         });
         step!(1300, |_st, app, r| {
             let v = app.global::<SettingsView>();
@@ -338,7 +338,7 @@ pub fn run() {
         step!(200, |st, app, _r| {
             size_window(st, 960, 620);
             app.global::<Nav>().set_page_scroll(0.0);
-            views::settings_section(st, settings::nav::VISUALIZER);
+            views::settings_section(st, settings::nav::NOW_PLAYING);
         });
         step!(1300, |_st, app, r| {
             let v = app.global::<SettingsView>();
@@ -359,7 +359,7 @@ pub fn run() {
         // shown below it.
         step!(200, |st, app, _r| {
             app.global::<Nav>().set_page_scroll(0.0);
-            views::settings_section(st, settings::nav::VISUALIZER);
+            views::settings_section(st, settings::nav::NOW_PLAYING);
             app.invoke_focus_shortcuts();
         });
         step!(300, |_st, app, r| {
@@ -390,14 +390,14 @@ pub fn run() {
             let hits: Vec<String> = settings::nav::find("share").into_iter().map(|h| h.label).collect();
             check(r, "and the user's presets by what they are about", hits.iter().any(|h| h == "Your presets"), format!("{hits:?}"));
         });
-        step!(200, |st, _app, _r| views::settings_section(st, settings::nav::VISUALIZER));
+        step!(200, |st, _app, _r| views::settings_section(st, settings::nav::NOW_PLAYING));
         step!(900, |_st, app, r| check(r, "the section again: the preview runs", crate::visualizer::running().0, state(app)));
         // Wide again; the scroll on entering the section is the top.
         step!(200, |st, app, _r| {
             size_window(st, 1920, 1080);
             app.global::<Nav>().set_page_scroll(-700.0);
             views::settings_section(st, settings::nav::EQUALIZER);
-            views::settings_section(st, settings::nav::VISUALIZER);
+            views::settings_section(st, settings::nav::NOW_PLAYING);
         });
         step!(900, |_st, app, r| check(r, "entering the section: at its top", app.global::<Nav>().get_page_scroll() == 0.0, format!("{}", app.global::<Nav>().get_page_scroll())));
         step!(200, |st, app, _r| {
@@ -406,7 +406,7 @@ pub fn run() {
         shot!(1200, "vl-pin-wide-halo".into());
         step!(200, |st, _app, _r| {
             size_window(st, 960, 620);
-            views::settings_section(st, settings::nav::VISUALIZER);
+            views::settings_section(st, settings::nav::NOW_PLAYING);
         });
         shot!(1200, "vl-pin-min-halo".into());
         // The equalizer's curve, pinned the same way: beside the column, then held at the top
@@ -512,7 +512,7 @@ pub fn run() {
         step!(200, |st, app, _r| {
             size_window(st, 1920, 1080);
             show(st, app, Preset::Prism, Placement::Page);
-            views::settings_section(st, settings::nav::VISUALIZER);
+            views::settings_section(st, settings::nav::NOW_PLAYING);
             app.global::<Nav>().set_page_scroll(0.0);
             app.invoke_focus_shortcuts();
         });
@@ -580,7 +580,7 @@ pub fn run() {
             show(st, app, Preset::Halo, Placement::Page);
             crate::visualizer::choose(st, "colours", 7);
             crate::visualizer::step(st, "sensitivity", 1);
-            views::settings_section(st, settings::nav::VISUALIZER);
+            views::settings_section(st, settings::nav::NOW_PLAYING);
             app.global::<Nav>().set_page_scroll(0.0);
             app.invoke_focus_shortcuts();
         });

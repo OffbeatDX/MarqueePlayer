@@ -39,7 +39,7 @@ pub const THEME_FONT: &str = "\"\"";
 /// Skia's OpenGL surface is in every build here (`SLINT_BACKEND=winit-skia-opengl` works).
 pub const HAS_SKIA_OPENGL: bool = true;
 
-/// The tray icon's bars move while music plays (`tray::anim`, Settings > Window).
+/// The tray icon's bars move while music plays (`tray::anim`, Settings > System).
 pub const TRAY_ANIMATES: bool = true;
 
 /// The visualizer's paths are all anti-aliased at any scale factor (`visualizer::aa_policy`;
@@ -319,6 +319,7 @@ pub const WORDS: crate::platform::Words = crate::platform::Words {
     exclusive_hint: "Asks PipeWire to run at each track's own sample rate, so it is not resampled. Other apps keep playing.",
     exclusive_more: "PipeWire switches its rate where its configuration and the device allow it (default.clock.allowed-rates); other apps at another rate are then resampled instead. The technical details say the rate PipeWire runs at and whether it resamples. Volume, ReplayGain and the equalizer still apply in the app, and a track a crossfade brings in at another rate is converted to the rate playing until the next pause; for bit-perfect output keep the system volume at 100%.",
     profile: "home folder",
+    system_blurb: "How Marquee Player fits in with your desktop: closing the window and the tray icon.",
     autostart: "Start with the system",
     autostart_more: "The desktop's Autostart settings start apps on Linux.",
 };

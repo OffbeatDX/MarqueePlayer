@@ -5,7 +5,7 @@
 //!
 //! `PLAY_VOLUME` (0 to 1, default 1) sets the volume; `PLAY_PAUSE_AT=<s>` pauses for a second
 //! that far into the first file and resumes; `PLAY_SEEK_AT=<s>` seeks back one second there.
-//! `PLAY_DEVICE=<id>` plays on that device (as Settings > Output chooses it), `PLAY_EXCLUSIVE=1`
+//! `PLAY_DEVICE=<id>` plays on that device (as Settings > Playback chooses it), `PLAY_EXCLUSIVE=1`
 //! asks for exclusive mode (Windows) or the bit-perfect rate (Linux).
 
 use std::time::{Duration, Instant};

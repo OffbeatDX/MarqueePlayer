@@ -135,7 +135,7 @@ pub fn to_text(name: &str, look: &Look) -> String {
 
 /// A file of one preset: a comment saying what it is, then the line.
 pub fn to_file(name: &str, look: &Look) -> String {
-    format!("# Marquee Player visualizer preset. Import it in Settings > Visualizer, or paste this line there.\n{}\n", to_text(name, look))
+    format!("# Marquee Player visualizer preset. Import it in Settings > Now playing, or paste this line there.\n{}\n", to_text(name, look))
 }
 
 /// The tokens of a line: `key=value`, the value quoted or not.

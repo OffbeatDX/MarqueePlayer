@@ -16,7 +16,7 @@
 //!
 //! Ways in: the keys (`Action::ZoomIn`, `ZoomOut`, `ZoomReset`: Ctrl+= / Ctrl++, Ctrl+-,
 //! Ctrl+0 by default), Ctrl and the wheel (a notch a step; Windows sends a precision
-//! touchpad's pinch to applications as Ctrl and the wheel), Settings > Window > Interface
+//! touchpad's pinch to applications as Ctrl and the wheel), Settings > Interface > Interface
 //! size, and two fingers on a touchscreen (`Pinch`, from winit's touch events). The value is
 //! kept in settings.json (`zoom`, a percentage) and applied as the window is made.
 //!

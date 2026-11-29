@@ -11,19 +11,23 @@ use slint::ComponentHandle;
 use crate::keys::map::Action;
 
 /// The sections, in the order the page lists them (pages/settings/settings.slint, `SettingsLayout`).
-pub const SECTIONS: [&str; 11] = ["Library", "Playback", "Equalizer", "Output", "Lyrics", "Visualizer", "Home", "Window", "Connections", "Keys", "About"];
+pub const SECTIONS: [&str; 9] = ["Library", "Playback", "Equalizer", "Now playing", "Interface", "System", "Connections", "Keys", "About"];
 
+/// The music folders, the server and what is streamed from it, tag editing.
 pub const LIBRARY: usize = 0;
+/// The output device, crossfade and volume levelling (once Output and Playback).
 pub const PLAYBACK: usize = 1;
 pub const EQUALIZER: usize = 2;
-pub const OUTPUT: usize = 3;
-pub const LYRICS: usize = 4;
-pub const VISUALIZER: usize = 5;
-pub const HOME: usize = 6;
-pub const WINDOW: usize = 7;
-pub const CONNECTIONS: usize = 8;
-pub const KEYS: usize = 9;
-pub const ABOUT: usize = 10;
+/// The Lyrics tab's lookup and the visualizer (once Lyrics and Visualizer).
+pub const NOW_PLAYING: usize = 3;
+/// The interface's size, what it shows, the home shelves and the sidebar (once part of
+/// Window, and Home).
+pub const INTERFACE: usize = 4;
+/// Closing the window, the tray, starting with the session, file types (once part of Window).
+pub const SYSTEM: usize = 5;
+pub const CONNECTIONS: usize = 6;
+pub const KEYS: usize = 7;
+pub const ABOUT: usize = 8;
 
 /// Every setting the filter knows: its name as the page shows it (a row's label, so the
 /// row can be outlined when the filter goes to it), its section, and other words someone
@@ -46,45 +50,45 @@ const SETTINGS: &[(&str, usize, &str)] = &[
     ("Crossfade length", PLAYBACK, "cross fade seconds duration overlap how long"),
     ("Keep albums gapless", PLAYBACK, "gapless album live mix continuous cross fade"),
     ("Crossfade when skipping", PLAYBACK, "skip next previous manual cross fade"),
-    ("Streaming quality", PLAYBACK, "plex navidrome subsonic server music bitrate kbps mp3 bandwidth remote mobile data hotspot"),
-    ("Keep downloaded tracks", PLAYBACK, "plex navidrome subsonic server music from the server streaming stream cache downloads downloaded offline disk space size limit cap"),
-    ("Downloaded tracks", PLAYBACK, "plex navidrome subsonic server music from the server streaming stream cache downloads clear delete free disk space size"),
+    ("Streaming quality", LIBRARY, "playback plex navidrome subsonic server music bitrate kbps mp3 bandwidth remote mobile data hotspot"),
+    ("Keep downloaded tracks", LIBRARY, "playback plex navidrome subsonic server music from the server streaming stream cache downloads downloaded offline disk space size limit cap"),
+    ("Downloaded tracks", LIBRARY, "playback plex navidrome subsonic server music from the server streaming stream cache downloads clear delete free disk space size"),
     ("Equalizer", EQUALIZER, "eq equaliser equalization equalisation sound tone bass treble presets graphic parametric sliders bands autoeq headphones correction"),
     ("Equalizer preamp", EQUALIZER, "eq equaliser headroom clipping gain auto"),
     ("Separate setting for this device", EQUALIZER, "eq equaliser headphones speakers per device output device own preset"),
     ("Copy equalizer settings", EQUALIZER, "eq equaliser clipboard copy share send export equalizer apo autoeq peace graphiceq wavelet easyeffects text"),
     ("Paste equalizer settings", EQUALIZER, "eq equaliser clipboard paste import equalizer apo autoeq parametriceq fixedbandeq graphiceq wavelet room eq wizard rew easyeffects pulseeffects peace headphone correction preset file"),
-    ("Output device", OUTPUT, "speakers headphones dac sound card audio device default wasapi"),
-    ("Exclusive mode", OUTPUT, "exclusive bit-perfect bitperfect wasapi sample rate mixer audiophile"),
-    ("Look up lyrics online", LYRICS, "lrclib internet network online privacy lyrics synced now playing"),
-    ("Visualizer", VISUALIZER, "spectrum bars now playing frequency animation analyser analyzer on off"),
-    ("Presets", VISUALIZER, "visualizer look preset classic prism skyline calm bonfire halo saturn eclipse reset"),
-    ("Your presets", VISUALIZER, "visualizer look preset save mine own rename update delete share send copy paste clipboard chat export import file mpviz"),
-    ("Style", VISUALIZER, "visualizer bars line ring radial circle halo cover jacket ripples sparks embers bonfire fire saturn dust orbit eclipse flare variant kind"),
-    ("Where", VISUALIZER, "visualizer placement behind panel tab full page fullscreen full screen position mode shift+v"),
-    ("Colours", VISUALIZER, "visualizer colors colours gradient palette accent cover rainbow prism classic custom"),
-    ("Reflection", VISUALIZER, "visualizer mirror reflection reflex"),
-    ("Detail", VISUALIZER, "visualizer bars resolution width count fine coarse"),
-    ("Peak caps", VISUALIZER, "visualizer peaks caps hold"),
-    ("Speed", VISUALIZER, "visualizer motion smoothing smooth snappy fast slow decay"),
-    ("Sensitivity", VISUALIZER, "visualizer gain level db range height loud quiet"),
-    ("Around the cover", VISUALIZER, "visualizer ring kind variant ripples saturn eclipse halo circle"),
-    ("Pulse the cover", VISUALIZER, "visualizer ring cover jacket artwork zoom pulse beat kick bounce"),
-    ("Intensity", VISUALIZER, "visualizer ring halo swing peaks motion movement bigger smaller ripples"),
-    ("Opacity", VISUALIZER, "visualizer prominence opacity faint strong strength transparency transparent see-through dim behind the page"),
-    ("Frame rate", VISUALIZER, "visualizer fps frames 30 60 auto automatic battery laptop cpu low power mode"),
-    ("Home shelves", HOME, "home page shelves edit order hide recently added random explore favourites"),
-    ("Sidebar", HOME, "sidebar navigation menu left entries items pages links show hide remove albums artists genres labels search playlists now playing radio"),
-    ("Interface size", WINDOW, "zoom zoom in zoom out scale scaling bigger smaller larger text size font size magnify ui dpi display pinch ctrl plus minus 100% accessibility"),
-    ("Close button", WINDOW, "tray quit exit minimize close window background"),
-    ("Click on the tray icon", WINDOW, "tray notification area taskbar icon click double click play pause show hide window middle wheel scroll volume next"),
+    ("Output device", PLAYBACK, "output speakers headphones dac sound card audio device default wasapi"),
+    ("Exclusive mode", PLAYBACK, "output exclusive bit-perfect bitperfect wasapi sample rate mixer audiophile"),
+    ("Look up lyrics online", NOW_PLAYING, "lyrics lrclib internet network online privacy lyrics synced now playing"),
+    ("Visualizer", NOW_PLAYING, "spectrum bars now playing frequency animation analyser analyzer on off"),
+    ("Presets", NOW_PLAYING, "visualizer look preset classic prism skyline calm bonfire halo saturn eclipse reset"),
+    ("Your presets", NOW_PLAYING, "visualizer look preset save mine own rename update delete share send copy paste clipboard chat export import file mpviz"),
+    ("Style", NOW_PLAYING, "visualizer bars line ring radial circle halo cover jacket ripples sparks embers bonfire fire saturn dust orbit eclipse flare variant kind"),
+    ("Where", NOW_PLAYING, "visualizer placement behind panel tab full page fullscreen full screen position mode shift+v"),
+    ("Colours", NOW_PLAYING, "visualizer colors colours gradient palette accent cover rainbow prism classic custom"),
+    ("Reflection", NOW_PLAYING, "visualizer mirror reflection reflex"),
+    ("Detail", NOW_PLAYING, "visualizer bars resolution width count fine coarse"),
+    ("Peak caps", NOW_PLAYING, "visualizer peaks caps hold"),
+    ("Speed", NOW_PLAYING, "visualizer motion smoothing smooth snappy fast slow decay"),
+    ("Sensitivity", NOW_PLAYING, "visualizer gain level db range height loud quiet"),
+    ("Around the cover", NOW_PLAYING, "visualizer ring kind variant ripples saturn eclipse halo circle"),
+    ("Pulse the cover", NOW_PLAYING, "visualizer ring cover jacket artwork zoom pulse beat kick bounce"),
+    ("Intensity", NOW_PLAYING, "visualizer ring halo swing peaks motion movement bigger smaller ripples"),
+    ("Opacity", NOW_PLAYING, "visualizer prominence opacity faint strong strength transparency transparent see-through dim behind the page"),
+    ("Frame rate", NOW_PLAYING, "visualizer fps frames 30 60 auto automatic battery laptop cpu low power mode"),
+    ("Home shelves", INTERFACE, "home page shelves edit order hide recently added random explore favourites"),
+    ("Sidebar", INTERFACE, "home sidebar navigation menu left entries items pages links show hide remove albums artists genres labels search playlists now playing radio"),
+    ("Interface size", INTERFACE, "window zoom zoom in zoom out scale scaling bigger smaller larger text size font size magnify ui dpi display pinch ctrl plus minus 100% accessibility"),
+    ("Close button", SYSTEM, "window tray quit exit minimize close window background"),
+    ("Click on the tray icon", SYSTEM, "window tray notification area taskbar icon click double click play pause show hide window middle wheel scroll volume next"),
     // Its name is the platform's (`find_in`'s `named`).
-    ("Start with Windows", WINDOW, "startup autostart auto start login sign in boot launch tray minimized"),
-    ("Default app for music files", WINDOW, "default apps associations file types open with mp3 flac register choose"),
-    ("Animated tray icon", WINDOW, "tray notification area taskbar icon animation moving bars"),
-    ("Auto-hide player bar", WINDOW, "player bar hide controls bottom"),
-    ("Show technical details", WINDOW, "format codec bitrate kbps sample rate khz bit depth 24-bit hi-res lossless flac mp3 channels quality audio properties info"),
-    ("Middle-click scrolling", WINDOW, "autoscroll auto scroll middle mouse button wheel click pan browser"),
+    ("Start with Windows", SYSTEM, "window startup autostart auto start login sign in boot launch tray minimized"),
+    ("Default app for music files", SYSTEM, "window default apps associations file types open with mp3 flac register choose"),
+    ("Animated tray icon", SYSTEM, "window tray notification area taskbar icon animation moving bars"),
+    ("Auto-hide player bar", INTERFACE, "window player bar hide controls bottom"),
+    ("Show technical details", INTERFACE, "window format codec bitrate kbps sample rate khz bit depth 24-bit hi-res lossless flac mp3 channels quality audio properties info"),
+    ("Middle-click scrolling", INTERFACE, "window autoscroll auto scroll middle mouse button wheel click pan browser"),
     ("Last.fm", CONNECTIONS, "scrobble scrobbling account api key secret connect disconnect lastfm last fm services accounts"),
     ("ListenBrainz", CONNECTIONS, "listenbrainz listen brainz musicbrainz metabrainz listens scrobble scrobbling history account user token connect disconnect services accounts"),
     ("ListenBrainz server address", CONNECTIONS, "listenbrainz self-hosted self hosted own server compatible maloja api url address http"),
@@ -113,7 +117,7 @@ fn offered(label: &str) -> bool {
         "Sync favourites with the server" | "Report plays to the server" => {
             crate::state::with(|st| st.app.upgrade().is_none_or(|app| !app.global::<crate::Server>().get_plex())).unwrap_or(true)
         }
-        // Settings > Playback > Music from the server, shown once there is a server or a cache.
+        // Settings > Library > Music from the server, shown once there is a server or a cache.
         "Streaming quality" | "Keep downloaded tracks" | "Downloaded tracks" => crate::server::streaming::settings_shown(),
         _ => true,
     }
@@ -181,7 +185,7 @@ mod tests {
 
     #[test]
     fn finds_by_name_and_by_what_it_is_about() {
-        assert_eq!(find("exclusive"), vec![Hit { label: crate::platform::system::words().exclusive_title.into(), section: OUTPUT }]);
+        assert_eq!(find("exclusive"), vec![Hit { label: crate::platform::system::words().exclusive_title.into(), section: PLAYBACK }]);
         assert_eq!(labels("Lyrics online"), vec!["Look up lyrics online"]);
         assert_eq!(labels("normalise"), vec!["ReplayGain"]);
         // Only where the system has it (Windows), and the default apps only when installed
@@ -217,7 +221,7 @@ mod tests {
         assert_eq!(labels("rich presence"), vec!["Show on Discord", "Application ID"]);
         assert_eq!(labels("bitrate"), vec!["Show technical details"]);
         assert!(labels("sample rate").contains(&"Show technical details".to_owned()), "and Exclusive mode, also about it");
-        assert_eq!(find("flac")[0], Hit { label: "Show technical details".into(), section: WINDOW });
+        assert_eq!(find("flac")[0], Hit { label: "Show technical details".into(), section: INTERFACE });
         assert_eq!(labels("technical"), vec!["Show technical details"]);
         assert_eq!(find("version")[0], Hit { label: "Version".into(), section: ABOUT });
         assert_eq!(labels("licences"), vec!["Built with"]);
@@ -237,10 +241,10 @@ mod tests {
     #[test]
     fn the_stream_cache_is_found_when_its_card_is_shown() {
         let shown = |q: &str| find_in(q, |_| true).into_iter().map(|h| (h.label, h.section)).collect::<Vec<_>>();
-        assert_eq!(shown("stream cache"), vec![("Keep downloaded tracks".to_owned(), PLAYBACK), ("Downloaded tracks".to_owned(), PLAYBACK)]);
+        assert_eq!(shown("stream cache"), vec![("Keep downloaded tracks".to_owned(), LIBRARY), ("Downloaded tracks".to_owned(), LIBRARY)]);
         assert!(shown("navidrome").iter().any(|(l, _)| l == "Server"), "the server first of all");
-        assert!(shown("disk space").contains(&("Downloaded tracks".to_owned(), PLAYBACK)));
-        assert!(shown("bitrate").contains(&("Streaming quality".to_owned(), PLAYBACK)));
+        assert!(shown("disk space").contains(&("Downloaded tracks".to_owned(), LIBRARY)));
+        assert!(shown("bitrate").contains(&("Streaming quality".to_owned(), LIBRARY)));
         let hidden = |q: &str| find_in(q, |l| !matches!(l, "Streaming quality" | "Keep downloaded tracks" | "Downloaded tracks"));
         assert!(hidden("bitrate").iter().all(|hit| hit.label != "Streaming quality"));
         assert!(hidden("stream cache").is_empty());

@@ -1,4 +1,4 @@
-//! Settings > Output: which device plays (the system default, or one chosen by its id,
+//! Settings > Playback: which device plays (the system default, or one chosen by its id,
 //! kept across restarts), and exclusive mode (Linux: bit-perfect playback). The engine does
 //! the switching and the fallback (`player_core::output`: WASAPI, PipeWire); this keeps the
 //! choice, lists the devices (off the UI thread: enumerating opens nothing, but COM calls
@@ -87,12 +87,12 @@ pub fn on_info(st: &Rc<State>, info: OutputInfo) {
 }
 
 thread_local! {
-    /// Why no device can be opened now (`Event::NoOutput`), shown in Settings > Output.
+    /// Why no device can be opened now (`Event::NoOutput`), shown in Settings > Playback.
     static NO_OUTPUT: RefCell<Option<String>> = const { RefCell::new(None) };
 }
 
 /// The engine cannot open a device (`Some`), or can again (`None`): said in the pill and in
-/// Settings > Output, so a track never sits "playing" in silence without a word.
+/// Settings > Playback, so a track never sits "playing" in silence without a word.
 pub fn on_no_output(st: &Rc<State>, why: Option<String>) {
     match &why {
         Some(w) => {
@@ -110,7 +110,7 @@ pub fn on_no_output(st: &Rc<State>, why: Option<String>) {
 }
 
 /// List the devices again whenever the sound system says they or the default changed
-/// (Linux: PipeWire), a moment after the last of a burst: the equalizer and Settings > Output
+/// (Linux: PipeWire), a moment after the last of a burst: the equalizer and Settings > Playback
 /// name the default as it is now, also while nothing plays. Call once, at start.
 pub fn watch_devices() {
     use std::sync::atomic::{AtomicBool, Ordering};
@@ -192,7 +192,7 @@ pub fn status(s: &Settings, info: Option<&OutputInfo>, devices: Option<&[DeviceI
 }
 
 /// Not playing as chosen: the chosen device is away, or exclusive mode fell back to
-/// shared (Settings marks its Output section).
+/// shared (Settings marks its Playback section).
 pub fn attention(s: &Settings, info: Option<&OutputInfo>, devices: Option<&[DeviceInfo]>) -> bool {
     match info {
         Some(i) => i.missing || (s.exclusive && i.exclusive.is_none() && i.note.is_some()),
@@ -258,7 +258,7 @@ pub fn choices(s: &Settings, devices: Option<&[DeviceInfo]>) -> Vec<Choice> {
     v
 }
 
-/// The device menu (Settings > Output): `choices`, the system default apart.
+/// The device menu (Settings > Playback): `choices`, the system default apart.
 pub fn entries(s: &Settings, devices: &[DeviceInfo]) -> Vec<Entry> {
     let mut v = Vec::new();
     for (i, c) in choices(s, Some(devices)).into_iter().enumerate() {

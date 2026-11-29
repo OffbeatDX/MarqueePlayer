@@ -456,16 +456,16 @@ pub fn run() {
         true
     }));
 
-    // ---- Settings > Playback ----
-    tasks.push(once("settings: Playback", |st, _, _| {
+    // ---- Settings > Library > Music from the server ----
+    tasks.push(once("settings: Library", |st, _, _| {
         streaming::refresh_ui(st);
-        views::settings_section(st, crate::settings::nav::PLAYBACK);
+        views::settings_section(st, crate::settings::nav::LIBRARY);
     }));
     tasks.push(wait(900));
     tasks.push(once("settings: snapshot", |_, app, c| {
         let p = app.global::<Player>();
         let (shown, used, cap) = (p.get_stream_shown(), p.get_stream_used().to_string(), p.get_stream_cap().to_string());
-        c.check("Settings > Playback shows the cache, its size and the cap", shown && used.ends_with("used") && cap == "2 GB", format!("shown {shown}, {used:?}, cap {cap:?}"));
+        c.check("Settings > Library shows the cache, its size and the cap", shown && used.ends_with("used") && cap == "2 GB", format!("shown {shown}, {used:?}, cap {cap:?}"));
         snapshot(app, "st-settings");
     }));
 

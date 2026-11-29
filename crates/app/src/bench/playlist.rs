@@ -79,7 +79,7 @@ fn sidebar_shuffle_at(app: &AppWindow) -> (f32, f32) {
 }
 
 /// The middle of the sidebar's first playlist row: 478 px under eight entries, 44 px lower for
-/// each entry more (Settings > Home chooses them: `SidebarEntries.shown`).
+/// each entry more (Settings > Interface chooses them: `SidebarEntries.shown`).
 fn first_playlist_y(app: &AppWindow) -> f32 {
     let entries = app.global::<crate::SidebarEntries>().get_shown().row_count();
     478.0 + 44.0 * (entries as f32 - 8.0)

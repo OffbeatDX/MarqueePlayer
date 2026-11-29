@@ -1,10 +1,11 @@
-// Settings > Visualizer: the preview, the presets and the look's pickers.
+// Settings > Now playing: the Lyrics tab's lookup, then the visualizer (its preview, the presets
+// and the look's pickers).
 
 import { Theme } from "../../theme.slint";
 import { Home, Player, Actions, Focus, Keys, Lyrics, Visualizer, SettingsView } from "../../stores.slint";
 import { Icon, Icons, IconButton, TextButton, FocusRing, Segmented, Stepper, SettingCard, SettingRow, SwitchRow } from "../../widgets.slint";
 import { VisualizerStage } from "../../vizstage.slint";
-import { SectionHead } from "parts.slint";
+import { SectionHead, ServiceHead } from "parts.slint";
 
 // ---- Visualizer ----------------------------------------------------------------
 
@@ -232,7 +233,7 @@ component ColourStepper inherits Rectangle {
 // nothing does (drawn once). A pasted or imported preset shows here before it is added,
 // with the question under it. SettingsPage draws it once, beside the column on a wide page
 // or held at the column's top on a narrow one, so it stays in view while the settings
-// under it scroll (VisualizerSection keeps its place).
+// under it scroll (NowPlayingSection keeps its place).
 export component VizPreview inherits Rectangle {
     in property <bool> compact;
     private property <length> foot: Visualizer.trial ? 74px : 30px;
@@ -317,12 +318,28 @@ export component VizPreview inherits Rectangle {
     }
 }
 
-export component VisualizerSection inherits VerticalLayout {
+export component NowPlayingSection inherits VerticalLayout {
     spacing: 16px;
-    head := SectionHead { title: "Visualizer"; blurb: "The music, moving, on Now playing: its look and where it shows."; }
-    // The preview's place, under the title: SettingsPage draws it there (held at the top
-    // while the rest scrolls) or, on a wide page, beside the column (no room kept here).
-    private property <length> slot: root.y + head.height + root.spacing;
+    SectionHead { title: "Now playing"; blurb: "The Now playing page: the lyrics in its Lyrics tab, and the visualizer."; }
+    SettingCard {
+        title: "Lyrics";
+        SwitchRow {
+            divider: false;
+            label: "Look up lyrics online";
+            hint: "For a track without a .lrc file or lyrics in its tags, sends its artist, title, album and length to LRCLIB (lrclib.net). Nothing is sent while this is off.";
+            more: "LRCLIB is a free lyrics service. It is asked a few seconds after a track starts, and nothing else is sent. Answers are kept on this PC, so each track is asked about once. Lyrics of a track's own always win.";
+            checked: Player.lyrics-online;
+            toggled => { Actions.toggle-lyrics-online(); }
+        }
+    }
+    viz-head := VerticalLayout {
+        padding-top: 12px;
+        ServiceHead { title: "Visualizer"; blurb: "The music, moving, on Now playing: its look and where it shows."; }
+    }
+    // The preview's place, under the visualizer's heading: SettingsPage draws it there (held
+    // at the top while the rest scrolls) or, on a wide page, beside the column (no room kept
+    // here), level with the visualizer's first card.
+    private property <length> slot: root.y + viz-head.y + viz-head.height + root.spacing;
     init => { SettingsView.pin-slot = self.slot; }
     changed slot => { SettingsView.pin-slot = self.slot; }
     if !SettingsView.pin-side: Rectangle {
