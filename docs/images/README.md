@@ -24,10 +24,13 @@ of a second fades into its first. Then ffmpeg turns the frames into WebP: stills
 
 **What is made up.** Everything in the pictures is invented for them by
 `crates/library/examples/readme_fixtures.rs`: eighteen albums by artists that do not exist,
-their covers drawn by the tool (no text, no photograph), the lyrics of "Paper Satellites",
-and its music and that of "Afterglow Protocol", synthesised (kick, snare, hats, bass, pads, an
-arpeggio, a lead line); the other tracks are silence of a believable length, never played on
-camera. The plays, favourites and playlists are written into the library by the bench. The
+their covers drawn by the tool (no text, no photograph), and eight songs synthesised in full,
+each of its own tempo and feel (synth-pop, indie rock, house, soul, dream pop, funk, cumbia,
+ambient: drums, bass, pads, plucked strings, keys, lead lines), two with lyrics written for
+them ("Paper Satellites" and "Northbound"); the other tracks are silence of a believable length,
+never played on camera. Each picture plays a song from another album, so the accent the app
+takes from the cover changes across them (pink, violet, teal, gold, blue, green, orange, red),
+and the loop of the visualizer's looks changes song with each look. The plays, favourites and playlists are written into the library by the bench. The
 Radio page lists invented stations from a stand-in on 127.0.0.1, with logos drawn by the
 fixture tool; nothing is asked of radio-browser.info. Two things are dressed for the picture:
 the player bar's volume slider is drawn at 70% while the engine stays silent, and the sound
@@ -47,7 +50,7 @@ machine's own.
 | `settings.webp` | Settings > Now playing, the visualizer's live preview |
 | `mini.webp` | The mini player, drawn at 200% |
 | `loop-nowplaying.webp` | The lyrics moving on a line while the halo moves with the music |
-| `loop-styles.webp` | The visualizer's six looks, a second each |
+| `loop-styles.webp` | The visualizer's six looks, a second each, each with its own song |
 | `loop-eq.webp` | The equalizer's sliders in a wave, the curve following |
 | `loop-sound.webp` | The Sound panel opening and closing |
 | `loop-sidebar.webp` | The sidebar sliding in and out |
