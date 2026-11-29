@@ -141,7 +141,8 @@ component ResultRow inherits Rectangle {
             }
         }
         Text { horizontal-stretch: 0; width: 70px; text: root.s.votes; font-size: Theme.font-small; color: Theme.text-dim; horizontal-alignment: right; vertical-alignment: center; }
-        Text { horizontal-stretch: 0; width: 70px; text: root.s.clicks; font-size: Theme.font-small; color: Theme.text-dim; horizontal-alignment: right; vertical-alignment: center; }
+        // (Wide enough for its heading in DejaVu Sans and other wider faces than Segoe UI.)
+        Text { horizontal-stretch: 0; width: 84px; text: root.s.clicks; font-size: Theme.font-small; color: Theme.text-dim; horizontal-alignment: right; vertical-alignment: center; }
         IconButton {
             y: (parent.height - self.height) / 2;
             glyph: root.s.on-air ? Icons.live : Icons.play;
@@ -327,7 +328,7 @@ export component RadioPage inherits Rectangle {
                 Text { text: "Station"; horizontal-stretch: 3; font-size: Theme.font-small; color: Theme.text-faint; }
                 Text { text: "Stream"; width: 190px; horizontal-stretch: 0; font-size: Theme.font-small; color: Theme.text-faint; }
                 Text { text: "Votes"; width: 70px; horizontal-stretch: 0; horizontal-alignment: right; font-size: Theme.font-small; color: Theme.text-faint; }
-                Text { text: "Plays today"; width: 70px; horizontal-stretch: 0; horizontal-alignment: right; font-size: Theme.font-small; color: Theme.text-faint; }
+                Text { text: "Plays today"; width: 84px; horizontal-stretch: 0; horizontal-alignment: right; font-size: Theme.font-small; color: Theme.text-faint; }
                 Rectangle { width: 76px; horizontal-stretch: 0; }
             }
             VerticalLayout {
