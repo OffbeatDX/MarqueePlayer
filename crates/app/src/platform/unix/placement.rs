@@ -152,7 +152,9 @@ pub fn restore_full(app: &AppWindow, _hwnd: isize, full: Option<WindowPlacement>
 
 /// The window resized while the strip shows (Linux's frame): the strip's size again, once, if
 /// it came from a maximized window the compositor has now let go (`place_strip`). After the
-/// resize is handled, so Slint's own handling of it does not undo the request.
+/// resize is handled, so Slint's own handling of it does not undo the request. Only Linux's
+/// frame calls it; macOS shares this file.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 pub fn strip_resized(app: &AppWindow) {
     if app.window().with_winit_window(|w| w.is_maximized()).unwrap_or(true) {
         return;
