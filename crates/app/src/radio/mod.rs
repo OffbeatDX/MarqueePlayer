@@ -426,7 +426,7 @@ pub fn step(st: &Rc<State>, by: i32) {
     .flatten();
     match next {
         Some(s) => play(st, s, true),
-        None => views::flash(st, "Add stations to your stations to step through them"),
+        None => views::flash(st, "No stations yet: press a station\u{2019}s heart"),
     }
 }
 
@@ -914,7 +914,7 @@ fn results_note(r: &Radio) -> String {
     match (n, hidden) {
         (0, _) => "Nothing found".to_owned(),
         (n, 0) => format!("from radio-browser.info \u{b7} {n} {}", if n == 1 { "station" } else { "stations" }),
-        (n, h) => format!("from radio-browser.info \u{b7} {n} stations, {h} this app can\u{2019}t play hidden"),
+        (n, h) => format!("from radio-browser.info \u{b7} {n} stations, {h} unplayable hidden"),
     }
 }
 
@@ -1108,7 +1108,7 @@ fn add(st: &Rc<State>, url: &str, name: &str, tags: &str) {
     .unwrap_or(false);
     if exists {
         ui.set_add_ok(false);
-        ui.set_add_result("That stream is one of your stations already".into());
+        ui.set_add_result("Already one of your stations".into());
         return;
     }
     ui.set_add_open(false);

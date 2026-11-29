@@ -183,7 +183,7 @@ component AddStream inherits Rectangle {
             IconButton { glyph: Icons.close; size: 32px; icon-size: 16px; label: "Close"; clicked => { Radio.add-open = false; } }
         }
         Text {
-            text: "A direct stream (MP3, AAC, Ogg, Opus, FLAC) or a .pls or .m3u playlist that points to one.";
+            text: "MP3, AAC, Ogg, Opus or FLAC, or a .pls or .m3u playlist.";
             font-size: Theme.font-small;
             color: Theme.text-dim;
             wrap: word-wrap;
@@ -273,7 +273,7 @@ export component RadioPage inherits Rectangle {
             }
             // Said once, where search lives.
             Text {
-                text: "Searching sends your words to radio-browser.info, a free directory of stations; logos come from the stations\u{2019} own sites.";
+                text: "Searches go to radio-browser.info; logos come from the stations\u{2019} own sites.";
                 font-size: Theme.font-small;
                 color: Theme.text-faint;
                 wrap: word-wrap;
@@ -288,7 +288,7 @@ export component RadioPage inherits Rectangle {
             }
             Text { text: "Your stations"; font-size: Theme.font-heading; font-weight: 700; color: Theme.text; }
             if Radio.stations.length == 0: Text {
-                text: "No stations yet. Play one from the list below and press its heart, or add a stream by its URL.";
+                text: "No stations yet. Press a station\u{2019}s heart to keep it here.";
                 font-size: Theme.font-body;
                 color: Theme.text-dim;
                 wrap: word-wrap;
