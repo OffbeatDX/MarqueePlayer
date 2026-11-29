@@ -16,6 +16,7 @@ import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
+import com.offbeatdx.marquee.core.net.httpsOnly
 import java.io.IOException
 import java.io.InterruptedIOException
 import java.net.ProtocolException
@@ -62,6 +63,9 @@ class SubsonicClient(
         if (readOnly && interceptors().none { it is ReadOnlyInterceptor }) {
             interceptors().add(afterRedirect, ReadOnlyInterceptor())
         }
+        // https only (the loopback aside, for test stand-ins): the release build lets radio
+        // stations use plain http, and only their own client may.
+        httpsOnly()
     }.build()
 
     // ---- Calls --------------------------------------------------------------

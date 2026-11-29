@@ -353,6 +353,30 @@ class SubsonicClientTest {
     }
 
     @Test
+    fun plainHttpIsRefusedBeforeAnythingIsSent() = runTest {
+        // The release build lets radio stations use http (its network security config allows
+        // cleartext); the server's client must still refuse it, with no DNS lookup and no request.
+        val lookups = mutableListOf<String>()
+        val http = SubsonicClient.defaultHttpClient().newBuilder()
+            .dns(object : okhttp3.Dns { override fun lookup(hostname: String): List<java.net.InetAddress> { lookups += hostname; throw java.net.UnknownHostException(hostname) } })
+            .build()
+        val c = SubsonicClient(SubsonicCredentials("http://music.example.com", "u", "s", "t"), readOnly = false, httpClient = http)
+        val e = assertThrows<SubsonicError.Network> { c.ping() }
+        assertTrue("the sign-in says plain http isn't allowed", e.cause is java.net.UnknownServiceException)
+        // Covers, streams and downloads go through the same client.
+        try {
+            c.httpClient.newCall(Request.Builder().url("http://music.example.com/rest/getCoverArt.view?id=1").build()).execute().close()
+            fail("plain http went out")
+        } catch (e: java.net.UnknownServiceException) {
+            // expected
+        }
+        assertTrue("nothing was looked up: $lookups", lookups.isEmpty())
+        // The loopback (a test stand-in) stays reachable over http.
+        server.enqueue(MockResponse().setBody("""{"subsonic-response":{"status":"ok","version":"1.16.1"}}"""))
+        client().ping()
+    }
+
+    @Test
     fun normalizesWhatTheUserTyped() {
         assertEquals("https://music.example.com/", SubsonicClient.normalizeUrl("music.example.com")!!.toString())
         assertEquals("https://music.example.com/", SubsonicClient.normalizeUrl(" https://music.example.com/ ")!!.toString())
