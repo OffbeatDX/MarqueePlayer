@@ -15,12 +15,27 @@ fn ffmpeg(args: &[&str]) -> bool {
 }
 
 /// Create a file at a path the platform may not take as written (Windows: through the
-/// verbatim `\\?\` form, which takes trailing dots, device names and any length).
+/// verbatim `\\?\` form, which takes trailing dots, device names and any length, but no
+/// forward slash as a separator).
 fn put(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     #[cfg(windows)]
-    let path = &PathBuf::from(format!(r"\\?\{}", path.display()));
+    let path = &PathBuf::from(format!(r"\\?\{}", path.display().to_string().replace('/', r"\")));
     std::fs::create_dir_all(path.parent().unwrap())?;
     std::fs::write(path, bytes)
+}
+
+/// The library's folder: in the system's temporary folder, not the build's, so the test is
+/// the same whatever the target folder is called. Under a long target folder the names meant
+/// to be short (the tone ffmpeg writes, the junction `mklink` makes) passed Windows' old
+/// 260-character limit too, and one written with forward slashes (`--target-dir C:/...`)
+/// broke the `\\?\` form above.
+fn test_root() -> PathBuf {
+    let tmp = std::env::temp_dir();
+    // macOS reaches its temporary folder through a link (/var is /private/var): the real
+    // path, so the library's paths and the ones made here are written alike.
+    #[cfg(unix)]
+    let tmp = std::fs::canonicalize(&tmp).unwrap_or(tmp);
+    tmp.join(format!("mp-scan-paths-{}", std::process::id()))
 }
 
 #[test]
@@ -29,7 +44,7 @@ fn strange_names_long_paths_and_loops_scan_and_play() {
         eprintln!("ffmpeg not on PATH: skipping");
         return;
     }
-    let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("scan-paths");
+    let root = test_root();
     let _ = std::fs::remove_dir_all(&root);
     let music = root.join("music");
     std::fs::create_dir_all(&music).unwrap();
