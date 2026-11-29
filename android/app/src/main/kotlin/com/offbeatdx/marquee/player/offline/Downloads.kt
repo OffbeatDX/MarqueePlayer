@@ -464,13 +464,19 @@ object Downloads {
         refresh()
     }
 
-    /** Reads what the downloads folder holds (in memory, cheap) into [stored]. */
+    /**
+     * Reads what the downloads folder holds (in memory, cheap) into [stored]. A removed song the
+     * player still holds ([held]) is left out: it is no longer a download, only a file waiting to go.
+     */
     suspend fun refresh() = withContext(Dispatchers.IO) {
         val d = MediaStores.downloads(app)
-        val ids = MediaStores.songIds(d)
+        val going = held.heldIds.filterNotTo(HashSet(), ::isWanted)
+        val all = MediaStores.songIds(d)
+        val ids = all - going
         val complete = ids.filterTo(HashSet()) { MediaStores.completeQuality(d, it) != null }
         val bytes = ids.associateWith { MediaStores.bytesOf(d, it) }
-        _stored.value = Stored(complete, bytes, d.cacheSpace + CoverStore.bytes(), HashSet(failed))
+        val goingBytes = all.filter { it in going }.sumOf { MediaStores.bytesOf(d, it) }
+        _stored.value = Stored(complete, bytes, (d.cacheSpace - goingBytes).coerceAtLeast(0) + CoverStore.bytes(), HashSet(failed))
     }
 
     /** Starts (or queues behind the running one) the download work, with the network it needs. */

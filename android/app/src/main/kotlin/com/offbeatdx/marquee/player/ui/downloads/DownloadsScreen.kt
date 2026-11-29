@@ -76,9 +76,9 @@ fun DownloadsScreen(onBack: () -> Unit, onOpenAlbum: (String) -> Unit, onOpenPla
         item(key = "summary") {
             Column(Modifier.padding(horizontal = Tokens.PageMargin, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("${formatBytes(stored.totalBytes)} used", style = MaterialTheme.typography.titleMedium)
-                val songs = pins.wanted().size
+                val wanted = pins.wanted()
                 Text(
-                    "${stored.complete.size} of $songs songs downloaded · ${qualityName(quality.id)}" + if (wifiOnly) " · Wi-Fi only" else "",
+                    "${wanted.count { it in stored.complete }} of ${wanted.size} songs downloaded · ${qualityName(quality.id)}" + if (wifiOnly) " · Wi-Fi only" else "",
                     style = MaterialTheme.typography.bodySmall,
                     color = palette.textDim,
                 )
