@@ -9,6 +9,7 @@ cargo xtask build          # release build, copies MarqueePlayer.exe (Linux, mac
 cargo xtask build --test   # the tests (release profile) first
 cargo xtask check          # the checks before a push (below)
 cargo xtask bench          # every bench mode (docs/testing.md, "The bench runner")
+cargo xtask media          # the README's screenshots and loops, taken again (docs/images/README.md)
 cargo run -p marquee-player --release   # run from source
 cargo build -p marquee-player --release --features bench   # with the bench harness (MP_BENCH)
 cargo xtask release        # a numbered release in dist/: on Windows the portable zip and the
