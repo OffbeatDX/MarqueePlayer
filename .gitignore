@@ -10,3 +10,5 @@ dist/
 .vscode/
 .idea/
 .DS_Store
+# Local agent and editor state
+/.claude/

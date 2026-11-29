@@ -71,7 +71,7 @@ Make fixtures in an empty folder, never a music folder, and point `MP_MUSIC` at 
     cargo run --release -p library --example readme_fixtures -- <empty folder>          # readme
     cargo run --release -p library --example meta_dump -- "<a file>"                    # what View metadata reads
 
-Timing without a music folder:
+Timing and other tools:
 
     cargo run --release -p library --example smart_fixture -- %TEMP%\mp-smart\library.db 20000
     cargo run --release -p library --example smart_time -- %TEMP%\mp-smart\library.db
@@ -82,6 +82,11 @@ Timing without a music folder:
     cargo run --release -p library --example browse_time -- <library.db> [artist]
     cargo run --release -p library --example artist_report -- <library.db>
     cargo run --release -p lrclib --example probe -- "<artist>" "<title>" "<album>" <seconds>
+    cargo run --release -p library --example scan -- <db> <art-dir> <root>... [--changed <path>]...
+    cargo run --release -p library --example accent_sheet -- <art dir> <out.png>          # covers and their accents
+    cargo run --release -p player-core --example devices                                  # the output devices
+    cargo run --release -p player-core --example play -- a.flac b.flac                    # gapless, by ear
+    cargo run --release -p player-core --example seek_latency -- <file> [seeks]           # at volume 0
 
 `cargo test -p player-core --release` checks gapless and seek against generated fixtures; with
 `MP_REAL_ALBUM=<folder of .opus/.flac>` it also compares a real album, sample by sample, with
