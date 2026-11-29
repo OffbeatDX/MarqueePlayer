@@ -27,10 +27,13 @@ pub fn refresh(st: &Rc<State>) {
         g.set_all(ModelRc::from(Rc::new(VecModel::from(all))));
     }
     g.set_playlists_list(!hidden.iter().any(|h| h == PLAYLISTS_LIST));
+    g.set_stations_list(!hidden.iter().any(|h| h == STATIONS_LIST));
 }
 
 /// The playlists listed under the entries: not an entry, but left out the same way.
 pub const PLAYLISTS_LIST: &str = "playlists_list";
+/// Your radio stations under the playlists (the STATIONS heading and its list): the same.
+pub const STATIONS_LIST: &str = "stations_list";
 
 fn left_out(e: &SidebarEntry, hidden: &[String]) -> bool {
     !e.fixed && hidden.iter().any(|h| h.as_str() == e.id.as_str())
@@ -41,11 +44,11 @@ fn same(model: &ModelRc<SidebarEntry>, entries: &[SidebarEntry]) -> bool {
 }
 
 /// Its switch in Settings > Interface: the entry `id` shown, or left out (or the playlists' list,
-/// `PLAYLISTS_LIST`). A fixed entry, or one the
-/// sidebar does not have, is left as it is.
+/// `PLAYLISTS_LIST`, or the stations', `STATIONS_LIST`). A fixed entry, or one the sidebar
+/// does not have, is left as it is.
 pub fn toggle(st: &Rc<State>, id: &str) {
     let Some(app) = st.app.upgrade() else { return };
-    if id != PLAYLISTS_LIST {
+    if id != PLAYLISTS_LIST && id != STATIONS_LIST {
         let Some(entry) = app.global::<SidebarEntries>().get_all().iter().find(|e| e.id.as_str() == id) else { return };
         if entry.fixed {
             return;

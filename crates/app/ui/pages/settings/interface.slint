@@ -80,5 +80,11 @@ export component InterfaceSection inherits VerticalLayout {
             checked: SidebarEntries.playlists-list;
             toggled => { Actions.sidebar-toggle("playlists_list"); }
         }
+        SwitchRow {
+            label: "Your stations";
+            hint: "Your radio stations under the playlists. Left out, the Radio page lists them.";
+            checked: SidebarEntries.stations-list;
+            toggled => { Actions.sidebar-toggle("stations_list"); }
+        }
     }
 }

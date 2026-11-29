@@ -11,7 +11,8 @@
 //!   the Genres page instead; `MP_BENCH_GRID_SIZE=2560x1392`: the window that size first.
 //! - `MP_BENCH=sidebar`: slide the sidebar in and out 10 times; report frame times
 //!   during the slides, and compare snapshots with it open and closed to check that
-//!   the content does not reflow.
+//!   the content does not reflow. First, the playlists and the stations under the entries left
+//!   out and back (`sidebar-no-*` snapshots).
 //! - `MP_BENCH=tour`: visit each page and save a snapshot of it.
 //! - `MP_BENCH=skip`: play an album whose second track cannot be played (the first
 //!   album of 4 or more tracks), from its first track and then from the bad one, and
@@ -544,8 +545,35 @@ fn sidebar(frames: Rc<RefCell<Frames>>, keepalive: Rc<Timer>) {
         let _ = snapshot(app, "sidebar-no-playlists");
         crate::sidebar::toggle(st, crate::sidebar::PLAYLISTS_LIST);
     })));
-    steps.push((900, Box::new(|_, app| {
+    // Your stations left out: the STATIONS heading and list gone, the playlists in place; then
+    // both lists left out, the entries alone; then back as they were.
+    steps.push((900, Box::new(|st, app| {
         let _ = snapshot(app, "sidebar-playlists-back");
+        crate::sidebar::toggle(st, crate::sidebar::STATIONS_LIST);
+    })));
+    steps.push((900, Box::new(|st, app| {
+        let g = app.global::<crate::SidebarEntries>();
+        let ok = !g.get_stations_list() && g.get_playlists_list() && st.settings.borrow().sidebar_hidden.iter().any(|h| h == crate::sidebar::STATIONS_LIST);
+        log::info!("sidebar bench: [{}] Your stations off: stations list {}, playlists list {}", if ok { "ok" } else { "FAIL" }, g.get_stations_list(), g.get_playlists_list());
+        if !ok {
+            count_fail();
+        }
+        let _ = snapshot(app, "sidebar-no-stations");
+        crate::sidebar::toggle(st, crate::sidebar::PLAYLISTS_LIST);
+    })));
+    steps.push((900, Box::new(|st, app| {
+        let _ = snapshot(app, "sidebar-no-lists");
+        crate::sidebar::toggle(st, crate::sidebar::PLAYLISTS_LIST);
+        crate::sidebar::toggle(st, crate::sidebar::STATIONS_LIST);
+    })));
+    steps.push((900, Box::new(|st, app| {
+        let g = app.global::<crate::SidebarEntries>();
+        let ok = g.get_stations_list() && g.get_playlists_list() && st.settings.borrow().sidebar_hidden.is_empty();
+        log::info!("sidebar bench: [{}] both lists back: stations list {}, playlists list {}", if ok { "ok" } else { "FAIL" }, g.get_stations_list(), g.get_playlists_list());
+        if !ok {
+            count_fail();
+        }
+        let _ = snapshot(app, "sidebar-lists-back");
         app.global::<Nav>().set_sidebar_forced(false);
     })));
     {

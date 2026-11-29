@@ -87,6 +87,7 @@ const SETTINGS: &[(&str, usize, &str)] = &[
     ("Home shelves", INTERFACE, "home page shelves edit order hide recently added random explore favourites"),
     ("Sidebar", INTERFACE, "home sidebar navigation menu left entries items pages links show hide remove albums artists genres labels search playlists now playing radio"),
     ("Your playlists", INTERFACE, "home sidebar playlists list under the entries show hide drop drag"),
+    ("Your stations", INTERFACE, "home sidebar radio stations internet radio streams list under the playlists show hide"),
     ("Interface size", INTERFACE, "window zoom zoom in zoom out scale scaling bigger smaller larger text size font size magnify ui dpi display pinch ctrl plus minus 100% accessibility"),
     ("Closing the window", SYSTEM, "window close button hide to tray keep playing quit exit minimize close window background"),
     ("Clicking the tray icon", SYSTEM, "window click on the tray icon tray notification area taskbar icon click double click play pause show hide window middle wheel scroll volume next"),
@@ -260,6 +261,7 @@ mod tests {
         // The rows the search used to miss.
         for (q, label) in [
             ("your playlists", "Your playlists"),
+            ("your stations", "Your stations"),
             ("mirror", "Mirror"),
             ("colour by", "Colour by"),
             ("custom colours", "Custom colours"),
