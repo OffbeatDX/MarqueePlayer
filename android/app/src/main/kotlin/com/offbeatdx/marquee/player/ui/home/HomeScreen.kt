@@ -54,7 +54,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.offbeatdx.marquee.core.art.CoverSize
 import com.offbeatdx.marquee.core.library.ShelfId
 import com.offbeatdx.marquee.core.subsonic.Album
-import com.offbeatdx.marquee.player.art.Backdrop
 import com.offbeatdx.marquee.player.art.CoverImage
 import com.offbeatdx.marquee.player.data.Item
 import com.offbeatdx.marquee.player.ui.actions.itemGestures
@@ -87,7 +86,7 @@ fun HomeScreen(
     PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = vm::refresh, modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             contentPadding = PaddingValues(top = LocalScreenTop.current, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
             item(key = "top", contentType = "top") { TopBar(session, onSettings) }
@@ -171,8 +170,9 @@ private fun TopBar(session: SessionState.SignedIn, onSettings: () -> Unit) {
 }
 
 /**
- * Recently added as the desktop's hero card: the featured album large over its blurred art, and
- * the shelf's other albums in a strip inside the card; choosing one features it.
+ * Recently added as the desktop's hero card: the featured album beside its label, title, "Artist ·
+ * year" and the Play and Shuffle pills, on a card washed with the accent, and the shelf's other
+ * albums in a strip inside the card; choosing one features it.
  */
 @Composable
 private fun HeroCard(
@@ -190,100 +190,96 @@ private fun HeroCard(
     val palette = Palette.current
     // Wide windows are often short (a phone on its side): the cover follows the height.
     val height = LocalConfiguration.current.screenHeightDp.dp
-    val coverSize = if (wide) min(200.dp, height * 0.36f) else 128.dp
+    val coverSize = if (wide) min(180.dp, height * 0.34f) else 120.dp
     val strip = @Composable {
         if (albums.size > 1) HeroStrip(albums, featured, onFeature)
     }
-    Box(
+    val shape = RoundedCornerShape(Tokens.RadiusCard)
+    Column(
         Modifier
             .padding(horizontal = Tokens.PageMargin)
             .fillMaxWidth()
-            .clip(RoundedCornerShape(Tokens.RadiusCard))
-            .background(palette.surface),
+            .clip(shape)
+            .background(Brush.horizontalGradient(listOf(palette.accent.copy(alpha = 0.16f), Color.White.copy(alpha = 0.03f))))
+            .border(1.dp, palette.border, shape)
+            .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 4.dp),
     ) {
-        Backdrop(album.coverArt, tint = Color.Transparent, modifier = Modifier.matchParentSize())
-        Box(
-            Modifier
-                .matchParentSize()
-                .background(Brush.horizontalGradient(listOf(Color(0xB0000000), Color(0x40000000)))),
-        )
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                CoverImage(
-                    coverId = album.coverArt,
-                    modifier = Modifier
-                        .size(coverSize)
-                        .itemGestures(Item.OfAlbum(album), onClick = { onOpenAlbum(album.id) }, onClickLabel = "Open album"),
-                    contentDescription = album.name,
-                )
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    // The label opens the shelf's grid: a full 48 dp touch target around the small text.
-                    Box(
-                        Modifier
-                            .heightIn(min = 48.dp)
-                            .clickable(role = Role.Button, onClickLabel = "See all of ${shelf.title}", onClick = onSeeAll)
-                            .padding(end = 12.dp),
-                        contentAlignment = Alignment.CenterStart,
-                    ) {
-                        Text(shelf.title, style = MaterialTheme.typography.labelSmall, color = palette.accent)
-                    }
-                    Text(
-                        album.name,
-                        style = if (wide) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineSmall,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.clickable(onClickLabel = "Open album") { onOpenAlbum(album.id) },
-                    )
-                    Text(
-                        album.artist.orEmpty(),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = palette.textDim,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .clickable(enabled = album.artistId != null, onClickLabel = "Open artist") { album.artistId?.let(onOpenArtist) }
-                            .padding(vertical = 4.dp),
-                    )
-                    if (wide) {
-                        HeroButtons(album, onPlay)
-                        Spacer(Modifier.height(6.dp))
-                        strip()
-                    }
+        Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            CoverImage(
+                coverId = album.coverArt,
+                modifier = Modifier
+                    .size(coverSize)
+                    .itemGestures(Item.OfAlbum(album), onClick = { onOpenAlbum(album.id) }, onClickLabel = "Open album"),
+                contentDescription = album.name,
+            )
+            Column(Modifier.weight(1f)) {
+                // The label opens the shelf's grid: a 48 dp touch target around the small text.
+                Box(
+                    Modifier
+                        .heightIn(min = 48.dp)
+                        .clickable(role = Role.Button, onClickLabel = "See all of ${shelf.title}", onClick = onSeeAll)
+                        .padding(end = 12.dp),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    Text(shelf.title, style = MaterialTheme.typography.labelSmall, color = palette.accent)
                 }
-            }
-            if (!wide) {
+                Text(
+                    album.name,
+                    style = MaterialTheme.typography.headlineSmall,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.clickable(onClickLabel = "Open album") { onOpenAlbum(album.id) },
+                )
+                Text(
+                    listOfNotNull(album.artist?.takeIf { it.isNotBlank() }, album.year?.takeIf { it > 0 }?.toString()).joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.textDim,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .clickable(enabled = album.artistId != null, onClickLabel = "Open artist") { album.artistId?.let(onOpenArtist) }
+                        .padding(vertical = 3.dp),
+                )
                 HeroButtons(album, onPlay)
-                strip()
+                if (wide) strip()
             }
         }
+        if (!wide) strip()
     }
 }
 
-/** The hero's other albums, small; the featured one ringed. */
+/** The hero's other albums, small; the featured one ringed. Each is 48 dp to touch. */
 @Composable
 private fun HeroStrip(albums: List<Album>, featured: Int, onFeature: (Int) -> Unit) {
     val palette = Palette.current
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyRow {
         itemsIndexed(albums, key = { _, a -> a.id }) { i, a ->
             val current = i == featured
-            CoverImage(
-                coverId = a.coverArt,
-                modifier = Modifier
-                    .size(52.dp)
-                    .then(if (current) Modifier.border(BorderStroke(2.dp, palette.text), RoundedCornerShape(Tokens.RadiusCover)) else Modifier)
+            Box(
+                Modifier
+                    .size(50.dp)
                     .itemGestures(Item.OfAlbum(a), onClick = { onFeature(i) }, onClickLabel = "Feature")
                     .semantics {
                         contentDescription = "${a.name}, ${a.artist.orEmpty()}"
                         selected = current
                     },
-            )
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                CoverImage(
+                    coverId = a.coverArt,
+                    shape = RoundedCornerShape(6.dp),
+                    modifier = Modifier
+                        .size(40.dp)
+                        .then(if (current) Modifier.border(BorderStroke(1.5.dp, palette.text), RoundedCornerShape(6.dp)) else Modifier),
+                )
+            }
         }
     }
 }
 
 @Composable
 private fun HeroButtons(album: Album, onPlay: (String, Boolean) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 4.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 2.dp)) {
         AccentButton("Play", Icons.Rounded.PlayArrow, onClick = { onPlay(album.id, false) })
         QuietButton("Shuffle", Icons.Rounded.Shuffle, onClick = { onPlay(album.id, true) })
     }
@@ -314,11 +310,10 @@ private fun ShelfRow(
         )
         LazyRow(
             contentPadding = PaddingValues(horizontal = Tokens.PageMargin),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            modifier = Modifier.padding(top = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             items(albums, key = { it.id }, contentType = { "album" }) { a ->
-                AlbumTile(a, onOpenAlbum, Modifier.width(if (wide) 160.dp else 140.dp))
+                AlbumTile(a, onOpenAlbum, Modifier.width(if (wide) 156.dp else 136.dp), withYear = true)
             }
         }
     }

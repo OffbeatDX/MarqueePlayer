@@ -1,5 +1,9 @@
 package com.offbeatdx.marquee.player.ui.components
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.sp
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -55,7 +59,16 @@ import com.offbeatdx.marquee.player.ui.theme.Tokens
  * album page.
  */
 @Composable
-fun AlbumTile(album: Album, onOpen: (String) -> Unit, modifier: Modifier = Modifier, place: ActionPlace = ActionPlace()) {
+fun AlbumTile(
+    album: Album,
+    onOpen: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    place: ActionPlace = ActionPlace(),
+    /** "Artist · year" under the title (Home's shelves, as the desktop's), not just the artist. */
+    withYear: Boolean = false,
+    /** Smaller text, for the Library's three-a-row grid. */
+    dense: Boolean = false,
+) {
     val palette = Palette.current
     val playing = LocalPlaying.current.value.albumId == album.id
     val pins by Downloads.pins.collectAsStateWithLifecycle()
@@ -73,23 +86,25 @@ fun AlbumTile(album: Album, onOpen: (String) -> Unit, modifier: Modifier = Modif
             modifier = Modifier.fillMaxWidth().aspectRatio(1f),
             contentDescription = null,
         )
-        Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(top = if (dense) 5.dp else 7.dp), verticalAlignment = Alignment.CenterVertically) {
             if (playing) {
-                Icon(Icons.Rounded.GraphicEq, contentDescription = "Playing", tint = palette.accent, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(4.dp))
+                LevelGlyph(palette.accent, size = if (dense) 10.dp else 12.dp)
+                Spacer(Modifier.width(5.dp))
             }
             Text(
                 album.name,
-                style = MaterialTheme.typography.titleSmall,
+                style = if (dense) MaterialTheme.typography.labelMedium else MaterialTheme.typography.titleSmall,
                 color = if (playing) palette.accent else palette.text,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = if (playing) Modifier.semantics { stateDescription = "Playing" } else Modifier,
             )
         }
+        val sub = if (withYear) listOfNotNull(album.artist?.takeIf { it.isNotBlank() }, album.year?.takeIf { it > 0 }?.toString()).joinToString(" · ") else album.artist.orEmpty()
         Text(
-            album.artist.orEmpty(),
-            style = MaterialTheme.typography.bodySmall,
-            color = palette.textDim,
+            sub,
+            style = if (dense) MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp, lineHeight = 15.sp) else MaterialTheme.typography.bodySmall,
+            color = if (dense) palette.textFaint else palette.textDim,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
