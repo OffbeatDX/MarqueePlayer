@@ -158,7 +158,6 @@ private fun PeriodPage(s: ListeningStats?, server: List<Album>?, onOpenAlbum: (S
             }
         }
         server?.filter { (it.playCount ?: 0) > 0 }?.takeIf { it.isNotEmpty() }?.let { ServerCard(it, onOpenAlbum) }
-        s?.let { Footnote(it) }
     }
 }
 
@@ -190,12 +189,6 @@ private fun EmptyCard(s: ListeningStats) {
         Text(
             if (s.firstPlayMs == null) "Nothing played on this phone yet" else "Nothing played ${s.label}",
             style = MaterialTheme.typography.titleMedium,
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            "A play counts once three quarters of the song, or four minutes of it, have been heard, as on the desktop. Radio never counts.",
-            style = MaterialTheme.typography.bodySmall,
-            color = Palette.current.textDim,
         )
     }
 }
@@ -236,7 +229,7 @@ private fun Numbers(s: ListeningStats) {
         Tile(
             "Streak",
             if (s.streakDays == 1) "1 day" else "${s.streakDays} days",
-            "Days in a row with a play, up to today · longest ${if (s.period == StatsPeriod.All) "" else "${s.label}: "}${s.longestStreak}",
+            "Longest ${s.longestStreak}",
             Modifier.fillMaxWidth(),
         )
     }
@@ -339,9 +332,9 @@ private fun ClockCard(s: ListeningStats) {
             }
         }
         Spacer(Modifier.height(8.dp))
-        val busiest = s.busiestHour?.let { "Busiest hour: ${"%02d".format(it)}:00" }
+        val busiest = s.busiestHour?.let { "Busiest ${"%02d".format(it)}:00" }
         Text(
-            listOfNotNull(busiest, "evenings (18 to 24) ${s.eveningShare}% of plays", "weekends ${s.weekendShare}%").joinToString(" · "),
+            listOfNotNull(busiest, "evenings ${s.eveningShare}%", "weekends ${s.weekendShare}%").joinToString(" · "),
             style = MaterialTheme.typography.bodySmall,
             color = palette.textDim,
         )
@@ -353,13 +346,7 @@ private fun ClockCard(s: ListeningStats) {
 private fun ServerCard(albums: List<Album>, onOpenAlbum: (String) -> Unit) {
     val palette = Palette.current
     Card {
-        CardTitle("Most played on your server")
-        Text(
-            "Your server's own play counts, from every app that reports plays to it, since it started counting.",
-            style = MaterialTheme.typography.bodySmall,
-            color = palette.textDim,
-        )
-        Spacer(Modifier.height(8.dp))
+        CardTitle("Most played")
         albums.take(6).forEach { a ->
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(Tokens.RadiusControl)).clickable(role = Role.Button) { onOpenAlbum(a.id) }.padding(vertical = 4.dp),
@@ -375,16 +362,4 @@ private fun ServerCard(albums: List<Album>, onOpenAlbum: (String) -> Unit) {
             }
         }
     }
-}
-
-@Composable
-private fun Footnote(s: ListeningStats) {
-    val since = s.firstPlayMs?.let { "since ${ListeningStats.dateLabel(it, ZoneId.systemDefault())}" } ?: "from the first play"
-    Text(
-        "The numbers above are the plays counted on this phone $since: a play counts after three quarters of the " +
-            "song or four minutes of it, and its time is the time really heard. Radio is never counted. They stay on " +
-            "the phone; signing out deletes them.",
-        style = MaterialTheme.typography.bodySmall,
-        color = Palette.current.textFaint,
-    )
 }

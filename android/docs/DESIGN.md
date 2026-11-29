@@ -128,7 +128,7 @@ progressive source on it and songs to the app's own sources.
 **Listening.** The desktop's Listening page from the plays counted on the phone (`PlayHistory`,
 `files/plays.jsonl`; the scrobbler's rule, the time heard, whatever scrobbling is set to) for a week,
 month, year or all time: totals with changes, the streak, top artists / albums / tracks, the
-listening clock; then the server's most played albums (every app's), labelled so. Worked out only
+listening clock; then the server's most played albums (every app's), under "Most played". Worked out only
 while shown.
 
 **Settings** (the desktop's sections, with what the phone has): Library (the server, sign out,
