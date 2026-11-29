@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -69,6 +70,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
@@ -177,7 +179,12 @@ fun RadioScreen() {
             item(key = "yours") {
                 Column {
                     if (yours.isNotEmpty()) {
+                        val row = rememberLazyListState()
+                        // The station on air in view, as it starts (a tap below, Previous or Next).
+                        val onAirAt = yours.indexOfFirst { it.mediaId == onAir?.mediaId }
+                        LaunchedEffect(onAirAt) { if (onAirAt >= 0) row.animateScrollToItem(onAirAt) }
                         LazyRow(
+                            state = row,
                             contentPadding = PaddingValues(horizontal = Tokens.PageMargin),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
@@ -409,7 +416,7 @@ private fun DirectoryRow(s: Station, onAir: Boolean, kept: Boolean, onPlay: () -
             Text(s.name, style = MaterialTheme.typography.bodyLarge, color = if (onAir) palette.accent else palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val tags = s.tagLine
             if (tags.isNotEmpty()) Text(tags, style = MaterialTheme.typography.bodySmall, color = palette.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            val detail = if (why != null) "Can't play · $why" else s.detailLine
+            val detail = if (why != null) "Android can't play $why" else s.detailLine
             if (detail.isNotEmpty()) {
                 Text(detail, style = MaterialTheme.typography.bodySmall, color = if (why != null) palette.textDim else palette.textFaint, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
@@ -502,7 +509,7 @@ fun StationArt(s: Station, size: Dp, modifier: Modifier = Modifier, radius: Dp =
         contentAlignment = Alignment.Center,
     ) {
         logo?.let {
-            Image(it, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().padding(size * 0.06f))
+            Image(it, contentDescription = null, contentScale = ContentScale.Fit, filterQuality = FilterQuality.High, modifier = Modifier.fillMaxSize().padding(size * 0.06f))
             return@Box
         }
         Text(

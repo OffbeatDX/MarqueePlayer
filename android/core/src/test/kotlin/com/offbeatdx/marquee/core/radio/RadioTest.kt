@@ -83,7 +83,7 @@ class RadioTest {
         assertNull(StationPlayability.whyNot(s.copy(codec = "AAC+")))
         assertNull(StationPlayability.whyNot(s.copy(codec = "AAC", hls = true)))
         assertNotNull(StationPlayability.whyNot(s.copy(hls = true), hlsSupported = false))
-        assertEquals("Windows Media: Android can't play it", StationPlayability.whyNot(s.copy(codec = "WMA")))
+        assertEquals("Windows Media", StationPlayability.whyNot(s.copy(codec = "WMA")))
         assertNotNull(StationPlayability.whyNot(s.copy(codec = "Real Audio")))
         val wma = s.copy(id = "w", codec = "WMA")
         assertEquals(listOf("j", "o", "w"), StationPlayability.playableFirst(listOf(wma, s.copy(id = "j"), s.copy(id = "o", codec = "OGG"))).map { it.id })

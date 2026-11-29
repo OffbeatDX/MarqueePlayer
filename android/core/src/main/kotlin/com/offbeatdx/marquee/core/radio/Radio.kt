@@ -104,12 +104,13 @@ object StationUrl {
  * streams, and HLS only in a build without HLS.
  */
 object StationPlayability {
+    /** The format this app can't play ("Windows Media"), or null. */
     fun whyNot(s: Station, hlsSupported: Boolean = true): String? {
         val c = s.codec?.trim()?.lowercase()?.replace(' ', '-')?.replace('_', '-').orEmpty()
         return when {
-            c.startsWith("wma") || c == "asf" || c.contains("windows-media") -> "Windows Media: Android can't play it"
-            c == "rm" || c.startsWith("real") || c == "ra" -> "RealAudio: Android can't play it"
-            (s.hls || c == "hls") && !hlsSupported -> "HLS: not played by this build"
+            c.startsWith("wma") || c == "asf" || c.contains("windows-media") -> "Windows Media"
+            c == "rm" || c.startsWith("real") || c == "ra" -> "RealAudio"
+            (s.hls || c == "hls") && !hlsSupported -> "HLS"
             else -> null
         }
     }
