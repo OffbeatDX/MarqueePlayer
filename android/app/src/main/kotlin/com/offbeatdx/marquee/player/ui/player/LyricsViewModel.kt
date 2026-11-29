@@ -167,16 +167,16 @@ class LyricsViewModel : ViewModel() {
 
     private fun notFound(track: LyricsTrack) = LyricsUi.NotFound(
         when (LyricsRepo.online()) {
-            OnlineLyrics.OffInThisBuild -> "Online lookup is off in test builds, so LRCLIB isn't asked."
-            OnlineLyrics.OffInSettings -> "Settings > Now playing can also look them up online."
-            OnlineLyrics.Available -> if (LyricsRepo.canSearchOnline(track)) null else "This track has no artist, title or length to look up."
+            OnlineLyrics.OffInThisBuild -> "Online lookup is off in test builds"
+            OnlineLyrics.OffInSettings -> "Online lookup is off (Settings > Now playing)"
+            OnlineLyrics.Available -> if (LyricsRepo.canSearchOnline(track)) null else "No artist, title or length to look up"
         },
     )
 
     private fun messageOf(e: LyricsLookupError): String {
         val cause = e.cause
         return when {
-            e.busy -> "LRCLIB is busy right now. Try again in a minute."
+            e.busy -> "LRCLIB is busy. Try again in a minute."
             cause is SubsonicError -> errorMessage(cause)
             cause is LrclibError.Network -> "Couldn't reach LRCLIB. Check your connection."
             cause is LrclibError -> "LRCLIB didn't give a usable answer."

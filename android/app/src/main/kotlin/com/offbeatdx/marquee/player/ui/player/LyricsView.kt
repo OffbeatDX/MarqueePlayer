@@ -182,9 +182,8 @@ private fun OnlineOffer(onAccept: () -> Unit, onDismiss: () -> Unit) {
             Text("No lyrics for this track", style = MaterialTheme.typography.titleMedium, color = palette.text, textAlign = TextAlign.Center)
             Spacer(Modifier.height(8.dp))
             Text(
-                "Look them up online? For songs your server has no lyrics for, Marquee Player would send the " +
-                    "artist, title, album and length to LRCLIB (lrclib.net), a free lyrics service. Nothing else " +
-                    "is sent, and each song is asked about once.",
+                "Look them up online? Marquee Player would send the artist, title, album and length to " +
+                    "LRCLIB (lrclib.net). Nothing else is sent.",
                 style = MaterialTheme.typography.bodySmall,
                 color = palette.textDim,
                 textAlign = TextAlign.Center,
