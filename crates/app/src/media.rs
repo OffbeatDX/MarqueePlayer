@@ -119,11 +119,14 @@ pub fn update_playback(st: &Rc<State>, s: &Status, loading: bool, position: f64)
     // Only on state changes: the controls track position on their own. The position held while
     // loading is said again when it plays.
     let shown = shown_state(s.state, loading);
+    // No controls yet (they are set up just after the window shows): nothing is recorded, so
+    // the first state after they are there is sent, even if it has not changed since. A file
+    // opened at start plays before then, and the controls said "Stopped" until a pause.
+    let mut guard = st.media.borrow_mut();
+    let Some(c) = guard.as_mut() else { return };
     if LAST.with(|l| l.replace(Some(shown))) == Some(shown) {
         return;
     }
-    let mut guard = st.media.borrow_mut();
-    let Some(c) = guard.as_mut() else { return };
     c.set_playback(shown, (!crate::radio::on_air()).then_some(position));
 }
 
