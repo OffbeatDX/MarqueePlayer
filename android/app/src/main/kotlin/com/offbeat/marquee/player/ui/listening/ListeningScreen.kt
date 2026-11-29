@@ -308,9 +308,10 @@ private fun ClockCard(s: ListeningStats) {
                     }
                 }
             }
+            // Each label over the first of its six hours.
             Row {
                 Spacer(Modifier.width(36.dp))
-                for (h in listOf("0", "6", "12", "18", "24")) {
+                for (h in listOf("0", "6", "12", "18")) {
                     Text(h, style = MaterialTheme.typography.labelSmall, color = palette.textFaint, modifier = Modifier.weight(1f))
                 }
             }

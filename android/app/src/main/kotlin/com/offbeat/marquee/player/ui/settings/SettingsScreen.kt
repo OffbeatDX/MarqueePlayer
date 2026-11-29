@@ -144,9 +144,7 @@ fun SettingsScreen(
                     HomeSection(onOpenShelves)
                     BottomBarSection()
                 }
-                SettingsSection("About") {
-                    AboutSection(session, server, onOpenLicences)
-                }
+                AboutSection(session, server, onOpenLicences)
             }
         }
     }

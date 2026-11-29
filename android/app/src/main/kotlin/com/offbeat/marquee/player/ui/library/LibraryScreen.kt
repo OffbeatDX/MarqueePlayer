@@ -1,5 +1,6 @@
 package com.offbeat.marquee.player.ui.library
 
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.AssistChip
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
@@ -145,9 +146,6 @@ fun LibraryScreen(
                         colors = chipColors(),
                     )
                 }
-                for ((label, open) in pages) {
-                    AssistChip(onClick = open, label = { Text(label, maxLines = 1, softWrap = false) })
-                }
                 if (tab == LibraryTab.Albums || tab == LibraryTab.Playlists) {
                     // What is pinned for offline: from the phone, no network needed.
                     FilterChip(
@@ -156,6 +154,14 @@ fun LibraryScreen(
                         label = { Text("Downloaded", maxLines = 1, softWrap = false) },
                         leadingIcon = { Icon(Icons.Rounded.DownloadForOffline, contentDescription = null, modifier = Modifier.size(18.dp)) },
                         colors = chipColors(),
+                    )
+                }
+                // The bottom bar's tabs left out (Settings > Interface > Bottom bar) open from here.
+                for ((label, open) in pages) {
+                    AssistChip(
+                        onClick = open,
+                        label = { Text(label, maxLines = 1, softWrap = false) },
+                        trailingIcon = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, modifier = Modifier.size(18.dp)) },
                     )
                 }
             }
