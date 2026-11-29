@@ -66,9 +66,9 @@ A change to behaviour you can see in the app is also worth a run of the benches 
   `player_core::output`, folder watching behind `library::dirwatch`, HTTP behind `crates/http`.
   See [docs/architecture.md](docs/architecture.md), [docs/linux.md](docs/linux.md) and
   [docs/macos.md](docs/macos.md).
-- **A new behaviour comes with a test or a bench check.** Logic is unit-tested where it lives
-  (the docs name the tests for each area); what only shows in the running app is checked by a
-  bench mode (`crates/app/src/bench/`), which counts its failed checks and fails the run.
+- **A new behaviour comes with a test or a bench check.** Logic is unit-tested where it lives;
+  what only shows in the running app is checked by a bench mode (`crates/app/src/bench/`),
+  which counts its failed checks and fails the run.
   Failure handling is tested the same way ([docs/troubleshooting.md](docs/troubleshooting.md):
   each case is a test, a fuzz test or a bench runner scenario).
 - **The docs describe the behaviour.** [docs/](docs/README.md) is the specification of what the
