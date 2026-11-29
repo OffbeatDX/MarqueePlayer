@@ -96,8 +96,8 @@ for notification permission (for the playback controls); Android 12 has no such 
 ## First sign-in
 
 Server address, user name, password. The address must be **https** (`https://` is added when no
-scheme is typed; a path such as `/navidrome` is kept). Plain `http://` is refused by Android, as the
-app allows no cleartext traffic. The password is never stored: the app keeps the Subsonic salt and
+scheme is typed; a path such as `/navidrome` is kept). Plain `http://` is refused before anything is
+sent: the app's only unencrypted connections are radio stations' own streams (see [Radio](#radio)). The password is never stored: the app keeps the Subsonic salt and
 token, encrypted with a key in the Android Keystore, and backups are off (a restored copy could not
 decrypt it anyway). Sign out removes the session, downloads, caches and the saved queue; it finishes
 even if you leave the screen at once, and signing in again waits for it. Plays and favourites still
@@ -129,29 +129,53 @@ for what both apps have ("Volume levelling", "Report plays to the server").
 
 ## Radio
 
-The Radio tab lists your server's internet radio stations (Navidrome: Settings > Radios, added by an
-admin; read with `getInternetRadioStations`, never changed) and the stations added on the phone with
-**Stream URL** (an https stream, MP3, AAC, Ogg or FLAC, or a `.pls` / `.m3u` that points to one; hold
-one to remove it). A tap plays the station live, the way the desktop does:
+The Radio tab is the desktop's Radio page, for a phone. **Your stations** come first, as tiles: your
+server's internet radio stations (Navidrome: Settings > Radios, added by an admin; read with
+`getInternetRadioStations`, never changed), the stations added on the phone with **Stream URL** (a
+stream, MP3, AAC, Ogg, FLAC or HLS, or a `.pls` / `.m3u` that points to one) and the stations hearted
+in the directory. Each tile says where it comes from ("From your server", "By URL", "Directory"); the
+one on air has the red **LIVE** pill. Hold one kept on the phone to rename it or remove it; the
+server's stay as the server lists them.
+
+**Find a station** is the [radio-browser.info](https://www.radio-browser.info) directory, a free public
+list run by volunteers, as on the desktop. It opens on the directory's most listened-to stations;
+**Search stations** and Enter search by name, a tag (pop, jazz, lofi...) narrows the list to that
+genre and a second tap lets it go. Each row has the station's logo (or its tile), its tags and
+country, its stream (codec and bitrate) and its plays today, a heart that adds it to Your stations
+(kept on the phone with what is needed to show and play it offline; the heart again takes it out) and
+Play (a tap on the row plays it too). **Playable only** (on by default) hides what this phone can't
+play: Android plays HE-AAC ("AAC+") and HLS, so only Windows Media and RealAudio streams are left out;
+with it off they are listed last, each saying why, and their Play is off. Answers are kept for an
+hour, so going back to a search does not ask again. The directory has several servers: one is picked
+at random from the list the service gives, and another is tried when it fails.
+
+A tap plays the station live, the way the desktop does:
 
 - The queue is **set aside** where it is (its song and position kept, also across a restart), never
   replaced. "Back to the queue" (the radio button at the bottom of Now Playing) ends the station and
   the queue goes on from there; playing any album, playlist or song ends the station as usual.
   Play next and Add to queue while a station plays go into the queue set aside.
-- Now Playing shows the station's tile (its name's colour and initials; the accent follows it), the
-  title the station sends (ICY, split into title and artist at its first " - "; its own name or an
-  empty title shows the station alone), a red **LIVE** pill and "Live radio" in place of the seek
-  bar. Play/Pause is Play/**Stop**: Stop lets go of the stream, Play joins it again, live. Shuffle,
-  repeat, previous, next, the heart and lyrics are not there. The radio button lists the titles heard
-  this session, newest first.
+- Now Playing shows the station's logo or tile (the accent follows the tile's colour), the title the
+  station sends (ICY, split into title and artist at its first " - "; its own name or an empty title
+  shows the station alone), a red **LIVE** pill and "Live radio" in place of the seek bar. Play/Pause
+  is Play/**Stop**: Stop lets go of the stream, Play joins it again, live. **Previous and Next** step
+  through Your stations (round the end), here, in the mini player, the notification and on
+  Bluetooth. The **heart** in Now Playing and the mini player adds the station to Your stations or
+  takes it out (a server station stays: the server keeps it). Shuffle, repeat and lyrics are not
+  there. The radio button lists the titles heard this session, newest first.
 - The notification and the lock screen show the same title, with "LIVE · artist · station".
 - A dropped stream is joined again after 2, 4 and 6 s, then stopped with a message.
 - Stations are **never scrobbled** and never count in the Listening history. Volume levelling does
   not apply (a stream has no ReplayGain); the equalizer does.
-- HTTPS streams only: the app makes no unencrypted connections (plain `http://` stations are refused
-  when added, and fail when the server lists one). HLS (`.m3u8` of segments) is not played.
-- Test builds play stations from a local stand-in on 127.0.0.1 only (`adb reverse`), never a
-  station's server, as for LRCLIB.
+- **Plain http** stations play (many stations have no https), and only stations: the stream of a
+  station on `http://` is not encrypted. Everything else stays https-only (see [Privacy](#privacy)).
+- Logos are the favicon the directory names, fetched once (over https; a site without https gets the
+  tile) into `cache/stations` (safe to delete: they are fetched again). A favicon under 64 pixels, an
+  `.svg`, a web page in its place or anything that can't be read gets the station's tile instead, and
+  is not asked for again for a day, so a list never shows a broken image.
+- Test builds reach a local stand-in on 127.0.0.1 only (`adb reverse`) for the directory, the logos
+  and the streams, never radio-browser.info or a station's server, as for LRCLIB (see
+  [Testing](#testing)).
 
 ## Listening
 
@@ -246,11 +270,17 @@ that song on the phone, and says where the lyrics came from.
 
 - **Stored on the phone, in the app's private storage:** the session (salt and token, encrypted with
   a Keystore key), settings (SharedPreferences: `session`, `ui`, `playback`, `library`, `eq`,
-  `downloads`), the plays counted on the phone for the Listening page (`files/plays.jsonl`), radio stations (SharedPreferences `radio`: yours, and the server's as last listed), the lyrics timing set per song (`files/lyrics-offsets.json`), the last server answers (`files/responses`), the queue, favourites and the outbox,
+  `downloads`), the plays counted on the phone for the Listening page (`files/plays.jsonl`), radio stations (SharedPreferences `radio`: yours, the ones hearted in the directory with its details of them, the server's as last listed, and Playable only), the lyrics timing set per song (`files/lyrics-offsets.json`), station logos (`cache/stations`), the last server answers (`files/responses`), the queue, favourites and the outbox,
   downloads and their covers (`files/downloads`), the caches (`cache/media`, `cache/covers`,
   `cache/lyrics`, `cache/art`). App backups are off. Sign out deletes all of it.
 - **Sent anywhere:** only to your server; to a radio station's own server while you play it (its
-  address comes from your server's list or from you; the request says only `MarqueePlayer/<version>`); to LRCLIB (artist, title, album and length of the song
+  address comes from your server's list, the directory or you; the request says only
+  `MarqueePlayer/<version>`; a station on plain `http://` is not encrypted, so the network you are on
+  can see which station you play and what it sends); to the radio-browser.info directory while the
+  Radio page is open (the words you search for, the tag you choose, and, once for each of its
+  stations you choose to play, that station's id, its "click", which its documentation asks apps to
+  send; nothing for a station added by URL or from your server; the request says only
+  `MarqueePlayer/<version>`); to a station's site for its logo (its favicon, once, over https); to LRCLIB (artist, title, album and length of the song
   whose lyrics are missing) only after you turn "Look up lyrics online" on (it is off until then). Nothing else: no analytics, no crash reporting. The app's log
   (below) stays on the phone unless you share it.
 
@@ -303,8 +333,15 @@ unless they share it; there is no telemetry.
 Test builds never write to a server: debug and benchmark builds are **read-only**. Only the read
 endpoints listed in [docs/DESIGN.md](docs/DESIGN.md#testing-rules) can be called; scrobbles,
 favourites and playlist edits are refused on the phone before anything is sent, and LRCLIB
-is off (a local stand-in on 127.0.0.1 can be pushed instead). The release build has none of this: the read-only code paths, the test-config reader, the
-LRCLIB stand-in, the Auto test harness and the loopback network rule are compiled out of it.
+is off (a local stand-in on 127.0.0.1 can be pushed instead). So is the radio directory: a one-line
+file `files/radio-directory-test-url.txt` (`http://127.0.0.1:<port>`, pushed with `run-as`, the port
+reversed with `adb reverse`) points the debug build at a local stand-in of the directory, its logos
+and its streams; without it the Radio page says the directory is off in this build. The release
+build has none of this: the read-only code paths, the test-config reader, the LRCLIB and directory
+stand-ins, the Auto test harness and the loopback network rule are compiled out of it. Only the
+release allows plain http, and only for station streams: every other client carries `HttpsOnly`
+(`core/net`), which refuses http before a lookup or a connection, and a test proves the server's
+client does.
 
 `tools/emulator.ps1` is an optional Windows (PowerShell) helper, not needed to build or test: any
 emulator or phone with `adb install -r` of the debug APK works as well. What it adds is a dedicated
@@ -324,7 +361,9 @@ headless emulator and pushing the test config into the debug or benchmark build:
   `./gradlew :core:test -Pmarquee.testUserHome=<an empty folder>` runs them as if it did not exist.
 - `core` tests are plain JVM tests (MockWebServer for HTTP): the Subsonic client in both modes, the
   read-only allowlist, quality rules, prefetch and recovery rules, pins and their covers, the outbox,
-  LRC parsing and LRCLIB matching, the EQ maths and APO import, the accent, Auto's browse tree.
+  LRC parsing and LRCLIB matching, the EQ maths and APO import, the accent, Auto's browse tree, the
+  radio directory against local stand-ins (server discovery and failover, the hour's cache, the
+  click, the user agent), the station rules (playable, logos, stepping) and https-only.
 - The benchmark build is the release build (R8, not debuggable) signed with the debug key, read-only,
   `profileable`: for start-up, scrolling (`dumpsys gfxinfo …bench`) and the battery audit.
 - Debug only: `AutoHarnessActivity` stands in for Android Auto (`adb -s emulator-5580 shell am start -n
@@ -345,6 +384,7 @@ android/
     playback/ offline/ sync/          quality, prefetch and recovery rules; pins and covers; the outbox
     library/ lyrics/ eq/ art/         shelves and sorts; LRC and LRCLIB; the EQ maths; accent and blur
     auto/ settings/                   Auto's browse tree; settings models
+    radio/ net/                       stations, the radio-browser.info client, logo rules; https-only
     diag/                             the log scrubber, the ring log, the crash handler, the report
   app/                              the Android app (com.offbeatdx.marquee.player)
     playback/                         PlaybackService (MediaLibraryService), sources, cache, prefetcher, EQ sink
@@ -353,7 +393,7 @@ android/
     diag/                             the app log (logcat + file), Share diagnostics
     art/ widget/                      covers (Coil, the cover provider), accent; the Glance widget
     ui/                               Compose screens: home, library, album, artist, search, player, settings
-    src/debug, src/release            the test-only parts and their release stubs
+    src/debug, src/release            the test-only parts and their release stubs; the release's network config (http for stations)
 ```
 
 ## Licence
