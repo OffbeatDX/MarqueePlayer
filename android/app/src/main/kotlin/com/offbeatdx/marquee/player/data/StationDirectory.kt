@@ -34,7 +34,8 @@ import java.util.concurrent.TimeUnit
  */
 object StationDirectory {
     private const val TAG = "MarqueeDirectory"
-    private lateinit var app: Context
+    /** A test build's local stand-in, read once at start (release builds: always null, nothing read). */
+    @Volatile private var testEndpoint: String? = null
 
     data class Search(
         val query: String = "",
@@ -51,10 +52,8 @@ object StationDirectory {
     private var job: Job? = null
 
     fun init(context: Context) {
-        app = context.applicationContext
+        testEndpoint = RadioTestEndpoint.load(context.applicationContext)
     }
-
-    private val testEndpoint by lazy { RadioTestEndpoint.load(app) }
 
     /** False in a test build without the stand-in: the page says so and asks nothing. */
     val available: Boolean get() = !BuildConfig.READ_ONLY || testEndpoint != null

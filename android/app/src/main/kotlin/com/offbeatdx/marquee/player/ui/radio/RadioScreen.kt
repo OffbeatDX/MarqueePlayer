@@ -62,7 +62,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -497,8 +496,9 @@ fun LivePill(modifier: Modifier = Modifier) {
 @Composable
 fun StationArt(s: Station, size: Dp, modifier: Modifier = Modifier, radius: Dp = Tokens.RadiusCover) {
     val c = remember(s.name) { Color(0xFF000000 or StationTile.colour(s.name).toLong()) }
-    val logo by produceState(StationLogos.cached(s.favicon), s.favicon) {
-        if (value == null && s.favicon != null) value = StationLogos.load(s.favicon)
+    var logo by remember(s.favicon) { mutableStateOf(StationLogos.cached(s.favicon)) }
+    LaunchedEffect(s.favicon) {
+        if (logo == null) s.favicon?.let { logo = StationLogos.load(it) }
     }
     Box(
         modifier
