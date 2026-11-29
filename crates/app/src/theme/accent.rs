@@ -78,6 +78,30 @@ pub fn set_config(config: Config) {
     }
 }
 
+/// The README's loop of visualizer looks (`MP_BENCH=readme`): each look has its own song, and
+/// the accent changes with the cut instead of easing. `None` gives back the theme's own time.
+#[cfg(feature = "bench")]
+pub fn bench_set_transition(transition: Option<Duration>) {
+    thread_local! {
+        static THEME: std::cell::Cell<Option<Duration>> = const { std::cell::Cell::new(None) };
+    }
+    STATE.with(|s| {
+        let mut s = s.borrow_mut();
+        let Some(a) = s.as_mut() else { return };
+        match transition {
+            Some(t) => {
+                THEME.with(|k| k.set(k.get().or(Some(a.config.transition))));
+                a.config.transition = t;
+            }
+            None => {
+                if let Some(t) = THEME.with(|k| k.take()) {
+                    a.config.transition = t;
+                }
+            }
+        }
+    });
+}
+
 /// The playing track changed: follow its art (`None`: nothing playing or no art).
 pub fn follow(art_cache: &ArtCache, stem: Option<String>) {
     let generation = STATE.with(|s| {

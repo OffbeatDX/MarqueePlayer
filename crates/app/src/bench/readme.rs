@@ -9,7 +9,9 @@
 //! `MP_BENCH_README_ZOOM` (default 100), plays written into the library (Home's Recently played,
 //! the Listening page), favourites, three playlists, the newest album made "Tidal Static", the
 //! equalizer's ten sliders, the Radio page against a stand-in on 127.0.0.1 listing invented
-//! stations and their logos (`<MP_MUSIC>/../logos`). Nothing is heard: the engine stays at
+//! stations and their logos (`<MP_MUSIC>/../logos`). Each picture plays its own song (`Song`),
+//! from an album whose cover gives another accent, so the colours change across the set; the
+//! loop of visualizer looks changes song with each look. Nothing is heard: the engine stays at
 //! `MP_VOLUME=0`; the player bar's slider is shown at 70% (its picture only, the engine is not
 //! told). The visualizer reads the music before the volume, so it moves at volume 0.
 //!
@@ -45,11 +47,51 @@ fn line(r: &Report, text: String) {
     r.borrow_mut().push('\n');
 }
 
-/// The album and the song the pictures play.
-const ALBUM: &str = "Tidal Static";
-const SONG: &str = "Paper Satellites";
-/// One bar of "Paper Satellites" (108 a minute), in seconds: its lyrics change every two.
-const BAR: f64 = 4.0 * 60.0 / 108.0;
+/// A song the pictures play: its album and title, its tempo, a bar where it is in full swing,
+/// and whether it has synced lyrics (without, the Now playing panel shows Up next). Each
+/// picture plays its own, so the accent (taken from the cover) changes from one to the next.
+#[derive(Clone, Copy)]
+struct Song {
+    album: &'static str,
+    title: &'static str,
+    bpm: f64,
+    bar: f64,
+    lyrics: bool,
+}
+
+impl Song {
+    /// Where a bar starts, in seconds.
+    fn secs(self, bar: f64) -> f64 {
+        bar * 240.0 / self.bpm
+    }
+
+    /// Half a second into its lively bar.
+    fn lively(self) -> f64 {
+        self.secs(self.bar) + 0.5
+    }
+}
+
+// The songs of `examples/readme_fixtures` with music, and the accent each cover gives.
+/// Pink.
+const PAPER: Song = Song { album: "Tidal Static", title: "Paper Satellites", bpm: 108.0, bar: 28.0, lyrics: true };
+/// Violet.
+const AFTERGLOW: Song = Song { album: "Neon Psalms", title: "Afterglow Protocol", bpm: 122.0, bar: 32.0, lyrics: false };
+/// Teal.
+const NORTHBOUND: Song = Song { album: "Signal Fires", title: "Northbound", bpm: 132.0, bar: 60.0, lyrics: true };
+/// Gold.
+const SLOW_BURN: Song = Song { album: "Gold Leaf", title: "Slow Burn Sunday", bpm: 84.0, bar: 21.0, lyrics: false };
+/// Green.
+const HONEYSUCKLE: Song = Song { album: "Feral Gardens", title: "Honeysuckle Static", bpm: 92.0, bar: 26.0, lyrics: false };
+/// Orange.
+const HOT_PAVEMENT: Song = Song { album: "Night Market", title: "Hot Pavement", bpm: 104.0, bar: 22.0, lyrics: false };
+/// Coral red.
+const NOCHE: Song = Song { album: "Calle Luna", title: "Noche de Feria", bpm: 96.0, bar: 22.0, lyrics: false };
+/// Blue.
+const TIDEPOOLS: Song = Song { album: "Shoreline Letters", title: "Tidepools", bpm: 66.0, bar: 18.0, lyrics: false };
+
+/// How long before a line of lyrics lights the Now playing loop's song is started: its frames
+/// are taken from about 0.8 s before (the wait before the loop, and its first picture).
+const LOOP_LEAD: f64 = 3.24;
 
 thread_local! {
     static MOCK: RefCell<Option<radio::mock::Mock>> = const { RefCell::new(None) };
@@ -333,9 +375,21 @@ fn close_sound(app: &AppWindow) {
     s.set_open(false);
 }
 
-/// Where the song plays from for a still: this bar, a moment in.
-fn seek_bar(st: &Rc<State>, bar: f64, into: f64) {
-    playback::seek(st, bar * BAR + into);
+/// Play a song from `at` seconds (its album queued, as if started from its page), and show its
+/// lyrics if it has them, Up next if not.
+fn play(st: &Rc<State>, app: &AppWindow, song: Song, at: f64) {
+    let tracks = album_tracks(st, song.album);
+    let Some(i) = tracks.iter().position(|t| t.title == song.title) else {
+        log::warn!("readme bench: no \"{}\" on \"{}\"", song.title, song.album);
+        return;
+    };
+    let uid = st.queue.borrow_mut().replace(tracks, i).map(|item| item.uid);
+    // Started where it is asked to (as a restored session starts), not from 0 and then sought.
+    if let Some(uid) = uid {
+        st.resume.set(Some((uid, at)));
+    }
+    playback::play_current(st);
+    app.global::<Lyrics>().set_shown(song.lyrics);
 }
 
 /// What sets a loop's frame before it is taken, given its number.
@@ -456,10 +510,7 @@ pub fn run() {
             }
             Err(e) => line(r, format!("[radio] no stand-in: {e}")),
         }
-        let tracks = album_tracks(st, ALBUM);
-        let at = tracks.iter().position(|t| t.title == SONG).unwrap_or(0);
-        playback::play_tracks(st, tracks, at);
-        app.global::<Lyrics>().set_shown(true);
+        play(st, app, TIDEPOOLS, TIDEPOOLS.lively());
     });
     // Four of the stations saved (the sidebar's Stations and the page's own list).
     step!(1500, |st, _app, _r| views::go(st, Page::Radio));
@@ -469,7 +520,7 @@ pub fn run() {
             ui.invoke_save_result(i);
         }
         line(r, format!("[radio] {} stations listed, four saved", radio::bench_results().len()));
-        seek_bar(st, 28.0, 1.2);
+        play(st, app, TIDEPOOLS, TIDEPOOLS.lively());
         views::refresh_home(st);
         views::go(st, Page::Home);
         // The slider's picture at 70%; the engine stays at the volume it started with.
@@ -483,8 +534,9 @@ pub fn run() {
         still!(3500, "home");
     }
     if wanted("album") {
-        step!(100, |st, _app, _r| {
-            if let Some(id) = album_id(st, ALBUM) {
+        step!(100, |st, app, _r| {
+            play(st, app, SLOW_BURN, SLOW_BURN.lively());
+            if let Some(id) = album_id(st, SLOW_BURN.album) {
                 views::open_album(st, id);
             }
         });
@@ -493,69 +545,80 @@ pub fn run() {
     if wanted("nowplaying") || wanted("loop-nowplaying") {
         step!(100, |st, app, _r| {
             show_viz(st, app, Preset::Halo, Placement::Behind);
-            app.global::<Lyrics>().set_shown(true);
             views::go(st, Page::NowPlaying);
-            seek_bar(st, 28.0, 1.6);
         });
         if wanted("nowplaying") {
+            step!(100, |st, app, _r| play(st, app, PAPER, PAPER.secs(28.0) + 1.6));
             still!(2600, "nowplaying");
         }
         if wanted("loop-nowplaying") {
-            // Lyrics' lines change on even bars: from just before bar 28 to just before 30.
-            // 61 s to 66.4 s: a line lit at 62.2 s, none in the last moments that fade into
-            // the first.
-            step!(200, |st, _app, _r| seek_bar(st, 26.0, 1.2));
+            // Another song than the still's: the frames start just before a line of its
+            // second chorus lights ("till the static turns to sound"), the next one lit
+            // halfway through.
+            step!(200, |st, app, _r| play(st, app, NORTHBOUND, NORTHBOUND.secs(58.0) - LOOP_LEAD));
             looped!(2400, "loop-nowplaying", fps * 27 / 5, |_st, _app, _k| {});
         }
     }
     if wanted("visualizer") || wanted("loop-styles") {
-        let looks: [(Preset, Placement, &'static str); 4] =
-            [(Preset::Classic, Placement::Behind, "viz-classic"), (Preset::Prism, Placement::Page, "viz-prism"), (Preset::Saturn, Placement::Behind, "viz-saturn"), (Preset::Bonfire, Placement::Page, "viz-bonfire")];
+        // Each look with its own song.
+        let looks: [(Preset, Placement, &'static str, Song); 4] = [
+            (Preset::Classic, Placement::Behind, "viz-classic", NORTHBOUND),
+            (Preset::Prism, Placement::Page, "viz-prism", AFTERGLOW),
+            (Preset::Saturn, Placement::Behind, "viz-saturn", HONEYSUCKLE),
+            (Preset::Bonfire, Placement::Page, "viz-bonfire", HOT_PAVEMENT),
+        ];
         if wanted("visualizer") {
-            step!(100, |st, app, _r| {
-                views::go(st, Page::NowPlaying);
-                seek_bar(st, 56.0, 1.0);
-                let _ = app;
-            });
-            for (preset, place, name) in looks {
-                step!(400, move |st, app, _r| show_viz(st, app, preset, place));
-                still!(2200, name);
+            step!(100, |st, _app, _r| views::go(st, Page::NowPlaying));
+            for (preset, place, name, song) in looks {
+                step!(400, move |st, app, _r| {
+                    play(st, app, song, song.lively());
+                    show_viz(st, app, preset, place);
+                });
+                still!(2600, name);
             }
         }
         if wanted("loop-styles") {
-            // From the middle of a line (the lyrics lit and in place), two more lines during it.
-            step!(100, |st, app, _r| {
+            // A second of each look, each with its own song (so its own colours), around and
+            // back to the first. The accent changes with the cut instead of easing over 1.2 s.
+            let cycle: [(Preset, Song); 6] =
+                [(Preset::Classic, SLOW_BURN), (Preset::Prism, NOCHE), (Preset::Halo, PAPER), (Preset::Bonfire, HONEYSUCKLE), (Preset::Saturn, AFTERGLOW), (Preset::Eclipse, TIDEPOOLS)];
+            step!(100, move |st, app, _r| {
                 views::go(st, Page::NowPlaying);
-                seek_bar(st, 58.0, 1.0);
-                show_viz(st, app, Preset::Classic, Placement::Behind);
+                crate::theme::accent::bench_set_transition(Some(Duration::ZERO));
+                let (preset, song) = cycle[0];
+                play(st, app, song, song.lively());
+                show_viz(st, app, preset, Placement::Behind);
             });
-            // A second of each, around and back to the first.
-            let cycle: [(Preset, Placement); 6] =
-                [(Preset::Classic, Placement::Behind), (Preset::Prism, Placement::Behind), (Preset::Halo, Placement::Behind), (Preset::Bonfire, Placement::Behind), (Preset::Saturn, Placement::Behind), (Preset::Eclipse, Placement::Behind)];
             let per = fps;
             looped!(2000, "loop-styles", per * cycle.len() as u32, move |st, app, k| {
-                if k % per == 0 {
-                    let (p, pl) = cycle[(k / per) as usize % cycle.len()];
-                    show_viz(st, app, p, pl);
+                if k % per == 0 && k > 0 {
+                    let (preset, song) = cycle[(k / per) as usize % cycle.len()];
+                    play(st, app, song, song.lively());
+                    show_viz(st, app, preset, Placement::Behind);
                 }
             });
-            step!(100, |st, app, _r| show_viz(st, app, Preset::Halo, Placement::Behind));
+            step!(100, |st, app, _r| {
+                crate::theme::accent::bench_set_transition(None);
+                show_viz(st, app, Preset::Halo, Placement::Behind);
+            });
         }
     }
     if wanted("equalizer") || wanted("loop-eq") {
-        step!(100, |st, _app, _r| {
+        step!(100, |st, app, _r| {
+            play(st, app, HONEYSUCKLE, HONEYSUCKLE.lively());
             crate::eq::bench_set_graphic(st, EQ_STILL);
             crate::eq::set_mode(st, false);
             views::settings_section(st, crate::settings::nav::SECTIONS.iter().position(|s| *s == "Equalizer").unwrap_or(2));
         });
         if wanted("equalizer") {
-            still!(2000, "equalizer");
+            still!(2600, "equalizer");
         }
         if wanted("loop-eq") {
             // Four seconds: each slider swings around the still's setting, a wave along the
             // bands, back where it began.
             let frames = fps * 4;
-            looped!(600, "loop-eq", frames, move |st, _app, k| {
+            step!(100, |st, app, _r| play(st, app, NOCHE, NOCHE.lively()));
+            looped!(2600, "loop-eq", frames, move |st, _app, k| {
                 let t = f64::from(k) / f64::from(frames);
                 let mut g = EQ_STILL;
                 for (i, v) in g.iter_mut().enumerate() {
@@ -573,6 +636,7 @@ pub fn run() {
             views::go(st, Page::NowPlaying);
         });
         if wanted("sound") {
+            step!(100, |st, app, _r| play(st, app, AFTERGLOW, AFTERGLOW.lively()));
             step!(1500, |_st, app, _r| open_sound(app));
             still!(1200, "sound");
             step!(100, |_st, app, _r| close_sound(app));
@@ -581,7 +645,8 @@ pub fn run() {
             // Closed half a second, open two and a half, closed again to the end of four.
             let frames = fps * 4;
             let (open_at, close_at) = (fps / 2, fps * 3);
-            looped!(1500, "loop-sound", frames, move |_st, app, k| {
+            step!(100, |st, app, _r| play(st, app, SLOW_BURN, SLOW_BURN.lively()));
+            looped!(2600, "loop-sound", frames, move |_st, app, k| {
                 if k == open_at {
                     open_sound(app);
                 } else if k == close_at {
@@ -591,7 +656,10 @@ pub fn run() {
         }
     }
     if wanted("loop-sidebar") {
-        step!(100, |st, _app, _r| views::go(st, Page::Home));
+        step!(100, |st, app, _r| {
+            play(st, app, HONEYSUCKLE, HONEYSUCKLE.lively());
+            views::go(st, Page::Home);
+        });
         let frames = fps * 4;
         let (open_at, close_at) = (fps / 2, fps * 3);
         looped!(2500, "loop-sidebar", frames, move |_st, app, k| {
@@ -603,23 +671,29 @@ pub fn run() {
         });
     }
     if wanted("radio") {
-        step!(100, |st, _app, _r| {
-            // Back to the second verse, so the song lasts through the pictures still to come.
-            seek_bar(st, 40.0, 2.0);
+        step!(100, |st, app, _r| {
+            play(st, app, NORTHBOUND, NORTHBOUND.lively());
             views::go(st, Page::Radio);
         });
         still!(2500, "radio");
     }
     if wanted("listening") {
-        step!(100, |st, _app, _r| views::go(st, Page::Listening));
+        step!(100, |st, app, _r| {
+            play(st, app, HOT_PAVEMENT, HOT_PAVEMENT.lively());
+            views::go(st, Page::Listening);
+        });
         still!(2500, "listening");
     }
     if wanted("settings") {
-        step!(100, |st, _app, _r| views::settings_section(st, crate::settings::nav::SECTIONS.iter().position(|s| *s == "Now playing").unwrap_or(3)));
-        still!(2500, "settings");
+        step!(100, |st, app, _r| {
+            play(st, app, TIDEPOOLS, TIDEPOOLS.lively());
+            views::settings_section(st, crate::settings::nav::SECTIONS.iter().position(|s| *s == "Now playing").unwrap_or(3));
+        });
+        still!(2600, "settings");
     }
     if wanted("mini") {
-        step!(100, |st, _app, _r| {
+        step!(100, |st, app, _r| {
+            play(st, app, PAPER, PAPER.secs(36.0) + 0.5);
             views::go(st, Page::Home);
             // The strip is small: drawn at twice the size for a crisp picture.
             crate::zoom::set(st, 200, false);
