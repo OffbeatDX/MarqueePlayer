@@ -1,5 +1,7 @@
 package com.offbeat.marquee.player.ui.player
 
+import androidx.compose.material.icons.rounded.Stop
+import com.offbeat.marquee.player.ui.radio.StationArt
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -134,7 +136,8 @@ fun MiniPlayer(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            CoverImage(np.coverArt, Modifier.size(44.dp), shape = RoundedCornerShape(6.dp))
+            if (np.station != null) StationArt(np.station, 44.dp, radius = 6.dp)
+            else CoverImage(np.coverArt, Modifier.size(44.dp), shape = RoundedCornerShape(6.dp))
             Column(Modifier.weight(1f)) {
                 Text(np.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (np.artist.isNotEmpty()) {
@@ -143,8 +146,8 @@ fun MiniPlayer(
             }
             IconButton(onClick = onTogglePlay, modifier = Modifier.size(48.dp)) {
                 Icon(
-                    if (np.playingOrWill) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                    contentDescription = if (np.playingOrWill) "Pause" else "Play",
+                    if (np.playingOrWill) (if (np.live) Icons.Rounded.Stop else Icons.Rounded.Pause) else Icons.Rounded.PlayArrow,
+                    contentDescription = if (np.playingOrWill) (if (np.live) "Stop" else "Pause") else "Play",
                     modifier = Modifier.size(30.dp),
                 )
             }

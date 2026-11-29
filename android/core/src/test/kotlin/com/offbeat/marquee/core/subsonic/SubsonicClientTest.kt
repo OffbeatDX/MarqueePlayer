@@ -113,7 +113,7 @@ class SubsonicClientTest {
             "getSong", "getArtistInfo2", "getAlbumInfo2", "getTopSongs", "getSimilarSongs2", "getAlbumList2",
             "getRandomSongs", "getSongsByGenre", "getStarred2", "getGenres", "search3", "getPlaylists",
             "getPlaylist", "getPlayQueue", "getLyricsBySongId", "getCoverArt", "stream", "download",
-            "getScanStatus", "getUser",
+            "getScanStatus", "getUser", "getInternetRadioStations",
         )
         assertEquals(plan, ReadOnlyPolicy.ALLOWED)
     }
@@ -264,6 +264,13 @@ class SubsonicClientTest {
 
         server.enqueue(ok(""","playlists":{"playlist":[{"id":"p1","name":"Mix","songCount":4}]}"""))
         assertEquals("Mix", c.getPlaylists().single().name)
+
+        server.enqueue(ok(""","internetRadioStations":{"internetRadioStation":[{"id":"r1","name":"Jazz","streamUrl":"https://jazz.example/live","homePageUrl":"https://jazz.example"}]}"""))
+        val station = c.getInternetRadioStations().single()
+        assertEquals("Jazz", station.name)
+        assertEquals("https://jazz.example/live", station.streamUrl)
+        server.enqueue(ok(""","internetRadioStations":{}"""))
+        assertTrue("a server with none", c.getInternetRadioStations().isEmpty())
 
         server.enqueue(ok(""","playlist":{"id":"p1","name":"Mix","entry":[{"id":"s1","title":"One"}]}"""))
         assertEquals("s1", c.getPlaylist("p1").entry.single().id)

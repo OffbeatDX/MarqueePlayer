@@ -65,3 +65,23 @@ fun Song.forQueue(): Song = Song(
     starred = starred,
     replayGain = replayGain,
 )
+
+/**
+ * Songs added (Play next, or Add to queue) to a queue set aside while a station plays: into the
+ * queue, as the player would put them, to play once it comes back. Null (no queue) starts one.
+ */
+fun SavedQueue?.withAdded(added: List<Song>, next: Boolean, nowMs: Long): SavedQueue? {
+    if (added.isEmpty()) return this
+    if (this == null || songs.isEmpty()) return SavedQueue(added, 0, 0, savedAtMs = nowMs)
+    val order = validShuffleOrder ?: QueueOrder.identity(songs.size)
+    return if (next) {
+        val at = QueueOrder.timelineIndexForPlayNext(index, songs.size)
+        copy(
+            songs = songs.subList(0, at) + added + songs.subList(at, songs.size),
+            shuffleOrder = QueueOrder.orderAfterPlayNext(order, index, added.size),
+            savedAtMs = nowMs,
+        )
+    } else {
+        copy(songs = songs + added, shuffleOrder = QueueOrder.orderAfterAppend(order, added.size), savedAtMs = nowMs)
+    }
+}

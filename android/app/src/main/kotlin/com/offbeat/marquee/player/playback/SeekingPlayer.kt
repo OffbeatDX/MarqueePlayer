@@ -1,5 +1,6 @@
 package com.offbeat.marquee.player.playback
 
+import androidx.media3.common.MediaMetadata
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.ForwardingPlayer
@@ -24,6 +25,17 @@ class SeekingPlayer(
     private val exo: ExoPlayer,
     private val onSeek: (positionMs: Long) -> Boolean,
 ) : ForwardingPlayer(exo) {
+
+    /**
+     * For a radio station: the metadata controllers (the notification, the lock screen, Auto) see,
+     * made from what the player has (the station's name, and the title its stream sent last).
+     */
+    var stationMetadata: ((MediaMetadata) -> MediaMetadata?)? = null
+
+    override fun getMediaMetadata(): MediaMetadata {
+        val m = super.getMediaMetadata()
+        return stationMetadata?.invoke(m) ?: m
+    }
 
     /** The current item can't seek by itself (a live stream, or opening and not known yet). */
     private fun needsHelp(): Boolean =

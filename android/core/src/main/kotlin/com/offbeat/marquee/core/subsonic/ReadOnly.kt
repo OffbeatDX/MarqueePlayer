@@ -15,7 +15,7 @@ object ReadOnlyPolicy {
         "getAlbum", "getSong", "getArtistInfo2", "getAlbumInfo2", "getTopSongs",
         "getSimilarSongs2", "getAlbumList2", "getRandomSongs", "getSongsByGenre", "getStarred2",
         "getGenres", "search3", "getPlaylists", "getPlaylist", "getPlayQueue", "getLyricsBySongId",
-        "getCoverArt", "stream", "download", "getScanStatus", "getUser",
+        "getCoverArt", "stream", "download", "getScanStatus", "getUser", "getInternetRadioStations",
     )
 
     fun isAllowed(endpoint: String): Boolean = endpoint.removeSuffix(".view") in ALLOWED

@@ -146,6 +146,15 @@ data class Playlist(
     val entry: List<Song> = emptyList(),
 )
 
+/** `getInternetRadioStations` (Subsonic 1.9.0): the server's own stations, read-only here. */
+@Serializable
+data class InternetRadioStation(
+    val id: String,
+    val name: String = "",
+    val streamUrl: String = "",
+    val homePageUrl: String? = null,
+)
+
 @Serializable
 data class Genre(val value: String = "", val songCount: Int = 0, val albumCount: Int = 0)
 

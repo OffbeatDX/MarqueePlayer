@@ -1,5 +1,6 @@
 package com.offbeat.marquee.player.session
 
+import com.offbeat.marquee.player.data.Stations
 import com.offbeat.marquee.player.data.PlayHistory
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
@@ -130,6 +131,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
                 "library" to { Library.clear() },
                 "lyrics" to { withContext(Dispatchers.IO) { LyricsRepo.clear() } },
                 "history" to { PlayHistory.clear() },
+                "stations" to { withContext(Dispatchers.IO) { Stations.clearServer() } },
                 "settings" to { withContext(Dispatchers.IO) { LibraryPrefs.clearRecent(); UiSettings.setServer(null) } },
                 // The cache of recent and upcoming tracks too (the confirmation says so).
                 "cache" to { withContext(Dispatchers.IO) { MediaStores.clearCache(app) } },

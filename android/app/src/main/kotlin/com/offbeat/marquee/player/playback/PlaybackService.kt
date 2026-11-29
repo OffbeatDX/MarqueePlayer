@@ -1,5 +1,12 @@
 package com.offbeat.marquee.player.playback
 
+import java.io.IOException
+import androidx.media3.extractor.metadata.icy.IcyInfo
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Metadata
+import com.offbeat.marquee.core.playback.withAdded
+import com.offbeat.marquee.core.radio.IcyTitle
+import com.offbeat.marquee.core.radio.Station
 import com.offbeat.marquee.player.data.PlayHistory
 import android.app.PendingIntent
 import android.content.Intent
@@ -136,7 +143,7 @@ class PlaybackService : MediaLibraryService() {
 
         eqProcessor.onReconfigureNeeded = { eqSink?.requestReconfigure() }
         player = ExoPlayer.Builder(this, EqAudioSink.Renderers(this, eqProcessor) { eqSink = it })
-            .setMediaSourceFactory(DefaultMediaSourceFactory(source.playerDataSourceFactory))
+            .setMediaSourceFactory(RoutingMediaSourceFactory(DefaultMediaSourceFactory(source.playerDataSourceFactory), StationStreams.mediaSourceFactory()))
             .setAudioAttributes(
                 AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),
                 /* handleAudioFocus = */ true,
@@ -165,6 +172,7 @@ class PlaybackService : MediaLibraryService() {
             ),
         )
         sessionPlayer = SeekingPlayer(player, ::onSeekInItem)
+        sessionPlayer.stationMetadata = ::stationMetadata
         session = MediaLibrarySession.Builder(this, sessionPlayer, sessionCallback)
             .setSessionActivity(
                 PendingIntent.getActivity(
@@ -398,6 +406,7 @@ class PlaybackService : MediaLibraryService() {
 
     private fun onError(error: PlaybackException) {
         val item = player.currentMediaItem ?: return
+        if (stationPlaying()) return onStationError()
         retryJob?.cancel()
         val online = NetworkMonitor.online
         if (!online && !source.isStoredAnyQuality(item.mediaId)) {
@@ -457,6 +466,7 @@ class PlaybackService : MediaLibraryService() {
 
     /** Offline, the current entry must be stored: otherwise on to the next one that is. */
     private fun ensurePlayableOffline() {
+        if (stationPlaying()) return
         if (NetworkMonitor.online || player.mediaItemCount == 0 || !player.playWhenReady) return
         val item = player.currentMediaItem ?: return
         if (source.isStoredAnyQuality(item.mediaId)) return
@@ -485,6 +495,8 @@ class PlaybackService : MediaLibraryService() {
     private fun onPlaybackState(state: Int) {
         AppLog.i(TAG, "state: ${stateName(state)}" + if (state == Player.STATE_BUFFERING || state == Player.STATE_READY) " (${if (player.playWhenReady) "play" else "paused"})" else "")
         if (state == Player.STATE_READY && player.isPlaying) player.currentMediaItem?.let { recovery.onPlaying(itemKey(it)) }
+        // A station's server that closes the stream ends it: joined again, as after a drop.
+        if (state == Player.STATE_ENDED && stationPlaying() && player.playWhenReady) onStationError()
         updateWatchdog()
     }
 
@@ -498,7 +510,7 @@ class PlaybackService : MediaLibraryService() {
 
     /** Buffering for a while: with the whole track on the phone it is a stall (see [StallRule]). */
     private fun checkStall(since: Long) {
-        if (player.playbackState != Player.STATE_BUFFERING) return
+        if (player.playbackState != Player.STATE_BUFFERING || stationPlaying()) return
         val item = player.currentMediaItem ?: return
         val uid = SongItems.uid(item)
         if (uid != stallTrack) {
@@ -536,6 +548,7 @@ class PlaybackService : MediaLibraryService() {
     /** The current entry for [SeekReload]: whether it seeks, and whether it is whole on the phone. */
     private fun seekItem(): SeekReload.Item? {
         val item = player.currentMediaItem ?: return null
+        if (Station.isStationId(item.mediaId)) return null
         val tl = player.currentTimeline
         if (tl.isEmpty) return null
         val w = tl.getWindow(player.currentMediaItemIndex, timelineWindow)
@@ -735,6 +748,10 @@ class PlaybackService : MediaLibraryService() {
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            if (onAir != null && !Station.isStationId(mediaItem?.mediaId)) {
+                onAir = null
+                publishStation()
+            }
             if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) scrobbler.onRepeat()
             if (seekReload.pendingMs != null) AppLog.i(TAG, "seek: another track now, the seek that waited is dropped")
             seekReload.onOtherItem()
@@ -743,7 +760,17 @@ class PlaybackService : MediaLibraryService() {
             ensurePlayableOffline()
         }
 
+        override fun onMetadata(metadata: Metadata) {
+            if (!stationPlaying()) return
+            for (i in 0 until metadata.length()) {
+                val e = metadata.get(i) as? IcyInfo ?: continue
+                onStationTitle(e.title)
+            }
+        }
+
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            // A station can't be paused and resumed later: Stop lets go of the stream, Play joins it again, live.
+            if (!playWhenReady && stationPlaying()) scope.launch { if (!player.playWhenReady && stationPlaying()) player.stop() }
             // Paused through deep sleep, the timer's delay stood still: its end is checked on the real clock.
             if (playWhenReady && sleepTimer.recheck()) AppLog.i(TAG, "sleep timer: its time ran out while paused, cancelled")
             if (!playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM &&
@@ -767,6 +794,7 @@ class PlaybackService : MediaLibraryService() {
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             AppLog.i(TAG, if (isPlaying) "playing" else "not playing (${stateName(player.playbackState)})")
+            if (isPlaying && stationPlaying()) stationFailures = 0
             if (isPlaying) player.currentMediaItem?.let { recovery.onPlaying(itemKey(it)) }
         }
     }
@@ -794,7 +822,7 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private fun updatePrefetch(evenPaused: Boolean = false) {
-        if (player.mediaItemCount == 0) {
+        if (player.mediaItemCount == 0 || stationPlaying()) {
             prefetcher.stop()
             Downloads.setPlaying(emptySet())
             return
@@ -840,7 +868,8 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private fun updateScrobble() {
-        val item = player.currentMediaItem
+        // A station is never scrobbled nor counted: it ends the play before it.
+        val item = player.currentMediaItem?.takeUnless { Station.isStationId(it.mediaId) }
         scrobbler.onItem(
             trackKey = item?.let(::itemKey),
             songId = item?.mediaId,
@@ -857,6 +886,10 @@ class PlaybackService : MediaLibraryService() {
     private fun isFavourite(song: Song): Boolean = Library.isFavourite(song.id, song.starred)
 
     private fun updateButtons() {
+        if (stationPlaying()) {
+            session.setMediaButtonPreferences(ImmutableList.of())
+            return
+        }
         val fav = currentSong()?.let(::isFavourite) ?: false
         if (!extras.containsKey(PlaybackCommands.EXTRA_FAVOURITE) || extras.getBoolean(PlaybackCommands.EXTRA_FAVOURITE) != fav) {
             extras.putBoolean(PlaybackCommands.EXTRA_FAVOURITE, fav)
@@ -948,6 +981,14 @@ class PlaybackService : MediaLibraryService() {
      */
     private fun enqueue(songs: List<Song>, next: Boolean) {
         if (songs.isEmpty()) return
+        if (stationPlaying()) {
+            aside = aside.withAdded(songs, next, System.currentTimeMillis())
+            AppLog.i(TAG, "queue: ${songs.size} songs ${if (next) "next" else "added last"} in the queue under the station")
+            notice(if (songs.size == 1) "Added to the queue, for after the station" else "${songs.size} songs added to the queue, for after the station")
+            publishStation()
+            save()
+            return
+        }
         val items = songs.map(SongItems::toMediaItem)
         if (player.mediaItemCount == 0) {
             player.setMediaItems(items)
@@ -1010,6 +1051,141 @@ class PlaybackService : MediaLibraryService() {
         AppLog.i(TAG, "queue order (" + (if (shuffle) "shuffle" else "in order") + "): " + ids.joinToString(" "))
     }
 
+    // ---- Internet radio ------------------------------------------------------------------
+
+    /** The queue set aside while a station plays (the desktop's), kept on disk in its place. */
+    private var aside: SavedQueue? = null
+    private var onAir: Station? = null
+    /** The titles heard this session on the station on air, newest first. */
+    private val stationHeard = ArrayDeque<String>()
+    private var stationTitle: IcyTitle.Now? = null
+    private var stationFailures = 0
+    private var stationRetry: Job? = null
+
+    private fun stationPlaying(): Boolean = Station.isStationId(player.currentMediaItem?.mediaId)
+
+    /** Plays [station] live: the queue is set aside where it is (current song, position), to come back to. */
+    private fun playStation(station: Station) {
+        scope.launch {
+            val stream = try {
+                withContext(Dispatchers.IO) { StationStreams.resolve(station.streamUrl) }
+            } catch (e: IOException) {
+                AppLog.w(TAG, "radio: couldn't open the station's playlist (${e.javaClass.simpleName})")
+                notice("Couldn't reach ${station.name}")
+                return@launch
+            }
+            if (!stationPlaying()) aside = snapshot()
+            stationRetry?.cancel()
+            onAir = station
+            stationTitle = null
+            stationHeard.clear()
+            stationFailures = 0
+            prefetcher.stop()
+            AppLog.i(TAG, "radio: on air (${station.source.name.lowercase()} station), queue of ${aside?.songs?.size ?: 0} set aside")
+            player.setMediaItems(listOf(StationStreams.toMediaItem(station, stream)))
+            player.prepare()
+            player.play()
+            publishStation()
+            updateButtons()
+        }
+    }
+
+    /** "Back to the queue": the station ends and the queue set aside plays on from where it was. */
+    private fun backToQueue() {
+        val q = aside
+        endStation("back to the queue")
+        if (q == null) {
+            player.stop()
+            player.clearMediaItems()
+            return
+        }
+        val items = itemsOf(q)
+        player.setMediaItems(items.mediaItems, items.startIndex, items.startPositionMs)
+        player.shuffleModeEnabled = q.shuffle
+        player.repeatMode = q.repeatMode
+        q.validShuffleOrder?.let(::setPlayOrder)
+        player.prepare()
+        player.play()
+        AppLog.i(TAG, "radio: back to the queue (${q.songs.size} songs at ${q.index})")
+    }
+
+    /** The station's state goes (a new queue replaces it, or the queue comes back). */
+    private fun endStation(why: String) {
+        if (onAir == null && aside == null) return
+        AppLog.i(TAG, "radio: station ended ($why)")
+        stationRetry?.cancel()
+        onAir = null
+        aside = null
+        stationTitle = null
+        stationHeard.clear()
+        publishStation()
+    }
+
+    /** A title from the station's stream (ICY), as it is heard. */
+    private fun onStationTitle(raw: String?) {
+        val st = onAir ?: return
+        val now = IcyTitle.split(raw, st.name)
+        if (now == stationTitle) return
+        stationTitle = now
+        if (now != null) {
+            val line = now.artist?.let { "$it – ${now.title}" } ?: now.title
+            if (stationHeard.firstOrNull() != line) {
+                stationHeard.addFirst(line)
+                while (stationHeard.size > 30) stationHeard.removeLast()
+            }
+        }
+        publishStation()
+    }
+
+    /** A dropped or refused stream: tried again after 2, 4, 6 s, then stopped with why. */
+    private fun onStationError() {
+        val st = onAir
+        stationFailures++
+        if (stationFailures > 3 || !NetworkMonitor.online) {
+            AppLog.w(TAG, "radio: stopped after $stationFailures failures")
+            notice("${st?.name ?: "The station"} can't be reached right now")
+            return
+        }
+        AppLog.i(TAG, "radio: stream failed, trying again ($stationFailures)")
+        stationRetry?.cancel()
+        stationRetry = scope.launch {
+            delay(2_000L * stationFailures)
+            val state = player.playbackState
+            if (stationPlaying() && player.playWhenReady && (state == Player.STATE_IDLE || state == Player.STATE_ENDED)) {
+                player.seekToDefaultPosition()
+                player.prepare()
+            }
+        }
+    }
+
+    /** What the notification and other controllers show for a station: its title split, marked LIVE. */
+    private fun stationMetadata(m: MediaMetadata): MediaMetadata? {
+        if (!stationPlaying()) return null
+        val st = onAir ?: StationStreams.stationOf(player.currentMediaItem) ?: return null
+        val now = IcyTitle.split(m.title?.toString(), st.name) ?: stationTitle
+        return m.buildUpon()
+            .setTitle(now?.title ?: st.name)
+            .setArtist("LIVE · " + (now?.artist?.let { "$it · ${st.name}" } ?: st.name))
+            .setAlbumTitle(st.name)
+            .build()
+    }
+
+    /** The station on air for the app's screens, in the session's extras. */
+    private fun publishStation() {
+        val st = onAir
+        if (st == null) {
+            if (!extras.containsKey(PlaybackCommands.EXTRA_STATION)) return
+            for (k in listOf(PlaybackCommands.EXTRA_STATION, PlaybackCommands.EXTRA_STATION_TITLE, PlaybackCommands.EXTRA_STATION_ARTIST, PlaybackCommands.EXTRA_STATION_HEARD, PlaybackCommands.EXTRA_QUEUE_ASIDE)) extras.remove(k)
+        } else {
+            extras.putString(PlaybackCommands.EXTRA_STATION, Station.encode(st))
+            extras.putString(PlaybackCommands.EXTRA_STATION_TITLE, stationTitle?.title)
+            extras.putString(PlaybackCommands.EXTRA_STATION_ARTIST, stationTitle?.artist)
+            extras.putStringArrayList(PlaybackCommands.EXTRA_STATION_HEARD, ArrayList(stationHeard))
+            extras.putBoolean(PlaybackCommands.EXTRA_QUEUE_ASIDE, aside?.songs?.isNotEmpty() == true)
+        }
+        session.setSessionExtras(Bundle(extras))
+    }
+
     // ---- Saved queue -------------------------------------------------------------------
 
     private fun snapshot(): SavedQueue? {
@@ -1030,14 +1206,17 @@ class PlaybackService : MediaLibraryService() {
 
     private fun save() {
         val seq = queueStore.nextSeq()
-        val q = snapshot()
+        // While a station plays, the queue under it is what is kept (and what comes back after a restart).
+        if (stationPlaying() && aside == null) return
+        val q = if (stationPlaying()) aside else snapshot()
         saveJob?.cancel()
         saveJob = scope.launch(io) { if (q == null) queueStore.clear(seq) else queueStore.save(q, seq) }
     }
 
     private fun saveNow() {
         val seq = queueStore.nextSeq()
-        val q = snapshot()
+        if (stationPlaying() && aside == null) return
+        val q = if (stationPlaying()) aside else snapshot()
         if (q == null) queueStore.clear(seq) else queueStore.save(q, seq)
     }
 
@@ -1103,6 +1282,8 @@ class PlaybackService : MediaLibraryService() {
                 .add(PlaybackCommands.queueMove)
                 .add(PlaybackCommands.queueRemove)
                 .add(PlaybackCommands.queueClearUpcoming)
+                .add(PlaybackCommands.playStation)
+                .add(PlaybackCommands.backToQueue)
                 .build()
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
                 .setAvailableSessionCommands(commands)
@@ -1125,6 +1306,8 @@ class PlaybackService : MediaLibraryService() {
                 PlaybackCommands.QUEUE_MOVE -> moveInQueue(args.getInt(PlaybackCommands.ARG_FROM), args.getInt(PlaybackCommands.ARG_TO))
                 PlaybackCommands.QUEUE_REMOVE -> removeFromQueue(args.getInt(PlaybackCommands.ARG_INDEX, -1))
                 PlaybackCommands.QUEUE_CLEAR_UPCOMING -> clearUpcoming()
+                PlaybackCommands.PLAY_STATION -> Station.decode(args.getString(PlaybackCommands.ARG_STATION))?.let(::playStation)
+                PlaybackCommands.BACK_TO_QUEUE -> backToQueue()
                 else -> return Futures.immediateFuture(SessionResult(SessionError.ERROR_NOT_SUPPORTED))
             }
             return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
@@ -1162,6 +1345,7 @@ class PlaybackService : MediaLibraryService() {
             startIndex: Int,
             startPositionMs: Long,
         ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+            endStation("a new queue")
             val single = mediaItems.singleOrNull()
             if (single != null && BrowseId.parse(single.mediaId) != null) {
                 return future {

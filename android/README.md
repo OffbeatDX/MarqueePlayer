@@ -7,7 +7,7 @@ music app can. Kotlin, Jetpack Compose, Media3. The design decisions, their reas
 and testing rules are in [docs/DESIGN.md](docs/DESIGN.md). This folder is self-contained: nothing outside `android/` belongs to it.
 
 - [Building](#building) · [Installing](#installing-on-the-phone) · [Signing in](#first-sign-in) ·
-  [Settings](#settings) · [Listening](#listening) · [Downloads and offline](#downloads-and-offline) · [Battery](#battery) ·
+  [Settings](#settings) · [Radio](#radio) · [Listening](#listening) · [Downloads and offline](#downloads-and-offline) · [Battery](#battery) ·
   [Android Auto](#android-auto) · [Lyrics](#lyrics) · [Privacy](#privacy) ·
   [Other phones](#on-other-phones-for-friends) · [Reporting a problem](#reporting-a-problem) ·
   [Testing](#testing) · [Project layout](#project-layout) · [Licence](#licence)
@@ -123,6 +123,32 @@ for what both apps have ("Volume levelling", "Report plays to the server").
 | Interface > Home shelves | Order and show/hide Home's shelves. |
 | About | Version, server, the app's licence (GPL-3.0-or-later), the source code's address once one is set, Share diagnostics (below), the open-source licences with the GPL and Apache texts. |
 
+## Radio
+
+The Radio tab lists your server's internet radio stations (Navidrome: Settings > Radios, added by an
+admin; read with `getInternetRadioStations`, never changed) and the stations added on the phone with
+**Stream URL** (an https stream, MP3, AAC, Ogg or FLAC, or a `.pls` / `.m3u` that points to one; hold
+one to remove it). A tap plays the station live, the way the desktop does:
+
+- The queue is **set aside** where it is (its song and position kept, also across a restart), never
+  replaced. "Back to the queue" (the radio button at the bottom of Now Playing) ends the station and
+  the queue goes on from there; playing any album, playlist or song ends the station as usual.
+  Play next and Add to queue while a station plays go into the queue set aside.
+- Now Playing shows the station's tile (its name's colour and initials; the accent follows it), the
+  title the station sends (ICY, split into title and artist at its first " - "; its own name or an
+  empty title shows the station alone), a red **LIVE** pill and "Live radio" in place of the seek
+  bar. Play/Pause is Play/**Stop**: Stop lets go of the stream, Play joins it again, live. Shuffle,
+  repeat, previous, next, the heart and lyrics are not there. The radio button lists the titles heard
+  this session, newest first.
+- The notification and the lock screen show the same title, with "LIVE · artist · station".
+- A dropped stream is joined again after 2, 4 and 6 s, then stopped with a message.
+- Stations are **never scrobbled** and never count in the Listening history. Volume levelling does
+  not apply (a stream has no ReplayGain); the equalizer does.
+- HTTPS streams only: the app makes no unencrypted connections (plain `http://` stations are refused
+  when added, and fail when the server lists one). HLS (`.m3u8` of segments) is not played.
+- Test builds play stations from a local stand-in on 127.0.0.1 only (`adb reverse`), never a
+  station's server, as for LRCLIB.
+
 ## Listening
 
 The Listening tab is the desktop's Listening page, from what the phone can say honestly. Week (from
@@ -213,10 +239,11 @@ and a tap seeks to the line.
 
 - **Stored on the phone, in the app's private storage:** the session (salt and token, encrypted with
   a Keystore key), settings (SharedPreferences: `session`, `ui`, `playback`, `library`, `eq`,
-  `downloads`), the plays counted on the phone for the Listening page (`files/plays.jsonl`), the last server answers (`files/responses`), the queue, favourites and the outbox,
+  `downloads`), the plays counted on the phone for the Listening page (`files/plays.jsonl`), radio stations (SharedPreferences `radio`: yours, and the server's as last listed), the last server answers (`files/responses`), the queue, favourites and the outbox,
   downloads and their covers (`files/downloads`), the caches (`cache/media`, `cache/covers`,
   `cache/lyrics`, `cache/art`). App backups are off. Sign out deletes all of it.
-- **Sent anywhere:** only to your server; to LRCLIB (artist, title, album and length of the song
+- **Sent anywhere:** only to your server; to a radio station's own server while you play it (its
+  address comes from your server's list or from you; the request says only `MarqueePlayer/<version>`); to LRCLIB (artist, title, album and length of the song
   whose lyrics are missing) only after you turn "Look up lyrics online" on (it is off until then). Nothing else: no analytics, no crash reporting. The app's log
   (below) stays on the phone unless you share it.
 

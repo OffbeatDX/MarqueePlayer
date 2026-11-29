@@ -39,7 +39,8 @@ data class WidgetState(
             return WidgetState(
                 hasItem = true,
                 songId = item.mediaId,
-                title = m.title?.toString().orEmpty(),
+                // A radio station: its name, marked live (the widget isn't updated for each title it sends).
+                title = m.title?.toString() ?: m.station?.toString().orEmpty(),
                 artist = m.artist?.toString().orEmpty(),
                 coverId = SongItems.song(item)?.coverArt ?: Covers.coverIdOf(m.artworkUri),
                 playing = p.playWhenReady && p.playbackState != Player.STATE_ENDED,

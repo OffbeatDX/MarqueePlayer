@@ -37,6 +37,18 @@ object PlaybackCommands {
     // The current song's favourite state (the notification's heart shows the same).
     const val EXTRA_FAVOURITE = "marquee.favourite"
 
+    /** Internet radio: play a station (the queue set aside), and go back to the queue. */
+    const val PLAY_STATION = "marquee.PLAY_STATION" // ARG_STATION (Station JSON)
+    const val BACK_TO_QUEUE = "marquee.BACK_TO_QUEUE"
+    const val ARG_STATION = "station"
+
+    /** The station on air (JSON), what it says is playing, the titles heard, and whether a queue waits under it. */
+    const val EXTRA_STATION = "marquee.station.onAir"
+    const val EXTRA_STATION_TITLE = "marquee.station.title"
+    const val EXTRA_STATION_ARTIST = "marquee.station.artist"
+    const val EXTRA_STATION_HEARD = "marquee.station.heard"
+    const val EXTRA_QUEUE_ASIDE = "marquee.station.aside"
+
     /** The quality line's facts for the current song: its id, the quality decided, where it plays from. */
     const val EXTRA_QUALITY_SONG = "marquee.quality.song"
     const val EXTRA_QUALITY = "marquee.quality" // a StreamQuality id
@@ -52,6 +64,8 @@ object PlaybackCommands {
     val queueRemove = SessionCommand(QUEUE_REMOVE, Bundle.EMPTY)
     val queueClearUpcoming = SessionCommand(QUEUE_CLEAR_UPCOMING, Bundle.EMPTY)
     val notice = SessionCommand(NOTICE, Bundle.EMPTY)
+    val playStation = SessionCommand(PLAY_STATION, Bundle.EMPTY)
+    val backToQueue = SessionCommand(BACK_TO_QUEUE, Bundle.EMPTY)
 
     fun sleepArgs(minutes: Int): Bundle = Bundle().apply { putInt(ARG_MINUTES, minutes) }
 }

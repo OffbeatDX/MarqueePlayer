@@ -67,7 +67,7 @@ These apply to every change.
 
 ## Screens
 
-**Navigation.** Compact width: a bottom bar with Home, Library, Search and Listening.
+**Navigation.** Compact width: a bottom bar with Home, Library, Search, Radio and Listening.
 Settings sits behind a gear on Home's top bar. Medium and expanded width (landscape,
 foldables): a navigation rail in place of the bottom bar. Back and predictive back work
 everywhere.
@@ -114,6 +114,13 @@ debounced. Results are grouped into Artists, Albums and Songs. Recent searches a
 **Long press** on any album, track, artist or playlist opens one action sheet: Play next,
 Add to queue, Go to album or artist, Favourite, Download, Add to playlist. There are no star
 ratings: the server's `userRating` is not read and `setRating` is never called.
+
+**Radio.** The server's stations (`getInternetRadioStations`) and stations added by URL (https; `.pls`
+/ `.m3u` followed). A station plays live beside the queue: the queue is set aside (kept on disk in
+its place) and comes back with "Back to the queue"; ICY titles split as on the desktop, LIVE in Now
+Playing and the notification (the session player's metadata), Play/Stop, never scrobbled or counted.
+Its own OkHttp client (no token), loopback-only in test builds; the player routes station items to a
+progressive source on it and songs to the app's own sources.
 
 **Listening.** The desktop's Listening page from the plays counted on the phone (`PlayHistory`,
 `files/plays.jsonl`; the scrobbler's rule, the time heard, whatever scrobbling is set to) for a week,
@@ -162,7 +169,8 @@ android/
   `getAlbum`, `getSong`, `getArtistInfo2`, `getAlbumInfo2`, `getTopSongs`,
   `getSimilarSongs2`, `getAlbumList2`, `getRandomSongs`, `getSongsByGenre`, `getStarred2`,
   `getGenres`, `search3`, `getPlaylists`, `getPlaylist`, `getPlayQueue`, `getLyricsBySongId`,
-  `getCoverArt`, `stream`, `download`, `getScanStatus`, `getUser`). Everything else is
+  `getCoverArt`, `stream`, `download`, `getScanStatus`, `getUser`, `getInternetRadioStations`).
+  Everything else is
   refused locally and never sent, including scrobble, star/unstar, playlist
   edits, savePlayQueue and playbackReport. A test proves the refusal.
 - A test server's credentials live only in `~/.marquee-android/test-server.properties`

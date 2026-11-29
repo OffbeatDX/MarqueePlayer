@@ -1,5 +1,6 @@
 package com.offbeat.marquee.player.playback
 
+import com.offbeat.marquee.core.radio.Station
 import com.offbeat.marquee.core.playback.StreamQuality
 import com.offbeat.marquee.core.playback.PlayedFrom
 import com.offbeat.marquee.core.playback.QualityLine
@@ -66,7 +67,15 @@ data class NowPlaying(
     val seekPending: Boolean = false,
     /** What plays, for the quality line (technical details); null when nothing is known of the file. */
     val quality: QualityLine? = null,
+    /** The radio station on air (then [title] and [artist] are what it says is playing), or null. */
+    val station: Station? = null,
+    /** The titles heard on the station this session, newest first. */
+    val stationHeard: List<String> = emptyList(),
+    /** A queue waits under the station ("Back to the queue"). */
+    val queueAside: Boolean = false,
 ) {
+    val live: Boolean get() = station != null
+
     /** Play or buffering-to-play: the button shows Pause. */
     val playingOrWill: Boolean get() = isPlaying || buffering
 
@@ -188,6 +197,18 @@ class PlayerConnection(private val context: Context) {
         c.play()
     }
 
+    /** Plays an internet radio station live; the queue is set aside until "Back to the queue". */
+    fun playStation(station: Station) {
+        val c = controller ?: return
+        onBeforePlay?.invoke()
+        c.sendCustomCommand(PlaybackCommands.playStation, Bundle().apply { putString(PlaybackCommands.ARG_STATION, Station.encode(station)) })
+    }
+
+    /** The station ends and the queue set aside under it plays on. */
+    fun backToQueue() {
+        controller?.sendCustomCommand(PlaybackCommands.backToQueue, Bundle.EMPTY)
+    }
+
     /**
      * "Play next" (right after the current song, in play order) or "Add to queue" (last). The
      * service inserts them so shuffle keeps them where they were put.
@@ -292,13 +313,17 @@ class PlayerConnection(private val context: Context) {
             else -> SleepState.Off
         }
         val song = item?.let { songOf(it) }
-        val duration = c.duration.takeIf { it > 0 } ?: item?.mediaMetadata?.durationMs ?: 0
+        val station = Station.decode(extras.getString(PlaybackCommands.EXTRA_STATION))?.takeIf { it.mediaId == item?.mediaId }
+        val icyTitle = extras.getString(PlaybackCommands.EXTRA_STATION_TITLE)
+        val duration = if (station != null) 0 else c.duration.takeIf { it > 0 } ?: item?.mediaMetadata?.durationMs ?: 0
         val pendingSeek = if (extras.containsKey(PlaybackCommands.EXTRA_PENDING_SEEK_MS)) extras.getLong(PlaybackCommands.EXTRA_PENDING_SEEK_MS) else null
         _state.value = NowPlaying(
             hasItem = item != null,
             songId = item?.mediaId.orEmpty(),
-            title = item?.mediaMetadata?.title?.toString().orEmpty(),
-            artist = item?.mediaMetadata?.artist?.toString().orEmpty(),
+            title = if (station != null) icyTitle ?: station.name else item?.mediaMetadata?.title?.toString().orEmpty(),
+            artist = if (station != null) {
+                extras.getString(PlaybackCommands.EXTRA_STATION_ARTIST) ?: if (icyTitle != null) station.name else "Live radio"
+            } else item?.mediaMetadata?.artist?.toString().orEmpty(),
             artistId = song?.artistId,
             album = item?.mediaMetadata?.albumTitle?.toString().orEmpty(),
             albumId = song?.albumId,
@@ -318,6 +343,9 @@ class PlayerConnection(private val context: Context) {
             sleep = sleep,
             seekPending = pendingSeek != null,
             quality = song?.let { qualityOf(it, extras) },
+            station = station,
+            stationHeard = if (station != null) extras.getStringArrayList(PlaybackCommands.EXTRA_STATION_HEARD).orEmpty() else emptyList(),
+            queueAside = station != null && extras.getBoolean(PlaybackCommands.EXTRA_QUEUE_ASIDE),
         )
     }
 

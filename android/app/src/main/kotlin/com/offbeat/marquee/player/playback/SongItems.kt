@@ -1,5 +1,6 @@
 package com.offbeat.marquee.player.playback
 
+import com.offbeat.marquee.core.radio.Station
 import android.os.Bundle
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -61,6 +62,8 @@ object SongItems {
         text?.let { runCatching { json.decodeFromString(ListSerializer(Song.serializer()), it) }.getOrNull() }.orEmpty()
 
     fun song(item: MediaItem): Song? {
+        // A radio station is never a song (no scrobble, no queue entry, no prefetch).
+        if (Station.isStationId(item.mediaId)) return null
         item.mediaMetadata.extras?.getString(EXTRA_SONG)?.let { text ->
             runCatching { json.decodeFromString(Song.serializer(), text) }.getOrNull()?.let { return it }
         }

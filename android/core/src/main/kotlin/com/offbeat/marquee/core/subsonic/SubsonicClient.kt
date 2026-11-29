@@ -128,6 +128,10 @@ class SubsonicClient(
     suspend fun getPlaylist(id: String): Playlist =
         get("getPlaylist", "playlist", Playlist.serializer(), "id" to id) ?: throw SubsonicError.NotSubsonic("no playlist in response")
 
+    /** The server's internet radio stations (Navidrome: Settings > Radios). */
+    suspend fun getInternetRadioStations(): List<InternetRadioStation> =
+        get("getInternetRadioStations", "internetRadioStations", StationsWrapper.serializer())?.internetRadioStation.orEmpty()
+
     /** Genres with their album and song counts. */
     suspend fun getGenres(): List<Genre> = get("getGenres", "genres", GenresWrapper.serializer())?.genre.orEmpty()
 
@@ -290,6 +294,9 @@ class SubsonicClient(
 
     @kotlinx.serialization.Serializable
     private data class GenresWrapper(val genre: List<Genre> = emptyList())
+
+    @kotlinx.serialization.Serializable
+    private data class StationsWrapper(val internetRadioStation: List<InternetRadioStation> = emptyList())
 
     @kotlinx.serialization.Serializable
     private data class LyricsListWrapper(val structuredLyrics: List<com.offbeat.marquee.core.lyrics.StructuredLyrics> = emptyList())

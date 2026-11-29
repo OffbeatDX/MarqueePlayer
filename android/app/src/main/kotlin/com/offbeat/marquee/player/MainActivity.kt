@@ -1,5 +1,7 @@
 package com.offbeat.marquee.player
 
+import com.offbeat.marquee.core.art.Accent
+import com.offbeat.marquee.core.radio.StationTile
 import android.Manifest
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
@@ -68,7 +70,9 @@ class MainActivity : ComponentActivity() {
             val pureBlack by UiSettings.pureBlack.collectAsStateWithLifecycle()
             val accentChoice by UiSettings.accent.collectAsStateWithLifecycle()
             // The accent follows the playing cover (fallback when nothing plays or it has no art), or is fixed.
-            val accent = animatedAccent(if (np.hasItem) np.coverArt else null, (accentChoice as? AccentChoice.Fixed)?.rgb)
+            // A station has no cover: its tile's colour, made usable as an accent, as on the desktop.
+            val stationAccent = np.station?.takeIf { np.hasItem }?.let { Accent.usable(StationTile.colour(it.name)).first }
+            val accent = animatedAccent(if (np.hasItem) np.coverArt else null, (accentChoice as? AccentChoice.Fixed)?.rgb ?: stationAccent)
             MarqueeTheme(accentRgb = accent, pureBlack = pureBlack) {
                 CompositionLocalProvider(LocalPlayer provides player) {
                     Surface(Modifier.fillMaxSize(), color = Palette.current.bg) {
