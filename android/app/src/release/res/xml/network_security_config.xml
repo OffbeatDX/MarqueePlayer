@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Release only. Plain http is allowed for internet radio streams (the owner's decision: many
+     stations have no https). Android can only allow cleartext for the whole app, so the rest is kept
+     https-only in code: the server's client, covers, streams and downloads (SubsonicClient), LRCLIB,
+     the radio directory and station logos all carry HttpsOnlyInterceptor, which refuses http before
+     anything is sent. Only the stations' own client (StationStreams) goes without it. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

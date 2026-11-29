@@ -161,6 +161,8 @@ dependencies {
     implementation(libs.androidx.media3.exoplayer)
     implementation(libs.androidx.media3.session)
     implementation(libs.androidx.media3.datasource.okhttp)
+    // Radio stations that stream HLS (.m3u8 of segments).
+    implementation(libs.androidx.media3.exoplayer.hls)
     implementation(libs.androidx.work.runtime)
     implementation(libs.androidx.glance.appwidget)
 

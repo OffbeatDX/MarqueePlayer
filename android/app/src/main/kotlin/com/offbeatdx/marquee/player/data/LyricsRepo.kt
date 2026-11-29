@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.LocaleList
 import com.offbeatdx.marquee.player.diag.AppLog
 import com.offbeatdx.marquee.core.lyrics.lrclibLoopbackOnly
+import com.offbeatdx.marquee.core.net.httpsOnly
 import com.offbeatdx.marquee.core.lyrics.LrclibClient
 import com.offbeatdx.marquee.core.lyrics.LyricsAnswer
 import com.offbeatdx.marquee.core.lyrics.LyricsCache
@@ -81,6 +82,8 @@ object LyricsRepo {
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(10, TimeUnit.SECONDS)
             .apply { if (BuildConfig.READ_ONLY) lrclibLoopbackOnly { AppLog.w(TAG, "Refused by read-only mode: a lyrics request to a non-loopback host") } }
+            // https only, like everything but a radio station's stream (the release allows cleartext for those).
+            .httpsOnly()
             .addInterceptor { chain ->
                 // The host and path only: never the track or the query.
                 AppLog.i(TAG, "lrclib ${chain.request().url.host}${chain.request().url.encodedPath}")
