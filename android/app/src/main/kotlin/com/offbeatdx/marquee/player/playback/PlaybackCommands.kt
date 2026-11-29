@@ -19,13 +19,16 @@ object PlaybackCommands {
      */
     const val ENQUEUE = "marquee.ENQUEUE" // ARG_SONGS (JSON list of songs), ARG_NEXT
     const val QUEUE_MOVE = "marquee.QUEUE_MOVE" // ARG_FROM, ARG_TO
-    const val QUEUE_REMOVE = "marquee.QUEUE_REMOVE" // ARG_INDEX
+    const val QUEUE_REMOVE = "marquee.QUEUE_REMOVE" // ARG_INDEX, ARG_UID (the entry meant; the remove is dropped if it isn't there)
+    /** Undo of a remove: the entry back where it was. */
+    const val QUEUE_RESTORE = "marquee.QUEUE_RESTORE" // ARG_UID
     const val QUEUE_CLEAR_UPCOMING = "marquee.QUEUE_CLEAR_UPCOMING"
     const val ARG_SONGS = "songs"
     const val ARG_NEXT = "next"
     const val ARG_FROM = "from"
     const val ARG_TO = "to"
     const val ARG_INDEX = "index"
+    const val ARG_UID = "uid"
 
     /** Service to controllers: a short line for the snackbar ([ARG_TEXT]). */
     const val NOTICE = "marquee.NOTICE"
@@ -65,6 +68,7 @@ object PlaybackCommands {
     val enqueue = SessionCommand(ENQUEUE, Bundle.EMPTY)
     val queueMove = SessionCommand(QUEUE_MOVE, Bundle.EMPTY)
     val queueRemove = SessionCommand(QUEUE_REMOVE, Bundle.EMPTY)
+    val queueRestore = SessionCommand(QUEUE_RESTORE, Bundle.EMPTY)
     val queueClearUpcoming = SessionCommand(QUEUE_CLEAR_UPCOMING, Bundle.EMPTY)
     val notice = SessionCommand(NOTICE, Bundle.EMPTY)
     val playStation = SessionCommand(PLAY_STATION, Bundle.EMPTY)

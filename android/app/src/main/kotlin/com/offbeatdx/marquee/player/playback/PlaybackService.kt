@@ -128,6 +128,8 @@ class PlaybackService : MediaLibraryService() {
     private var restored = false
     /** A saved play order waiting for its items (playback resumption hands the items over first). */
     private var pendingShuffleOrder: List<Int>? = null
+    /** The last entries removed from the queue, by entry id, with their places: for Undo. A new queue forgets them. */
+    private val removed = LinkedHashMap<Long, Pair<MediaItem, QueueOrder.RemovedPlace>>()
     /** What controllers read from the session: the sleep timer and the current song's favourite state. */
     private val extras = Bundle()
 
@@ -752,6 +754,8 @@ class PlaybackService : MediaLibraryService() {
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            // Another queue (or a station): what was removed from the old one can't go back.
+            if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) removed.clear()
             if (onAir != null && !Station.isStationId(mediaItem?.mediaId)) {
                 onAir = null
                 publishStation()
@@ -1030,12 +1034,44 @@ class PlaybackService : MediaLibraryService() {
         logQueue()
     }
 
-    private fun removeFromQueue(index: Int) {
+    /**
+     * Removes timeline item [index], when it is the entry [uid] (the row the UI showed; 0 for any).
+     * The entry and its place are kept a while for [restoreToQueue] (the snackbar's Undo).
+     */
+    private fun removeFromQueue(index: Int, uid: Long) {
         if (index !in 0 until player.mediaItemCount || index == player.currentMediaItemIndex) return
+        val item = player.getMediaItemAt(index)
+        val itemUid = SongItems.uid(item)
+        if (uid != 0L && itemUid != uid) return
+        if (itemUid != 0L) {
+            QueueOrder.removedPlace(timelineUids(), shuffleOrder(), index)?.let { place ->
+                removed[itemUid] = item to place
+                while (removed.size > REMOVED_KEPT) removed.remove(removed.keys.first())
+            }
+        }
         player.removeMediaItem(index) // the shuffle order keeps the others in order
         AppLog.i(TAG, "queue: removed $index, now ${player.mediaItemCount}")
         logQueue()
     }
+
+    /**
+     * Undo of a remove: entry [uid] back where it was, in the timeline and in the play order (the
+     * shuffle order, kept with shuffle off too), right after the entries it came after.
+     */
+    private fun restoreToQueue(uid: Long) {
+        val (item, place) = removed.remove(uid) ?: return
+        if (stationPlaying() || player.mediaItemCount == 0) return
+        val timeline = timelineUids()
+        if (uid in timeline) return
+        val order = shuffleOrder()
+        val (index, position) = QueueOrder.restorePlace(timeline, order, place)
+        player.addMediaItem(index, item)
+        setPlayOrder(QueueOrder.orderAfterInsert(order, index, position))
+        AppLog.i(TAG, "queue: restored at $index (play position $position), now ${player.mediaItemCount}")
+        logQueue()
+    }
+
+    private fun timelineUids(): List<Long> = List(player.mediaItemCount) { SongItems.uid(player.getMediaItemAt(it)) }
 
     private fun clearUpcoming() {
         val current = player.currentMediaItemIndex
@@ -1308,6 +1344,7 @@ class PlaybackService : MediaLibraryService() {
                 .add(PlaybackCommands.enqueue)
                 .add(PlaybackCommands.queueMove)
                 .add(PlaybackCommands.queueRemove)
+                .add(PlaybackCommands.queueRestore)
                 .add(PlaybackCommands.queueClearUpcoming)
                 .add(PlaybackCommands.playStation)
                 .add(PlaybackCommands.backToQueue)
@@ -1332,7 +1369,8 @@ class PlaybackService : MediaLibraryService() {
                     args.getBoolean(PlaybackCommands.ARG_NEXT),
                 )
                 PlaybackCommands.QUEUE_MOVE -> moveInQueue(args.getInt(PlaybackCommands.ARG_FROM), args.getInt(PlaybackCommands.ARG_TO))
-                PlaybackCommands.QUEUE_REMOVE -> removeFromQueue(args.getInt(PlaybackCommands.ARG_INDEX, -1))
+                PlaybackCommands.QUEUE_REMOVE -> removeFromQueue(args.getInt(PlaybackCommands.ARG_INDEX, -1), args.getLong(PlaybackCommands.ARG_UID, 0L))
+                PlaybackCommands.QUEUE_RESTORE -> restoreToQueue(args.getLong(PlaybackCommands.ARG_UID, 0L))
                 PlaybackCommands.QUEUE_CLEAR_UPCOMING -> clearUpcoming()
                 PlaybackCommands.PLAY_STATION -> Station.decode(args.getString(PlaybackCommands.ARG_STATION))?.let(::playStation)
                 PlaybackCommands.BACK_TO_QUEUE -> backToQueue()
@@ -1515,6 +1553,8 @@ class PlaybackService : MediaLibraryService() {
     private companion object {
         const val TAG = "MarqueePlayback"
         const val SAVE_EVERY_MS = 30_000L
+        /** Removed entries kept for Undo (the snackbar offers the last one). */
+        const val REMOVED_KEPT = 8
         val NETWORK_IO_ERRORS = setOf(
             PlaybackException.ERROR_CODE_IO_UNSPECIFIED,
             PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
