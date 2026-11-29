@@ -338,15 +338,21 @@ fn seek_bar(st: &Rc<State>, bar: f64, into: f64) {
     playback::seek(st, bar * BAR + into);
 }
 
-/// The step that takes a loop: `frames` frames, one every 1/`fps` s, `on_frame` called with the
+/// What sets a loop's frame before it is taken, given its number.
+type OnFrame = Box<dyn FnMut(&Rc<State>, &AppWindow, u32)>;
+
+/// The step that takes a loop after `wait` ms: `frames` frames, one every 1/`fps` s, `on_frame` called with the
 /// frame's number before each is taken; written into `<out>/<name>/`.
-fn capture(name: &'static str, frames: u32, fps: u32, r: Report, writer: Rc<Writer>, on_frame: Box<dyn FnMut(&Rc<State>, &AppWindow, u32)>) -> Box<dyn FnOnce(&Rc<State>, &AppWindow)> {
+fn capture(wait: u64, name: &'static str, frames: u32, fps: u32, r: Report, writer: Rc<Writer>, on_frame: OnFrame) -> Step {
     let period = Duration::from_secs_f64(1.0 / f64::from(fps));
     let on_frame = RefCell::new(on_frame);
-    Box::new(move |_st: &Rc<State>, _app: &AppWindow| {
+    (wait, Box::new(move |_st: &Rc<State>, app: &AppWindow| {
         let dir = out_dir().join(name);
         let _ = std::fs::remove_dir_all(&dir);
         let _ = std::fs::create_dir_all(&dir);
+        // A first picture, not kept: the first of a page takes longest (its glyphs and images
+        // made ready), and would make the loop's first frame late.
+        let _ = grab(app);
         let start = Instant::now();
         let k = Cell::new(0u32);
         let times: RefCell<Vec<(f64, f64)>> = RefCell::default();
@@ -387,7 +393,7 @@ fn capture(name: &'static str, frames: u32, fps: u32, r: Report, writer: Rc<Writ
             }
         });
         CAPTURE.with(|c| *c.borrow_mut() = Some(timer));
-    })
+    }))
 }
 
 // ---- The run ---------------------------------------------------------------------------
@@ -419,7 +425,7 @@ pub fn run() {
     macro_rules! looped {
         ($wait:expr, $name:expr, $frames:expr, $f:expr) => {{
             let frames: u32 = $frames;
-            steps.push(($wait, capture($name, frames, fps, r.clone(), writer.clone(), Box::new($f))));
+            steps.push(capture($wait, $name, frames, fps, r.clone(), writer.clone(), Box::new($f)));
             step!(u64::from(frames) * 1000 / u64::from(fps) + 1000, |_st, _app, _r| {});
         }};
     }

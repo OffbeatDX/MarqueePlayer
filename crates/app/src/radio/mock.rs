@@ -109,11 +109,12 @@ impl Mock {
 
     /// Start one that lists the page `page` makes for its address (its stations, and the logos
     /// it answers): the README's pictures' invented stations (`bench/readme.rs`). No audio.
+    #[cfg(feature = "bench")]
     pub fn start_with(page: impl FnOnce(&str) -> super::mock_page::Page) -> std::io::Result<Mock> {
         Self::serve_with(None, Some(Box::new(page)))
     }
 
-    fn serve_with<'a>(audio: Option<(Vec<u8>, Vec<u8>)>, page: Option<Box<dyn FnOnce(&str) -> super::mock_page::Page + 'a>>) -> std::io::Result<Mock> {
+    fn serve_with(audio: Option<(Vec<u8>, Vec<u8>)>, page: Option<MakePage<'_>>) -> std::io::Result<Mock> {
         let listener = TcpListener::bind("127.0.0.1:0")?;
         let base = format!("http://{}", listener.local_addr()?);
         let page = page.map(|make| make(&base));
@@ -146,6 +147,9 @@ impl Mock {
         self.connections.lock().unwrap_or_else(|e| e.into_inner()).clone()
     }
 }
+
+/// What makes the stand-in's page of stations, given its address.
+type MakePage<'a> = Box<dyn FnOnce(&str) -> super::mock_page::Page + 'a>;
 
 struct Shared {
     base: String,
