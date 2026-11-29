@@ -385,7 +385,7 @@ pub fn shown_tracks(st: &State) -> Vec<Track> {
 
 /// Delete on a row, or Alt+Up / Down: a smart playlist's order and contents are its rules'.
 pub fn hint(st: &Rc<State>) {
-    views::flash_long(st, "A smart playlist fills itself from its rules: edit them to change what is in it");
+    views::flash_long(st, "A smart playlist fills itself: edit its rules instead");
 }
 
 /// A new shuffle for the open smart playlist (its random order or selection).
@@ -538,7 +538,7 @@ pub fn open_from_search(st: &Rc<State>) {
     views::navigate(st, Route::SmartEdit(-1));
     let e = app.global::<SmartEdit>();
     e.set_name_focus_seq(e.get_name_focus_seq() + 1);
-    views::flash(st, "The search as rules, not saved yet: check them, name it, then Save");
+    views::flash(st, "Not saved yet: name it, then Save");
 }
 
 /// Edit smart playlist `id`'s rules.
@@ -560,7 +560,7 @@ pub fn duplicate(st: &Rc<State>, from: Option<i64>) {
     };
     let Some((name, s)) = base else {
         if from.is_none() {
-            set_save_error(st, "Fix the rule marked below first: a copy is made of rules that work.");
+            set_save_error(st, "Fix the rule marked below first.");
         }
         return;
     };
@@ -577,7 +577,7 @@ pub fn duplicate(st: &Rc<State>, from: Option<i64>) {
         let e = app.global::<SmartEdit>();
         e.set_name_focus_seq(e.get_name_focus_seq() + 1);
     }
-    views::flash(st, "A copy, not saved yet: rename it, change it, then Save");
+    views::flash(st, "A copy, not saved yet");
 }
 
 /// Show the editor for route `SmartEdit(id)`: the draft kept for it (Back and Forward), or

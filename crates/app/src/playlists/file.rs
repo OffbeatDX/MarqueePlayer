@@ -204,7 +204,7 @@ fn ask_about(st: &Rc<State>, r: Read, existing: &Playlist, all: &[Playlist]) {
         title: format!("A playlist called {} already exists", q(&existing.name)),
         text: format!("{}. {file}", nameclash::holds(existing)),
         note: if existing.smart() {
-            format!("A smart playlist fills itself from its rules, so a file cannot replace it. Keep both imports the file as {}.", q(&alt))
+            format!("A file cannot replace a smart playlist. Keep both imports it as {}.", q(&alt))
         } else {
             format!("Replace gives {} the file\u{2019}s tracks instead of its own. Keep both imports the file as {}.", q(&existing.name), q(&alt))
         },
@@ -277,7 +277,7 @@ fn finish(st: &Rc<State>) {
     if !on_page {
         let text = match b.lines.as_slice() {
             [one] => one.trim_end_matches(':').to_owned(),
-            many => format!("{} playlist files: the Playlists page says how each went", many.len()),
+            many => format!("{} playlist files imported: see Playlists", many.len()),
         };
         views::flash_long(st, &text);
     }

@@ -180,7 +180,7 @@ pub fn rename(st: &Rc<State>, id: i64, name: &str) {
     let a = Ask {
         title: format!("Another playlist is called {}", q(&other.name)),
         text,
-        note: format!("Keep both names this one {}. Cancel leaves its name as it was.", q(&alt)),
+        note: format!("Keep both names this one {}.", q(&alt)),
         can_replace: false,
         rest: 0,
     };

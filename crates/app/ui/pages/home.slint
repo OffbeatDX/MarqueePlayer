@@ -404,7 +404,7 @@ export component HomePage inherits Rectangle {
                 spacing: 12px;
                 Text { text: Activity.shown && Activity.title != "" ? Activity.title : "Nothing here yet"; font-size: Theme.font-display; font-weight: 800; color: Theme.text; wrap: word-wrap; }
                 Text {
-                    text: !Activity.shown ? "Add a music folder or connect a music server to get started." : Activity.text;
+                    text: !Activity.shown ? "Add a music folder or connect a server." : Activity.text;
                     font-size: Theme.font-title;
                     color: Theme.text-dim;
                     wrap: word-wrap;
@@ -417,7 +417,7 @@ export component HomePage inherits Rectangle {
                 }
                 if Activity.shown && !Activity.sync && Library.status-note != "": Text { text: Library.status-note; font-size: Theme.font-small; color: Theme.text-faint; wrap: word-wrap; }
                 if Activity.shown: Text {
-                    text: Activity.sync ? "Albums come in here as the server lists them: you can play one while the rest is read." : "Albums come in here as their folders are read: you can play one while the rest is found.";
+                    text: "Albums appear here as they are read.";
                     font-size: Theme.font-body;
                     color: Theme.text-faint;
                     wrap: word-wrap;
