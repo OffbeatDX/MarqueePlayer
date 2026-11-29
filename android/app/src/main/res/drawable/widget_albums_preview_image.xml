@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A still picture of the Albums widget (previewImage). -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:width="250dp" android:height="120dp" android:drawable="@drawable/widget_preview_card_blue" />
+    <item android:width="76dp" android:height="26dp" android:left="162dp" android:top="12dp" android:drawable="@drawable/widget_pill_ghost" />
+    <item android:width="52dp" android:height="52dp" android:left="12dp" android:top="48dp" android:drawable="@drawable/widget_sample_1" />
+    <item android:width="52dp" android:height="52dp" android:left="70dp" android:top="48dp" android:drawable="@drawable/widget_sample_2" />
+    <item android:width="52dp" android:height="52dp" android:left="128dp" android:top="48dp" android:drawable="@drawable/widget_sample_3" />
+    <item android:width="52dp" android:height="52dp" android:left="186dp" android:top="48dp" android:drawable="@drawable/widget_sample_4" />
+</layer-list>

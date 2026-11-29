@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A lettered station tile for the Radio widget's preview. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#FF9FC2FF" />
+    <corners android:radius="10dp" />
+</shape>

@@ -103,6 +103,12 @@ object Covers {
         return cached(loader, key)
     }
 
+    /** The cover's file when it is already on the phone (the cache or a download's), never fetched. */
+    fun cachedFile(context: Context, req: CoverUris.Request): File? {
+        val loader = SingletonImageLoader.get(context.applicationContext)
+        return cached(loader, Images.diskKey(req.coverId, req.size)) ?: CoverStore.file(req.coverId, req.size)
+    }
+
     private fun cached(loader: coil3.ImageLoader, key: String): File? =
         loader.diskCache?.openSnapshot(key)?.use { it.data.toFile().takeIf(File::isFile) }
 }

@@ -21,7 +21,7 @@ import com.offbeatdx.marquee.player.offline.Downloads
 import com.offbeatdx.marquee.player.sync.Sync
 import com.offbeatdx.marquee.player.playback.MediaButtons
 import com.offbeatdx.marquee.player.playback.PlaybackSettings
-import com.offbeatdx.marquee.player.widget.WidgetLook
+import com.offbeatdx.marquee.player.widget.WidgetFollow
 import com.offbeatdx.marquee.player.settings.LibraryPrefs
 import com.offbeatdx.marquee.player.settings.UiSettings
 
@@ -47,8 +47,9 @@ class MarqueeApp : Application(), SingletonImageLoader.Factory {
         StationDirectory.init(this)
         StationLogos.init(this)
         Art.init(this)
-        // The widget follows pure black and a fixed accent (pushed only when they change).
-        WidgetLook.follow(this)
+        // The widgets follow the look, the shelves, the downloads, Your stations and the plays
+        // (each redrawn only when what it shows changes).
+        WidgetFollow.start(this)
     }
 
     /** Coil, on the session's OkHttp client (read-only guard included in debug builds). */

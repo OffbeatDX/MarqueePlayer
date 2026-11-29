@@ -132,11 +132,19 @@ object Library {
 
     suspend fun cachedShelf(id: ShelfId): List<Album>? = read(home, id.key, albumList)
 
+    private val _shelfFetched = MutableSharedFlow<ShelfId>(extraBufferCapacity = 8)
+
+    /** A shelf's first page fresh from the server and kept on disk (the Albums widgets follow it). */
+    val shelfFetched: SharedFlow<ShelfId> = _shelfFetched.asSharedFlow()
+
     /** A page of a shelf. The shelf's own first page (what Home shows) is kept on disk. */
     suspend fun fetchShelf(id: ShelfId, size: Int = Shelves.shelfSize(id), offset: Int = 0): List<Album> {
         val q = Shelves.query(id, size, offset, year())
         val list = client().getAlbumList2(q.type, size = q.size, offset = q.offset, fromYear = q.fromYear, toYear = q.toYear)
-        if (offset == 0 && size == Shelves.shelfSize(id)) write(home, id.key, albumList, list)
+        if (offset == 0 && size == Shelves.shelfSize(id)) {
+            write(home, id.key, albumList, list)
+            _shelfFetched.tryEmit(id)
+        }
         AppLog.i(TAG, "shelf ${id.key}: ${list.size} albums at offset $offset")
         return list
     }

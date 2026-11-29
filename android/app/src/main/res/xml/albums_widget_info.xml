@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Albums: 4x2, resizable to 4x3 (two rows of covers). Its source is chosen when it is added and on
+     Reconfigure. Never updated on a timer: redrawn when the app fetches its source again. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/widget_albums_description"
+    android:initialLayout="@layout/glance_default_loading_layout"
+    android:configure="com.offbeatdx.marquee.player.widget.AlbumsWidgetConfigActivity"
+    android:widgetFeatures="reconfigurable"
+    android:minWidth="250dp"
+    android:minHeight="110dp"
+    android:minResizeWidth="180dp"
+    android:minResizeHeight="100dp"
+    android:maxResizeHeight="330dp"
+    android:previewLayout="@layout/widget_albums_preview"
+    android:previewImage="@drawable/widget_albums_preview_image"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellWidth="4"
+    android:targetCellHeight="2"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen" />

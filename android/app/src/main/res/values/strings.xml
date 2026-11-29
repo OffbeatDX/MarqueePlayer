@@ -1,8 +1,27 @@
 <resources>
     <string name="app_name">Marquee Player</string>
-    <string name="widget_description">Now playing, with play, pause and skip</string>
-    <string name="widget_preview_title">Marquee Player</string>
-    <string name="widget_preview_subtitle">Play from your library</string>
+    <!-- Home-screen widgets: names and descriptions in the picker, and the invented samples in their previews. -->
+    <string name="widget_label">Now playing</string>
+    <string name="widget_description">The song playing, with its heart, play and skip: a cover tile, a strip or a card, by its size</string>
+    <string name="widget_albums_label">Albums</string>
+    <string name="widget_albums_description">Albums to play with one tap: recently played, recently added, favourites, downloaded or random</string>
+    <string name="widget_radio_label">Radio</string>
+    <string name="widget_radio_description">Your stations, one tap to play</string>
+    <string name="widget_listening_label">Listening</string>
+    <string name="widget_listening_description">The time you listened today, or this week with your top artist and streak</string>
+    <string name="widget_preview_title">Lilac Hours</string>
+    <string name="widget_preview_subtitle">Seven Rooms</string>
+    <string name="widget_preview_albums_source">Recently played</string>
+    <string name="widget_preview_shuffle">Shuffle</string>
+    <string name="widget_preview_album_1">Glass Harbour</string>
+    <string name="widget_preview_album_2">Sunset Algebra</string>
+    <string name="widget_preview_album_3">Underglow</string>
+    <string name="widget_preview_album_4">Amber Room</string>
+    <string name="widget_preview_live">LIVE</string>
+    <string name="widget_preview_station">Nightdrive FM</string>
+    <string name="widget_preview_today">Today</string>
+    <string name="widget_preview_today_time">1 h 52 min</string>
+    <string name="widget_preview_today_change">▲ 18 min</string>
     <string name="notice_auth_failed">The server refused the sign-in. Sign in again in Settings.</string>
     <string name="notice_paused_server_error">Can\'t reach the server, playback paused</string>
     <string name="notice_paused_tracks_missing">Those tracks aren\'t on the server, playback paused</string>

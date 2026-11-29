@@ -45,6 +45,13 @@ object StationLogos {
     /** The logo already in memory for this favicon, or null (not yet, or none). */
     fun cached(favicon: String?): ImageBitmap? = StationLogo.fetchUrl(favicon)?.let { memory.get(it) }
 
+    /** The logo's file when it was fetched before (the widgets read only this: they fetch nothing). */
+    fun cachedFile(favicon: String?): File? {
+        if (!::dir.isInitialized) return null
+        val url = StationLogo.fetchUrl(favicon) ?: return null
+        return File(dir, "${StationLogo.fileName(url)}.png").takeIf { it.isFile }
+    }
+
     /** The logo for this favicon, or null: none, too small, unreadable (the tile, then). */
     suspend fun load(favicon: String?): ImageBitmap? {
         if (!::dir.isInitialized) return null

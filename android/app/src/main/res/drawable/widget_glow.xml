@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The glow from the cover behind a widget: white fading out from the top left (42 %, 10 %, none),
+     tinted with the cover's accent by the widget (a tint keeps this alpha). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient
+        android:type="radial"
+        android:centerX="0.05"
+        android:centerY="0.1"
+        android:gradientRadius="160%"
+        android:startColor="#6BFFFFFF"
+        android:centerColor="#1AFFFFFF"
+        android:endColor="#00FFFFFF" />
+</shape>

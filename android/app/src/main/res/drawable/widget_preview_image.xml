@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A still picture of the compact widget, for pickers that show previewImage rather than previewLayout. -->
+<!-- A still picture of the Now playing strip, for pickers that show previewImage rather than previewLayout. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:width="250dp" android:height="64dp" android:drawable="@drawable/widget_preview_bg" />
-    <item android:width="48dp" android:height="48dp" android:left="8dp" android:top="8dp" android:drawable="@drawable/widget_preview_cover" />
-    <item android:width="24dp" android:height="24dp" android:left="20dp" android:top="20dp" android:drawable="@drawable/widget_album" />
-    <item android:width="40dp" android:height="40dp" android:left="158dp" android:top="12dp" android:drawable="@drawable/widget_preview_play" />
-    <item android:width="24dp" android:height="24dp" android:left="166dp" android:top="20dp" android:drawable="@drawable/widget_pause" />
-    <item android:width="24dp" android:height="24dp" android:left="210dp" android:top="20dp" android:drawable="@drawable/widget_next" />
+    <item android:width="250dp" android:height="64dp" android:drawable="@drawable/widget_preview_card_lilac" />
+    <item android:width="48dp" android:height="48dp" android:left="8dp" android:top="8dp" android:drawable="@drawable/widget_sample_5" />
+    <item android:width="22dp" android:height="22dp" android:left="130dp" android:top="21dp" android:drawable="@drawable/widget_heart" />
+    <item android:width="38dp" android:height="38dp" android:left="164dp" android:top="13dp" android:drawable="@drawable/widget_preview_play_lilac" />
+    <item android:width="22dp" android:height="22dp" android:left="172dp" android:top="21dp" android:drawable="@drawable/widget_pause" />
+    <item android:width="22dp" android:height="22dp" android:left="214dp" android:top="21dp" android:drawable="@drawable/widget_next" />
 </layer-list>

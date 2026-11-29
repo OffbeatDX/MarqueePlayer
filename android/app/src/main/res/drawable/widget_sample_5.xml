@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- An invented cover for the widget picker's previews. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient android:angle="0" android:startColor="#FF3D1F73" android:centerColor="#FFB28DFF" android:endColor="#FFF2E6FF" />
+    <corners android:radius="8dp" />
+</shape>

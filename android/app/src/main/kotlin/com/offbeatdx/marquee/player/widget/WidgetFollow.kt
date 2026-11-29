@@ -1,0 +1,69 @@
+package com.offbeatdx.marquee.player.widget
+
+import android.content.Context
+import com.offbeatdx.marquee.player.data.Library
+import com.offbeatdx.marquee.player.data.PlayHistory
+import com.offbeatdx.marquee.player.data.Stations
+import com.offbeatdx.marquee.player.diag.AppLog
+import com.offbeatdx.marquee.player.offline.Downloads
+import com.offbeatdx.marquee.player.session.AppSession
+import com.offbeatdx.marquee.player.settings.UiSettings
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+
+/**
+ * What the widgets follow besides playback (which the service pushes, [WidgetPusher]): each one is
+ * redrawn when something it shows changes, and then only if it is placed and its picture differs.
+ * These wait on the app's own state; nothing polls, nothing runs on a timer.
+ *
+ * - Settings > Appearance (pure black, the accent choice): every widget.
+ * - A shelf the app fetched again: the Albums widgets showing it. The downloads: Albums on Downloaded.
+ * - Your stations: Radio. A play counted (or the history cleared): Listening.
+ * - Sign-out: the Albums and Listening widgets empty, the pictures forgotten.
+ */
+object WidgetFollow {
+    private const val TAG = "MarqueeWidget"
+
+    fun start(context: Context) {
+        val app = context.applicationContext
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+        scope.launch {
+            combine(UiSettings.pureBlack, UiSettings.accent) { black, accent -> black to accent }
+                .drop(1)
+                .distinctUntilChanged()
+                .collect { (black, accent) ->
+                    AppLog.i(TAG, "widgets: look changed (${if (black) "pure black" else "dark"}, accent ${accent.encode()})")
+                    if (Widgets.anyPlaced(app, PlayerWidget::class.java)) {
+                        WidgetLive.data.value = WidgetLive.load(app, WidgetStore.current(app), fetch = false)
+                        PlayerWidget.updateAll(app)
+                    }
+                    AlbumsWidget.refresh(app, "look changed", fetch = false)
+                    RadioWidget.refresh(app, "look changed")
+                    ListeningWidget.refresh(app, "look changed")
+                }
+        }
+        scope.launch { Library.shelfFetched.collect { AlbumsWidget.onShelf(app, it) } }
+        scope.launch {
+            Downloads.pins.map { set -> set.pins.filter { it.kind == com.offbeatdx.marquee.core.offline.PinKind.Album }.map { it.id } }
+                .distinctUntilChanged().drop(1).collect { AlbumsWidget.onDownloads(app) }
+        }
+        scope.launch { Stations.yours.drop(1).collect { RadioWidget.refresh(app, "your stations changed") } }
+        scope.launch { PlayHistory.changed.drop(1).collect { ListeningWidget.refresh(app, "plays changed") } }
+        scope.launch {
+            AppSession.client.map { it != null }.distinctUntilChanged().drop(1).collect { signedIn ->
+                if (signedIn) return@collect
+                WidgetArt.clear()
+                AlbumsStore.clearPicks(app)
+                AlbumsLive.data.value = emptyMap()
+                AlbumsWidget.refresh(app, "signed out", fetch = false)
+                ListeningWidget.refresh(app, "signed out")
+            }
+        }
+    }
+}

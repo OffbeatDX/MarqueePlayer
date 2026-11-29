@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import androidx.media3.session.legacy.MediaBrowserCompat
 import android.content.ComponentName
+import android.content.Intent
 import android.graphics.BitmapFactory
 import android.media.browse.MediaBrowser
 import android.media.session.MediaController
@@ -64,11 +65,27 @@ class AutoHarnessActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // `--ez pinWidget true`: asks the launcher to add the widget to the home screen (its dialog follows).
+        // `--ez pinWidget true`: asks the launcher to add a widget to the home screen (its dialog follows):
+        // Now playing, or with `--es widget albums|radio|listening` that one. An Albums widget pinned
+        // this way gets no settings screen (the launcher shows it only when added from the picker):
+        // `--es source recent|added|favourites|downloaded|random` sets its source as it is placed.
         if (intent.getBooleanExtra("pinWidget", false)) {
+            val receiver = when (intent.getStringExtra("widget")) {
+                "albums" -> com.offbeatdx.marquee.player.widget.AlbumsWidgetReceiver::class.java
+                "radio" -> com.offbeatdx.marquee.player.widget.RadioWidgetReceiver::class.java
+                "listening" -> com.offbeatdx.marquee.player.widget.ListeningWidgetReceiver::class.java
+                else -> com.offbeatdx.marquee.player.widget.PlayerWidgetReceiver::class.java
+            }
+            val source = intent.getStringExtra("source")
+            val callback = source?.let {
+                android.app.PendingIntent.getBroadcast(
+                    this, 1, Intent(this, WidgetPinned::class.java).putExtra("source", it),
+                    android.app.PendingIntent.FLAG_MUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT,
+                )
+            }
             val ok = getSystemService(android.appwidget.AppWidgetManager::class.java)
-                .requestPinAppWidget(ComponentName(this, com.offbeatdx.marquee.player.widget.PlayerWidgetReceiver::class.java), null, null)
-            log("pin widget requested: $ok")
+                .requestPinAppWidget(ComponentName(this, receiver), null, callback)
+            log("pin widget requested (${receiver.simpleName}): $ok")
             finish()
             return
         }
@@ -322,5 +339,24 @@ class AutoHarnessActivity : Activity() {
     private companion object {
         const val TAG = "MarqueeHarness"
         @Suppress("unused") val SERVICE = MediaBrowserService.SERVICE_INTERFACE
+    }
+}
+
+/** The launcher placed a pinned Albums widget: its source, as `--es source` asked. */
+class WidgetPinned : android.content.BroadcastReceiver() {
+    override fun onReceive(context: android.content.Context, intent: Intent) {
+        val id = intent.getIntExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID, -1)
+        val source = com.offbeatdx.marquee.core.widget.AlbumSource.fromKey(intent.getStringExtra("source"))
+        if (id == -1) return
+        com.offbeatdx.marquee.player.widget.AlbumsStore.setSource(context, id, source)
+        android.util.Log.i("MarqueeHarness", "albums widget $id pinned, source ${source.key}")
+        val pending = goAsync()
+        com.offbeatdx.marquee.player.AppScope.launch {
+            try {
+                com.offbeatdx.marquee.player.widget.AlbumsWidget.onConfigured(context.applicationContext, id)
+            } finally {
+                pending.finish()
+            }
+        }
     }
 }

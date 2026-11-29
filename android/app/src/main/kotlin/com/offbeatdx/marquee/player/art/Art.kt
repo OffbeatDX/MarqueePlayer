@@ -82,6 +82,16 @@ object Art {
         return accents[coverId] ?: Accent.FALLBACK
     }
 
+    /** The accent already worked out for this cover (in memory or on disk), or null: never fetched. */
+    suspend fun savedAccent(coverId: String): Int? {
+        accents[coverId]?.let { return it }
+        withContext(Dispatchers.IO) {
+            val f = File(accentDir(), name(coverId) + ".txt")
+            if (f.isFile) runCatching { f.readText() }.getOrNull()?.let { Accent.parse(it) }?.let { accents[coverId] = it }
+        }
+        return accents[coverId]
+    }
+
     /** The blurred backdrop (a small image, drawn scaled up under a tint), or null without art. */
     suspend fun backdrop(coverId: String): ImageBitmap? {
         backdrops.get(coverId)?.let { return it }

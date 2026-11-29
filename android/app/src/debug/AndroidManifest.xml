@@ -7,6 +7,10 @@
             android:name=".harness.AutoHarnessActivity"
             android:exported="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <!-- The launcher's answer to a widget pinned by the harness (an Albums widget's source). -->
+        <receiver
+            android:name=".harness.WidgetPinned"
+            android:exported="false" />
         <!-- A crash on purpose, for checking the crash handler (see CrashTestReceiver). -->
         <receiver
             android:name=".harness.CrashTestReceiver"

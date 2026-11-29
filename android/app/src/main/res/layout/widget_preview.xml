@@ -1,26 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The widget picker's preview (API 31+ previewLayout): the compact widget, playing. -->
+<!-- The Now playing widget in the picker (API 31+ previewLayout): the 4x1 strip with an invented song. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/widget_preview_bg"
+    android:background="@drawable/widget_preview_card_lilac"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:padding="8dp">
+    android:paddingStart="8dp"
+    android:paddingEnd="4dp">
 
     <ImageView
         android:layout_width="48dp"
         android:layout_height="48dp"
-        android:background="@drawable/widget_preview_cover"
         android:contentDescription="@null"
-        android:padding="12dp"
-        android:src="@drawable/widget_album"
-        android:tint="#FF928DA0" />
+        android:src="@drawable/widget_sample_5" />
 
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="12dp"
+        android:layout_marginStart="10dp"
         android:layout_weight="1"
         android:orientation="vertical">
 
@@ -30,7 +28,7 @@
             android:maxLines="1"
             android:text="@string/widget_preview_title"
             android:textColor="#FFF3F0F7"
-            android:textSize="15sp"
+            android:textSize="13.5sp"
             android:textStyle="bold" />
 
         <TextView
@@ -39,24 +37,31 @@
             android:maxLines="1"
             android:text="@string/widget_preview_subtitle"
             android:textColor="#FFA9A3B6"
-            android:textSize="13sp" />
+            android:textSize="11.5sp" />
     </LinearLayout>
 
     <ImageView
-        android:layout_width="40dp"
-        android:layout_height="40dp"
-        android:background="@drawable/widget_preview_play"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:contentDescription="@null"
+        android:padding="11dp"
+        android:src="@drawable/widget_heart"
+        android:tint="#FFC4A3FF" />
+
+    <ImageView
+        android:layout_width="38dp"
+        android:layout_height="38dp"
+        android:background="@drawable/widget_preview_play_lilac"
         android:contentDescription="@null"
         android:padding="8dp"
         android:src="@drawable/widget_pause"
-        android:tint="#FF1B1726" />
+        android:tint="#FF1E0D3D" />
 
     <ImageView
-        android:layout_width="40dp"
-        android:layout_height="40dp"
-        android:layout_marginStart="4dp"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
         android:contentDescription="@null"
-        android:padding="8dp"
+        android:padding="11dp"
         android:src="@drawable/widget_next"
-        android:tint="#FFA9A3B6" />
+        android:tint="#FFF3F0F7" />
 </LinearLayout>

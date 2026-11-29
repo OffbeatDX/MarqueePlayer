@@ -131,6 +131,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlin.reflect.KClass
+import com.offbeatdx.marquee.player.MainActivity
 import com.offbeatdx.marquee.player.UiRequests
 import com.offbeatdx.marquee.player.sync.Sync
 import androidx.compose.foundation.layout.Arrangement
@@ -244,6 +245,18 @@ fun SignedInApp(session: SessionState.SignedIn, player: PlayerConnection, onSign
             }
         }
         Unit
+    }
+    // A widget asked for Radio or Listening: that tab, over Now Playing if it was open.
+    val pageRequested by UiRequests.openPage.collectAsStateWithLifecycle()
+    LaunchedEffect(pageRequested) {
+        val tab = when (pageRequested) {
+            MainActivity.OPEN_RADIO -> Tab.Radio
+            MainActivity.OPEN_LISTENING -> Tab.Listening
+            else -> null
+        } ?: return@LaunchedEffect
+        UiRequests.openPage.value = null
+        nowPlayingOpen = false
+        if (tab != selected) openTab(tab)
     }
     val top = WindowInsets.safeDrawing.only(WindowInsetsSides.Top).asPaddingValues().calculateTopPadding()
     // The tabs the bar shows (Settings > Interface > Bottom bar); one left out still opens from Library.

@@ -16,15 +16,18 @@ class WidgetsTest {
 
     @Test
     fun eachSizeGetsItsShape() {
-        // Launcher sizes seen on phones: 4×1, 4×2, 2×2, 3×1, 4×3, 5×2.
+        // Launcher sizes seen on phones: 4×1 (portrait and landscape), 4×2, 2×2, 3×1, 4×3.
+        assertEquals(NowShape.Strip, WidgetLayouts.nowShape(360f, 104f))
+        assertEquals(NowShape.Strip, WidgetLayouts.nowShape(627f, 62f))
         assertEquals(NowShape.Strip, WidgetLayouts.nowShape(338f, 80f))
         assertEquals(NowShape.Strip, WidgetLayouts.nowShape(250f, 48f))
         assertEquals(NowShape.Strip, WidgetLayouts.nowShape(180f, 60f))
         assertEquals(NowShape.Card, WidgetLayouts.nowShape(338f, 180f))
-        assertEquals(NowShape.Card, WidgetLayouts.nowShape(250f, 100f))
+        assertEquals(NowShape.Card, WidgetLayouts.nowShape(250f, 130f))
         assertEquals(NowShape.Card, WidgetLayouts.nowShape(420f, 280f))
         assertEquals(NowShape.Tile, WidgetLayouts.nowShape(165f, 180f))
-        assertEquals(NowShape.Tile, WidgetLayouts.nowShape(110f, 110f))
+        assertEquals(NowShape.Tile, WidgetLayouts.nowShape(110f, 130f))
+        assertEquals(NowShape.Tile, WidgetLayouts.nowShape(170f, 220f))
     }
 
     @Test
@@ -40,11 +43,12 @@ class WidgetsTest {
         assertEquals(ListeningShape.Today, WidgetLayouts.listeningShape(170f, 80f))
         assertEquals(ListeningShape.Today, WidgetLayouts.listeningShape(110f, 40f))
         assertEquals(ListeningShape.Week, WidgetLayouts.listeningShape(170f, 180f))
-        assertEquals(ListeningShape.Week, WidgetLayouts.listeningShape(110f, 100f))
+        assertEquals(ListeningShape.Today, WidgetLayouts.listeningShape(170f, 104f))
+        assertEquals(ListeningShape.Week, WidgetLayouts.listeningShape(110f, 130f))
     }
 
     @Test
-    fun albumsAreOneRowAt4x2AndTwoAt4x3() {
+    fun albumsTakeAsManyRowsAsFit() {
         val twoRows = WidgetLayouts.albumsGrid(338f, 180f)
         assertEquals(1, twoRows.rows)
         assertEquals(4, twoRows.columns)
@@ -55,6 +59,20 @@ class WidgetsTest {
         val threeRows = WidgetLayouts.albumsGrid(338f, 280f)
         assertEquals(2, threeRows.rows)
         assertEquals(8, threeRows.count)
+
+        // A Pixel launcher's 4×2 (360×224): two rows of five, 60 dp; its 4×3 (360×340): three rows of four.
+        val pixel = WidgetLayouts.albumsGrid(360f, 224f)
+        assertEquals(2, pixel.rows)
+        assertEquals(5, pixel.columns)
+        assertTrue(pixel.coverDp >= 56f)
+        // Everything fits: header, its gap, two rows of covers and captions with the gap between.
+        assertTrue(2 * WidgetLayouts.PADDING_DP + WidgetLayouts.HEADER_DP + WidgetLayouts.HEADER_GAP_DP + 2 * (pixel.coverDp + WidgetLayouts.CAPTION_DP) + WidgetLayouts.GAP_DP <= 224f)
+        // And across: the covers and their gaps inside the padding.
+        assertTrue(pixel.columns * pixel.coverDp + (pixel.columns - 1) * WidgetLayouts.GAP_DP <= 360f - 2 * WidgetLayouts.PADDING_DP)
+        val big = WidgetLayouts.albumsGrid(360f, 340f)
+        assertEquals(3, big.rows)
+        assertEquals(12, big.count)
+        assertTrue(big.count <= AlbumPicks.MAX)
 
         // A short 4×2 (some launchers give ~110 dp): one row, the covers smaller to fit the height.
         val short = WidgetLayouts.albumsGrid(338f, 110f)

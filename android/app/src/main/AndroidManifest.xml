@@ -68,11 +68,12 @@
                 android:resource="@xml/diagnostics_paths" />
         </provider>
 
-        <!-- The home-screen widget (Glance) and its buttons. -->
+        <!-- The home-screen widgets (Glance) and their buttons. Now playing keeps the first widget's
+             receiver, so a widget already placed becomes the new one in place. -->
         <receiver
             android:name=".widget.PlayerWidgetReceiver"
             android:exported="true"
-            android:label="@string/app_name">
+            android:label="@string/widget_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -81,8 +82,54 @@
                 android:resource="@xml/player_widget_info" />
         </receiver>
         <receiver
+            android:name=".widget.AlbumsWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_albums_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/albums_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".widget.RadioWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_radio_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/radio_widget_info" />
+        </receiver>
+        <!-- Listening also takes its own once-a-day alarm (explicit, not exported to other apps' broadcasts). -->
+        <receiver
+            android:name=".widget.ListeningWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_listening_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/listening_widget_info" />
+        </receiver>
+        <receiver
             android:name=".widget.WidgetButtonReceiver"
             android:exported="false" />
+        <!-- The Albums widget's settings: started by the launcher when it is added and on Reconfigure.
+             It checks the widget is one of this app's before doing anything. -->
+        <activity
+            android:name=".widget.AlbumsWidgetConfigActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:label="@string/widget_albums_label"
+            android:taskAffinity="">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
 
         <!-- WorkManager's foreground service, for the download worker. -->
         <service

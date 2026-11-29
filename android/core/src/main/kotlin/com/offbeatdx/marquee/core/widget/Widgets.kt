@@ -42,8 +42,11 @@ data class RadioGrid(val perRow: Int, val rows: Int, val tileDp: Float) {
 }
 
 object WidgetLayouts {
-    /** Under this height, one row of the grid: a strip. */
-    const val STRIP_UNDER_DP = 100f
+    /**
+     * Under this height, one row of the grid: a strip. A Pixel launcher's 4×1 is about 360×104 dp in
+     * portrait (627×62 in landscape), its 4×2 about 220 dp tall.
+     */
+    const val STRIP_UNDER_DP = 130f
 
     /** Narrower than this (and taller than a strip): the cover tile. */
     const val TILE_UNDER_DP = 220f
@@ -57,8 +60,11 @@ object WidgetLayouts {
     /** The Albums widget's header (the source's name and the Shuffle pill). */
     const val HEADER_DP = 32f
 
+    /** The space under the header. */
+    const val HEADER_GAP_DP = 4f
+
     /** A cover's short title under it. */
-    const val CAPTION_DP = 18f
+    const val CAPTION_DP = 20f
 
     /** The room the station on air takes beside the tiles (LIVE, its name, Stop). */
     const val ON_AIR_DP = 132f
@@ -76,17 +82,23 @@ object WidgetLayouts {
         if (heightDp >= STRIP_UNDER_DP && widthDp >= 100f) ListeningShape.Week else ListeningShape.Today
 
     /**
-     * Covers at least 64 dp and at most 96 dp across, three to six a row, as many as fit; a second row
-     * when the widget is tall enough for two (4×3), else one row sized to the height (4×2).
+     * Covers at most 96 dp across, three to six a row (at least 64 dp wide each), as many as fit; as
+     * many rows as fit with covers of at least 56 dp, up to three (a Pixel's 4×2 has room for two, its
+     * 4×3 for three; a short 4×2 gets one row sized to its height).
      */
     fun albumsGrid(widthDp: Float, heightDp: Float): AlbumsGrid {
         val inner = (widthDp - 2 * PADDING_DP).coerceAtLeast(0f)
         val columns = floor((inner + GAP_DP) / (MIN_COVER_DP + GAP_DP)).toInt().coerceIn(3, 6)
         val wide = ((inner - (columns - 1) * GAP_DP) / columns).coerceIn(32f, MAX_COVER_DP)
-        val body = heightDp - 2 * PADDING_DP + 4f - HEADER_DP
-        val rows = if (body >= 2 * (wide + CAPTION_DP) + GAP_DP) 2 else 1
-        val tall = (body - (rows - 1) * GAP_DP) / rows - CAPTION_DP
-        return AlbumsGrid(columns, rows, minOf(wide, tall).coerceAtLeast(32f))
+        val body = heightDp - 2 * PADDING_DP - HEADER_DP - HEADER_GAP_DP
+        fun coverFor(rows: Int) = (body - (rows - 1) * GAP_DP) / rows - CAPTION_DP
+        val rows = (3 downTo 2).firstOrNull { coverFor(it) >= MIN_ROW_COVER_DP } ?: 1
+        val tall = coverFor(rows).coerceAtLeast(32f)
+        if (tall >= wide) return AlbumsGrid(columns, rows, wide)
+        // Held down by the height: more of the smaller covers fit across.
+        val more = floor((inner + GAP_DP) / (tall + GAP_DP)).toInt().coerceIn(columns, 6)
+        val across = (inner - (more - 1) * GAP_DP) / more
+        return AlbumsGrid(more, rows, minOf(across, tall))
     }
 
     /**
@@ -103,13 +115,14 @@ object WidgetLayouts {
         }
         val perRow = floor((inner + GAP_DP) / (MIN_TILE_DP + GAP_DP)).toInt().coerceIn(3, 6)
         val tile = ((inner - (perRow - 1) * GAP_DP) / perRow).coerceAtMost(MAX_TILE_DP)
-        val body = heightDp - 2 * PADDING_DP + 4f - HEADER_DP
+        val body = heightDp - 2 * PADDING_DP - HEADER_DP - HEADER_GAP_DP
         val rows = floor((body + GAP_DP) / (tile + CAPTION_DP + GAP_DP)).toInt().coerceIn(1, 3)
         return RadioGrid(perRow, rows, tile)
     }
 
     private const val MIN_COVER_DP = 64f
     private const val MAX_COVER_DP = 96f
+    private const val MIN_ROW_COVER_DP = 56f
     private const val MIN_TILE_DP = 52f
     private const val MAX_TILE_DP = 64f
 }

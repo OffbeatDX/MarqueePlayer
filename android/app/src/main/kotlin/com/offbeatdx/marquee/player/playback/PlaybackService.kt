@@ -277,7 +277,14 @@ class PlaybackService : MediaLibraryService() {
         }
         scope.launch { NetworkMonitor.cameBack.collect { onNetworkBack() } }
         // The heart follows changes made anywhere (the UI, the outbox, a restart).
-        scope.launch { Library.favourites.collect { updateButtons() } }
+        scope.launch {
+            Library.favourites.collect {
+                updateButtons()
+                if (restored) widget.onPlayer(player)
+            }
+        }
+        // The widget's heart for a station is Your stations.
+        scope.launch { Stations.yours.collect { if (restored) widget.onPlayer(player) } }
         // A download that just finished becomes the copy to play, when the player opens the song
         // afresh anyway: idle, or about to load it again for a seek that waits. While it reads the
         // song, its next open (a seek, a retry) would read the downloaded copy, perhaps another

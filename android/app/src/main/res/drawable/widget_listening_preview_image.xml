@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A still picture of the Listening widget (previewImage): its card. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:width="150dp" android:height="64dp" android:drawable="@drawable/widget_preview_card_green" />
+</layer-list>

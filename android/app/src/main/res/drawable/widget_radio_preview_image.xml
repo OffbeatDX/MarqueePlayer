@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A still picture of the Radio widget (previewImage). -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:width="250dp" android:height="64dp" android:drawable="@drawable/widget_preview_card_amber" />
+    <item android:width="44dp" android:height="44dp" android:left="10dp" android:top="10dp" android:drawable="@drawable/widget_preview_tile_pink" />
+    <item android:width="44dp" android:height="44dp" android:left="60dp" android:top="10dp" android:drawable="@drawable/widget_preview_tile_green" />
+    <item android:width="44dp" android:height="44dp" android:left="110dp" android:top="10dp" android:drawable="@drawable/widget_preview_tile_blue" />
+    <item android:width="34dp" android:height="14dp" android:left="164dp" android:top="18dp" android:drawable="@drawable/widget_preview_live" />
+    <item android:width="22dp" android:height="22dp" android:left="216dp" android:top="21dp" android:drawable="@drawable/widget_stop" />
+</layer-list>

@@ -49,8 +49,8 @@ data class WidgetAlbum(val id: String, val name: String, val artist: String? = n
 }
 
 object AlbumPicks {
-    /** At most this many albums are kept for a widget (six columns, two rows). */
-    const val MAX = 12
+    /** At most this many albums are kept for a widget (six columns, three rows). */
+    const val MAX = 18
 
     /** The downloaded albums, the newest download first. */
     fun downloaded(pins: List<Pin>): List<WidgetAlbum> =

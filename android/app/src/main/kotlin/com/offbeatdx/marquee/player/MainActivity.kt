@@ -107,12 +107,14 @@ class MainActivity : ComponentActivity() {
         handleOpen(intent)
     }
 
-    /** The widget and the notification open Now Playing. */
+    /** The widgets and the notification open Now Playing, Radio or Listening. */
     private fun handleOpen(intent: Intent?) {
-        if (intent?.getStringExtra(EXTRA_OPEN) == OPEN_NOW_PLAYING) {
-            UiRequests.openNowPlaying.value = true
-            intent.removeExtra(EXTRA_OPEN)
+        when (val page = intent?.getStringExtra(EXTRA_OPEN)) {
+            null -> return
+            OPEN_NOW_PLAYING -> UiRequests.openNowPlaying.value = true
+            OPEN_RADIO, OPEN_LISTENING -> UiRequests.openPage.value = page
         }
+        intent.removeExtra(EXTRA_OPEN)
     }
 
     override fun onStart() {
@@ -136,12 +138,20 @@ class MainActivity : ComponentActivity() {
         private const val KEY_ASKED_NOTIFICATIONS = "asked_notifications"
         private const val EXTRA_OPEN = "marquee.open"
         private const val OPEN_NOW_PLAYING = "now_playing"
+        const val OPEN_RADIO = "radio"
+        const val OPEN_LISTENING = "listening"
 
         /** Opens the app on Now Playing (the widget, the notification). */
         fun nowPlayingIntent(context: Context): Intent =
             Intent(context, MainActivity::class.java)
                 .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                 .putExtra(EXTRA_OPEN, OPEN_NOW_PLAYING)
+
+        /** Opens the app on [page] ([OPEN_RADIO], [OPEN_LISTENING]), or as it was when null (the widgets). */
+        fun openIntent(context: Context, page: String?): Intent =
+            Intent(context, MainActivity::class.java)
+                .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .apply { if (page != null) putExtra(EXTRA_OPEN, page) }
     }
 }
 
@@ -149,4 +159,7 @@ class MainActivity : ComponentActivity() {
 object UiRequests {
     /** Set when the widget or notification asked for Now Playing; the scaffold opens it and clears this. */
     val openNowPlaying = kotlinx.coroutines.flow.MutableStateFlow(false)
+
+    /** A page a widget asked for ([MainActivity.OPEN_RADIO], [MainActivity.OPEN_LISTENING]); the scaffold opens it and clears this. */
+    val openPage = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
 }
