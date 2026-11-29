@@ -208,6 +208,57 @@ your server** is the server's own play counts (`getAlbumList2` frequent), from e
 plays to it, said as such. Nothing is sent to work any of it out; it is worked out when the page
 opens, when the period changes and after a play is kept, never in the background.
 
+## Widgets
+
+Four home-screen widgets, in the app's look: a dark card with the launcher's own corner radius
+(Android 12+) and a glow from the cover, the accent always from a cover (or a station's tile), as in
+the app. Each has its own preview and description in the widget picker.
+
+- **Now playing** (4×1 by default) takes its shape from its size: a **strip** at 4×1 (cover, title
+  and artist, then the heart, play/pause and next on the right; 3×1 and 2×1 drop the heart, then
+  next), a **cover tile** at 2×2 (the cover fills it, the title and Play over a dark fade) and a
+  **card** at 4×2 and larger (a big cover, "Now playing", "Paused" or LIVE, the title, "artist ·
+  album", the heart, previous, play and next; at 4×3 the buttons get a row of their own). The heart
+  is the song's favourite, or while a station plays its Your-stations heart, as in the app; in a
+  test build it says "Read-only test build". When nothing plays it shows the last queue's song,
+  and Play resumes it; with no queue at all, **Shuffle all** plays random songs from the whole
+  library (offline, the downloaded songs). No progress bar: keeping one right would mean drawing the
+  widget every second. A tap on the cover or the titles opens Now Playing. The widget placed by
+  earlier versions becomes this one in place.
+- **Albums** (4×2, up to 4×3): covers with their short titles, as many rows as fit (two at a
+  Pixel's 4×2, three at 4×3). A tap on a cover plays the album; **Shuffle** plays them all,
+  shuffled. When it is added, a settings screen picks what it shows: **Recently played**,
+  **Recently added**, **Favourites**, **Downloaded** (works offline) or **Random**; Reconfigure
+  (Android 12+, hold the widget) changes it later. Random keeps its albums until its reshuffle
+  button is tapped, never on a timer; albums it has not shown come first. The source's name is in
+  the accent, which comes from the first cover.
+- **Radio** (4×1, up to 4×2): Your stations as tiles, the station's logo when the app has fetched
+  it, otherwise its lettered tile. A tap plays the station (the queue set aside, as in the app); the
+  one on air has a ring, with LIVE, its name and **Stop** beside the tiles. At 4×2 the tiles have
+  their names. A tap anywhere else opens Radio.
+- **Listening** (2×1, up to 2×2): **Today** (the time listened today, and the change on all of
+  yesterday) or, taller, **This week** (hours since Monday, the change on all of last week, the top
+  artist and the streak). Counted as the Listening page counts, from the plays kept on the phone. A
+  tap opens Listening.
+
+**When they are drawn.** None has an update period, a timer or polling. Now playing is drawn when
+the track, play or pause, the heart or the station changes (the playback service says so, once per
+burst of changes); Radio when Your stations change or a station goes on or off air; Albums when the
+app fetches its source's shelf again (Home's refresh), when the downloads change (Downloaded), on a
+reshuffle and when its source is changed; Listening when a play is counted and when the day turns
+(one inexact alarm just after midnight that does not wake the phone, set only while a Listening
+widget is placed), and only when a figure changed. Every widget is also drawn once when the app's
+process starts (after a force-stop Android shows widgets as errors until they are drawn again).
+Each is drawn only when what it shows differs from what is on screen.
+
+**What they fetch.** Nothing on their own: covers are scaled once to the size they are drawn at and
+kept in memory (a few MB at most; one bitmap serves every size of a widget). A widget the system
+redraws by itself reads only the caches (an album whose cover was never fetched shows the album
+mark); covers are fetched only when the app is the one asking (the playback service for the song
+playing, a shelf the app just fetched, a source just chosen, a reshuffle). Station logos come from
+the app's cache only. The server is asked for random albums only when Random's reshuffle is tapped,
+and for random songs only when Shuffle all is.
+
 ## Downloads and offline
 
 - Download (or long-press → Download) an album, a playlist or a song. Downloads are WorkManager
@@ -243,7 +294,9 @@ opens, when the period changes and after a play is kept, never in the background
 - **What runs in the background** (besides playback): the scrobble/favourite outbox (`outbox`, one
   job when something waits, needs a network, at most 2 h later) and, with a playlist downloaded,
   the playlist check (`downloads-playlist-sync`, daily, Wi-Fi and charging). Downloads run only
-  while something is missing. No alarms, no periodic timers.
+  while something is missing. No periodic timers; one alarm only while a Listening widget is placed
+  (just after midnight, inexact, not a wake-up, see [Widgets](#widgets)). The widgets are drawn only
+  when what they show changes.
 
 The audit (emulator, benchmark build, before the first release; an emulator has no offload hardware, so its CPU
 numbers are what a phone pays with the EQ on, not what it pays with offload):
@@ -284,7 +337,7 @@ that song on the phone, and says where the lyrics came from.
 
 - **Stored on the phone, in the app's private storage:** the session (salt and token, encrypted with
   a Keystore key), settings (SharedPreferences: `session`, `ui`, `playback`, `library`, `eq`,
-  `downloads`), the plays counted on the phone for the Listening page (`files/plays.jsonl`), radio stations (SharedPreferences `radio`: yours, the ones hearted in the directory with its details of them, the server's as last listed, and Playable only), the lyrics timing set per song (`files/lyrics-offsets.json`), station logos (`cache/stations`), the last server answers (`files/responses`), the queue, favourites and the outbox,
+  `downloads`), the plays counted on the phone for the Listening page (`files/plays.jsonl`), radio stations (SharedPreferences `radio`: yours, the ones hearted in the directory with its details of them, the server's as last listed, and Playable only), the lyrics timing set per song (`files/lyrics-offsets.json`), station logos (`cache/stations`), the last server answers (`files/responses`), the queue, favourites and the outbox, what the widgets show (SharedPreferences `widget`: the song playing or last played; `widget_albums`: each Albums widget's source and Random's albums),
   downloads and their covers (`files/downloads`), the caches (`cache/media`, `cache/covers`,
   `cache/lyrics`, `cache/art`). App backups are off. Sign out deletes all of it.
 - **Sent anywhere:** only to your server; to a radio station's own server while you play it (its
@@ -377,11 +430,17 @@ headless emulator and pushing the test config into the debug or benchmark build:
   read-only allowlist, quality rules, prefetch and recovery rules, pins and their covers, the outbox,
   LRC parsing and LRCLIB matching, the EQ maths and APO import, the accent, Auto's browse tree, the
   radio directory against local stand-ins (server discovery and failover, the hour's cache, the
-  click, the user agent), the station rules (playable, logos, stepping) and https-only.
+  click, the user agent), the station rules (playable, logos, stepping), https-only, and the
+  widgets' rules (the shape for each size, what Now playing says, the Albums sources and reshuffle,
+  the Listening figures and the day turn).
 - The benchmark build is the release build (R8, not debuggable) signed with the debug key, read-only,
   `profileable`: for start-up, scrolling (`dumpsys gfxinfo …bench`) and the battery audit.
 - Debug only: `AutoHarnessActivity` stands in for Android Auto (`adb -s emulator-5580 shell am start -n
   com.offbeatdx.marquee.player.debug/com.offbeatdx.marquee.player.harness.AutoHarnessActivity --es query <text>`);
+  with `--ez pinWidget true` it asks the launcher to add a widget (Now playing, or `--es widget
+  albums|radio|listening`; an Albums widget added this way gets no settings screen, so `--es source
+  recent|added|favourites|downloaded|random` sets it), and with `--ez configureAlbums true` it opens
+  the first Albums widget's settings, as Reconfigure does;
   a file `files/debug-no-stall-fix` turns off the network-stall fixes for comparisons.
 
 ## Project layout
@@ -398,6 +457,7 @@ android/
     playback/ offline/ sync/          quality, prefetch and recovery rules; pins and covers; the outbox
     library/ lyrics/ eq/ art/         shelves and sorts; LRC and LRCLIB; the EQ maths; accent and blur
     auto/ settings/                   Auto's browse tree; settings models
+    widget/ stats/                    the widgets' shapes by size, Albums sources; listening figures
     radio/ net/                       stations, the radio-browser.info client, logo rules; https-only
     diag/                             the log scrubber, the ring log, the crash handler, the report
   app/                              the Android app (com.offbeatdx.marquee.player)
@@ -405,7 +465,7 @@ android/
     offline/ sync/                    downloads, their worker and cover store; the outbox worker
     data/ session/ net/               the data layer and response cache; sign-in; network state
     diag/                             the app log (logcat + file), Share diagnostics
-    art/ widget/                      covers (Coil, the cover provider), accent; the Glance widget
+    art/ widget/                      covers (Coil, the cover provider), accent; the Glance widgets
     ui/                               Compose screens: home, library, album, artist, search, player, settings
     src/debug, src/release            the test-only parts and their release stubs; the release's network config (http for stations)
 ```

@@ -27,6 +27,18 @@ says why not.
 | **Album page**: the cover beside the titles, the format line (`FLAC · 16-bit / 44.1 kHz`, `Mixed formats`), compact track rows, the artist only when it differs | The cover above everything (the tracks below the fold), two-line rows | **Now**: the cover beside "Album", the title, artist, year · tracks · length and the format line (the desktop's album summary, from the songs' details the page already has; hidden when unknown); Play and Shuffle pills with the heart and Download on the right; ⋯ opens the long-press sheet; one-line track rows of 48 dp (the mockup's 44 would be under the touch minimum), the artist as "feat. …" or the track's own only when it differs, the playing track in the accent with a static level glyph. Playlists and favourite songs share the header |
 | **Library**: a dense wall of covers, the segmented switch for its views, small filter chips | Two columns, Material tabs, Material chips | **Now**: three covers a row (Settings > Interface > Library > Cover size: Small three, Large two; one more each from 600 dp wide), the desktop's switch for Albums / Artists / Playlists / Genres (swipe sideways between them too), small chips, the sort as a small pill |
 
+## Widgets (Android only)
+
+The desktop has no home-screen widgets; its mini player strip is the nearest thing. On the phone
+(`feature/android-widgets`, from the approved mockups): **Now playing** in three shapes by its size
+(a 2×2 cover tile, a 4×1 strip, a 4×2 or larger card) with the heart, LIVE for a station, the last
+queue's song with Play when nothing plays and Shuffle all with no queue; **Albums** (Recently played,
+Recently added, Favourites, Downloaded or Random, chosen when it is added; a tap plays an album,
+Shuffle plays them all); **Radio** (Your stations as tiles, LIVE and Stop); **Listening** (Today,
+This week). Colours always come from the cover, as in the app. Not done: a 1×1 Mix widget, and
+"Match the system" (Material You) colours, both left out of the approved set. See the README's
+Widgets section.
+
 ## Already at parity, or as close as a phone needs
 
 | Desktop | Android |
@@ -50,15 +62,15 @@ says why not.
 | Listening: genres, "first listened", "forgotten favourites", the period arrows | The first version keeps to the numbers that are honest from the start (a new history is empty) |
 | Crossfade | DESIGN.md says no crossfade (gapless albums, offload); unchanged |
 | Radio in Android Auto (a Stations folder) | Auto needs its own browse node and tests in the harness |
-| Listening on the widget or in Auto | Not asked for; the page is enough for now |
+| Listening in Auto | Not asked for; the page and the widget are enough for now |
 
 ## Not for a phone
 
 | Desktop | Why not |
 | --- | --- |
 | Visualizer | Battery rule: no visualizers |
-| Mini player strip, always on top | Android has its own mini player, the notification and the widget |
-| Tray, close button, start at sign-in, file types (Settings > System) | Desktop OS integration; Android's are the notification, Auto and the widget |
+| Mini player strip, always on top | Android has its own mini player, the notification and the widgets |
+| Tray, close button, start at sign-in, file types (Settings > System) | Desktop OS integration; Android's are the notification, Auto and the widgets |
 | Keys (shortcuts) | No keyboard; media buttons already work |
 | macOS chrome, glass panels, interface size | Desktop window chrome; Android follows the system's font size and display size |
 | Output device, exclusive mode, the output line | Android routes audio (Bluetooth, USB, speaker) and resamples in its mixer; the app cannot choose or report it honestly |

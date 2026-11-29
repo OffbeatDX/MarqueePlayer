@@ -22,7 +22,7 @@ This folder is self-contained: nothing outside `android/` is changed by Android 
 | Quality | Original on Wi-Fi, Opus (128 kbps default) on mobile data; both adjustable. Downloads have their own setting |
 | Audio | Gapless; ReplayGain (track / album / off) applied as player volume; sleep timer; built-in EQ, off by default (10-band graphic + presets + AutoEq / Equalizer APO parametric import). No crossfade |
 | Lyrics | Navidrome first (`getLyricsBySongId`, synced when available), then LRCLIB when the user turns it on (off by default and offered once, as on the desktop), cached |
-| Surfaces | Notification and lock screen, Bluetooth and headset buttons, Android Auto, a home-screen widget |
+| Surfaces | Notification and lock screen, Bluetooth and headset buttons, Android Auto, home-screen widgets |
 | Look | The desktop's tokens (`crates/app/ui/theme.slint`), the accent from the cover (port of `crates/library/src/accent.rs`), blurred art computed once (never a live blur), a pure-black option for OLED |
 | Distribution | Sideloaded APKs, not a store. minSdk 31, targetSdk 35. No proprietary Google libraries (Play services, Firebase): the app is GPL-3.0-or-later, so Cast was dropped |
 | Orientation | Portrait and landscape, everywhere |
@@ -137,8 +137,9 @@ remove all; cache: cap 1/2/4/8 GB, clear, prefetch count) · Playback (volume le
 · Now playing (lyrics online, technical details) · Interface (accent from cover or fixed, pure black, Home shelves, bottom bar) ·
 About.
 
-**Widget.** Shows the cover, title and artist, with previous, play/pause and next. Built
-with Glance and updated only when the track or the play state changes.
+**Widgets.** Now playing (a cover tile, a strip or a card by its size, with the heart), Albums
+(a source chosen when added), Radio (Your stations) and Listening (today, this week). Built with
+Glance, no update period: each is drawn only when what it shows changes (README, "Widgets").
 **Android Auto.** A browse tree: Home shelves, Playlists, Recently played, Downloads.
 Search is supported.
 
@@ -259,7 +260,8 @@ The README describes the result.
 - **The equalizer** is scoped to the 10-band graphic EQ and one imported profile; the audio
   session is also handed to system equalizer apps.
 - **Auto and the widget**: artwork for other apps comes from a cover content provider, so no URL
-  with the token leaves the app. The widget is Glance with no update period.
+  with the token leaves the app. The widgets are Glance with no update period; they read covers from
+  the cache and fetch nothing on their own.
 - **Release**: `build.ps1 -Release` creates the key on first use (RSA 4096, 30 years) in
   `~/.marquee-android/`; the version is the desktop app's release number, in `version.properties`
   or given with `-Pmarquee.version` (the `versionCode` follows from it), and Gradle alone builds, tests and scans
