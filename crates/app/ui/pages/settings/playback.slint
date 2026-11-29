@@ -21,6 +21,7 @@ export component PlaybackSection inherits VerticalLayout {
             divider: false;
             label: "Output device";
             hint: "Where music plays.";
+            more: PlatformWords.output-more;
             TextButton {
                 text: Output.device-label;
                 glyph: Icons.collapse;
@@ -28,7 +29,7 @@ export component PlaybackSection inherits VerticalLayout {
                 clicked => { Actions.output-menu(self.absolute-position.x, self.absolute-position.y + self.height + 6px); }
             }
         }
-        SwitchRow {
+        if Player.exclusive-offered: SwitchRow {
             label: PlatformWords.exclusive-title;
             hint: PlatformWords.exclusive-hint;
             more: PlatformWords.exclusive-more;

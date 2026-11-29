@@ -6,6 +6,9 @@
 //!   a reconnect, Discord connected and refusing, the chosen output device away (Playback;
 //!   shown through the same calls the app
 //!   makes, nothing is removed or sent);
+//! - other systems' rows, by the properties those systems set (`plat-*`): Linux without a
+//!   tray (closing quits, no choice), macOS (the menu bar's words, no tray-click choice, no
+//!   exclusive mode);
 //! - the keyboard: Tab to the filter box, the section list and into a section; the
 //!   arrows moving through the list; a switch and a segmented control from the keys;
 //! - "Find a setting": a query, its results, Enter going to the first;
@@ -159,6 +162,44 @@ pub fn run() {
         crate::connections::listens::show(st, &listenbrainz::Status { state: listenbrainz::State::Disconnected, queued: 0, note: String::new(), accepting: false, refused: String::new() });
         crate::output::refresh(st);
         line(r, format!("[marks] cleared: Output attention {}, Last.fm attention {}", app.global::<crate::Output>().get_attention(), app.global::<crate::LastFm>().get_attention()));
+        views::settings_section(st, nav::LIBRARY);
+    });
+
+    // ---- other systems' rows, shown here (the properties those systems set) ------------------
+    // Linux without a tray: closing quits, said with no choice. macOS: the menu bar's words, no
+    // tray-click choice, no exclusive mode (the output device's "More" says why).
+    step!(300, |st, app, r| {
+        app.global::<crate::Player>().set_no_tray(true);
+        views::settings_section(st, nav::SYSTEM);
+        line(r, "[platform] as Linux without a tray".into());
+    });
+    step!(600, |_st, app, _r| {
+        snapshot(app, "plat-01-system-no-tray");
+        let p = app.global::<crate::Player>();
+        p.set_no_tray(false);
+        p.set_tray_click_offered(false);
+        p.set_exclusive_offered(false);
+        p.set_tray_animation_offered(false);
+        let w = app.global::<crate::PlatformWords>();
+        w.set_tray_place("the menu bar".into());
+        w.set_output_more("There is no exclusive mode on macOS: playback shares the device with other apps, through Core Audio.".into());
+        w.set_system_blurb("How Marquee Player fits in with macOS: closing the window, the menu bar, and opening at login.".into());
+        w.set_autostart("Open at login".into());
+    });
+    step!(600, |_st, app, r| {
+        line(r, "[platform] as macOS".into());
+        snapshot(app, "plat-02-system-macos");
+    });
+    step!(300, |st, _app, _r| views::settings_section(st, nav::PLAYBACK));
+    step!(600, |st, app, _r| {
+        snapshot(app, "plat-03-playback-macos");
+        let w = crate::platform::system::words();
+        let p = app.global::<crate::PlatformWords>();
+        p.set_tray_place(w.tray_place.into());
+        p.set_output_more(w.output_more.into());
+        p.set_system_blurb(w.system_blurb.into());
+        p.set_autostart(w.autostart.into());
+        views::refresh_player_settings(st);
         views::settings_section(st, nav::LIBRARY);
     });
 

@@ -126,6 +126,8 @@ fn offered(label: &str) -> bool {
         "Start with Windows" => crate::platform::integration::autostart(edition).is_some(),
         "Default app for music files" => crate::platform::integration::default_apps_available(edition),
         "Animated tray icon" => crate::platform::system::TRAY_ANIMATES,
+        "Clicking the tray icon" => crate::platform::system::TRAY_CLICK_CHOOSES,
+        "Exclusive mode" => crate::platform::system::EXCLUSIVE_OFFERED,
         "Sync favourites with the server" | "Report plays to the server" => {
             crate::state::with(|st| st.app.upgrade().is_none_or(|app| !app.global::<crate::Server>().get_plex())).unwrap_or(true)
         }
@@ -205,7 +207,9 @@ mod tests {
 
     #[test]
     fn finds_by_name_and_by_what_it_is_about() {
-        assert_eq!(find("exclusive"), vec![Hit { label: crate::platform::system::words().exclusive_title.into(), section: PLAYBACK }]);
+        // Not on macOS, which has no exclusive mode.
+        let exclusive = if crate::platform::system::EXCLUSIVE_OFFERED { vec![Hit { label: crate::platform::system::words().exclusive_title.into(), section: PLAYBACK }] } else { vec![] };
+        assert_eq!(find("exclusive"), exclusive);
         assert_eq!(labels("Lyrics online"), vec!["Look up lyrics online"]);
         assert_eq!(labels("normalise"), vec!["Volume levelling"]);
         assert_eq!(labels("replaygain")[0], "Volume levelling", "found by its old name");
@@ -213,12 +217,14 @@ mod tests {
         // (never in a test run).
         let autostart = crate::platform::integration::autostart(crate::edition::get()).is_some();
         let start = crate::platform::system::words().autostart;
-        // The moving tray icon only where the tray takes one (not macOS).
+        // The moving tray icon and the click's choice only where the tray takes them (not macOS).
+        let clicks = crate::platform::system::TRAY_CLICK_CHOOSES;
         let mut tray = vec!["Clicking the tray icon", "Animated tray icon", "Closing the window", start];
-        tray.retain(|&l| (l != "Animated tray icon" || crate::platform::system::TRAY_ANIMATES) && (l != start || autostart));
+        tray.retain(|&l| (l != "Animated tray icon" || crate::platform::system::TRAY_ANIMATES) && (l != "Clicking the tray icon" || clicks) && (l != start || autostart));
         assert_eq!(labels("tray"), tray);
-        assert_eq!(labels("tray click"), vec!["Clicking the tray icon"]);
-        assert_eq!(labels("double click"), vec!["Clicking the tray icon"]);
+        let click: Vec<&str> = if clicks { vec!["Clicking the tray icon"] } else { vec![] };
+        assert_eq!(labels("tray click"), click);
+        assert_eq!(labels("double click"), click);
         assert_eq!(labels("autostart").len(), usize::from(autostart));
         // Found under the platform's name, the label its row shows.
         if autostart {

@@ -21,6 +21,12 @@ pub const HAS_SKIA_OPENGL: bool = false;
 /// The tray icon's bars move while music plays (`tray::anim`, Settings > System).
 pub const TRAY_ANIMATES: bool = true;
 
+/// Settings > Playback offers exclusive mode (WASAPI exclusive).
+pub const EXCLUSIVE_OFFERED: bool = true;
+
+/// Settings > System offers what a click on the tray icon does.
+pub const TRAY_CLICK_CHOOSES: bool = true;
+
 /// The visualizer's paths are all anti-aliased at any scale factor (`visualizer::aa_policy`;
 /// only macOS draws its fills without at 2x).
 pub const VIZ_FILLS_ALIASED_AT_2X: bool = false;
@@ -382,6 +388,8 @@ pub const WORDS: crate::platform::Words = crate::platform::Words {
     exclusive_hint: "Bit-perfect, without the Windows mixer. Other apps go silent while it plays.",
     exclusive_more: "The device plays each track at its own sample rate and bit depth. It is let go a few seconds into a pause and when playback stops. Volume and ReplayGain still apply, and the equalizer while it is on; a track a crossfade brings in at another rate is converted to the rate playing until the next pause (the technical details say each).",
     profile: "user profile (AppData)",
+    tray_place: "the tray",
+    output_more: "",
     system_blurb: "How Marquee Player fits in with Windows: closing the window, the tray icon, starting at sign-in, and music files.",
     autostart: "Start with Windows",
     autostart_more: "Windows' Startup apps (Settings > Apps > Startup, or Task Manager) can turn it off too; turned off there, it shows off here.",

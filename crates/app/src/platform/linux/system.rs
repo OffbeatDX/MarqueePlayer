@@ -42,6 +42,12 @@ pub const HAS_SKIA_OPENGL: bool = true;
 /// The tray icon's bars move while music plays (`tray::anim`, Settings > System).
 pub const TRAY_ANIMATES: bool = true;
 
+/// Settings > Playback offers bit-perfect playback (PipeWire at each track's rate).
+pub const EXCLUSIVE_OFFERED: bool = true;
+
+/// Settings > System offers what a click on the tray icon does.
+pub const TRAY_CLICK_CHOOSES: bool = true;
+
 /// The visualizer's paths are all anti-aliased at any scale factor (`visualizer::aa_policy`;
 /// only macOS draws its fills without at 2x).
 pub const VIZ_FILLS_ALIASED_AT_2X: bool = false;
@@ -319,6 +325,8 @@ pub const WORDS: crate::platform::Words = crate::platform::Words {
     exclusive_hint: "Asks PipeWire to run at each track's own sample rate, so it is not resampled. Other apps keep playing.",
     exclusive_more: "PipeWire switches its rate where its configuration and the device allow it (default.clock.allowed-rates); other apps at another rate are then resampled instead. The technical details say the rate PipeWire runs at and whether it resamples. Volume, ReplayGain and the equalizer still apply in the app, and a track a crossfade brings in at another rate is converted to the rate playing until the next pause; for bit-perfect output keep the system volume at 100%.",
     profile: "home folder",
+    tray_place: "the tray",
+    output_more: "",
     system_blurb: "How Marquee Player fits in with your desktop: closing the window and the tray icon.",
     autostart: "Start with the system",
     autostart_more: "The desktop's Autostart settings start apps on Linux.",

@@ -32,6 +32,13 @@ pub const RENDERERS: &[(&str, &str)] = &[("skia", "Skia (Metal)")];
 /// times a second for as long as music played (`tray::anim`). Settings does not offer it.
 pub const TRAY_ANIMATES: bool = false;
 
+/// Core Audio has no exclusive mode the app uses: Settings > Playback does not offer one (the
+/// output device's "More" says why, `Words::output_more`).
+pub const EXCLUSIVE_OFFERED: bool = false;
+
+/// A click on a status item always opens its menu: Settings > System offers no choice for it.
+pub const TRAY_CLICK_CHOOSES: bool = false;
+
 /// Full Skia anti-aliasing is kept for the Settings preview and transient fallback frames;
 /// steady-state playback on Now Playing runs on the native Metal underlay (`visualizer::metal`)
 /// with per-pixel analytic AA at 1× sample count.
@@ -346,6 +353,8 @@ pub const WORDS: crate::platform::Words = crate::platform::Words {
     exclusive_hint: "Not available on macOS: playback shares the device with other apps, through Core Audio.",
     exclusive_more: "Core Audio plays at the device's own rate (Audio MIDI Setup sets it) and converts each track to it. Volume, ReplayGain and the equalizer apply in the app; the technical details say the rate the device runs at.",
     profile: "home folder",
+    tray_place: "the menu bar",
+    output_more: "There is no exclusive mode on macOS: playback shares the device with other apps, through Core Audio. It plays at the device's own rate (Audio MIDI Setup sets it) and converts each track to it. Volume, ReplayGain and the equalizer apply in the app; the technical details say the rate the device runs at.",
     system_blurb: "How Marquee Player fits in with macOS: closing the window, the menu bar, and opening at login.",
     autostart: "Open at login",
     autostart_more: "A LaunchAgent in your Library (LaunchAgents) starts it. System Settings > General > Login Items lists it as a background item; turned off there, it does not start at login.",

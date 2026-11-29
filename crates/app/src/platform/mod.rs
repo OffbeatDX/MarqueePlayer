@@ -316,6 +316,11 @@ pub struct Words {
     pub exclusive_more: &'static str,
     /// Where a standalone copy keeps its files: "user profile", "home folder".
     pub profile: &'static str,
+    /// Where the app stays while its window is closed: "the tray", "the menu bar" (macOS).
+    pub tray_place: &'static str,
+    /// Settings > Playback, the output device's "More" ("" for none): on macOS, why there is
+    /// no exclusive mode.
+    pub output_more: &'static str,
     /// Settings > System: what the section is about (its blurb).
     pub system_blurb: &'static str,
     /// Settings > System, the setting that starts the app with the session: "Start with

@@ -417,6 +417,11 @@ export global Player {
     in-out property <bool> tray-animation: true;
     // Whether the system's tray takes a moving icon (not macOS: platform::system::TRAY_ANIMATES).
     in-out property <bool> tray-animation-offered: true;
+    // Whether a click on the tray icon can be chosen (not macOS, where a click on a status item
+    // opens its menu: TRAY_CLICK_CHOOSES), and whether exclusive mode is offered (not macOS:
+    // EXCLUSIVE_OFFERED).
+    in-out property <bool> tray-click-offered: true;
+    in-out property <bool> exclusive-offered: true;
     // Settings > System > Start with Windows (edition.rs, platform::integration): offered
     // where the system has it; on when this exe is in the startup list. The portable edition
     // says what it writes.
@@ -1599,6 +1604,10 @@ export global PlatformWords {
     in-out property <string> exclusive-title: "Exclusive mode";
     in-out property <string> exclusive-hint;
     in-out property <string> exclusive-more;
+    // Where the app stays while its window is closed ("the tray", "the menu bar" on macOS), and
+    // the output device's "More" in Settings > Playback (macOS: why there is no exclusive mode).
+    in-out property <string> tray-place: "the tray";
+    in-out property <string> output-more;
     // Settings > System: what the section is about, and the setting that starts the app with
     // the session.
     in-out property <string> system-blurb;

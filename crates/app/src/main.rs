@@ -636,6 +636,8 @@ fn set_platform_words(app: &AppWindow) {
     p.set_exclusive_title(w.exclusive_title.into());
     p.set_exclusive_hint(w.exclusive_hint.into());
     p.set_exclusive_more(w.exclusive_more.into());
+    p.set_tray_place(w.tray_place.into());
+    p.set_output_more(w.output_more.into());
     p.set_system_blurb(w.system_blurb.into());
     p.set_autostart(w.autostart.into());
     p.set_autostart_more(w.autostart_more.into());
