@@ -7,7 +7,7 @@ music app can. Kotlin, Jetpack Compose, Media3. The design decisions, their reas
 and testing rules are in [docs/DESIGN.md](docs/DESIGN.md). This folder is self-contained: nothing outside `android/` belongs to it.
 
 - [Building](#building) · [Installing](#installing-on-the-phone) · [Signing in](#first-sign-in) ·
-  [Settings](#settings) · [Radio](#radio) · [Listening](#listening) · [Downloads and offline](#downloads-and-offline) · [Battery](#battery) ·
+  [Settings](#settings) · [Radio](#radio) · [Gestures](#gestures) · [Listening](#listening) · [Downloads and offline](#downloads-and-offline) · [Battery](#battery) ·
   [Android Auto](#android-auto) · [Lyrics](#lyrics) · [Privacy](#privacy) ·
   [Other phones](#on-other-phones-for-friends) · [Reporting a problem](#reporting-a-problem) ·
   [Testing](#testing) · [Project layout](#project-layout) · [Licence](#licence)
@@ -177,10 +177,24 @@ A tap plays the station live, the way the desktop does:
   and the streams, never radio-browser.info or a station's server, as for LRCLIB (see
   [Testing](#testing)).
 
+## Gestures
+
+- **Library**: Albums, Artists, Playlists and Genres are pages side by side: tap the switch or swipe
+  sideways. Each keeps its place in its list; a page's list loads when it is first shown or swiped
+  towards, and the tab last shown opens next time.
+- **Now Playing**: swipe down to close; swipe sideways between Cover, Lyrics and Up next.
+- **Up next**: drag a row by its handle to move it. Swipe a row **left** to remove it: past almost
+  half its width, however fast (a quick flick springs back). A swipe to the right on a row goes back
+  to Lyrics. Every remove (the swipe, the long-press sheet's Remove, TalkBack's "Remove from queue")
+  says "Removed *title*" with **Undo**, which puts the song back where it was in the play order,
+  with shuffle on or off.
+- **Mini player**: swipe sideways for previous or next, up (or tap) to open Now Playing.
+
 ## Listening
 
 The Listening tab is the desktop's Listening page, from what the phone can say honestly. Week (from
-Monday), Month, Year or All time: a sentence for the period over its most played album, the time
+Monday), Month, Year or All time (the switch at the top, or swipe sideways between them; the top
+albums' row scrolls first and hands over at its ends): a sentence for the period over its most played album, the time
 listened, plays, artists and albums with the change from the period before ("12% more than last
 week"), the streak (days in a row with a play, up to today; a day not over yet doesn't end it), the
 top artists, albums and tracks (Play all plays the top 50), and the listening clock (every hour of
@@ -262,7 +276,7 @@ until you turn it on: the first song without lyrics offers it in the lyrics view
 sent ("Not now" keeps it off and the offer away; Settings > Now playing has the switch). Answers are
 cached on the phone, including "none", so a song is looked up once. Synced lyrics follow playback
 and a tap seeks to the line. They are Now Playing's Lyrics page (the switch at its top: Cover,
-Lyrics, Up next), with the controls still under them; the row under synced lyrics has the desktop's
+Lyrics, Up next, or swipe sideways), with the controls still under them; the row under synced lyrics has the desktop's
 timing − and + (0.1 s a tap, 1 s a long press, the figure resets it; positive is later), kept for
 that song on the phone, and says where the lyrics came from.
 

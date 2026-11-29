@@ -87,7 +87,8 @@ Lyrics, Queue, Sleep timer and ⋯. A Sound button at the top (lit while levelli
 on) opens the desktop's Sound panel as a sheet: levelling with this song's gain, the equalizer's
 curve, switch and presets. Lyrics replace the cover area: synced lyrics
 follow playback, tapping a line seeks to it, and plain lyrics scroll. The queue is a
-bottom sheet: drag to reorder, swipe to remove, and the current track is pinned.
+bottom sheet (now Now Playing's Up next page): drag to reorder, swipe left to remove (Undo in the
+snackbar), and the current track is pinned.
 **Landscape:** the cover is on the left at full height. The right pane holds the title,
 seek bar and controls. Lyrics replace the cover on the left, so the controls stay in
 reach while reading.
