@@ -182,8 +182,7 @@ pub fn run() {
         p.set_tray_animation_offered(false);
         let w = app.global::<crate::PlatformWords>();
         w.set_tray_place("the menu bar".into());
-        w.set_output_more("There is no exclusive mode on macOS: playback shares the device with other apps, through Core Audio.".into());
-        w.set_system_blurb("How Marquee Player fits in with macOS: closing the window, the menu bar, and opening at login.".into());
+        w.set_output_more("No exclusive mode on macOS: Core Audio shares the device.".into());
         w.set_autostart("Open at login".into());
     });
     step!(600, |_st, app, r| {
@@ -197,7 +196,6 @@ pub fn run() {
         let p = app.global::<crate::PlatformWords>();
         p.set_tray_place(w.tray_place.into());
         p.set_output_more(w.output_more.into());
-        p.set_system_blurb(w.system_blurb.into());
         p.set_autostart(w.autostart.into());
         views::refresh_player_settings(st);
         views::settings_section(st, nav::LIBRARY);

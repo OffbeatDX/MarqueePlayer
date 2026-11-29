@@ -13,7 +13,7 @@ component ServerSettings inherits VerticalLayout {
         padding-top: 12px;
         ServiceHead {
             title: "Server";
-            blurb: "Browse and play music from a Plex, Navidrome or Subsonic server alongside your music folders.";
+            blurb: "Play music from a Plex, Navidrome or Subsonic server.";
         }
     }
     if Server.held != "": StatusNote {
@@ -50,7 +50,7 @@ component ServerSettings inherits VerticalLayout {
     }
     if Server.signed-in && Server.plex && Server.plex-libraries.length > 0: SettingCard {
         title: "Music library";
-        note: Server.plex-library < 0 ? "Choose the Plex library to sync with Marquee Player." : "";
+        note: Server.plex-library < 0 ? "Choose the library to sync." : "";
         for name[i] in Server.plex-libraries: SettingRow {
             label: name;
             divider: i > 0;
@@ -73,15 +73,13 @@ component ServerSettings inherits VerticalLayout {
         if !Server.plex: SwitchRow {
             divider: false;
             label: "Sync favourites with the server";
-            hint: "Both ways, for the tracks the server has: a heart changed here goes to the server at once, and one changed there comes here at the next sync.";
-            more: "When both sides changed the same track, the later change wins. The first sync keeps every favourite of either side. Only the server's own record of your favourites changes, never a music file. Off: nothing is sent or taken.";
+            hint: "Hearts sync both ways. Files never change.";
             checked: Server.sync-marks;
             toggled => { Actions.server-toggle(0); }
         }
         if !Server.plex: SwitchRow {
             label: "Report plays to the server";
-            hint: "Each play counted here of a track the server has goes to its play counts and history, and it shows as playing there. If the server itself scrobbles to Last.fm or ListenBrainz, turn off the next switch, or those plays get there twice.";
-            more: "A play made while the server cannot be reached waits and goes at the next sync. Off: plays not yet sent are forgotten, and none goes later.";
+            hint: "Plays and now playing go to the server.";
             checked: Server.report-plays;
             toggled => { Actions.server-toggle(1); }
         }
@@ -90,12 +88,9 @@ component ServerSettings inherits VerticalLayout {
             label: "Scrobble server tracks from this app";
             enabled: LastFm.connected || ListenBrainz.connected;
             hint: LastFm.connected || ListenBrainz.connected
-                ? (Server.plex ? "Send plays of streamed Plex tracks to your connected scrobbling services."
-                    : "Off when your server already scrobbles to Last.fm or ListenBrainz, so plays don't count twice.")
-                : "Neither Last.fm nor ListenBrainz is connected in this app (Settings > Connections), so there is nothing to scrobble twice.";
-            more: (LastFm.connected || ListenBrainz.connected) && !Server.plex
-                ? "To Last.fm and ListenBrainz. Off: this app tells them nothing of the tracks it plays from the server (nor, while plays are reported to the server, of your files the server also has)."
-                : "";
+                ? (Server.plex ? "To Last.fm and ListenBrainz."
+                    : "Turn off if the server already scrobbles them.")
+                : "Connect Last.fm or ListenBrainz first.";
             checked: Server.lastfm-scrobbles;
             toggled => { Actions.server-toggle(2); }
         }
@@ -106,7 +101,7 @@ component ServerSettings inherits VerticalLayout {
 export component LibrarySection inherits VerticalLayout {
     private property <bool> show-unreadable;
     spacing: 16px;
-    SectionHead { title: "Library"; blurb: Library.tag-editing ? "Your music folders. Tag editing is on: View metadata can change their files' tags and covers." : "Your music folders. They are only read, unless you turn on tag editing below."; }
+    SectionHead { title: "Library"; blurb: Library.tag-editing ? "Tag editing is on." : "Files are only read."; }
     if Library.held != "": StatusNote {
         glyph: Icons.warning;
         attention: true;
@@ -116,7 +111,7 @@ export component LibrarySection inherits VerticalLayout {
     }
     StatusNote {
         glyph: Library.scanning ? Icons.refresh : Library.resumable ? Icons.info : Icons.check;
-        title: Library.scanning ? (Library.stopping ? "Stopping" : Library.status-title) : Library.resumable ? "Stopped before the end" : "";
+        title: Library.scanning ? (Library.stopping ? "Stopping" : Library.status-title) : Library.resumable ? "Scan stopped" : "";
         text: Library.scanning && Library.status-detail != "" ? Library.status-detail : Library.status;
         detail: Library.scanning ? Library.status-note : "";
         progress: Library.scanning ? Library.progress : -1;
@@ -143,7 +138,7 @@ export component LibrarySection inherits VerticalLayout {
     }
     if root.show-unreadable && Library.unreadable.length > 0: SettingCard {
         title: Library.unreadable.length == 1 ? "1 unreadable file" : Library.unreadable.length + " unreadable files";
-        note: "The last scan skipped these. Fix or remove them, then rescan.";
+        note: "Fix or remove them, then rescan.";
         VerticalLayout {
             padding-left: 20px;
             padding-right: 20px;
@@ -154,7 +149,7 @@ export component LibrarySection inherits VerticalLayout {
     }
     SettingCard {
         title: "Folders";
-        note: Library.folders.length == 0 ? "No folders yet: add the one your music is in." : "";
+        note: Library.folders.length == 0 ? "No folders yet." : "";
         for f[i] in Library.folders: Rectangle {
             height: 52px;
             Hairline { y: 0; width: parent.width; }
@@ -182,7 +177,7 @@ export component LibrarySection inherits VerticalLayout {
         SettingRow {
             divider: false;
             label: "Streaming quality";
-            hint: "Lower MP3 bitrates use less bandwidth. Changes apply to the next stream.";
+            hint: "Applies to the next track.";
             Stepper {
                 label: "Streaming quality";
                 value: Player.stream-quality;
@@ -191,8 +186,7 @@ export component LibrarySection inherits VerticalLayout {
         }
         SettingRow {
             label: "Keep downloaded tracks";
-            hint: "Tracks from the server are kept here, to play again without downloading them.";
-            more: "A track plays as it downloads; the next one in the queue is fetched ahead, so they follow without a gap. The least recently played go first when the space is used; the tracks playing and next are never removed.";
+            hint: "Space for tracks from the server.";
             Stepper {
                 label: "Keep downloaded tracks";
                 value: Player.stream-cap;
@@ -210,8 +204,8 @@ export component LibrarySection inherits VerticalLayout {
         SwitchRow {
             divider: false;
             label: "Allow tag editing";
-            hint: "Lets the app change your music files: their tags and front covers, from View metadata. Off: it only reads them.";
-            more: "Nothing is written until you review and save. Each file is written as a copy beside it and checked (its other tags, pictures and audio unchanged) before it takes the file's place; one that does not check out is left as it was. Every save can be undone from View metadata's Edit history while it is kept.";
+            hint: "Lets View metadata write tags and covers to your files.";
+            more: "Nothing is written until you save. Each file is checked after writing, and a save can be undone from Edit history.";
             checked: Library.tag-editing;
             toggled => { Actions.toggle-tag-editing(); }
         }

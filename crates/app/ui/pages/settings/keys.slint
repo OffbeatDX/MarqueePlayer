@@ -86,7 +86,7 @@ export component KeysSection inherits VerticalLayout {
     spacing: 16px;
     SectionHead {
         title: "Keys";
-        blurb: "Click a key, or press Enter on it, then press the new one. Esc cancels; Delete leaves the action without a key. A key without Ctrl or Alt never acts while you type in a text field.";
+        blurb: "Click a key, then press the new one.";
     }
     SettingCard {
         accessible-label: "Shortcuts";
@@ -222,7 +222,7 @@ export component KeysSection inherits VerticalLayout {
     }
     SettingCard {
         title: "Fixed keys";
-        note: "These always do the same thing and cannot be given to an action.";
+        note: "";
         VerticalLayout {
             padding-left: 20px;
             padding-right: 20px;

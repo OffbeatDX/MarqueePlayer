@@ -383,16 +383,14 @@ pub const WORDS: crate::platform::Words = crate::platform::Words {
     open_folder_in: " in Explorer",
     copy_names: "Windows",
     copy_label: "Copy the version, Windows version and renderer, for a bug report",
-    default_output: "The system default follows Windows' choice of output, also when it changes.",
+    default_output: "System default: follows Windows' choice.",
     exclusive_title: "Exclusive mode",
-    exclusive_hint: "Bit-perfect, without the Windows mixer. Other apps go silent while it plays.",
-    exclusive_more: "The device plays each track at its own sample rate and bit depth. It is let go a few seconds into a pause and when playback stops. Volume and ReplayGain still apply, and the equalizer while it is on; a track a crossfade brings in at another rate is converted to the rate playing until the next pause (the technical details say each).",
+    exclusive_hint: "Bit-perfect. Other apps go silent while it plays.",
+    exclusive_more: "The device is let go a few seconds into a pause, and when playback stops.",
     profile: "user profile (AppData)",
     tray_place: "the tray",
     output_more: "",
-    system_blurb: "How Marquee Player fits in with Windows: closing the window, the tray icon, starting at sign-in, and music files.",
     autostart: "Start with Windows",
-    autostart_more: "Windows' Startup apps (Settings > Apps > Startup, or Task Manager) can turn it off too; turned off there, it shows off here.",
 };
 
 pub fn words() -> crate::platform::Words {

@@ -7,18 +7,17 @@ import { SectionHead } from "parts.slint";
 
 export component SystemSection inherits VerticalLayout {
     spacing: 16px;
-    SectionHead { title: "System"; blurb: PlatformWords.system-blurb; }
+    SectionHead { title: "System"; }
     SettingCard {
         // Without a tray (Linux, no StatusNotifierItem host), closing quits: said, with no choice.
         if Player.no-tray: SettingRow {
             divider: false;
             label: "Closing the window";
-            hint: "There is no tray on this desktop, so closing the window quits. (On GNOME, an AppIndicator extension adds one.)";
+            hint: "No tray on this desktop, so closing quits. (GNOME needs an AppIndicator extension.)";
         }
         if !Player.no-tray: SettingRow {
             divider: false;
             label: "Closing the window";
-            hint: "The music keeps playing in " + PlatformWords.tray-place + "; open the window again, or quit, from its icon there.";
             Segmented {
                 label: "Closing the window";
                 options: ["Keep playing in " + PlatformWords.tray-place, "Quit"];
@@ -31,16 +30,14 @@ export component SystemSection inherits VerticalLayout {
         if Player.autostart-offered: SwitchRow {
             label: PlatformWords.autostart;
             hint: Player.portable
-                ? "Opens in the tray when you sign in. This copy is portable: its location goes in Windows' startup list, the one thing it writes outside its folder."
-                : "Opens in " + PlatformWords.tray-place + " when you sign in, ready for the media keys.";
-            more: PlatformWords.autostart-more;
+                ? "Opens in the tray at sign-in. Portable: this adds its path to Windows' startup list."
+                : "Opens in " + PlatformWords.tray-place + " at sign-in.";
             checked: Player.autostart;
             toggled => { Actions.toggle-autostart(); }
         }
         if Player.default-apps-offered: SettingRow {
             label: "Default app for music files";
-            hint: "Marquee Player is in Open with for every format it plays. Windows lets you choose it as the default in its own settings.";
-            more: "Windows 11 opens Marquee Player's page in Default apps; Windows 10 opens the Default apps page, where you choose by file type, or Marquee Player under Set defaults by app.";
+            hint: "Choose it in Windows' Default apps.";
             TextButton {
                 text: "Choose default apps\u{2026}";
                 label: "Choose default apps for Marquee Player in Windows' settings";
@@ -50,8 +47,8 @@ export component SystemSection inherits VerticalLayout {
         if Player.tray-click-offered: SettingRow {
             label: "Clicking the tray icon";
             hint: Player.tray-click-shows
-                ? "Shows the window. The middle button plays the next track; the wheel sets the volume."
-                : "Plays or pauses; a double click shows or hides the window. The middle button plays the next track; the wheel sets the volume.";
+                ? "Middle click: next track. Wheel: volume."
+                : "Double click: show or hide. Middle click: next track. Wheel: volume.";
             Segmented {
                 label: "Clicking the tray icon";
                 options: ["Play/pause", "Show window"];
@@ -63,7 +60,7 @@ export component SystemSection inherits VerticalLayout {
         }
         if Player.tray-animation-offered: SwitchRow {
             label: "Animated tray icon";
-            hint: "The tray icon's bars move with the music while it plays, and rest when it stops.";
+            hint: "Its bars move with the music.";
             checked: Player.tray-animation;
             toggled => { Actions.toggle-tray-animation(); }
         }

@@ -38,7 +38,7 @@ fn apply(st: &Rc<State>, index: usize) -> bool {
             return None;
         }
         if session.select_plex_library(choice.clone()).is_err() {
-            c.problem = Some(("Could not select that Plex music library. Refresh the list and try again.".into(), false));
+            c.problem = Some(("Could not select that library. Try again.".into(), false));
             return None;
         }
         c.problem = None;
@@ -48,7 +48,7 @@ fn apply(st: &Rc<State>, index: usize) -> bool {
     });
     let Some(saved) = result else { return false };
     if !saved {
-        crate::views::flash_long(st, "The music library was selected for this session, but the choice could not be saved.");
+        crate::views::flash_long(st, "Library selected, but the choice could not be saved");
     }
     if let Some(app) = st.app.upgrade() {
         app.global::<crate::Server>().set_plex_library(index as i32);
@@ -75,8 +75,8 @@ pub(super) fn choose_or_prompt(st: &Rc<State>, choices: Vec<MusicLibrary>) {
         c.held = None;
         c.pending = None;
         c.problem = match (count, was_selected) {
-            (0, _) => Some(("This Plex server has no music libraries available to your account.".into(), false)),
-            (_, true) => Some(("The selected music library is unavailable. Choose another library below or use Sync now to check again.".into(), false)),
+            (0, _) => Some(("This Plex server has no music library for your account.".into(), false)),
+            (_, true) => Some(("The selected library is unavailable. Choose another, or Sync now.".into(), false)),
             _ => None,
         };
     });

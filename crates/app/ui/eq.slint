@@ -550,7 +550,7 @@ export component EqualizerSection inherits VerticalLayout {
         padding-bottom: 4px;
         Text { text: "Equalizer"; font-size: Theme.font-heading; font-weight: 700; color: Theme.text; accessible-role: none; }
         Text {
-            text: "Shape the sound with ten sliders, or with bands of your own, such as an AutoEq correction for your headphones. Copy and Paste carry a setting to and from Equalizer APO, AutoEq, Room EQ Wizard and EasyEffects.";
+            text: "Copy and Paste work with Equalizer APO, AutoEq, Room EQ Wizard and EasyEffects.";
             font-size: Theme.font-small;
             color: Theme.text-faint;
             wrap: word-wrap;
@@ -564,7 +564,7 @@ export component EqualizerSection inherits VerticalLayout {
         SwitchRow {
             divider: false;
             label: "Equalizer";
-            hint: Equalizer.on ? "On: " + Equalizer.preset + (Equalizer.per-device ? ", for " + Equalizer.device : "") + ". Choosing a preset or moving a slider turns it on." : "Off: music plays exactly as it is. Choosing a preset or moving a slider turns it on.";
+            hint: Equalizer.on ? Equalizer.preset + (Equalizer.per-device ? ", for " + Equalizer.device : "") : "";
             checked: Equalizer.on;
             toggled => { Actions.eq-toggle(); }
         }
@@ -673,8 +673,7 @@ export component EqualizerSection inherits VerticalLayout {
         SettingRow {
             label: "Preamp";
             find-key: "Equalizer preamp";
-            hint: Equalizer.auto-preamp ? "Auto: down by the curve's largest boost, so no part of the music is made louder than it was." : "Set by hand. The peak limiter still catches what would clip.";
-            more: "Boosting a band makes those frequencies louder than the recording, which can go past full scale. Auto lowers everything by the largest boost first, so nothing can clip; a curve that only cuts needs none. A resonant low- or high-pass counts as a boost at its peak; an all-pass changes only the phase. ReplayGain is applied before it, and the limiter (Playback) after it, so it sees what plays.";
+            hint: Equalizer.auto-preamp ? "Lowered by the largest boost, so nothing clips." : "The peak limiter still catches clipping.";
             HorizontalLayout {
                 spacing: 10px;
                 if !Equalizer.auto-preamp: Stepper {
@@ -701,7 +700,7 @@ export component EqualizerSection inherits VerticalLayout {
         if Equalizer.device != "": SwitchRow {
             label: "Separate setting for " + Equalizer.device;
             find-key: "Separate setting for this device";
-            hint: Equalizer.per-device ? "Used whenever " + Equalizer.device + " plays. Other devices share another." : "Headphones and speakers can each have their own: turn this on to keep what you set here for " + Equalizer.device + ".";
+            hint: Equalizer.per-device ? "Other devices share another." : "";
             checked: Equalizer.per-device;
             toggled => { Actions.eq-per-device(); }
         }

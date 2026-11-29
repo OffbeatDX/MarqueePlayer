@@ -115,16 +115,16 @@ pub fn describe(s: &Status) -> (String, bool, bool, String) {
     };
     let note = if s.note.is_empty() { String::new() } else { format!(" {}.", s.note.trim_end_matches('.')) };
     match &s.state {
-        LfState::NoCredentials => (format!("Enter your API key and shared secret, then Connect.{queued}"), false, false, String::new()),
+        LfState::NoCredentials => (queued.trim().to_owned(), false, false, String::new()),
         LfState::Disconnected => (format!("Not connected.{queued}"), false, false, String::new()),
         LfState::Authorising { .. } => (
-            "Allow Marquee Player on the Last.fm page that opened in your browser; this connects as soon as you do.".into(),
+            "Allow Marquee Player on the Last.fm page in your browser.".into(),
             false,
             true,
             String::new(),
         ),
         LfState::Connected { user } => (format!("Scrobbling as {user}.{note}{queued}"), true, false, user.clone()),
-        LfState::Reconnect => (format!("Last.fm no longer accepts this connection. Connect again to keep scrobbling.{queued}"), false, false, String::new()),
+        LfState::Reconnect => (format!("Last.fm refused this connection. Connect again.{queued}"), false, false, String::new()),
         LfState::Error(e) => (format!("{e}{queued}"), false, false, String::new()),
     }
 }

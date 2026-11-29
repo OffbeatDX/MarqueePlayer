@@ -213,7 +213,7 @@ pub fn run_bigscan() {
                 }
                 (Some(_), 2) if scanning => {
                     stopping.set(3);
-                    verdict(&mut report.borrow_mut(), "Resume picks the scan up", title.starts_with("Picking up"), &title);
+                    verdict(&mut report.borrow_mut(), "Resume picks the scan up", title.starts_with("Resuming"), &title);
                 }
                 _ => {}
             }
@@ -258,7 +258,7 @@ pub fn run_bigscan() {
             verdict(&mut r, "the window stays responsive during the scan (UI thread never late by 250 ms or more)", worst_ms < 250.0, format!("{worst_ms:.0} ms at worst"));
             verdict(&mut r, "a write of the app's own never waits long for the scan (under 150 ms)", pct(1.0) < 150.0, format!("{:.1} ms at worst", pct(1.0)));
             if tracks_at_start > 0 && seen_scan.get() {
-                verdict(&mut r, "the restart picks up the stopped scan, and says so", titles.borrow().iter().any(|t| t.starts_with("Picking up")), format!("{:?}", titles.borrow()));
+                verdict(&mut r, "the restart picks up the stopped scan, and says so", titles.borrow().iter().any(|t| t.starts_with("Resuming")), format!("{:?}", titles.borrow()));
             }
             if done {
                 verdict(&mut r, "the scan finished and the library holds the music", counts.1 > 0, counts.1);

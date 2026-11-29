@@ -369,7 +369,7 @@ pub fn refresh(st: &Rc<State>) {
         let (worst, kinds) = graphic_shortfall(&bands, &gains);
         let incl = if kinds.is_empty() { String::new() } else { format!(", including {}", and_list(&kinds)) };
         format!(
-            "This setting is {} bands{incl}, not the ten sliders: they show the closest they come (up to {:.1} dB off). Nothing changes until you move one, which replaces the bands with ten sliders; Parametric shows the bands as they are.",
+            "This setting is {} bands{incl}; the sliders show the closest they come (up to {:.1} dB off). Moving one replaces the bands with ten sliders.",
             bands.len(),
             worst
         )
@@ -478,7 +478,7 @@ pub fn set_gain(st: &Rc<State>, i: usize, db: f32) {
         c.bands = presets::graphic(&g).iter().map(from_band).collect();
     });
     if !was_graphic {
-        views::flash(st, "Now ten sliders: the closest they come to the bands that were");
+        views::flash(st, "Now ten sliders, close to the bands that were");
     }
 }
 

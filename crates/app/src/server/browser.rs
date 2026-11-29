@@ -54,7 +54,7 @@ pub fn start(st: &Rc<State>) {
         state::post(move |st| {
             if current(attempt) && let Some(app) = st.app.upgrade() {
                 if crate::platform::shell::open_url(&url) {
-                    app.global::<crate::Server>().set_plex_auth_status("Finish signing in with Plex in your browser, then return here.".into());
+                    app.global::<crate::Server>().set_plex_auth_status("Finish signing in in your browser.".into());
                 } else {
                     failed(st, attempt, "Could not open your browser. Check your default browser and try again.");
                 }
@@ -78,7 +78,7 @@ fn discovered(st: &Rc<State>, attempt: u64, servers: Vec<Resource>) {
         return;
     }
     if servers.is_empty() {
-        failed(st, attempt, "Plex found no available media servers for this account. Check that your server is running and shared with this account.");
+        failed(st, attempt, "Plex found no server for this account. Is it running and shared with it?");
         return;
     }
     let only_one = servers.len() == 1;

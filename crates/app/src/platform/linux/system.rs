@@ -320,16 +320,14 @@ pub const WORDS: crate::platform::Words = crate::platform::Words {
     open_folder_in: " in the file manager",
     copy_names: "the system",
     copy_label: "Copy the version, system and renderer, for a bug report",
-    default_output: "The system default follows the desktop's choice of output, also when it changes.",
+    default_output: "System default: follows the desktop's choice.",
     exclusive_title: "Bit-perfect playback",
-    exclusive_hint: "Asks PipeWire to run at each track's own sample rate, so it is not resampled. Other apps keep playing.",
-    exclusive_more: "PipeWire switches its rate where its configuration and the device allow it (default.clock.allowed-rates); other apps at another rate are then resampled instead. The technical details say the rate PipeWire runs at and whether it resamples. Volume, ReplayGain and the equalizer still apply in the app, and a track a crossfade brings in at another rate is converted to the rate playing until the next pause; for bit-perfect output keep the system volume at 100%.",
+    exclusive_hint: "PipeWire runs at each track's own sample rate. Other apps keep playing.",
+    exclusive_more: "Needs the rates in PipeWire's default.clock.allowed-rates. Keep the system volume at 100%.",
     profile: "home folder",
     tray_place: "the tray",
     output_more: "",
-    system_blurb: "How Marquee Player fits in with your desktop: closing the window and the tray icon.",
     autostart: "Start with the system",
-    autostart_more: "The desktop's Autostart settings start apps on Linux.",
 };
 
 pub fn words() -> crate::platform::Words {

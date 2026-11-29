@@ -102,7 +102,7 @@ pub fn describe(s: &DcState) -> (String, String) {
     match s {
         DcState::Off => ("Off".into(), String::new()),
         DcState::NoId => ("Needs an application ID".into(), "Paste your Discord application's ID below.".into()),
-        DcState::Waiting => ("Waiting for Discord".into(), "Discord is not running on this computer, or is not answering. This connects by itself once it is.".into()),
+        DcState::Waiting => ("Waiting for Discord".into(), "Discord is not running, or not answering.".into()),
         DcState::Connected { user } if user.is_empty() => ("Connected to Discord".into(), "Your profile shows the track while it plays.".into()),
         DcState::Connected { user } => (format!("Connected as {user}"), "Your profile shows the track while it plays.".into()),
         DcState::Refused(why) => ("Not shown on Discord".into(), why.clone()),

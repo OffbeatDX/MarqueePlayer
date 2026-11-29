@@ -122,16 +122,16 @@ component NavItem inherits Rectangle {
 // current page by `Sidebar.family`.
 export global SidebarEntries {
     in-out property <[SidebarEntry]> all: [
-        { id: "home", glyph: Icons.home, text: "Home", page: Page.home, fixed: true, hint: "Always in the sidebar." },
-        { id: "albums", glyph: Icons.albums, text: "Albums", page: Page.albums, hint: "Every album, sorted as you choose. Left out, Search and the Home shelves still find each one." },
-        { id: "artists", glyph: Icons.person, text: "Artists", page: Page.artists, hint: "Left out, an artist's name anywhere opens their page, and Search lists artists." },
-        { id: "genres", glyph: Icons.tag, text: "Genres", page: Page.genres, hint: "Genres and labels, each opening its albums. Left out, nothing else lists them." },
-        { id: "search", glyph: Icons.search, text: "Search", page: Page.search, hint: "Left out, its key opens it (/ or Ctrl+F, Settings > Keys)." },
-        { id: "playlists", glyph: Icons.playlist, text: "Playlists", page: Page.playlists, hint: "The Playlists page. Left out, your playlists stay listed under it in the sidebar." },
-        { id: "radio", glyph: Icons.radio, text: "Radio", page: Page.radio, hint: "Internet radio: your stations and the radio-browser.info directory. Left out, your stations stay listed under STATIONS unless Your stations is off." },
-        { id: "listening", glyph: Icons.bar-chart, text: "Listening", page: Page.listening, hint: "Your listening, by week, month and year. Left out, nothing else opens it." },
-        { id: "now_playing", glyph: Icons.expand, text: "Now playing", page: Page.now-playing, hint: "Left out, the player bar's cover, its expand button and its key (N) open it." },
-        { id: "settings", glyph: Icons.settings, text: "Settings", page: Page.settings, fixed: true, hint: "Always in the sidebar: it is how to come back here." },
+        { id: "home", glyph: Icons.home, text: "Home", page: Page.home, fixed: true, hint: "Always shown." },
+        { id: "albums", glyph: Icons.albums, text: "Albums", page: Page.albums, hint: "" },
+        { id: "artists", glyph: Icons.person, text: "Artists", page: Page.artists, hint: "" },
+        { id: "genres", glyph: Icons.tag, text: "Genres", page: Page.genres, hint: "Only this page lists them." },
+        { id: "search", glyph: Icons.search, text: "Search", page: Page.search, hint: "Left out, its key still opens it." },
+        { id: "playlists", glyph: Icons.playlist, text: "Playlists", page: Page.playlists, hint: "" },
+        { id: "radio", glyph: Icons.radio, text: "Radio", page: Page.radio, hint: "" },
+        { id: "listening", glyph: Icons.bar-chart, text: "Listening", page: Page.listening, hint: "Only the sidebar opens it." },
+        { id: "now_playing", glyph: Icons.expand, text: "Now playing", page: Page.now-playing, hint: "" },
+        { id: "settings", glyph: Icons.settings, text: "Settings", page: Page.settings, fixed: true, hint: "Always shown." },
     ];
     // The entries the sidebar shows: all of them until the settings are read.
     in-out property <[SidebarEntry]> shown: all;

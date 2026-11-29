@@ -16,7 +16,7 @@ Settings shows one section at a time, listed beside a column at most 700 px wide
 - **Interface**: the interface size, the technical details, hiding the player bar, middle-click
   scrolling, the home shelves and what the sidebar lists.
 - **System**: closing the window, starting with the system, the default app for music files,
-  the tray icon (the menu bar on macOS). Its blurb names what the system has.
+  the tray icon (the menu bar on macOS).
 - **Connections** (Last.fm, ListenBrainz and Discord), **Keys** and **About**.
 
 Before these nine, Output, Lyrics, Visualizer, Home and Window were sections of their own: the
@@ -39,8 +39,9 @@ Lyrics tab offers it once, see [Lyrics](lyrics.md)); every other setting is as i
 settings.json keeps every value it holds (each save writes them all), so a changed default
 never changes what an existing install shows.
 
-Each setting is a row of a card: its name, one short line saying what it does (a few have
-a "More" with the rest), and its control at the row's right edge. Two-state settings are
+Each setting is a row of a card: its name, at most one short line saying what changes (left
+out where the name says it; a few privacy and safety notes have a "More"), and its control at
+the row's right edge. Two-state settings are
 switches (the whole row toggles), small choices are segmented controls with every option
 visible (volume levelling, closing the window), the preamp is a stepper (`widgets.slint`: `Switch`,
 `Segmented`, `Stepper`, `SettingCard`, `SettingRow`, `SwitchRow`, `StatusNote`). A section's

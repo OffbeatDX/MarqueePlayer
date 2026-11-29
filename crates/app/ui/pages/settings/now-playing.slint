@@ -255,7 +255,7 @@ export component VizPreview inherits Rectangle {
         x: 18px;
         y: parent.height - 24px;
         width: parent.width - 36px;
-        text: Visualizer.look-name + (Visualizer.still ? "  \u{00b7}  A still frame: it moves while music plays" : "  \u{00b7}  Live");
+        text: Visualizer.look-name + (Visualizer.still ? "  \u{00b7}  Still until music plays" : "  \u{00b7}  Live");
         font-size: Theme.font-small;
         color: Theme.text-faint;
         overflow: elide;
@@ -320,21 +320,20 @@ export component VizPreview inherits Rectangle {
 
 export component NowPlayingSection inherits VerticalLayout {
     spacing: 16px;
-    SectionHead { title: "Now playing"; blurb: "The Now playing page: the lyrics in its Lyrics tab, and the visualizer."; }
+    SectionHead { title: "Now playing"; }
     SettingCard {
         title: "Lyrics";
         SwitchRow {
             divider: false;
             label: "Look up lyrics online";
-            hint: "For a track without a .lrc file or lyrics in its tags, sends its artist, title, album and length to LRCLIB (lrclib.net). Nothing is sent while this is off.";
-            more: "LRCLIB is a free lyrics service. It is asked a few seconds after a track starts, and nothing else is sent. Answers are kept on this PC, so each track is asked about once. Lyrics of a track's own always win.";
+            hint: "Sends artist, title, album and length to lrclib.net, for tracks without lyrics.";
             checked: Player.lyrics-online;
             toggled => { Actions.toggle-lyrics-online(); }
         }
     }
     viz-head := VerticalLayout {
         padding-top: 12px;
-        ServiceHead { title: "Visualizer"; blurb: "The music, moving, on Now playing: its look and where it shows."; }
+        ServiceHead { title: "Visualizer"; }
     }
     // The preview's place, under the visualizer's heading: SettingsPage draws it there (held
     // at the top while the rest scrolls) or, on a wide page, beside the column (no room kept
@@ -350,13 +349,13 @@ export component NowPlayingSection inherits VerticalLayout {
         SwitchRow {
             divider: false;
             label: "Visualizer";
-            hint: "On Now playing while music plays." + (Keys.visualizer == "" ? "" : " " + Keys.visualizer + " turns it on and off") + (Keys.visualizer-look == "" ? "." : ", " + Keys.visualizer-look + " shows the next preset.");
+            hint: Keys.visualizer == "" ? "" : Keys.visualizer + " turns it on and off.";
             checked: Player.visualizer;
             toggled => { Actions.toggle-visualizer(); }
         }
         SettingRow {
             label: "Where it shows";
-            hint: (Visualizer.placement == 0 ? (Visualizer.ring ? "Behind the page: around the cover, its ripples fading out under the page." : Visualizer.tall ? "Behind the whole page: the line along its foot, the sparks rising behind the cover and the panel." : "A band behind the cover and the panel, faint enough to read over.") : Visualizer.placement == 1 ? "A tab of its own beside Up next and Lyrics." : "The whole page, with the cover and title in the corner.") + (Keys.visualizer-place == "" ? "" : " " + Keys.visualizer-place + " moves it on.");
+            hint: Keys.visualizer-place == "" ? "" : Keys.visualizer-place + " moves it on.";
             Segmented {
                 label: "Where it shows";
                 options: ["Behind", "In the panel", "Full page"];
@@ -366,13 +365,13 @@ export component NowPlayingSection inherits VerticalLayout {
         }
         SettingRow {
             label: "Opacity";
-            hint: (Visualizer.placement == 0 ? "Behind the page, where a look is fainter so the page reads over it." : "In the panel and on the full page.") + " Each keeps its own (behind the page " + Visualizer.opacity-behind + ", elsewhere " + Visualizer.opacity-elsewhere + "), and a preset keeps both.";
+            hint: "Behind the page " + Visualizer.opacity-behind + ", elsewhere " + Visualizer.opacity-elsewhere + ".";
             Stepper { label: "Opacity"; value: Visualizer.opacity; step(d) => { Actions.viz-step("opacity", d); } }
         }
     }
     SettingCard {
         title: "Presets";
-        note: Visualizer.preset >= 0 ? (Visualizer.presets[Visualizer.preset].user ? "Your preset: " : "") + Visualizer.presets[Visualizer.preset].hint + "." : Visualizer.user-based != "" ? "Custom: changed from your preset \u{201c}" + Visualizer.user-based + "\u{201d}." : "Custom: your own choices below. A preset sets them all at once.";
+        note: Visualizer.preset >= 0 ? (Visualizer.presets[Visualizer.preset].user ? "Your preset: " : "") + Visualizer.presets[Visualizer.preset].hint + "." : Visualizer.user-based != "" ? "Custom: changed from your preset \u{201c}" + Visualizer.user-based + "\u{201d}." : "Custom.";
         Rectangle {
             height: picker.height + 18px;
             picker := PresetPicker {
@@ -383,7 +382,7 @@ export component NowPlayingSection inherits VerticalLayout {
         }
         SettingRow {
             label: "Your presets";
-            hint: Visualizer.user-current != "" ? "\u{201c}" + Visualizer.user-current + "\u{201d} is yours: rename it, update or delete it, or share it." : Visualizer.user-based != "" ? "Changed since you chose \u{201c}" + Visualizer.user-based + "\u{201d}: Update saves the change to it." : "Save this look as your own; share it as text for a message, or as a file; add one someone sent you.";
+            hint: Visualizer.user-current == "" && Visualizer.user-based != "" ? "Update saves the change to \u{201c}" + Visualizer.user-based + "\u{201d}." : "";
             TextButton {
                 text: "Presets";
                 glyph: Icons.collapse;
@@ -393,7 +392,7 @@ export component NowPlayingSection inherits VerticalLayout {
         }
         SettingRow {
             label: "Reset the visualizer";
-            hint: Visualizer.fps-auto ? "Classic, behind the page, with the automatic frame rate. Your presets stay." : "Classic, behind the page, at the display's frame rate. Your presets stay.";
+            hint: "Your presets stay.";
             TextButton { text: "Reset"; glyph: Icons.refresh; label: "Reset the visualizer to its defaults"; clicked => { Actions.viz-reset(); } }
         }
     }
@@ -402,7 +401,6 @@ export component NowPlayingSection inherits VerticalLayout {
         SettingRow {
             divider: false;
             label: "Style";
-            hint: Visualizer.style == 0 ? "Bars rising with each band of the music." : Visualizer.style == 1 ? "One smooth line over the spectrum." : Visualizer.style == 2 ? "Around the cover, drawn round: what, is the next choice." : "Sparks rising from a glowing line along the foot, more where the music is loudest, a burst on every beat.";
             Segmented {
                 label: "Style";
                 options: Visualizer.styles;
@@ -412,7 +410,6 @@ export component NowPlayingSection inherits VerticalLayout {
         }
         if Visualizer.style == 2: SettingRow {
             label: "Around the cover";
-            hint: Visualizer.ring-kind == 1 ? "Saturn: a tilted ring of dust in orbit, passing behind the cover and in front, each grain as bright as its note." : Visualizer.ring-kind == 2 ? "Eclipse: a glow at the cover's rim, and on each beat a flare of sparks arcing out and falling back." : "Ripples: the music as a glowing line round the cover; every beat sends a ripple out and throws sparks off it.";
             Segmented {
                 label: "Around the cover";
                 options: ["Ripples", "Saturn", "Eclipse"];
@@ -422,7 +419,7 @@ export component NowPlayingSection inherits VerticalLayout {
         }
         if Visualizer.style == 2: SwitchRow {
             label: "Pulse the cover";
-            hint: "The cover itself grows a tiny bit with each beat.";
+            hint: "The cover grows a little on each beat.";
             checked: Visualizer.cover-pulse;
             toggled => { Actions.viz-toggle("cover_pulse"); }
         }
@@ -433,7 +430,7 @@ export component NowPlayingSection inherits VerticalLayout {
         }
         if Visualizer.colours == 8: SettingRow {
             label: "Custom colours";
-            hint: "The gradient's foot, middle and top (or left, middle and right).";
+            hint: "Foot, middle and top.";
             HorizontalLayout {
                 spacing: 6px;
                 ColourStepper { slot: 0; label: "Foot colour"; }
@@ -443,7 +440,6 @@ export component NowPlayingSection inherits VerticalLayout {
         }
         if Visualizer.colours != 0: SettingRow {
             label: "Colour by";
-            hint: Visualizer.colour-by == 0 ? "Up the bars: quiet is the gradient's foot, loud its top." : "Across: each frequency its colour, low to high.";
             Segmented {
                 label: "Colour by";
                 options: ["Height", "Frequency"];
@@ -453,7 +449,6 @@ export component NowPlayingSection inherits VerticalLayout {
         }
         SettingRow {
             label: "Detail";
-            hint: Visualizer.style == 1 ? "How many points the line has." : Visualizer.style == 0 ? "How many bars: thin and many, or wide and few." : "How finely it is drawn.";
             Segmented {
                 label: "Detail";
                 options: ["Fine", "Medium", "Coarse"];
@@ -463,13 +458,12 @@ export component NowPlayingSection inherits VerticalLayout {
         }
         if Visualizer.can-mirror: SwitchRow {
             label: "Mirror";
-            hint: "Low notes in the middle, spreading to both sides.";
+            hint: "Low notes in the middle.";
             checked: Visualizer.mirror;
             toggled => { Actions.viz-toggle("mirror"); }
         }
         if Visualizer.has-peaks: SwitchRow {
             label: "Peak caps";
-            hint: "Marks that hold a moment above the loudest point, then fall.";
             checked: Visualizer.peaks;
             toggled => { Actions.viz-toggle("peaks"); }
         }
@@ -479,18 +473,16 @@ export component NowPlayingSection inherits VerticalLayout {
         SwitchRow {
             divider: false;
             label: "Reflection";
-            hint: "A mirror image under the bars, fading out. Behind the page it lies under the player bar, seen through its glass.";
+            hint: "A mirror image under the bars.";
             checked: Visualizer.reflection;
             toggled => { Actions.viz-toggle("reflection"); }
         }
         if Visualizer.reflection: SettingRow {
             label: "Reflection height";
-            hint: "As a share of the bars' height.";
             Stepper { label: "Reflection height"; value: Visualizer.refl-size; step(d) => { Actions.viz-step("size", d); } }
         }
         if Visualizer.reflection: SettingRow {
             label: "Reflection strength";
-            hint: "How bright it is where it meets the bars.";
             Stepper { label: "Reflection strength"; value: Visualizer.refl-strength; step(d) => { Actions.viz-step("strength", d); } }
         }
     }
@@ -499,7 +491,6 @@ export component NowPlayingSection inherits VerticalLayout {
         SettingRow {
             divider: false;
             label: "Speed";
-            hint: Visualizer.motion == 0 ? "Slow to rise and fall: calm, flowing." : Visualizer.motion == 1 ? "Quick to rise, smooth to fall." : "Every beat at once.";
             Segmented {
                 label: "Speed";
                 options: ["Smooth", "Normal", "Snappy"];
@@ -509,17 +500,16 @@ export component NowPlayingSection inherits VerticalLayout {
         }
         SettingRow {
             label: "Sensitivity";
-            hint: "Higher fills more of the height: for quiet recordings. Lower for loud ones.";
+            hint: "Raise it for quiet recordings.";
             Stepper { label: "Sensitivity"; value: Visualizer.sensitivity; step(d) => { Actions.viz-step("sensitivity", d); } }
         }
         if Visualizer.ring-kind == 0: SettingRow {
             label: "Intensity";
-            hint: "How far the ring swings with the music: higher for bigger peaks, lower for a calmer ring.";
             Stepper { label: "Intensity"; value: Visualizer.intensity; step(d) => { Actions.viz-step("intensity", d); } }
         }
         SettingRow {
             label: "Frame rate";
-            hint: Visualizer.fps-auto && Visualizer.fps == 0 ? "Auto: " + Visualizer.fps-auto-now : "Up to 60 frames a second (the display's rate, if lower), or 30 to save power on a laptop.";
+            hint: Visualizer.fps-auto && Visualizer.fps == 0 ? "Auto: " + Visualizer.fps-auto-now : "30 saves power.";
             Segmented {
                 label: "Frame rate";
                 options: Visualizer.fps-auto ? ["Auto", "Up to 60", "30"] : ["Up to 60", "30"];

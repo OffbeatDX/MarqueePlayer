@@ -9,8 +9,8 @@ import { SectionHead, ServiceHead } from "parts.slint";
 
 export component ConnectionsSection inherits VerticalLayout {
     spacing: 16px;
-    SectionHead { title: "Connections"; blurb: "Services that can be told what you play. Nothing is sent to one until you set it up here."; }
-    ServiceHead { title: "Last.fm"; blurb: "Scrobble what you play to your Last.fm profile."; }
+    SectionHead { title: "Connections"; blurb: "Nothing is sent until you connect a service."; }
+    ServiceHead { title: "Last.fm"; blurb: "Scrobbles what you play."; }
     StatusNote {
         glyph: LastFm.attention ? Icons.warning : LastFm.connected ? Icons.check : Icons.info;
         attention: LastFm.attention;
@@ -21,7 +21,7 @@ export component ConnectionsSection inherits VerticalLayout {
     }
     if !LastFm.connected: SettingCard {
         title: "Connect";
-        note: "Uses an API account of your own: create one at last.fm/api/account/create, then paste its API key and shared secret here.";
+        note: "Create an API account at last.fm/api/account/create, then paste its key and secret.";
         VerticalLayout {
             padding-left: 20px;
             padding-right: 20px;
@@ -66,7 +66,7 @@ export component ConnectionsSection inherits VerticalLayout {
     // ListenBrainz: a gap above, so the services read apart.
     VerticalLayout {
         padding-top: 12px;
-        ServiceHead { title: "ListenBrainz"; blurb: "Send what you play to your ListenBrainz profile, the open listening history run by MetaBrainz."; }
+        ServiceHead { title: "ListenBrainz"; blurb: "Sends what you play to your profile."; }
     }
     StatusNote {
         glyph: ListenBrainz.attention ? Icons.warning : ListenBrainz.connected ? Icons.check : Icons.info;
@@ -80,7 +80,7 @@ export component ConnectionsSection inherits VerticalLayout {
     }
     if !ListenBrainz.connected: SettingCard {
         title: "Connect";
-        note: "Copy the user token from your ListenBrainz settings page and paste it here. It is kept on this computer only, and never shown again.";
+        note: "Paste the user token from your ListenBrainz settings. It stays on this computer.";
         VerticalLayout {
             padding-left: 20px;
             padding-right: 20px;
@@ -115,8 +115,8 @@ export component ConnectionsSection inherits VerticalLayout {
             label: "Server address";
             find-key: "ListenBrainz server address";
             hint: ListenBrainz.plain-http
-                ? "Plain http: the connection is not encrypted, so the token and what you play can be read on the way. Fine on your own network; use https for a server reached over the internet."
-                : "Empty for ListenBrainz itself. For a server of your own that speaks ListenBrainz\u{2019}s API, the address of that API.";
+                ? "Plain http is not encrypted. Use https over the internet."
+                : "Empty for ListenBrainz itself, or your own server\u{2019}s API.";
             LineField {
                 width: 240px;
                 text <=> ListenBrainz.server;
@@ -133,23 +133,16 @@ export component ConnectionsSection inherits VerticalLayout {
             label: "Love favourites on ListenBrainz";
             enabled: ListenBrainz.connected;
             hint: ListenBrainz.connected
-                ? "A track you make a favourite here is loved on ListenBrainz, and no longer loved when you take the heart away. Only tracks tagged with a MusicBrainz recording id."
+                ? "Hearts given from now on are loved there. Needs MusicBrainz ids."
                 : "Connect ListenBrainz above first.";
-            more: "Only hearts given from now on: favourites made before are not sent. A heart given while ListenBrainz cannot be reached is sent while the app stays open.";
             checked: ListenBrainz.love;
             toggled => { Actions.toggle-listenbrainz-love(); }
         }
     }
-    Text {
-        text: "For both services, a track over 30 seconds counts once it has played half its length or four minutes. Plays made offline are sent later.";
-        font-size: Theme.font-small;
-        color: Theme.text-faint;
-        wrap: word-wrap;
-    }
     // Discord: a gap above, so the services read apart.
     VerticalLayout {
         padding-top: 12px;
-        ServiceHead { title: "Discord"; blurb: "Show the track you are playing on your Discord profile, as \u{201c}Listening to\u{201d}."; }
+        ServiceHead { title: "Discord"; blurb: "Shows what you play on your profile."; }
     }
     if Discord.enabled: StatusNote {
         glyph: Discord.attention ? Icons.warning : Discord.connected ? Icons.check : Icons.info;
@@ -161,15 +154,15 @@ export component ConnectionsSection inherits VerticalLayout {
         SwitchRow {
             divider: false;
             label: "Show on Discord";
-            hint: "Tells Discord, running on this computer, the title and artist of the track playing and how far in it is. Nothing is told while this is off.";
-            more: "Shown while a track plays; cleared when you pause, stop or close Marquee Player. Discord shows it to whoever can see your activity there, which Discord's own settings decide.";
+            hint: "Sends the title, artist and position to Discord on this computer.";
+            more: "Whoever can see your Discord activity sees it.";
             checked: Discord.enabled;
             toggled => { Actions.discord-set(!Discord.enabled, Discord.app-id); }
         }
         SettingRow {
             label: "Application ID";
-            hint: "Leave empty to appear as Marquee Player. To appear under another name, paste the ID of a Discord application of your own.";
-            more: "An application's name is what Discord shows after \u{201c}Listening to\u{201d}, and its icon is the picture shown. Create one at discord.com/developers/applications. The ID is a number, and not a secret.";
+            hint: "Empty: shown as Marquee Player.";
+            more: "To show another name and icon, create an application at discord.com/developers/applications and paste its ID.";
             HorizontalLayout {
                 spacing: 8px;
                 LineField {

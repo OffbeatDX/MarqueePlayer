@@ -840,14 +840,14 @@ export global Visualizer {
     in-out property <int> preset;
     in-out property <string> look-name: "Classic";
     in-out property <[VizPresetRow]> presets: [
-        { name: "Classic", hint: "Bars in the cover's colour, quietly behind the page" },
-        { name: "Prism", hint: "A bright line in a soft spectrum over its reflection" },
-        { name: "Skyline", hint: "Fine bars, low notes in the middle, over a clear mirror" },
+        { name: "Classic", hint: "Bars in the cover's colour, behind the page" },
+        { name: "Prism", hint: "A bright line in a soft spectrum" },
+        { name: "Skyline", hint: "Fine bars, low notes in the middle" },
         { name: "Calm", hint: "A slow, soft line" },
-        { name: "Bonfire", hint: "Sparks rising from a glowing line along the foot" },
-        { name: "Halo", hint: "A glowing ring around the cover, in its colours" },
-        { name: "Saturn", hint: "A tilted ring of dust in orbit round the cover" },
-        { name: "Eclipse", hint: "A glow at the cover's rim, flares on the beat" },
+        { name: "Bonfire", hint: "Sparks rising from a glowing line" },
+        { name: "Halo", hint: "A glowing ring around the cover" },
+        { name: "Saturn", hint: "A tilted ring of dust round the cover" },
+        { name: "Eclipse", hint: "A glow at the cover's rim, flaring on the beat" },
     ];
     // The user's presets: how many; the one the look is ("" for none); the one it was chosen
     // from and has changed since ("" for none: "Update" saves to it).
@@ -872,10 +872,10 @@ export global Visualizer {
     in-out property <bool> cover-pulse: true;
     in-out property <float> cover-scale: 1.0;
     out property <[{name: string, hint: string}]> schemes: [
-        { name: "Accent", hint: "The cover's colour, as the rest of the app" },
-        { name: "Cover", hint: "A gradient of the cover's own colours" },
-        { name: "Classic", hint: "Green, yellow and red, like a hardware meter" },
-        { name: "Prism", hint: "Soft pink through yellow and mint to lavender" },
+        { name: "Accent", hint: "The cover's colour" },
+        { name: "Cover", hint: "The cover's own colours" },
+        { name: "Classic", hint: "Green, yellow and red" },
+        { name: "Prism", hint: "Pink through mint to lavender" },
         { name: "Rainbow", hint: "Every hue" },
         { name: "Ember", hint: "Deep red to glowing orange" },
         { name: "Ice", hint: "Deep blue to white" },
@@ -1611,11 +1611,8 @@ export global PlatformWords {
     // the output device's "More" in Settings > Playback (macOS: why there is no exclusive mode).
     in-out property <string> tray-place: "the tray";
     in-out property <string> output-more;
-    // Settings > System: what the section is about, and the setting that starts the app with
-    // the session.
-    in-out property <string> system-blurb;
+    // Settings > System: the setting that starts the app with the session.
     in-out property <string> autostart: "Start with Windows";
-    in-out property <string> autostart-more: "Windows' Startup apps (Settings > Apps > Startup, or Task Manager) can turn it off too; turned off there, it shows off here.";
 }
 
 // The Listening page (stats.rs, pages/listening.slint): one period's plays, filled off the UI

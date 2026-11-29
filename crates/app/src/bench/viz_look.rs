@@ -665,7 +665,7 @@ pub fn run() {
             let text = clip();
             check(r, "Copy: one line of text, its name and look", text.starts_with("MarqueeViz/1 name=\"Halo at night\" style=ring") && !text.contains('\n'), text.clone());
             line(r, format!("  the text: {text}"));
-            check(r, "the pill says so", flash(app).starts_with("Visualizer look copied"), flash(app));
+            check(r, "the pill says so", flash(app).starts_with("Look copied"), flash(app));
             crate::explorer::bench_set_clipboard(None);
             app.invoke_focus_shortcuts();
             chord(app, Key::Control, "c");

@@ -242,7 +242,7 @@ pub fn install(st: &Rc<State>) {
         Loaded::Locked(account) => {
             with(|c| {
                 c.problem = Some((
-                    "The saved sign-in was made on another computer or for another Windows account, and cannot be read here. Sign in again to keep the server's music up to date.".into(),
+                    "The saved sign-in cannot be read on this computer or account. Sign in again.".into(),
                     true,
                 ))
             });
@@ -289,7 +289,7 @@ pub fn connect(st: &Rc<State>, url: &str, user: &str, password: &str) {
     }
     let (url, user) = (url.trim().to_owned(), user.trim().to_owned());
     let missing = if url.is_empty() {
-        Some("Type the server's address: the one you open it at in a browser.")
+        Some("Type the server's address.")
     } else if !plex && user.is_empty() {
         Some("Type your user name on the server.")
     } else if plex && password.trim().is_empty() {
@@ -353,7 +353,7 @@ fn signed_in(st: &Rc<State>, attempt: u64, plex: bool, result: Result<(Session, 
 fn start_session(st: &Rc<State>, session: Session, secret: &str) {
     log::info!("server: signed in ({})", session.about.describe());
     if !account::save(&account::path(&st.paths.data), &session, secret) {
-        views::flash_long(st, "Signed in, but the sign-in could not be saved: the next start asks for it again");
+        views::flash_long(st, "Signed in, but the sign-in could not be saved");
     }
     with(|c| {
         c.signed_in = Some(session);
@@ -492,7 +492,7 @@ fn finished(st: &Rc<State>, generation: u64, outcome: Outcome) {
             log::info!("server sync: up to date (no scan on the server since the last sync)");
             with(|c| c.problem = None);
             if reason.told() {
-                pill = Some("The server's music is up to date".into());
+                pill = Some("Up to date with the server".into());
             }
         }
         Outcome::Synced { report, failed, complete, seen } => {
@@ -514,7 +514,7 @@ fn finished(st: &Rc<State>, generation: u64, outcome: Outcome) {
                 c.held = report.held.map(Hold::Shrink);
                 c.problem = (failed > 0).then(|| {
                     (
-                        format!("{} could not be read at the last sync; the next one tries again (nothing was removed meanwhile).", if failed == 1 { "1 album".into() } else { format!("{} albums", count(failed)) }),
+                        format!("{} could not be read. The next sync tries again.", if failed == 1 { "1 album".into() } else { format!("{} albums", count(failed)) }),
                         false,
                     )
                 });
@@ -537,14 +537,14 @@ fn finished(st: &Rc<State>, generation: u64, outcome: Outcome) {
                 c.problem = None;
             });
             if reason.told() {
-                pill = Some("The library shows another server's music: Settings asks before replacing it".into());
+                pill = Some("Another server's music is in the library: see Settings".into());
             }
         }
         Outcome::Stopped => {
             // What changed here still goes (the server's values were not all read).
             crate::server::write::after_sync(crate::server::write::View::new());
             log::info!("server sync: stopped");
-            pill = Some("Sync stopped. What it read stays; the next sync goes on from there".into());
+            pill = Some("Sync stopped".into());
             refresh_library(st);
         }
         Outcome::Server(e) if sync::is_sign_in(&e) => {
@@ -599,7 +599,7 @@ fn lost_sign_in(st: &Rc<State>) {
     account::remove(&account::path(&st.paths.data));
     with(|c| {
         c.pending = None;
-        c.problem = Some(("The server no longer accepts the saved sign-in. Sign in again to keep its music up to date.".into(), true));
+        c.problem = Some(("The server refused the saved sign-in. Sign in again.".into(), true));
     });
     if let Some(account) = account {
         restore_fields(st, &account);
@@ -667,7 +667,7 @@ fn signed_out(st: &Rc<State>, result: Result<usize, String>) {
     match result {
         Ok(n) => {
             log::info!("server: {n} tracks only the server had removed");
-            views::flash_long(st, &format!("Signed out. {} only the server had left the library; your folders' music is as it was", tracks(n)));
+            views::flash_long(st, &format!("Signed out. {} from the server left the library", tracks(n)));
         }
         Err(e) => {
             log::warn!("server: removing its music failed ({e})");
@@ -768,16 +768,16 @@ pub fn class(e: &Error) -> &'static str {
 /// Why a sign-in did not work, and what to do.
 pub fn sign_in_words(e: &Error, plex: bool) -> String {
     match e {
-        Error::NotPermitted(_) if plex => "This token cannot access a music library. Check which music libraries this account can open in Plex.".into(),
-        Error::WrongCredentials { .. } if plex => "Plex refused that access token. Enter a token with access to this server.".into(),
-        Error::BadUrl | Error::NotFound(_) | Error::NotSubsonic(_) if plex => "Enter the address of your Plex Media Server, such as http://192.168.1.10:32400.".into(),
-        Error::BadUrl => "That is not a server address. Type it as you would in a browser: https://music.example.org, or http://192.168.1.10:4533 on your network.".into(),
-        Error::Network(m) => format!("No answer from that address ({m}). Check it, and that the server is running and can be reached from this computer."),
+        Error::NotPermitted(_) if plex => "This token cannot open any music library.".into(),
+        Error::WrongCredentials { .. } if plex => "Plex refused that access token.".into(),
+        Error::BadUrl | Error::NotFound(_) | Error::NotSubsonic(_) if plex => "Enter your Plex server's address, e.g. http://192.168.1.10:32400.".into(),
+        Error::BadUrl => "Not a server address. Type it as in a browser, e.g. https://music.example.org.".into(),
+        Error::Network(m) => format!("No answer from that address ({m}). Is the server running?"),
         Error::NotSubsonic(m) => {
-            format!("Something answered there, but not a Navidrome or Subsonic server ({m}). If the server is under a path, include it (such as /navidrome).")
+            format!("Not a Navidrome or Subsonic server ({m}). If it is under a path, include it, e.g. /navidrome.")
         }
-        Error::WrongCredentials { code: 41, .. } => "The server does not take token sign-in for this user (an LDAP account, for one), so this app cannot sign in as it.".into(),
-        Error::WrongCredentials { code, .. } if *code > 41 => "The server asks for another way of signing in, which this app does not support.".into(),
+        Error::WrongCredentials { code: 41, .. } => "The server does not allow token sign-in for this user (e.g. LDAP).".into(),
+        Error::WrongCredentials { code, .. } if *code > 41 => "The server wants a sign-in this app does not support.".into(),
         Error::WrongCredentials { .. } => "The server did not accept that user name and password.".into(),
         Error::NotPermitted(_) => "The server does not let this user read its library.".into(),
         Error::NotFound(_) | Error::Server { .. } | Error::BadResponse(_) | Error::ReadOnly(_) => format!("The server could not sign you in: {e}."),
@@ -793,7 +793,7 @@ pub fn sync_words(e: &Error) -> String {
         Error::Server { http_status: Some(s), .. } if (500..600).contains(s) => format!("the server is not working right now (HTTP {s})"),
         other => other.to_string(),
     };
-    format!("Could not sync at the last try: {why}. The library shows its music as last synced.")
+    format!("Last sync failed: {why}.")
 }
 
 /// "just now", "12 min ago", "3 h ago", "yesterday", "5 days ago".
@@ -832,7 +832,7 @@ pub fn describe(user: &str, about: &About, f: &Facts, plain_http: bool, now_ms: 
         t
     };
     if plain_http {
-        text.push_str(" The connection is not encrypted (plain http).");
+        text.push_str(" Not encrypted (plain http).");
     }
     (title, text)
 }
@@ -841,14 +841,14 @@ pub fn describe(user: &str, about: &About, f: &Facts, plain_http: bool, now_ms: 
 pub fn describe_step(step: &Step) -> (String, String, f32, String) {
     let title = "Syncing with the server".to_owned();
     match step {
-        Step::Replacing => (title, "Removing the other server's music from the library first\u{2026}".into(), -1.0, "Syncing\u{2026}".into()),
+        Step::Replacing => (title, "Removing the other server's music first\u{2026}".into(), -1.0, "Syncing\u{2026}".into()),
         Step::Asking | Step::PlexLibraries(_) => (title, "Asking the server what changed\u{2026}".into(), -1.0, "Syncing\u{2026}".into()),
-        Step::Listing { albums } => (title, format!("Listing the server's albums: {} so far", count(*albums)), -1.0, "Syncing\u{2026}".into()),
+        Step::Listing { albums } => (title, format!("Listing albums: {}", count(*albums)), -1.0, "Syncing\u{2026}".into()),
         Step::Reading { done, total } => {
             let p = if *total > 0 { *done as f32 / *total as f32 } else { -1.0 };
             (title, format!("{} of {} albums read", count(*done), count(*total)), p, format!("Syncing \u{b7} {}%", (p.max(0.0) * 100.0).floor() as u32))
         }
-        Step::Waiting => (title, "Waiting for the scan of your folders to finish\u{2026}".into(), -1.0, "Syncing (waiting for the scan)\u{2026}".into()),
+        Step::Waiting => (title, "Waiting for the folder scan\u{2026}".into(), -1.0, "Syncing (waiting for the scan)\u{2026}".into()),
         Step::Finishing => (title, "Matching with your folders' music\u{2026}".into(), 1.0, "Syncing \u{b7} 100%".into()),
         Step::Written => (title, String::new(), -1.0, "Syncing\u{2026}".into()),
     }
@@ -866,11 +866,11 @@ pub fn hold_text(h: &Hold) -> String {
 pub fn other_text(e: &sync::Elsewhere) -> String {
     let plays = match e.plays {
         0 => String::new(),
-        1 => " 1 play not yet reported to it would not be either.".into(),
-        n => format!(" {} plays not yet reported to it would not be either.", count(n)),
+        1 => " 1 play not yet sent to it would be lost.".into(),
+        n => format!(" {} plays not yet sent to it would be lost.", count(n)),
     };
     format!(
-        "This server's music is not the music the library shows from the server signed in to before: its {} {} stay in the library (with their plays, favourites and playlists) until you remove them to make way for this server's.{plays} If it is the same server under another address, sign in with the address used before instead.",
+        "The library holds {} {} from the server signed in to before. They stay, with their plays and favourites, until you remove them to make way for this one.{plays} If it is the same server at another address, sign in with the old address.",
         count(e.songs),
         if e.songs == 1 { "track" } else { "tracks" }
     )
@@ -879,7 +879,7 @@ pub fn other_text(e: &sync::Elsewhere) -> String {
 /// What the guard kept.
 pub fn held_text(h: &remote::Held) -> String {
     format!(
-        "{} of the {} tracks the server had are no longer listed by it. They stay in the library (with their plays, favourites and playlists) in case the server is only missing a drive; remove them if they were deleted on purpose.",
+        "{} of {} tracks are no longer on the server. They stay, with their plays and favourites, in case it is only missing a drive; remove them if they were deleted.",
         count(h.missing),
         count(h.known)
     )
@@ -916,7 +916,7 @@ pub fn show(st: &Rc<State>) {
         s.set_attention(attention);
         if c.signing_out {
             s.set_title("Signing out".into());
-            s.set_status("Removing the server's music from the library\u{2026} Your folders' music stays as it is.".into());
+            s.set_status("Removing the server's music from the library\u{2026}".into());
             s.set_detail("".into());
             s.set_progress(-1.0);
             s.set_short("Signing out of the server\u{2026}".into());
@@ -936,7 +936,7 @@ pub fn show(st: &Rc<State>) {
         }
         // Signed out with a server's music still in the library.
         let leftover = if c.signed_in.is_none() && !c.signing_out && c.facts.connected {
-            let mut t = if problem.is_empty() { "The library still shows a server's music, as last synced. Sign in again to keep it up to date.".to_owned() } else { problem.clone() };
+            let mut t = if problem.is_empty() { "The library still shows a server's music. Sign in again to update it.".to_owned() } else { problem.clone() };
             t.push_str(" Or remove its music from the library.");
             t
         } else {
@@ -1008,12 +1008,12 @@ mod tests {
 
     #[test]
     fn errors_are_worded_by_their_class() {
-        assert!(sign_in_words(&Error::BadUrl, false).contains("not a server address"));
+        assert!(sign_in_words(&Error::BadUrl, false).contains("Not a server address"));
         assert!(sign_in_words(&Error::Network("timed out".into()), false).starts_with("No answer from that address (timed out)"));
         assert!(sign_in_words(&Error::NotSubsonic("a web page or XML".into()), false).contains("/navidrome"));
         assert_eq!(sign_in_words(&Error::WrongCredentials { code: 40, message: "x".into() }, false), "The server did not accept that user name and password.");
         assert!(sign_in_words(&Error::WrongCredentials { code: 41, message: "x".into() }, false).contains("LDAP"));
-        assert!(sync_words(&Error::Network("refused".into())).contains("as last synced"));
+        assert!(sync_words(&Error::Network("refused".into())).starts_with("Last sync failed: no answer"));
         assert!(sync_words(&Error::Server { code: None, http_status: Some(503), message: String::new() }).contains("HTTP 503"));
         assert_eq!(class(&Error::Network("https://secret.example/".into())), "no connection", "the log never gets the text");
     }
@@ -1026,7 +1026,7 @@ mod tests {
         assert_eq!(title, "Signed in as ann on Navidrome 0.53.3");
         assert_eq!(text, "210 albums, 2,180 tracks on the server; 980 of them also in your folders. Synced 12 min ago.");
         let (_, text) = describe("ann", &about, &Facts::default(), true, 0);
-        assert_eq!(text, "Not synced yet. The connection is not encrypted (plain http).");
+        assert_eq!(text, "Not synced yet. Not encrypted (plain http).");
         assert_eq!((ago(0), ago(3 * 3_600_000 + 5), ago(30 * 3_600_000), ago(5 * 86_400_000)), ("just now".into(), "3 h ago".into(), "yesterday".into(), "5 days ago".into()));
         assert_eq!(describe_step(&Step::Reading { done: 30, total: 120 }).3, "Syncing \u{b7} 25%");
         assert_eq!(sources_line(&remote::Counts { local: 5, server: 0, both: 0 }), "");

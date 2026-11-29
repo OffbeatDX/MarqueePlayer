@@ -20,5 +20,5 @@ export component ServiceHead inherits VerticalLayout {
     in property <string> blurb;
     spacing: 3px;
     Text { text: root.title; font-size: Theme.font-title; font-weight: 700; color: Theme.text; accessible-role: none; }
-    Text { text: root.blurb; font-size: Theme.font-small; color: Theme.text-faint; wrap: word-wrap; }
+    if root.blurb != "": Text { text: root.blurb; font-size: Theme.font-small; color: Theme.text-faint; wrap: word-wrap; }
 }

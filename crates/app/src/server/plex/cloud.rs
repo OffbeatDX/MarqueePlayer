@@ -169,7 +169,7 @@ fn lan_address(url: &str) -> bool {
 impl Resource {
     pub fn connect(&self, cancelled: &AtomicBool) -> Result<(Client, ServerInfo, String), &'static str> {
         let deadline = Instant::now() + Duration::from_secs(15);
-        let mut reason = "Could not reach the selected Plex server. Check that it is online and try again.";
+        let mut reason = "Could not reach that Plex server. Is it online?";
         for (index, url) in self.urls.iter().enumerate() {
             if cancelled.load(Ordering::Relaxed) {
                 return Err("Plex sign-in was cancelled.");

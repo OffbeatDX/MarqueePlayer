@@ -404,7 +404,7 @@ pub fn run() {
     // ---- Find a setting, the keys -------------------------------------------------------------
     step!(300, |_st, _app, r| {
         let hits: Vec<String> = settings::nav::find("paste").into_iter().map(|h| h.label).collect();
-        check(r, "Find a setting: Paste, and its key", hits.iter().any(|h| h == "Paste equalizer settings") && hits.iter().any(|h| h.starts_with("Paste equalizer settings, shown")), format!("{hits:?}"));
+        check(r, "Find a setting: Paste, and its key", hits.iter().any(|h| h == "Paste equalizer settings") && hits.iter().any(|h| h.starts_with("Paste equalizer settings or")), format!("{hits:?}"));
         let hits: Vec<String> = settings::nav::find("autoeq").into_iter().map(|h| h.label).collect();
         check(r, "and by what it is about", hits.iter().any(|h| h == "Paste equalizer settings"), format!("{hits:?}"));
     });

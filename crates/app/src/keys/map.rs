@@ -192,27 +192,27 @@ impl Action {
             Action::Mute => "Mute / unmute",
             Action::Shuffle => "Shuffle on / off",
             Action::Repeat => "Repeat: off, all, one",
-            Action::Favourite => "Add the playing track to favourites, or remove it",
-            Action::NowPlaying => "Now playing (again: back to where you were)",
-            Action::Lyrics => "Lyrics on now playing (again: Up next)",
-            Action::Visualizer => "Visualizer on now playing on / off",
-            Action::VisualizerLook => "Next visualizer look (its presets in turn, then yours)",
-            Action::VisualizerPlace => "Where the visualizer shows: behind the page, in the panel, full page",
+            Action::Favourite => "Favourite or unfavourite the playing track",
+            Action::NowPlaying => "Now playing",
+            Action::Lyrics => "Lyrics",
+            Action::Visualizer => "Visualizer on / off",
+            Action::VisualizerLook => "Next visualizer preset",
+            Action::VisualizerPlace => "Where the visualizer shows",
             Action::Search => "Search",
-            Action::Back => "Back (also the mouse side button nearer you)",
-            Action::Forward => "Forward (also the other side button)",
-            Action::PinSidebar => "Pin or unpin the sidebar (works in the search field too)",
-            Action::PinQueue => "Pin or unpin the queue (works in the search field too)",
-            Action::SaveTags => "Review and save tag edits (View metadata, with tag editing on)",
-            Action::EditField => "Edit the field or track the cursor is on (View metadata)",
-            Action::EqCopy => "Copy the equalizer as Equalizer APO text (Settings > Equalizer), or the visualizer's look (Settings > Now playing)",
-            Action::EqPaste => "Paste equalizer settings, shown before they apply (Settings > Equalizer), or a visualizer preset (Settings > Now playing)",
-            Action::LyricsEarlier => "Synced lyrics of the playing track 0.1 s earlier (hold for more; kept for the track)",
-            Action::LyricsLater => "Synced lyrics of the playing track 0.1 s later (hold for more; kept for the track)",
-            Action::ZoomIn => "Interface size larger (zoom in; also Ctrl and the wheel, or a pinch)",
-            Action::ZoomOut => "Interface size smaller (zoom out)",
+            Action::Back => "Back",
+            Action::Forward => "Forward",
+            Action::PinSidebar => "Pin or unpin the sidebar",
+            Action::PinQueue => "Pin or unpin the queue",
+            Action::SaveTags => "Review and save tag edits",
+            Action::EditField => "Edit the field under the cursor",
+            Action::EqCopy => "Copy the equalizer or the visualizer look",
+            Action::EqPaste => "Paste equalizer settings or a visualizer preset",
+            Action::LyricsEarlier => "Synced lyrics 0.1 s earlier",
+            Action::LyricsLater => "Synced lyrics 0.1 s later",
+            Action::ZoomIn => "Interface size larger",
+            Action::ZoomOut => "Interface size smaller",
             Action::ZoomReset => "Interface size back to 100%",
-            Action::MiniPlayer => "Mini player (again, or Esc: back to the full window)",
+            Action::MiniPlayer => "Mini player",
         }
     }
 
@@ -549,25 +549,19 @@ fn mac_mini_player(b: &Binding) -> bool {
 pub fn fixed_help() -> Vec<(&'static str, &'static str)> {
     let mut keys = vec![
         ("Tab / Shift+Tab", "Move between buttons, fields and lists"),
-        ("Enter", "Press the focused button; in a list, open the album, artist or genre, or play the track"),
+        ("Enter", "Press a button; open or play what a list's cursor is on"),
         ("Esc", "Close a sidebar, else back; cancel"),
-        ("↑ ↓ ← →", "In a list or a grid of covers: move (← → seek in track lists); on a slider, change it"),
-        ("Home / End, Page Up / Down", "Move in a list or a grid of covers"),
+        ("↑ ↓ ← →", "Move in lists and grids; change a slider"),
+        ("Home / End, Page Up / Down", "Move in lists and grids"),
         ("Menu  or  Shift+F10", "The menu of the focused album or track"),
-        ("Delete", "Remove the focused track from the queue, or from the open playlist"),
+        ("Delete", "Remove the focused track from the queue or playlist"),
         (on_mac("Alt+↑ / Alt+↓", "Option+↑ / Option+↓"), "Move the focused track in the open playlist"),
-        (
-            on_mac("Ctrl+A, C, V, X, Z", "Cmd+A, C, V, X, Z"),
-            on_mac(
-                "Edit text in a text field (outside one, Ctrl+C and Ctrl+V copy and paste the equalizer)",
-                "Edit text in a text field (outside one, Cmd+C and Cmd+V copy and paste the equalizer)",
-            ),
-        ),
+        (on_mac("Ctrl+A, C, V, X, Z", "Cmd+A, C, V, X, Z"), "Edit text"),
         (on_mac("Ctrl+Shift+D", "Cmd+Shift+D"), "Show the last side-button input (diagnostics)"),
     ];
     if cfg!(target_os = "macos") {
         // The menu bar's own keys (platform/macos/menus.rs).
-        keys.push(("Cmd+,  Cmd+W  Cmd+M", "Settings, close the window, minimize it (the menu bar's)"));
+        keys.push(("Cmd+,  Cmd+W  Cmd+M", "Settings, close the window, minimize it"));
         keys.push(("Cmd+Q  Cmd+H  Option+Cmd+H", "Quit, hide the app, hide the others"));
     }
     keys

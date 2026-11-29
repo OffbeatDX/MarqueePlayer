@@ -19,7 +19,7 @@ export component AboutSection inherits VerticalLayout {
     // A narrow column (sidebars pinned on a small window): "Open folder" is its icon alone.
     private property <bool> narrow: root.width < 520px;
     spacing: 16px;
-    SectionHead { title: "About"; blurb: "The version, where your files are kept, and what Marquee Player is built on."; }
+    SectionHead { title: "About"; }
     SettingCard {
         accessible-label: AboutView.name;
         HorizontalLayout {
@@ -46,8 +46,7 @@ export component AboutSection inherits VerticalLayout {
         SettingRow {
             label: "Version " + AboutView.version;
             find-key: "Version";
-            hint: (AboutView.dev ? "A development build, not a release. " : "") + AboutView.system + "\n" + AboutView.edition;
-            more: "Copy puts one line on the clipboard with the version, " + PlatformWords.copy-names + " and the renderer, to paste into a bug report. Nothing is sent anywhere.";
+            hint: (AboutView.dev ? "Development build. " : "") + AboutView.system + "\n" + AboutView.edition;
             TextButton {
                 text: "Copy";
                 glyph: Icons.copy;
@@ -58,8 +57,8 @@ export component AboutSection inherits VerticalLayout {
         SettingRow {
             label: "Report a problem";
             find-key: "Report a problem";
-            hint: "Copy diagnostics, then paste them into an issue on the project's page.";
-            more: "The diagnostics are the version, " + PlatformWords.copy-names + ", the renderer, the sound device and format, the size of your library, a few settings, and the end of this run's and the previous run's logs, with your user name and home folder taken out. Read them before you send them; nothing is sent by Marquee Player itself.";
+            hint: "Paste them into an issue on the project's page.";
+            more: "The version, " + PlatformWords.copy-names + ", renderer, sound device, library size, some settings and recent logs, without your user name or home folder. Read them before you send them; the app sends nothing itself.";
             TextButton {
                 text: "Copy diagnostics";
                 glyph: Icons.copy;
@@ -70,7 +69,7 @@ export component AboutSection inherits VerticalLayout {
     }
     SettingCard {
         title: "Where your files are";
-        note: "Your music folders are only ever read. Everything Marquee Player writes is in these places; quit it before moving or deleting any of them.";
+        note: "Quit Marquee Player before moving or deleting any of these.";
         for f[i] in AboutView.files: SettingRow {
             label: f.what;
             hint: f.path + "\n" + f.detail;
@@ -103,12 +102,12 @@ export component AboutSection inherits VerticalLayout {
         }
         SettingRow {
             label: "Length";
-            hint: "Every track, end to end.";
+            hint: "";
             AboutValue { text: AboutView.measuring ? "\u{2026}" : AboutView.length; }
         }
         SettingRow {
             label: "Size of the music files";
-            hint: AboutView.sources != "" ? "As the last scan and sync found them, the server's files included." : "As the last scan found them.";
+            hint: "";
             AboutValue { text: AboutView.measuring ? "\u{2026}" : AboutView.size; }
         }
         if AboutView.sources != "": SettingRow {
@@ -118,7 +117,7 @@ export component AboutSection inherits VerticalLayout {
     }
     SettingCard {
         title: "Built with";
-        note: "Marquee Player is built on open-source software. Thank you to everyone who makes it.";
+        note: "Open-source software. Thank you to everyone who makes it.";
         HorizontalLayout {
             padding-left: 8px;
             padding-bottom: 4px;

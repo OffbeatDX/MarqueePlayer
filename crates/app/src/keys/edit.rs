@@ -136,7 +136,7 @@ pub fn capture(st: &Rc<State>, row: i32, slot: i32) {
     let g = app.global::<Keys>();
     g.set_capture_row(row);
     g.set_capture_slot(slot.clamp(0, a.slots() as i32 - 1));
-    note(st, row, &format!("Press the new key for \u{201c}{}\u{201d}. Esc cancels; Delete leaves it without a key.", a.describe()), false);
+    note(st, row, &format!("Press the new key for \u{201c}{}\u{201d}.", a.describe()), false);
 }
 
 /// A key pressed while waiting.

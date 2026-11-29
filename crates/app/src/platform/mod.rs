@@ -321,13 +321,9 @@ pub struct Words {
     /// Settings > Playback, the output device's "More" ("" for none): on macOS, why there is
     /// no exclusive mode.
     pub output_more: &'static str,
-    /// Settings > System: what the section is about (its blurb).
-    pub system_blurb: &'static str,
     /// Settings > System, the setting that starts the app with the session: "Start with
     /// Windows", "Open at login".
     pub autostart: &'static str,
-    /// Its "More": where the system's own settings show it.
-    pub autostart_more: &'static str,
 }
 
 /// What the media controls show of the playing state, beyond the track.

@@ -93,10 +93,10 @@ impl Edition {
     pub fn describe(&self) -> String {
         match self {
             Edition::Portable(p) => format!("Portable: everything it keeps is in {}, beside the app.", p.folder.display()),
-            Edition::Installed { all_users: false } => "Installed for you. Uninstall it from Windows' Settings > Apps.".to_owned(),
-            Edition::Installed { all_users: true } => "Installed for everyone on this computer. Uninstall it from Windows' Settings > Apps.".to_owned(),
+            Edition::Installed { all_users: false } => "Installed for you.".to_owned(),
+            Edition::Installed { all_users: true } => "Installed for everyone on this computer.".to_owned(),
             Edition::AppImage => "AppImage: your files are kept in your home folder.".to_owned(),
-            Edition::Standalone => format!("Not installed: a copy of the app on its own, keeping its files in your {}.", crate::platform::system::words().profile),
+            Edition::Standalone => format!("Not installed: its files are in your {}.", crate::platform::system::words().profile),
         }
     }
 }

@@ -52,11 +52,11 @@ transaction (`db::let_waiting_in`, the busy handler: a write of the app's own, s
 counted on the UI thread, is let in before the scan's next batch).
 
 **What it says.** The foot of the sidebar, Settings > Library and the top right of the home page
-show what the scan does ("Adding your music", "Picking up where the last scan stopped",
+show what the scan does ("Adding your music", "Resuming the scan",
 "Scanning your folders"), how far ("4,120 of 29,047 files read · 312 albums in the library"), a
 progress line once the total is known, about how long is left once a rate is (over the last half
-minute of reading), the folder it waits on when one is slow, and "Waiting for the disk: nothing
-read for 12 s (in …). Is the drive still connected?" when it has stalled. An empty home page says
+minute of reading), the folder it waits on when one is slow, and "Waiting for the disk…" with
+"Nothing read for 12 s (in …). Is the drive connected?" when it has stalled. An empty home page says
 the same in its own large words, under the title.
 
 **The top right of Home** (`activity.rs`, the `Activity` global) shows every library job: the first

@@ -273,7 +273,7 @@ pub fn copy_text(st: &State) -> Option<String> {
 pub fn copy(st: &Rc<State>) {
     let Some(text) = copy_text(st) else { return };
     if crate::explorer::copy_text(&text) {
-        views::flash(st, "Visualizer look copied: paste it in a message, or in Marquee Player");
+        views::flash(st, "Look copied as text");
     } else {
         views::flash(st, "Could not use the clipboard");
     }

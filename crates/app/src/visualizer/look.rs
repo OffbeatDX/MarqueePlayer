@@ -125,10 +125,10 @@ impl Colours {
     /// What a screen reader and the tooltip say.
     pub fn describe(self) -> &'static str {
         match self {
-            Colours::Accent => "Accent: the cover's colour, as the rest of the app",
-            Colours::Cover => "Cover: a gradient of the cover's own colours",
-            Colours::Classic => "Classic: green, yellow and red, like a hardware meter",
-            Colours::Prism => "Prism: soft pink through yellow and mint to lavender",
+            Colours::Accent => "Accent: the cover's colour",
+            Colours::Cover => "Cover: the cover's own colours",
+            Colours::Classic => "Classic: green, yellow and red",
+            Colours::Prism => "Prism: pink through mint to lavender",
             Colours::Rainbow => "Rainbow: every hue",
             Colours::Ember => "Ember: deep red to glowing orange",
             Colours::Ice => "Ice: deep blue to white",
@@ -483,15 +483,15 @@ impl Preset {
 
     pub fn describe(self) -> &'static str {
         match self {
-            Preset::Classic => "Bars in the cover's colour, quietly behind the page",
-            Preset::Prism => "A bright line in a soft spectrum over its reflection",
-            Preset::Halo => "A glowing ring around the cover, in its colours: ripples and sparks on the beat",
-            Preset::Bonfire => "Sparks rising from a glowing line along the foot, in the cover's colours",
-            Preset::Saturn => "A tilted ring of dust in orbit round the cover, passing behind it and in front",
+            Preset::Classic => "Bars in the cover's colour, behind the page",
+            Preset::Prism => "A bright line in a soft spectrum",
+            Preset::Halo => "A glowing ring around the cover",
+            Preset::Bonfire => "Sparks rising from a glowing line",
+            Preset::Saturn => "A tilted ring of dust round the cover",
 
-            Preset::Eclipse => "A glow at the cover's rim, and on each beat a flare of sparks arcing out and back",
-            Preset::Skyline => "Fine bars, low notes in the middle, over a clear mirror",
-            Preset::Calm => "A slow, soft line: little movement, for a quiet room or less motion",
+            Preset::Eclipse => "A glow at the cover's rim, flaring on the beat",
+            Preset::Skyline => "Fine bars, low notes in the middle",
+            Preset::Calm => "A slow, soft line",
         }
     }
 

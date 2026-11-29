@@ -348,16 +348,14 @@ pub const WORDS: crate::platform::Words = crate::platform::Words {
     open_folder_in: " in the Finder",
     copy_names: "macOS",
     copy_label: "Copy the version, macOS version and renderer, for a bug report",
-    default_output: "The system default follows the output chosen in System Settings > Sound, also when it changes.",
+    default_output: "System default: follows System Settings > Sound.",
     exclusive_title: "Exclusive mode",
-    exclusive_hint: "Not available on macOS: playback shares the device with other apps, through Core Audio.",
-    exclusive_more: "Core Audio plays at the device's own rate (Audio MIDI Setup sets it) and converts each track to it. Volume, ReplayGain and the equalizer apply in the app; the technical details say the rate the device runs at.",
+    exclusive_hint: "Not available on macOS.",
+    exclusive_more: "",
     profile: "home folder",
     tray_place: "the menu bar",
-    output_more: "There is no exclusive mode on macOS: playback shares the device with other apps, through Core Audio. It plays at the device's own rate (Audio MIDI Setup sets it) and converts each track to it. Volume, ReplayGain and the equalizer apply in the app; the technical details say the rate the device runs at.",
-    system_blurb: "How Marquee Player fits in with macOS: closing the window, the menu bar, and opening at login.",
+    output_more: "No exclusive mode on macOS: Core Audio shares the device and plays at its rate (Audio MIDI Setup sets it).",
     autostart: "Open at login",
-    autostart_more: "A LaunchAgent in your Library (LaunchAgents) starts it. System Settings > General > Login Items lists it as a background item; turned off there, it does not start at login.",
 };
 
 pub fn words() -> crate::platform::Words {

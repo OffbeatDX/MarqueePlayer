@@ -132,14 +132,14 @@ pub fn describe(s: &Status, server: &str) -> (String, bool, bool, String) {
         _ => String::new(),
     };
     match &s.state {
-        LbState::Disconnected => (format!("Paste your user token, then Connect.{queued}"), false, false, String::new()),
+        LbState::Disconnected => (queued.trim().to_owned(), false, false, String::new()),
         LbState::Connecting => ("Checking the token\u{2026}".into(), false, true, String::new()),
         // The token is fine, the account is not (no verified e-mail address): the server's words.
         LbState::Connected { user } if !s.refused.is_empty() => {
-            (format!("Connected as {user}{to}, but ListenBrainz is refusing the listens: {} They are kept and sent once it accepts them.{queued}", s.refused.trim()), true, false, user.clone())
+            (format!("{} The listens are kept until it accepts them.{queued}", s.refused.trim()), true, false, user.clone())
         }
         LbState::Connected { user } => (format!("Sending listens as {user}{to}.{note}{queued}"), true, false, user.clone()),
-        LbState::Reconnect => (format!("ListenBrainz no longer accepts this token. Connect again to keep sending listens.{queued}"), false, false, String::new()),
+        LbState::Reconnect => (format!("ListenBrainz refused this token. Connect again.{queued}"), false, false, String::new()),
         LbState::Error(e) => (format!("{e}{queued}"), false, false, String::new()),
     }
 }
@@ -316,10 +316,10 @@ mod tests {
     #[test]
     fn listens_refused_with_a_valid_token_say_why_and_need_attention() {
         let mut s = status(LbState::Connected { user: "alice".into() }, 2, "", true);
-        s.refused = "The listens were rejected because your MetaBrainz account does not have a verified email address.".into();
+        s.refused = "Your MetaBrainz account needs a verified email address.".into();
         let (text, connected, ..) = describe(&s, "");
         assert!(connected && needs_attention(&s));
-        assert!(text.starts_with("Connected as alice, but ListenBrainz is refusing the listens: The listens were rejected") && text.ends_with("2 listens waiting to be sent."), "{text}");
+        assert!(text.starts_with("Your MetaBrainz account needs a verified email address. The listens are kept") && text.ends_with("2 listens waiting to be sent."), "{text}");
     }
 
     #[test]

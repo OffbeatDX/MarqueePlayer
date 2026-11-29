@@ -109,11 +109,11 @@ pub struct Place {
 pub fn places(p: &Paths) -> Vec<Place> {
     vec![
         Place { what: "Settings", path: p.settings(), folder: false, note: "Folders, playback, window, keys" },
-        Place { what: "Theme", path: p.theme(), folder: false, note: "Colours and sizes; edit it and the window follows" },
+        Place { what: "Theme", path: p.theme(), folder: false, note: "Colours and sizes" },
         Place { what: "Library database", path: p.database(), folder: false, note: "Plays, favourites, playlists, the saved queue" },
-        Place { what: "Art cache", path: p.art(), folder: true, note: "Safe to delete: the next scan makes it again" },
-        Place { what: "Lyrics cache", path: p.lyrics(), folder: true, note: "Safe to delete: tracks are looked up again as they play" },
-        Place { what: "Log", path: p.log(), folder: false, note: "This run's log; the previous run's is kept beside it as marquee-player.previous.log" },
+        Place { what: "Art cache", path: p.art(), folder: true, note: "Safe to delete" },
+        Place { what: "Lyrics cache", path: p.lyrics(), folder: true, note: "Safe to delete" },
+        Place { what: "Log", path: p.log(), folder: false, note: "The previous run's is beside it" },
     ]
 }
 
@@ -258,7 +258,7 @@ const CREDITS_C: &[Credit] = &[
 ];
 
 /// Under the list: everything else.
-pub const CREDITS_NOTE: &str = "And about 300 smaller Rust crates, each under its own licence (MIT, Apache-2.0, BSD, ISC, Zlib, MPL-2.0, BSL-1.0, Unicode). THIRD-PARTY-NOTICES.txt, beside the exe in the release download, lists every one with its licence text.";
+pub const CREDITS_NOTE: &str = "And about 300 smaller Rust crates, each under its own licence. THIRD-PARTY-NOTICES.txt, in the release download, lists them all.";
 
 // ---- the section ---------------------------------------------------------------------------
 
@@ -499,7 +499,7 @@ pub fn diagnostics(st: &Rc<State>) -> String {
 pub fn copy_diagnostics(st: &Rc<State>) {
     let text = diagnostics(st);
     if crate::explorer::copy_text(&text) {
-        crate::views::flash(st, "Copied the diagnostics: paste them into your message");
+        crate::views::flash(st, "Diagnostics copied");
     } else {
         crate::views::flash(st, "Could not use the clipboard");
     }
@@ -565,7 +565,7 @@ mod tests {
         assert!(place_detail(ART, &all[ART], None).ends_with("Measuring\u{2026}"));
         let sep = std::path::MAIN_SEPARATOR;
         assert_eq!(breakable_path(&format!("C:{sep}a{sep}b.db")), format!("C:{sep}\u{200b}a{sep}\u{200b}b.db"));
-        assert_eq!(place_detail(ART, &all[ART], Some(Some((3 * 1024 * 1024, 1200)))), "Safe to delete: the next scan makes it again \u{b7} 3.0 MB in 1,200 files");
+        assert_eq!(place_detail(ART, &all[ART], Some(Some((3 * 1024 * 1024, 1200)))), "Safe to delete \u{b7} 3.0 MB in 1,200 files");
         assert!(place_detail(LYRICS, &all[LYRICS], Some(None)).ends_with("Empty: nothing kept yet"));
         let db = place_detail(DATABASE, &all[DATABASE], Some(Some((2048, 1))));
         assert!(db.ends_with(&format!("Schema {} \u{b7} 2 KB", library::db::SCHEMA_VERSION)), "{db}");

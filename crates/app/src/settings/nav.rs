@@ -256,7 +256,8 @@ mod tests {
         assert_eq!(labels("bug report"), vec!["Version", "Report a problem", "Log"]);
         assert_eq!(labels("crash"), vec!["Report a problem"]);
         assert_eq!(labels("disk space"), vec!["Undo history", "Library database", "Art cache", "Lyrics cache"]);
-        assert_eq!(labels("tag editing"), vec!["Allow tag editing", "Review and save tag edits (View metadata, with tag editing on)", "Undo history"], "the setting, its key and its history");
+        assert_eq!(labels("tag editing"), vec!["Allow tag editing", "Undo history"], "the setting and its history");
+        assert!(labels("tag edits").contains(&"Review and save tag edits".to_owned()), "and its key");
         assert_eq!(labels("edit tags")[0], "Allow tag editing", "found by its old name");
         assert_eq!(labels("how many tracks"), vec!["Albums"]);
         assert!(labels("tracks").contains(&"Tracks".to_owned()));
@@ -307,7 +308,7 @@ mod tests {
         // nothing that only mentions it among other words comes first.
         let v = labels("visualizer");
         assert_eq!(v[0], "Visualizer");
-        assert!(v.contains(&"Visualizer on now playing on / off".to_owned()));
+        assert!(v.contains(&"Visualizer on / off".to_owned()));
     }
 
     #[test]
