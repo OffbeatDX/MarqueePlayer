@@ -5185,7 +5185,7 @@ msgstr ""
 msgid "Version"
 msgstr ""
 
-#: crates/app/src/settings/nav.rs crates/app/src/updates.rs crates/app/ui/pages/settings/about.slint
+#: crates/app/src/settings/nav.rs crates/app/ui/chrome.slint crates/app/ui/pages/settings/about.slint
 msgid "Check for updates"
 msgstr ""
 
@@ -5624,7 +5624,7 @@ msgstr ""
 msgid "Could not open the browser"
 msgstr ""
 
-#: crates/app/src/updates.rs crates/app/ui/pages/radio.slint crates/app/ui/pages/settings/connections.slint
+#: crates/app/src/updates.rs crates/app/ui/chrome.slint crates/app/ui/pages/radio.slint crates/app/ui/pages/settings/connections.slint
 msgid "Checking…"
 msgstr ""
 

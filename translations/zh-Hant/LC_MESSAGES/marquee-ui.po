@@ -5145,7 +5145,7 @@ msgstr "重設所有按鍵"
 msgid "Version"
 msgstr "版本"
 
-#: crates/app/src/settings/nav.rs crates/app/src/updates.rs crates/app/ui/pages/settings/about.slint
+#: crates/app/src/settings/nav.rs crates/app/ui/chrome.slint crates/app/ui/pages/settings/about.slint
 msgid "Check for updates"
 msgstr "檢查更新"
 
@@ -5572,7 +5572,7 @@ msgstr "Marquee Player {} 已發布：請見「設定 > 關於」"
 msgid "Could not open the browser"
 msgstr "無法開啟瀏覽器"
 
-#: crates/app/src/updates.rs crates/app/ui/pages/radio.slint crates/app/ui/pages/settings/connections.slint
+#: crates/app/src/updates.rs crates/app/ui/chrome.slint crates/app/ui/pages/radio.slint crates/app/ui/pages/settings/connections.slint
 msgid "Checking…"
 msgstr "正在檢查…"
 
@@ -9729,7 +9729,6 @@ msgstr "明亮"
 #: crates/player-core/src/eq/presets.rs
 msgid "Spoken word"
 msgstr "語音"
-
 
 #~ msgid "To Last.fm and ListenBrainz."
 #~ msgstr "傳送到 Last.fm 和 ListenBrainz。"

@@ -5187,7 +5187,7 @@ msgstr "Redefinir todas as teclas"
 msgid "Version"
 msgstr "Versão"
 
-#: crates/app/src/settings/nav.rs crates/app/src/updates.rs crates/app/ui/pages/settings/about.slint
+#: crates/app/src/settings/nav.rs crates/app/ui/chrome.slint crates/app/ui/pages/settings/about.slint
 msgid "Check for updates"
 msgstr "Verificar atualizações"
 
@@ -5626,7 +5626,7 @@ msgstr "Marquee Player {} está disponível: veja Configurações > Sobre"
 msgid "Could not open the browser"
 msgstr "Não foi possível abrir o navegador"
 
-#: crates/app/src/updates.rs crates/app/ui/pages/radio.slint crates/app/ui/pages/settings/connections.slint
+#: crates/app/src/updates.rs crates/app/ui/chrome.slint crates/app/ui/pages/radio.slint crates/app/ui/pages/settings/connections.slint
 msgid "Checking…"
 msgstr "Verificando…"
 
@@ -9807,7 +9807,6 @@ msgstr "Brilhante"
 #: crates/player-core/src/eq/presets.rs
 msgid "Spoken word"
 msgstr "Voz falada"
-
 
 #~ msgid "To Last.fm and ListenBrainz."
 #~ msgstr "Para o Last.fm e o ListenBrainz."
