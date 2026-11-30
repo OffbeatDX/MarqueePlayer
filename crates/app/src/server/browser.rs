@@ -8,7 +8,8 @@ use std::time::Duration;
 
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
-use super::plex::cloud::{Pin, Resource};
+use super::plex::{self, cloud::{Pin, Resource}};
+use super::provider::Client;
 use super::{account, with};
 use crate::state::{self, State};
 
@@ -16,6 +17,7 @@ use crate::state::{self, State};
 pub(super) struct Login {
     cancelled: Arc<AtomicBool>,
     servers: Vec<Resource>,
+    refresh: Option<plex::Client>,
 }
 
 /// This installation's identifier at Plex, made once and kept in the settings: the browser
@@ -33,11 +35,15 @@ pub(super) fn client_id(st: &State) -> String {
 pub fn start(st: &Rc<State>) {
     let Some(app) = st.app.upgrade() else { return };
     let s = app.global::<crate::Server>();
-    if !s.get_plex() || with(|c| c.plex_login.is_some() || c.signed_in.is_some() || c.signing_in || c.signing_out) {
+    if !s.get_plex() || with(|c| c.plex_login.is_some() || c.signing_in || c.signing_out) {
         return;
     }
-    let client_id = client_id(st);
-    let login = Login::default();
+    let refresh = with(|c| c.signed_in.as_ref().and_then(|s| match &s.client {
+        Client::Plex(p) => Some(p.clone()),
+        Client::Subsonic(_) => None,
+    }));
+    let client_id = refresh.as_ref().map_or_else(|| client_id(st), |p| p.client_id().to_owned());
+    let login = Login { refresh, ..Login::default() };
     let cancelled = login.cancelled.clone();
     let attempt = with(|c| {
         c.attempt += 1;
@@ -73,11 +79,18 @@ pub fn start(st: &Rc<State>) {
     });
 }
 
-fn discovered(st: &Rc<State>, attempt: u64, servers: Vec<Resource>) {
+fn discovered(st: &Rc<State>, attempt: u64, mut servers: Vec<Resource>) {
     if !current(attempt) {
         return;
     }
-    if servers.is_empty() {
+    let refresh = with(|c| c.plex_login.as_ref().and_then(|login| login.refresh.clone()));
+    if let Some(client) = refresh {
+        let Some(server) = servers.into_iter().find_map(|s| s.for_existing(&client)) else {
+            failed(st, attempt, "This Plex account could not find the connected server. Check that it is online and shared with this account.");
+            return;
+        };
+        servers = vec![server];
+    } else if servers.is_empty() {
         failed(st, attempt, "Plex found no server for this account. Is it running and shared with it?");
         return;
     }
@@ -111,9 +124,9 @@ pub fn select(st: &Rc<State>, index: i32) {
         let login = c.plex_login.as_ref()?;
         let resource = login.servers.get(usize::try_from(index).ok()?)?.clone();
         c.signing_in = true;
-        Some((c.attempt, resource, login.cancelled.clone()))
+        Some((c.attempt, resource, login.cancelled.clone(), login.refresh.is_some()))
     });
-    let Some((attempt, resource, cancelled)) = selected else { return };
+    let Some((attempt, resource, cancelled, refresh)) = selected else { return };
     let s = app.global::<crate::Server>();
     s.set_plex_servers(ModelRc::default());
     s.set_signing_in(true);
@@ -124,7 +137,21 @@ pub fn select(st: &Rc<State>, index: i32) {
         state::post(move |st| {
             if current(attempt) {
                 cancel(st);
-                super::start_session(st, account::plex_session(client, info), &token);
+                if refresh {
+                    let saved = with(|c| {
+                        let session = c.signed_in.as_mut()?;
+                        session.refresh_plex_routes(&client).ok()?;
+                        Some(account::save_plex(&account::path(&st.paths.data), session))
+                    });
+                    super::show(st);
+                    match saved {
+                        Some(true) => crate::views::flash(st, "Plex server addresses refreshed"),
+                        Some(false) => crate::views::flash_long(st, "Plex server addresses refreshed for this session, but could not be saved"),
+                        None => crate::views::flash_long(st, "The connected server changed during address refresh. Try again."),
+                    }
+                } else {
+                    super::start_session(st, account::plex_session(client, info), &token);
+                }
             }
         });
         Ok(())
@@ -150,7 +177,7 @@ fn failed(st: &Rc<State>, attempt: u64, message: &str) {
     if !current(attempt) {
         return;
     }
-    if with(|c| c.plex_login.as_ref().is_some_and(|login| !login.servers.is_empty())) {
+    if with(|c| c.plex_login.as_ref().is_some_and(|login| login.refresh.is_none() && !login.servers.is_empty())) {
         with(|c| c.signing_in = false);
         show_picker(st);
     } else {

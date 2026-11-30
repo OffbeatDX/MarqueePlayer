@@ -1,8 +1,8 @@
 # Music servers
 
 One music server at a time: **Settings > Library > Server**, or **Connect a server** on an
-empty Home page. Its music joins the library beside your folders. Favourites, plays and
-playlists stay Marquee's own. The server's files are never changed.
+empty Home page. Its music joins the library beside your folders. You can share favourites
+and plays with the server. Playlists stay in Marquee, and the server's music files are read-only.
 
 ## Plex Media Server
 
@@ -16,11 +16,26 @@ playlists stay Marquee's own. The server's files are never changed.
 [Plex access token](https://support.plex.tv/articles/204059436-finding-an-authentication-token-x-plex-token/).
 
 - **Sync now** picks up changes; **Music library** switches libraries.
-- Addresses are tried encrypted first, direct before Plex's relay, your network before the
-  internet; plain `http` only on your own network. Through the relay a lossless file may
-  stall: choose an MP3 **Streaming quality**, or enable Remote Access on the server.
-- Nothing is written back to Plex: favourites, plays and playlists stay in Marquee.
-- At start and after hours away, the library is listed again only if the server changed.
+- Browser sign-in remembers the addresses Plex advertises for the chosen server. When an
+  address becomes unreachable, Marquee tries the others and checks that the same server
+  answers. A manual connection uses the address you entered. For an existing connection,
+  choose **Refresh server addresses** and authorize Marquee in your browser. This updates
+  the addresses in place and keeps the selected music library and listening history.
+- Marquee prefers encrypted connections and tries direct connections before a relay at the
+  same security level. Plain HTTP is available only on the local network during browser
+  discovery. Marquee checks the server's identity again before sending credentials to a
+  discovered HTTP address, since another device can use the same address on a different LAN.
+  Away from home, the server needs a reachable remote address or a Plex relay.
+  Through a relay, choose an MP3 **Streaming quality** if lossless playback stalls.
+- **Report plays to the server** lets Plex see the current track, playback position and
+  pauses. Counted plays are also marked played on Plex. If you listen offline, those marks
+  wait for the next sync.
+- **Sync favourites with the server** links a Marquee track heart to a five-star Plex rating.
+  Removing a heart clears a five-star rating. Lower ratings in Plex are preserved when you
+  remove a heart. Album hearts stay in Marquee.
+- Both Plex switches start off. Turn on the ones you want in **Settings > Library > Server**.
+- Marquee checks the library revision at startup and after several hours away. If the
+  catalog is current, it can still check for rating changes when favourite sync is on.
 
 **Privacy.**
 
@@ -97,4 +112,6 @@ A server-only track plays as it downloads into the stream cache.
 - **The cache** keeps 2 GB by default (512 MB to 64 GB), least recently played out first.
   Cached tracks play offline; signed out, only they play. **Clear** empties it; signing out
   clears it.
+- After upgrading, the first Plex catalog sync records file versions. A track cached by an
+  older version may download once more the next time you play it.
 - Server tracks' lyrics come from the server (see [Lyrics](lyrics.md#lyrics)).

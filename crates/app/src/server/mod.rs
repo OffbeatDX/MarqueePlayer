@@ -36,6 +36,7 @@ pub(crate) mod libraries;
 pub(crate) mod plex;
 pub(crate) mod provider;
 pub(crate) mod streaming;
+pub(crate) mod timeline;
 #[cfg(any(test, feature = "bench"))]
 pub(crate) mod streammock;
 pub(crate) mod sync;
@@ -53,6 +54,7 @@ use slint::ComponentHandle;
 use subsonic::Error;
 
 use crate::server::account::{About, Account, Loaded, Session};
+use crate::server::provider::Client;
 use crate::scanning::count;
 use crate::server::sync::{Job, Outcome, Step};
 use crate::state::{self, State};
@@ -197,7 +199,15 @@ fn update_catalog_clients(st: &State) {
     });
     if let Some(client) = changed {
         sync::covers_client(client.clone());
-        write::set_client(client.as_ref().and_then(|c| c.as_subsonic()).cloned());
+        if let Some(Client::Plex(c)) = &client {
+            match write::bind_plex(&st.db, &mut st.settings.borrow_mut(), c) {
+                Ok(true) => st.save_settings_soon(),
+                Ok(false) => {}
+                Err(e) => log::warn!("server: could not associate Plex reporting preferences ({e})"),
+            }
+        }
+        let writes = write::writes_of(&st.settings.borrow(), matches!(client, Some(Client::Plex(_))));
+        write::set_client(client.clone(), writes);
         streaming::set_client(client);
     }
 }
@@ -223,7 +233,6 @@ pub fn install(st: &Rc<State>) {
         });
     });
     crate::server::write::start(st.paths.database(), |changes| state::post(move |st| crate::server::write::apply(st, &changes)));
-    crate::server::write::set_writes(crate::server::write::writes_of(&st.settings.borrow()));
     let loaded = account::load(&account::path(&st.paths.data));
     let f = facts(&st.db);
     let retained = remote::server(&st.db).ok().flatten();
@@ -424,6 +433,9 @@ pub fn sync(st: &Rc<State>, reason: Reason) {
         });
         return;
     }
+    if let Some(app) = st.app.upgrade() {
+        app.global::<crate::Server>().set_error("".into());
+    }
     let cancel = Arc::new(AtomicBool::new(false));
     let generation = with(|c| {
         c.generation += 1;
@@ -432,7 +444,7 @@ pub fn sync(st: &Rc<State>, reason: Reason) {
         c.generation
     });
     let job = Job {
-        marks: client.as_subsonic().is_some() && st.settings.borrow().server_marks,
+        marks: write::writes_of(&st.settings.borrow(), matches!(client, Client::Plex(_))).marks,
         client,
         identity,
         db: st.paths.database(),
@@ -542,7 +554,7 @@ fn finished(st: &Rc<State>, generation: u64, outcome: Outcome) {
         }
         Outcome::Stopped => {
             // What changed here still goes (the server's values were not all read).
-            crate::server::write::after_sync(crate::server::write::View::new());
+            crate::server::write::after_sync(crate::server::write::Snapshot::default());
             log::info!("server sync: stopped");
             pill = Some("Sync stopped".into());
             refresh_library(st);
@@ -593,6 +605,7 @@ fn refresh_library(st: &Rc<State>) {
 /// The server refused the stored sign-in: signed out of it (its music stays, as last synced),
 /// asking to sign in again.
 fn lost_sign_in(st: &Rc<State>) {
+    browser::cancel(st);
     let account = with(|c| c.signed_in.take().map(|s| s.account));
     libraries::restore(st);
     update_catalog_clients(st);
@@ -695,9 +708,19 @@ pub enum Switch {
 }
 
 pub fn toggle(st: &Rc<State>, which: Switch) {
+    let plex = with(|c| c.signed_in.as_ref().map(|s| s.account.is_plex()))
+        .unwrap_or_else(|| st.app.upgrade().is_some_and(|app| app.global::<crate::Server>().get_plex()));
+    if plex && !matches!(which, Switch::Scrobbles) {
+        let bound = with(|c| c.signed_in.as_ref().is_some_and(|s| {
+            matches!(&s.client, Client::Plex(p) if c.catalog_active && p.write_scope() == st.settings.borrow().plex_write_scope)
+        }));
+        if !bound { return; }
+    }
     let on = {
         let mut s = st.settings.borrow_mut();
         let v = match which {
+            Switch::Marks if plex => &mut s.plex_marks,
+            Switch::Plays if plex => &mut s.plex_plays,
             Switch::Marks => &mut s.server_marks,
             Switch::Plays => &mut s.server_plays,
             Switch::Scrobbles => &mut s.server_lastfm,
@@ -707,17 +730,20 @@ pub fn toggle(st: &Rc<State>, which: Switch) {
     };
     st.save_settings_soon();
     log::info!("server: {which:?} {}", if on { "on" } else { "off" });
-    crate::server::write::set_writes(crate::server::write::writes_of(&st.settings.borrow()));
+    crate::server::write::set_writes(crate::server::write::writes_of(&st.settings.borrow(), plex));
     match (which, on) {
         // Turned on: in step now (a sync that lists nothing when the server has not scanned
         // reads only its stars), and what changed here meanwhile is sent.
         (Switch::Marks, true) => sync(st, Reason::Start),
         // Off: the plays not yet reported are not sent later either.
-        (Switch::Plays, false) => match library::marks::clear_plays(&st.db) {
-            Ok(n) if n > 0 => log::info!("server: {n} plays not yet reported forgotten"),
-            Ok(_) => {}
-            Err(e) => log::warn!("server: queued plays not forgotten ({e})"),
-        },
+        (Switch::Plays, false) if remote::server(&st.db).ok().flatten().is_some_and(|s| provider::is_plex_identity(&s.identity) == plex) => {
+            st.session.borrow_mut().forget_play_reports();
+            match library::marks::clear_plays(&st.db) {
+                Ok(n) if n > 0 => log::info!("server: {n} plays not yet reported forgotten"),
+                Ok(_) => {}
+                Err(e) => log::warn!("server: queued plays not forgotten ({e})"),
+            }
+        }
         _ => {}
     }
     show(st);
@@ -891,8 +917,10 @@ pub fn show(st: &Rc<State>) {
     let s = app.global::<crate::Server>();
     {
         let set = st.settings.borrow();
-        s.set_sync_marks(set.server_marks);
-        s.set_report_plays(set.server_plays);
+        s.set_subsonic_marks(set.server_marks);
+        s.set_subsonic_plays(set.server_plays);
+        s.set_plex_marks(set.plex_marks);
+        s.set_plex_plays(set.plex_plays);
         s.set_lastfm_scrobbles(set.server_lastfm);
     }
     CTL.with(|c| {

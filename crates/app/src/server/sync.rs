@@ -60,7 +60,7 @@ use library::remote::{self, Catalog, RemoteAlbum, SyncOptions, SyncReport};
 use subsonic::Error;
 
 use super::provider::{Client, ListedAlbum, is_plex_identity};
-use crate::server::write::View;
+use crate::server::write::{Snapshot, View};
 
 /// Albums per page (Navidrome's maximum).
 const PAGE: u32 = 500;
@@ -124,11 +124,11 @@ pub enum Outcome {
     ChoosePlexLibrary(Vec<super::plex::MusicLibrary>),
     /// The server has not scanned since the last complete sync: nothing listed. What it says of
     /// its stars now (empty when not asked).
-    UpToDate(View),
+    UpToDate(Snapshot),
     Synced {
         report: SyncReport,
         /// The server's own values of the songs read (`server::write::pass`).
-        seen: View,
+        seen: Snapshot,
         /// Albums that could not be read (the listing is then not complete).
         failed: usize,
         complete: bool,
@@ -204,6 +204,7 @@ fn sync_error(e: remote::SyncError) -> Outcome {
 
 /// One sync (see the module doc). `tell` is called from this thread.
 pub fn run(job: &Job, tell: &(dyn Fn(Step) + Sync)) -> Outcome {
+    let mut snapshot = Snapshot::begin();
     let cancel = &*job.cancel;
     let mut conn = match library::db::open(&job.db) {
         Ok(c) => c,
@@ -245,7 +246,10 @@ pub fn run(job: &Job, tell: &(dyn Fn(Step) + Sync)) -> Outcome {
         && s.server_scan == status.last_scan
     {
         return match up_to_date_view(job, &conn) {
-            Ok(v) => Outcome::UpToDate(v),
+            Ok(values) => {
+                snapshot.values = values;
+                Outcome::UpToDate(snapshot)
+            }
             Err(e) => Outcome::Server(e),
         };
     }
@@ -394,7 +398,7 @@ pub fn run(job: &Job, tell: &(dyn Fn(Step) + Sync)) -> Outcome {
     }
     tell(Step::Finishing);
     let Some(_w) = wait_writer(cancel, tell) else { return Outcome::Stopped };
-    let seen = if job.client.as_subsonic().is_some() { crate::server::write::view_of(&catalog) } else { View::new() };
+    if job.marks { snapshot.values = crate::server::write::view_of(&catalog); }
     let c = Catalog { albums: catalog, complete, server_scan: if complete { status.last_scan.clone() } else { None } };
     let mut report = match remote::sync(&mut conn, &job.identity, &c, &SyncOptions { confirm_removal: job.confirm_removal, ..opts }) {
         Ok(r) if r.interrupted => return Outcome::Stopped,
@@ -414,7 +418,7 @@ pub fn run(job: &Job, tell: &(dyn Fn(Step) + Sync)) -> Outcome {
     if let Some(art) = ART.get() {
         crate::scanning::sweep_art(&conn, art, replaced || report.removed_albums > 0);
     }
-    Outcome::Synced { report, failed, complete, seen }
+    Outcome::Synced { report, failed, complete, seen: snapshot }
 }
 
 /// The music of the server in the library, kept while the server signed in to now is another
@@ -494,7 +498,10 @@ fn up_to_date_view(job: &Job, conn: &rusqlite::Connection) -> Result<View, Error
     if !job.marks {
         return Ok(View::new());
     }
-    let Some(client) = job.client.as_subsonic() else { return Ok(View::new()) };
+    let client = match &job.client {
+        Client::Plex(c) => return c.favourites(),
+        Client::Subsonic(c) => c,
+    };
     match client.starred2(None) {
         Ok(s) => {
             let kept: Vec<String> = conn.prepare("SELECT id FROM remote_songs").and_then(|mut st| st.query_map([], |r| r.get(0))?.collect()).unwrap_or_default();

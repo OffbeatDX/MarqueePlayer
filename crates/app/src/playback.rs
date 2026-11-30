@@ -47,6 +47,8 @@ fn request(st: &State, uid: u64, track: &Track) -> Result<TrackRequest, String> 
 }
 
 thread_local! {
+    /// Play was requested for the queue, including while the engine opens a local or server file.
+    static QUEUE_ACTIVE: Cell<bool> = const { Cell::new(false) };
     /// How the engine was told to go into the requested next track.
     static NEXT_VIA: Cell<Transition> = const { Cell::new(Transition::Gapless) };
     /// The queue moves on by itself (a track ended or could not be played), not by a choice.
@@ -101,7 +103,7 @@ pub fn stop(st: &Rc<State>) {
     st.requested_next.set(None);
     STARTING.with(|s| s.set(None));
     crate::metadata::details::ended();
-    crate::server::streaming::follow_queue(st);
+    release_queue_streams();
     show_loading(st);
     refresh_now_playing(st);
     refresh_queue(st);
@@ -149,6 +151,12 @@ fn show_loading(st: &Rc<State>) {
     }
 }
 
+/// The queue stopped or a station took over. Queue edits may still arrive while it is idle.
+pub fn release_queue_streams() {
+    QUEUE_ACTIVE.set(false);
+    crate::server::streaming::stop_queue();
+}
+
 /// Start the queue's current item now. While something plays, with crossfade on (and on
 /// skips), it crossfades from what is heard (a skip, a track chosen).
 pub fn play_current(st: &Rc<State>) {
@@ -159,7 +167,7 @@ pub fn play_current(st: &Rc<State>) {
         crate::metadata::details::ended();
         st.player.stop();
         STARTING.with(|s| s.set(None));
-        crate::server::streaming::follow_queue(st);
+        release_queue_streams();
         show_loading(st);
         refresh_now_playing(st);
         return;
@@ -173,6 +181,7 @@ pub fn play_current(st: &Rc<State>) {
         Ok(req) => req,
         Err(why) => return refused(st, &item, &why),
     };
+    QUEUE_ACTIVE.set(true);
     STARTING.with(|s| s.set(item.track.is_remote().then_some(req.token)));
     let playing = st.player.status().state == PlayState::Playing && !st.player.is_paused();
     let skip_fade = crate::crossfade::skip_secs(&st.settings.borrow().crossfade).filter(|_| playing);
@@ -215,15 +224,14 @@ fn transition_to(st: &Rc<State>, next: &crate::queue::Item) -> Transition {
 
 /// Hand the engine the item after the current one, if it changed (or how to go into it).
 pub fn sync_next(st: &Rc<State>) {
-    // The server tracks to fetch follow the queue, whether or not the engine's next changed.
-    crate::server::streaming::follow_queue(st);
-    // A station never ends into a track: nothing is handed over while one is the source.
-    if crate::radio::on_air() {
+    // A stopped queue or a station has no upcoming track to open or to prefetch.
+    if !QUEUE_ACTIVE.get() || crate::radio::on_air() {
         if st.requested_next.take().is_some() {
             st.player.set_next(None);
         }
         return;
     }
+    crate::server::streaming::follow_queue(st);
     let next = st.queue.borrow().peek_next().cloned();
     let wanted = next.as_ref().map(|i| i.uid);
     let via = next.as_ref().map_or(Transition::Gapless, |n| transition_to(st, n));
@@ -681,6 +689,7 @@ pub fn tick(st: &Rc<State>) {
                     // A server track failed for the same reason as the one before (the server
                     // unreachable): playback stops on it rather than trying the whole queue.
                     st.play_failures.set(0);
+                    release_queue_streams();
                     refresh_now_playing(st);
                     continue;
                 }
@@ -698,6 +707,7 @@ pub fn tick(st: &Rc<State>) {
                     // ever. Stop here. (Without repeat the queue simply runs out.)
                     st.play_failures.set(0);
                     views::flash_long(st, "Nothing in the queue could be played");
+                    release_queue_streams();
                     refresh_now_playing(st);
                     continue;
                 }
@@ -705,6 +715,7 @@ pub fn tick(st: &Rc<State>) {
                 if more {
                     advance(st);
                 } else {
+                    release_queue_streams();
                     refresh_now_playing(st);
                 }
             }
@@ -755,6 +766,7 @@ pub fn tick(st: &Rc<State>) {
 
     if crate::radio::on_air() {
         // A station: no position, no length, nothing counted.
+        crate::server::timeline::stop();
         crate::radio::tick(st);
         let s = st.player.status();
         crate::media::update_playback(st, &s, !crate::radio::heard(), 0.0);
@@ -767,6 +779,7 @@ pub fn tick(st: &Rc<State>) {
     }
     show_loading(st);
     let s = st.player.status();
+    crate::server::timeline::update(st, &s, STARTING.with(Cell::get));
     let Some(app) = st.app.upgrade() else { return };
     let p = app.global::<Player>();
     // A server track not started yet shows as playing (pause pauses it) unless paused.

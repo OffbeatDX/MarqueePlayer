@@ -28,7 +28,7 @@ component ServerSettings inherits VerticalLayout {
         attention: Server.attention;
         title: Server.stopping ? "Stopping" : Server.title;
         text: Server.status;
-        detail: Server.detail;
+        detail: Server.plex-auth-status != "" ? Server.plex-auth-status : Server.error != "" ? Server.error : Server.detail;
         progress: Server.busy ? Server.progress : -1;
         if Server.busy && Server.signed-in: TextButton {
             text: Server.stopping ? "Stopping\u{2026}" : "Stop";
@@ -41,6 +41,11 @@ component ServerSettings inherits VerticalLayout {
             glyph: Icons.refresh;
             label: "Read the server's catalog again now";
             clicked => { Actions.server-sync(); }
+        }
+        if Server.signed-in && Server.plex: TextButton {
+            text: Server.signing-in ? "Cancel" : "Refresh server addresses";
+            label: Server.signing-in ? "Cancel refreshing Plex server addresses" : "Look up this server’s current addresses with Plex";
+            clicked => { if Server.signing-in { Actions.plex-cancel(); } else { Actions.plex-sign-in(); } }
         }
         if Server.signed-in: TextButton {
             text: "Sign out";
@@ -70,26 +75,26 @@ component ServerSettings inherits VerticalLayout {
     if !Server.signed-in && !Server.busy: ServerSignIn { }
     // What goes back to the server (server/write.rs): its own database only, never a file.
     SettingCard {
-        if !Server.plex: SwitchRow {
+        SwitchRow {
             divider: false;
             label: "Sync favourites with the server";
-            hint: "Hearts sync both ways. Files never change.";
+            enabled: !Server.plex || Server.signed-in;
+            hint: Server.plex ? "A heart is a five-star Plex rating." : "Hearts sync both ways. Files never change.";
             checked: Server.sync-marks;
             toggled => { Actions.server-toggle(0); }
         }
-        if !Server.plex: SwitchRow {
+        SwitchRow {
             label: "Report plays to the server";
+            enabled: !Server.plex || Server.signed-in;
             hint: "Plays and now playing go to the server.";
             checked: Server.report-plays;
             toggled => { Actions.server-toggle(1); }
         }
         SwitchRow {
-            divider: !Server.plex;
             label: "Scrobble server tracks from this app";
             enabled: LastFm.connected || ListenBrainz.connected;
             hint: LastFm.connected || ListenBrainz.connected
-                ? (Server.plex ? "To Last.fm and ListenBrainz."
-                    : "Turn off if the server already scrobbles them.")
+                ? "Turn off if the server already scrobbles them."
                 : "Connect Last.fm or ListenBrainz first.";
             checked: Server.lastfm-scrobbles;
             toggled => { Actions.server-toggle(2); }

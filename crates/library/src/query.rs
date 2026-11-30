@@ -1051,19 +1051,24 @@ pub fn record_plays(conn: &Connection, pending: &mut Vec<Play>) -> rusqlite::Res
 /// (`marks::queue_play`), in the same transaction as the play: never one without the other.
 pub fn record_plays_for(conn: &Connection, pending: &mut Vec<Play>, to_server: bool) -> rusqlite::Result<usize> {
     let mut written = 0;
-    while let Some(&Play { track, at, listened_ms }) = pending.first() {
+    while let Some(&play) = pending.first() {
         let tx = crate::db::write(conn)?;
-        let n = tx
-            .prepare_cached("INSERT INTO plays (track_id, played_at, listened_ms) SELECT ?1, ?2, ?3 WHERE EXISTS (SELECT 1 FROM tracks WHERE id = ?1)")?
-            .execute(params![track, at, listened_ms])?;
-        if n > 0 && to_server {
-            crate::marks::queue_play(&tx, track, at)?;
-        }
+        written += record_play_in(&tx, play, to_server)?;
         tx.commit()?;
-        written += n;
         pending.remove(0);
     }
     Ok(written)
+}
+
+/// Atomically record one counted play and, when enabled, queue it for the server.
+pub fn record_play_in(tx: &rusqlite::Transaction<'_>, Play { track, at, listened_ms }: Play, to_server: bool) -> rusqlite::Result<usize> {
+    let n = tx
+        .prepare_cached("INSERT INTO plays (track_id, played_at, listened_ms) SELECT ?1, ?2, ?3 WHERE EXISTS (SELECT 1 FROM tracks WHERE id = ?1)")?
+        .execute(params![track, at, listened_ms])?;
+    if n > 0 && to_server {
+        crate::marks::queue_play(tx, track, at)?;
+    }
+    Ok(n)
 }
 
 /// The play of `track` counted at `at` (the newest, should there be two in the same second)

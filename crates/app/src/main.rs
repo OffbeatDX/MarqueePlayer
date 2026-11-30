@@ -398,8 +398,10 @@ fn run() {
     }
 
     session::autosave(&st, true);
+    server::timeline::stop();
     // Downloads stop; what they wrote stays for the next start to go on from.
     server::streaming::shutdown();
+    server::write::wait_for_timeline(Duration::from_secs(1));
     st.settings_dirty.set(true);
     st.flush_settings();
     tray::remove();

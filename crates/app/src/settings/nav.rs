@@ -38,8 +38,8 @@ const SETTINGS: &[(&str, usize, &str)] = &[
     ("Remove missing tracks", LIBRARY, "held back missing deleted guard prune clean"),
     ("Server", LIBRARY, "plex token navidrome subsonic opensubsonic server remote network nas home sign in sign out log in connect address url user password account sync catalog streaming"),
     ("Music library", LIBRARY, "plex server library section music choose select use library sync"),
-    ("Sync favourites with the server", LIBRARY, "navidrome subsonic server favourite favorite heart hearts star starred two-way both ways write back"),
-    ("Report plays to the server", LIBRARY, "navidrome subsonic server plays play count counts history now playing scrobble scrobbling"),
+    ("Sync favourites with the server", LIBRARY, "plex navidrome subsonic server five-star rating favourite favorite heart hearts star starred two-way both ways write back"),
+    ("Report plays to the server", LIBRARY, "plex navidrome subsonic server plays play count counts history dashboard timeline now playing scrobble scrobbling"),
     ("Scrobble server tracks from this app", LIBRARY, "plex navidrome subsonic server last.fm lastfm last fm listenbrainz listen brainz listens scrobbling twice double duplicate"),
     ("Allow tag editing", LIBRARY, "edit tags tag editing editor write change modify fix metadata title artist album cover art picture retag tagger"),
     ("Undo history", LIBRARY, "tag editing undo revert journal edits saves clear disk space size"),
@@ -128,9 +128,6 @@ fn offered(label: &str) -> bool {
         "Animated tray icon" => crate::platform::system::TRAY_ANIMATES,
         "Clicking the tray icon" => crate::platform::system::TRAY_CLICK_CHOOSES,
         "Exclusive mode" => crate::platform::system::EXCLUSIVE_OFFERED,
-        "Sync favourites with the server" | "Report plays to the server" => {
-            crate::state::with(|st| st.app.upgrade().is_none_or(|app| !app.global::<crate::Server>().get_plex())).unwrap_or(true)
-        }
         // Library > Server > Music library: Plex's libraries, once signed in to Plex.
         "Music library" => crate::state::with(|st| {
             st.app.upgrade().is_some_and(|app| {

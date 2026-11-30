@@ -72,6 +72,10 @@ enum Login {
     Plex {
         plex_machine_id: String,
         plex_client_id: String,
+        /// Browser-selected servers keep the other eligible addresses advertised by
+        /// plex.tv. None identifies a manual or older single-address sign-in.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        plex_alternate_urls: Option<Vec<String>>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         plex_library: Option<plex::MusicLibrary>,
     },
@@ -121,8 +125,11 @@ impl Account {
                 let credentials = Credentials { url: self.url.clone(), user: user.clone(), salt: salt.into(), token: token.into() };
                 subsonic::Client::new(credentials, true).ok().map(Client::Subsonic)
             }
-            Login::Plex { plex_machine_id, plex_client_id, plex_library } => {
+            Login::Plex { plex_machine_id, plex_client_id, plex_library, plex_alternate_urls } => {
                 let mut client = plex::Client::new(&self.url, secret, plex_machine_id, plex_client_id).ok()?;
+                if let Some(urls) = plex_alternate_urls {
+                    client.restore_routes(urls).ok()?;
+                }
                 client.select_library(plex_library.as_ref().map(|l| l.key.as_str())).ok()?;
                 Some(Client::Plex(client))
             }
@@ -141,6 +148,16 @@ pub struct Session {
 }
 
 impl Session {
+    pub(super) fn refresh_plex_routes(&mut self, verified: &plex::Client) -> Result<(), Error> {
+        let (Client::Plex(client), Login::Plex { plex_alternate_urls, .. }) = (&self.client, &mut self.account.login) else {
+            return Err(Error::BadResponse("address refresh requires a Plex session".into()));
+        };
+        client.refresh_routes_from(verified)?;
+        self.account.url = client.base_url();
+        *plex_alternate_urls = client.alternate_urls();
+        Ok(())
+    }
+
     pub fn select_plex_library(&mut self, library: plex::MusicLibrary) -> Result<(), Error> {
         let (Client::Plex(client), Login::Plex { plex_library, .. }) = (&mut self.client, &mut self.account.login) else {
             return Err(Error::BadResponse("library selection requires a Plex session".into()));
@@ -169,7 +186,13 @@ pub fn sign_in(is_plex: bool, url: &str, user: &str, secret: &str, plex_client_i
 }
 
 pub(super) fn plex_session(client: plex::Client, info: plex::ServerInfo) -> Session {
-    let account = Account { url: client.base_url().into(), login: Login::Plex { plex_machine_id: info.machine_id, plex_client_id: client.client_id().into(), plex_library: None } };
+    let account = Account {
+        url: client.base_url(),
+        login: Login::Plex {
+            plex_machine_id: info.machine_id, plex_client_id: client.client_id().into(), plex_library: None,
+            plex_alternate_urls: client.alternate_urls(),
+        },
+    };
     let about = About { kind: "Plex Media Server".into(), version: info.version, api: String::new() };
     Session { account, about, client: Client::Plex(client) }
 }
@@ -257,9 +280,8 @@ pub fn save(path: &Path, session: &Session, secret: &str) -> bool {
     true
 }
 
-/// Keep the new sync scope with the current sign-in. The catalog and cache identify
-/// tracks by their server, including when the user changes its selected library.
-pub fn save_plex_selection(path: &Path, session: &Session) -> bool {
+/// Save the current Plex sign-in after changing its library or connection addresses.
+pub fn save_plex(path: &Path, session: &Session) -> bool {
     let Client::Plex(client) = &session.client else { return false };
     save(path, session, client.token())
 }
@@ -335,7 +357,7 @@ mod tests {
         let token = "fixture-access-token";
         let account = Account {
             url: "https://music.example.org".into(),
-            login: Login::Plex { plex_machine_id: "34ab12".into(), plex_client_id: "abc123".into(), plex_library: None },
+            login: Login::Plex { plex_machine_id: "34ab12".into(), plex_client_id: "abc123".into(), plex_library: None, plex_alternate_urls: None },
         };
         let before = Session { client: account.restore(token).unwrap(), about: About { kind: "Plex Media Server".into(), ..Default::default() }, account };
         assert!(save(&p, &before, token));
@@ -347,12 +369,13 @@ mod tests {
         assert!(after.client.same_credentials(&before.client));
         // A Plex sign-in saved before library selection can pin a section in place.
         assert!(!saved.contains("plex_library"));
+        assert!(!saved.contains("plex_alternate_urls"), "older single-address sessions stay pinned");
         let library = plex::MusicLibrary { key: "7".into(), title: "FLAC collection".into() };
         after.select_plex_library(library.clone()).unwrap();
         let invalid = plex::MusicLibrary { key: "invalid/section".into(), title: "Invalid".into() };
         assert!(after.select_plex_library(invalid).is_err());
         assert_eq!(after.account.plex_library(), Some(&library));
-        assert!(save_plex_selection(&p, &after));
+        assert!(save_plex(&p, &after));
         let Loaded::SignedIn(restored) = load(&p) else { panic!("expected the same Plex sign-in") };
         assert_eq!(restored.account.plex_library(), Some(&library));
         assert_eq!(restored.account.identity(), before.account.identity());
@@ -364,6 +387,48 @@ mod tests {
         remove(&p);
         assert!(matches!(load(&p), Loaded::None));
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn browser_routes_survive_restart_and_manual_accounts_remain_pinned() {
+        let d = dir("plex-routes");
+        let p = path(&d);
+        let mut client = plex::Client::new("https://music.example.org", "fixture", "machine", "desktop").unwrap();
+        assert!(client.alternate_urls().is_none());
+        let fallback = "https://relay.example.org".to_owned();
+        client.restore_routes(&[fallback.clone(), "http://public.example.org".into(), fallback.clone()]).unwrap();
+        let session = plex_session(client, plex::ServerInfo { machine_id: "machine".into(), version: "1".into() });
+        assert!(save(&p, &session, "fixture"));
+        let Loaded::SignedIn(session) = load(&p) else { panic!("Plex session did not survive restart") };
+        let Client::Plex(restored) = session.client else { panic!("expected Plex") };
+        assert_eq!(restored.alternate_urls().unwrap(), [fallback]);
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn refreshing_legacy_plex_addresses_preserves_the_saved_session_and_library() {
+        let d = dir("refresh");
+        let p = path(&d);
+        let old = plex::Client::new("https://old.example", "saved-token", "machine", "desktop").unwrap();
+        let mut session = plex_session(old, plex::ServerInfo { machine_id: "machine".into(), version: "1".into() });
+        let library = plex::MusicLibrary { key: "7".into(), title: "Music".into() };
+        session.select_plex_library(library.clone()).unwrap();
+        let mut new = plex::Client::new("https://new.example", "another-user", "machine", "desktop").unwrap();
+        assert!(session.refresh_plex_routes(&new).is_err());
+        assert_eq!(session.account.url, "https://old.example");
+        new = plex::Client::new("https://new.example", "saved-token", "machine", "desktop").unwrap();
+        let relay = "https://relay.example".to_owned();
+        new.restore_routes(std::slice::from_ref(&relay)).unwrap();
+        session.refresh_plex_routes(&new).unwrap();
+        assert!(save_plex(&p, &session));
+        let Loaded::SignedIn(restored) = load(&p) else { panic!("expected saved Plex connection") };
+        assert_eq!(restored.account.url, "https://new.example");
+        assert_eq!(restored.account.plex_library(), Some(&library));
+        assert_eq!(restored.about, session.about);
+        let Client::Plex(client) = restored.client else { panic!("expected Plex") };
+        assert_eq!(client.alternate_urls().unwrap(), [relay]);
+        assert!(client.same_credentials(&new));
+        let _ = std::fs::remove_dir_all(d);
     }
 
     #[test]

@@ -11,7 +11,8 @@
 //!   nothing;
 //! - playing, window hidden, minimized or covered: every 500 ms (play counting, session saves);
 //! - not playing, window shown: once a second (window placement, saves);
-//! - not playing, hidden: not at all.
+//! - paused on Plex with play reporting enabled, hidden: every ten seconds for the server;
+//! - otherwise idle and hidden: the timer stops.
 //!
 //! Anything that changes playback or asks for a save calls `kick`, which runs at the
 //! full rate for a moment (`SETTLE`), so a pause or a seek is shown promptly whatever
@@ -141,7 +142,7 @@ fn reschedule() {
         (playing, shown)
     })
     .unwrap_or((false, false));
-    set_interval(rate(settling, playing, shown));
+    set_interval(rate(settling, playing, shown).or_else(crate::server::timeline::heartbeat));
 }
 
 /// How often to tick (the module doc's table); `None`: not at all. Counting the listening time

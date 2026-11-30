@@ -30,7 +30,8 @@ impl Client {
                 let revision = ["updatedAt", "scannedAt", "contentChangedAt"].map(|field| number(&section[field]));
                 // (`updatedAt` alone is the section's settings, not its music.)
                 let dated = revision[1].is_some() || revision[2].is_some();
-                catalog = Some(CatalogState { sections: vec![Some(key.clone())], scanning, last_scan: Some(format!("{key}:{revision:?}")), dated });
+                // Read older catalog entries once so original playback has its versioned Part key.
+                catalog = Some(CatalogState { sections: vec![Some(key.clone())], scanning, last_scan: Some(format!("parts-v1:{key}:{revision:?}")), dated });
             }
             let title = string(section, "title").unwrap_or_else(|| format!("Music library {key}"));
             libraries.push(MusicLibrary { key, title });
@@ -105,7 +106,7 @@ impl Client {
             let title = title(row).or_else(|| file_title(path.as_deref()?))
                 .unwrap_or_else(|| track.map_or_else(|| "Untitled track".into(), |n| format!("Track {n}")));
             let song = RemoteSong {
-                id, title, artist,
+                id, title, artist, starred: starred(row),
                 track, disc: integer(&row["parentIndex"]),
                 duration: number(&row["duration"]).unwrap_or_default() as f64 / 1000.0,
                 date: number(&row["year"]).map(|y| y.to_string()),
@@ -113,6 +114,7 @@ impl Client {
                 suffix: string(part, "container").or_else(|| string(media, "container")),
                 size: integer(&part["size"]).unwrap_or_default(), bitrate: integer(&media["bitrate"]), channels: integer(&media["audioChannels"]),
                 path,
+                part_key: string(part, "key"),
                 ..RemoteSong::default()
             };
             album.songs.push(song);
@@ -122,6 +124,21 @@ impl Client {
             album.title = folder_title(&album.songs).unwrap_or_else(|| "Untitled album".into());
         }
         Ok(album)
+    }
+
+    /// Ratings are personal changes and may leave the library's scan revision unchanged.
+    /// Record only tracks actually listed in the selected section. A failed page discards the view.
+    pub(in crate::server) fn favourites(&self) -> Result<crate::server::write::View, Error> {
+        let key = self.library_key.as_deref().filter(|key| is_id(key)).ok_or_else(|| bad("missing Plex music library"))?;
+        let mut view = crate::server::write::View::new();
+        self.pages(&format!("/library/sections/{key}/all?type=10"), 0, u32::MAX, None, |row| {
+            let id = self.scoped(&rating_key(row, "track")?);
+            if view.insert(id, library::marks::Seen { starred: Some(starred(row)) }).is_some() {
+                return Err(bad("duplicate track in Plex rating listing"));
+            }
+            Ok(())
+        })?;
+        Ok(view)
     }
 
     fn thumb(&self, item: &Value) -> Option<String> {
@@ -211,6 +228,13 @@ fn folder_title(songs: &[RemoteSong]) -> Option<String> {
 
 fn identifier(value: &Value) -> Result<String, Error> {
     value.as_str().filter(|v| is_id(v)).map(str::to_owned).or_else(|| value.as_u64().map(|n| n.to_string())).ok_or_else(|| bad("missing or invalid Plex identifier"))
+}
+
+/// A heart is the top of Plex's personal 0–10 rating scale. The critic rating is unrelated.
+pub(super) fn starred(row: &Value) -> Option<i64> {
+    let rating = &row["userRating"];
+    let rating = rating.as_f64().or_else(|| rating.as_str()?.parse().ok())?;
+    (rating == 10.0).then(|| number(&row["lastRatedAt"]).and_then(|n| i64::try_from(n).ok()).unwrap_or(0).saturating_mul(1000))
 }
 
 pub(super) fn rating_key(item: &Value, expected: &str) -> Result<String, Error> {

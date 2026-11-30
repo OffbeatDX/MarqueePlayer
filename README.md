@@ -13,7 +13,7 @@ library, on Windows, Linux and macOS.
 - **Your folders, right away.** Plays while it scans. Moved or renamed files keep their plays,
   favourites and playlist places.
 - **Your server too.** Plex, Navidrome or Subsonic beside your local music, streamed at original
-  quality or a lower MP3 bitrate. Subsonic servers also sync favourites and plays.
+  quality or a lower MP3 bitrate. Choose whether to sync track favourites and report plays in Settings.
 - **Sound left alone.** Gapless, ReplayGain, crossfade that keeps albums gapless, bit-perfect
   output (WASAPI exclusive, native PipeWire rates).
 - **A real equalizer.** Up to 32 bands, one setting per device. Imports Equalizer APO, AutoEq,

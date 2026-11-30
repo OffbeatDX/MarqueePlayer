@@ -32,6 +32,79 @@ fn stepping_quality_reaches_each_preset_and_stops_at_the_ends() {
     assert_eq!(quality_step(Some(123), 0), None);
 }
 
+/// PMS holds the start request open even before replying with audio. Stop, skip and quit
+/// must release it on a separate connection. An early 404 gets another stop after the start.
+#[test]
+fn plex_stalled_encoders_are_cancelled_on_stop_skip_and_quit() {
+    use std::io::{BufRead, BufReader};
+    use std::net::{TcpListener, TcpStream};
+    use std::sync::mpsc::channel;
+
+    fn accept(listener: &TcpListener) -> (TcpStream, String) {
+        let (socket, _) = listener.accept().unwrap();
+        let lines: Vec<_> = BufReader::new(&socket).lines().map(Result::unwrap).take_while(|l| !l.is_empty()).collect();
+        assert!(lines.iter().any(|h| h.eq_ignore_ascii_case("X-Plex-Token: fixture")));
+        (socket, lines[0].clone())
+    }
+    fn respond(mut socket: TcpStream, code: u16, body: &str) {
+        write!(socket, "HTTP/1.1 {code} Test\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{body}", body.len()).unwrap();
+    }
+
+    for action in ["stop", "skip", "quit", "unresponsive"] {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let (started, wait_start) = channel();
+        let (stopped, wait_stop) = channel();
+        let (release, wait_release) = channel();
+        let server = std::thread::spawn(move || {
+            let (identity, line) = accept(&listener);
+            assert_eq!(line, "GET /identity HTTP/1.1");
+            respond(identity, 200, r#"{"MediaContainer":{"machineIdentifier":"server-1"}}"#);
+            let (audio, line) = accept(&listener);
+            let (path, session) = line.strip_suffix(" HTTP/1.1").unwrap().rsplit_once("&session=").unwrap();
+            assert!(path.starts_with("GET /music/:/transcode/universal/start.mp3?"));
+            assert_eq!(session.len(), 32);
+            let stop = format!("GET /video/:/transcode/universal/stop?session={session} HTTP/1.1");
+            started.send(()).unwrap();
+            let (cancel, line) = accept(&listener);
+            assert_eq!(line, stop);
+            // Simulate the encoder not being ready when handling a cancellation.
+            let too_early = action != "skip";
+            respond(cancel, if too_early { 404 } else { 200 }, "");
+            if action == "unresponsive" {
+                wait_release.recv_timeout(Duration::from_secs(5)).unwrap();
+            }
+            respond(audio, 503, "");
+            if too_early {
+                let (retry, line) = accept(&listener);
+                assert_eq!(line, stop);
+                respond(retry, 200, "");
+            }
+            stopped.send(()).unwrap();
+        });
+        let streamer = Streamer::new(Config::new(dir(action), DEFAULT_CAP));
+        streamer.set_client(Some(Client::Plex(crate::server::plex::Client::new(&url, "fixture", "server-1", "mock").unwrap())));
+        streamer.set_quality(Some(128));
+        let track = StreamInfo { song_id: "plex:server-1:20".into(), ..Default::default() };
+        drop(streamer.request(1, &track).unwrap());
+        wait_start.recv_timeout(Duration::from_secs(3)).unwrap();
+        match action {
+            "stop" => streamer.stop_queue(),
+            "skip" => streamer.keep(&[], None),
+            "unresponsive" => {
+                let start = Instant::now();
+                streamer.shutdown();
+                assert!((Duration::from_millis(1800)..Duration::from_secs(4)).contains(&start.elapsed()));
+                release.send(()).unwrap();
+            }
+            _ => streamer.shutdown(),
+        }
+        wait_stop.recv_timeout(Duration::from_secs(3)).unwrap();
+        assert!(streamer.shutdown_and_wait(Duration::from_secs(2)));
+        server.join().unwrap();
+    }
+}
+
 /// A device that takes audio at about ten times real time and keeps nothing.
 #[derive(Clone, Default)]
 struct Null {
@@ -156,6 +229,10 @@ fn keys_name_the_song_and_its_size() {
     assert_eq!(extension(&i), "flac");
     // A changed file under the same id is another file.
     assert_ne!(key(&i), key(&StreamInfo { size: 1235, ..i.clone() }));
+    // Plex can replace the part without changing the rating key or size.
+    let part = StreamInfo { part_key: Some("/library/parts/9/1/file".into()), ..i.clone() };
+    let replacement = StreamInfo { part_key: Some("/library/parts/9/2/file".into()), ..part.clone() };
+    assert_ne!(key(&part), key(&replacement));
     // Ids that cannot be file names are hashed.
     let odd = StreamInfo { song_id: "a/b:c".into(), suffix: Some("../x".into()), ..i };
     assert!(key(&odd).starts_with('x') && !key(&odd).contains(['/', ':']));
@@ -769,7 +846,7 @@ fn a_request_after_a_failure_is_not_given_the_failed_feed() {
         file: CachedFile::new(s.dir(), &i, None),
         info: i.clone(),
         feed: Feed::new(),
-        stop: Mutex::new(None),
+        cancellation: Mutex::default(),
         woken: Condvar::new(),
         ended: AtomicBool::new(false),
         thread: Mutex::new(None),

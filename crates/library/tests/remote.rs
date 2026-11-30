@@ -316,6 +316,23 @@ fn id_of(lib: &Lib, sql: &str) -> i64 {
     lib.one(sql)
 }
 
+#[test]
+fn a_catalog_part_replaces_the_previous_stream_version() {
+    let mut lib = Lib::new("stream-part");
+    let mut album = server("a", &al("Quartet", "Studio", None, None, tracks("Track", 1)), None);
+    lib.sync(vec![album.clone()]);
+    let id = lib.one("SELECT id FROM tracks WHERE remote_id IS NOT NULL");
+    let legacy = remote::stream_info(&lib.conn, id).unwrap().unwrap();
+    assert!(legacy.part_key.is_none());
+    for part in ["/library/parts/1/100/file.flac", "/library/parts/1/101/file.flac"] {
+        album.songs[0].part_key = Some(part.into());
+        lib.sync(vec![album.clone()]);
+        let stream = remote::stream_info(&lib.conn, id).unwrap().unwrap();
+        assert_eq!(stream.part_key.as_deref(), Some(part));
+        assert_eq!(stream.size, legacy.size);
+    }
+}
+
 /// A library of a server alone: its albums and tracks are rows like any other, filled by the
 /// scanner's rules (artists, genres, label, dates, release type, sort), dated by the server, and
 /// every page, search and smart playlist finds them.
@@ -373,6 +390,7 @@ fn a_server_alone_is_a_library() {
     assert_eq!((t.audio.codec, t.audio.bit_depth, t.audio.sample_rate), (library::audio::Codec::Flac, Some(16), Some(44_100)));
     assert_eq!(remote::stream_info(&lib.conn, t.id).unwrap().unwrap(), remote::StreamInfo {
         song_id: "j1-1-2".into(),
+        part_key: None,
         suffix: Some("flac".into()),
         content_type: Some("audio/flac".into()),
         size: 1_000_114,
