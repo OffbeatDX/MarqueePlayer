@@ -1,18 +1,23 @@
-//! Read-only access to Plex Media Server. A rating key identifies a library item, while
-//! a Part key identifies the current file. Resolve the latter at playback, including after
-//! a restart or a replacement of the track's media on the server.
+//! Plex Media Server catalog, playback and optional reporting. A rating key identifies a
+//! library item, while a Part key identifies a particular version of its file.
 
 mod catalog;
 pub(crate) mod cloud;
+mod report;
+mod routes;
+mod stream;
 
-use http_client::audio::{self, StreamError, StreamSink, Streamed};
+pub(super) use stream::Transcode;
+
+use std::sync::{Arc, Mutex};
+
 use http_client::{BinaryResponse, Request};
 use serde_json::Value;
 use subsonic::Error;
 
 #[derive(Clone)]
 pub struct Client {
-    base: String,
+    routes: Arc<Mutex<Arc<routes::Routes>>>,
     token: String,
     client_id: String,
     machine_id: String,
@@ -36,7 +41,8 @@ pub struct ServerInfo {
 /// would leave a new device in the account at every connection.
 pub fn sign_in(url: &str, token: &str, client_id: &str) -> Result<(Client, ServerInfo), Error> {
     let mut client = Client::connection(url, token, client_id)?;
-    let info = client.identity()?;
+    let info = client.identity_at(&client.base_url(), subsonic::TIMEOUT_MS, Some(client.token()))?;
+    client.routes().connected();
     client.machine_id.clone_from(&info.machine_id);
     // /identity is public. Test the token against a protected resource before saving it.
     client.check_music_access(subsonic::TIMEOUT_MS)?;
@@ -52,8 +58,9 @@ impl Client {
         if !is_id(client_id) {
             return Err(bad("invalid Plex client identifier"));
         }
+        let base = http_client::normalize_base_url(url, &["/web/index.html", "/web"]).ok_or(Error::BadUrl)?;
         Ok(Self {
-            base: http_client::normalize_base_url(url, &["/web/index.html", "/web"]).ok_or(Error::BadUrl)?,
+            routes: Arc::new(Mutex::new(Arc::new(routes::Routes::manual(base)))),
             token: token.into(),
             client_id: client_id.into(),
             machine_id: String::new(),
@@ -71,8 +78,33 @@ impl Client {
         Ok(client)
     }
 
-    pub fn base_url(&self) -> &str {
-        &self.base
+    // A request holds its own snapshot. Refresh can switch all workers to a new set
+    // without redirecting an in-flight stream or its stop request to another origin.
+    fn routes(&self) -> Arc<routes::Routes> {
+        self.routes.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    pub fn base_url(&self) -> String {
+        self.routes().primary().to_owned()
+    }
+
+    pub fn alternate_urls(&self) -> Option<Vec<String>> {
+        self.routes().alternatives().map(<[_]>::to_vec)
+    }
+
+    pub fn restore_routes(&mut self, urls: &[String]) -> Result<(), Error> {
+        let routes = routes::Routes::discovered(&self.base_url(), urls)?;
+        *self.routes.lock().unwrap_or_else(|e| e.into_inner()) = Arc::new(routes);
+        Ok(())
+    }
+
+    pub(super) fn refresh_routes_from(&self, verified: &Self) -> Result<(), Error> {
+        if !self.same_credentials(verified) {
+            return Err(bad("Plex sign-in changed during address refresh"));
+        }
+        let routes = verified.routes();
+        *self.routes.lock().unwrap_or_else(|e| e.into_inner()) = routes;
+        Ok(())
     }
 
     pub fn client_id(&self) -> &str {
@@ -92,39 +124,42 @@ impl Client {
     }
 
     pub fn same_credentials(&self, other: &Self) -> bool {
-        self.base == other.base && self.token == other.token && self.machine_id == other.machine_id && self.client_id == other.client_id
+        self.token == other.token && self.machine_id == other.machine_id && self.client_id == other.client_id
     }
 
-    // At a manually entered or already verified address, proxies may require credentials
-    // even for Plex's public identity endpoint.
-    fn identity(&self) -> Result<ServerInfo, Error> {
-        server_info(&self.json("/identity")?)
+    fn identity_at(&self, base: &str, timeout_ms: u32, token: Option<&str>) -> Result<ServerInfo, Error> {
+        let reply = self.get_at(base, "/identity", "Accept: application/json", timeout_ms, token)?;
+        server_info(&media_container(&reply.body)?)
     }
 
-    fn public_identity(&self, timeout_ms: u32) -> Result<ServerInfo, Error> {
-        server_info(&self.json_with_timeout("/identity", timeout_ms, None)?)
-    }
-
-    fn verify_machine(&self) -> Result<(), Error> {
-        if self.identity()?.machine_id != self.machine_id {
-            return Err(bad("a different Plex server now answers at this address"));
-        }
-        Ok(())
-    }
-
-    fn request<T>(&self, path: &str, accept: &str, timeout_ms: u32, token: Option<&str>, send: impl FnOnce(&Request) -> T) -> T {
-        let url = format!("{}{path}", self.base);
+    fn request_at<T>(&self, base: &str, path: &str, accept: &str, timeout_ms: u32, token: Option<&str>, send: impl FnOnce(&Request) -> T) -> T {
+        let url = format!("{base}{path}");
         with_headers(accept, &self.client_id, token, |headers| {
             send(&Request { method: "GET", url: &url, headers, body: &[], user_agent: subsonic::CLIENT_NAME, timeout_ms })
         })
     }
 
-    fn get(&self, path: &str, accept: &str, timeout_ms: u32, token: Option<&str>) -> Result<BinaryResponse, Error> {
-        let reply = self.request(path, accept, timeout_ms, token, http_client::request_bytes_same_server).map_err(|e| Error::Network(e.to_string()))?;
+    /// A write may have reached PMS even if the reply was lost. Select a verified origin
+    /// first and send only once. Other operations can rediscover a failed route afterwards.
+    pub(in crate::server) fn verified_request<T>(&self, method: &str, path: &str, accept: &str, send: impl FnOnce(&Request) -> Result<T, Error>) -> Result<T, Error> {
+        let base = self.verified_route()?;
+        let result = self.request_at(&base, path, accept, subsonic::TIMEOUT_MS, Some(&self.token), |r| send(&Request { method, ..*r }));
+        if result.as_ref().is_err_and(routes::lost_route) {
+            self.route_failed(&base);
+        }
+        result
+    }
+
+    fn get_at(&self, base: &str, path: &str, accept: &str, timeout_ms: u32, token: Option<&str>) -> Result<BinaryResponse, Error> {
+        let reply = self.request_at(base, path, accept, timeout_ms, token, http_client::request_bytes_same_server).map_err(|e| Error::Network(e.to_string()))?;
         if reply.status != 200 {
             return Err(status_error(reply.status));
         }
         Ok(reply)
+    }
+
+    fn get(&self, path: &str, accept: &str, timeout_ms: u32, token: Option<&str>) -> Result<BinaryResponse, Error> {
+        self.read_with_failover(|base| self.get_at(base, path, accept, timeout_ms, token))
     }
 
     fn json(&self, path: &str) -> Result<Value, Error> {
@@ -133,8 +168,7 @@ impl Client {
 
     fn json_with_timeout(&self, path: &str, timeout_ms: u32, token: Option<&str>) -> Result<Value, Error> {
         let reply = self.get(path, "Accept: application/json", timeout_ms, token)?;
-        let mut value: Value = serde_json::from_slice(&reply.body).map_err(|_| bad("expected JSON from Plex Media Server"))?;
-        value.get_mut("MediaContainer").filter(|c| c.is_object()).map(Value::take).ok_or_else(|| bad("missing Plex media container"))
+        media_container(&reply.body)
     }
 
     // The database and stream cache keep these keys across sign-outs and address changes.
@@ -163,45 +197,11 @@ impl Client {
         Ok(reply.body)
     }
 
-    pub fn stream_quality(&self, id: &str, bitrate: Option<u32>, from: u64, validator: Option<&str>, sink: &mut dyn StreamSink) -> Result<Streamed, Error> {
-        let key = self.key(id)?;
-        if !is_id(key) {
-            return Err(bad("invalid Plex track identifier"));
-        }
-        self.verify_machine()?;
-        let (path, from, validator) = match bitrate {
-            // Each live encode starts a fresh byte stream, including after an interrupted download.
-            Some(kbps) => (mp3_path(key, kbps), 0, None),
-            None => (self.part_path(key)?, from, validator),
-        };
-        self.request(&path, "Accept: */*", self.stream_timeout_ms, Some(&self.token), |req| audio::download(req, from, validator, sink)).map_err(|e| match e {
-            StreamError::Response { status, .. } if (200..300).contains(&status) => bad("expected audio from Plex"),
-            StreamError::Response { status, .. } => status_error(status),
-            StreamError::BadRange => bad("invalid Content-Range"),
-            StreamError::Network(e) => Error::Network(e.to_string()),
-        })
-    }
-
-    fn part_path(&self, key: &str) -> Result<String, Error> {
-        let container = self.json(&format!("/library/metadata/{key}"))?;
-        let tracks = catalog::items(&container, "Metadata")?;
-        let [track] = tracks else { return Err(bad("expected one Plex track")); };
-        if catalog::rating_key(track, "track")? != key {
-            return Err(bad("Plex returned a different track"));
-        }
-        let (_, part) = catalog::media_part(track).ok_or_else(|| Error::NotFound("no playable Plex media part".into()))?;
-        let path = part["key"].as_str().filter(|p| media_path(p, "/library/parts/")).ok_or_else(|| bad("invalid Plex media part path"))?;
-        Ok(path.into())
-    }
 }
 
-fn mp3_path(key: &str, kbps: u32) -> String {
-    // PMS profile names are case-sensitive. Override the Generic profile's streaming
-    // target so every desktop OS receives MP3 bytes over HTTP.
-    let profile = http_client::encode("add-transcode-target(type=musicProfile&context=streaming&protocol=http&container=mp3&audioCodec=mp3&replace=true)");
-    let track = http_client::encode(&format!("/library/metadata/{key}"));
-    let session = subsonic::new_salt();
-    format!("/music/:/transcode/universal/start.mp3?path={track}&protocol=http&musicBitrate={kbps}&directPlay=0&directStream=0&directStreamAudio=0&X-Plex-Client-Profile-Name=Generic&X-Plex-Client-Profile-Extra={profile}&session={session}")
+fn media_container(bytes: &[u8]) -> Result<Value, Error> {
+    let mut value: Value = serde_json::from_slice(bytes).map_err(|_| bad("expected JSON from Plex Media Server"))?;
+    value.get_mut("MediaContainer").filter(|c| c.is_object()).map(Value::take).ok_or_else(|| bad("missing Plex media container"))
 }
 
 fn server_info(info: &Value) -> Result<ServerInfo, Error> {

@@ -1,12 +1,11 @@
 //! What the app writes to the server: favourites both ways, plays reported
 //! (docs/features/navidrome.md). Settings > Library > Server's switches decide which kinds may be sent;
-//! the client this holds is allowed those kinds only (`subsonic::Writes`), so with both off no
-//! write can leave the app, whatever asks. Only `star`, `unstar` and `scrobble`: they change the
-//! server's own database (its user's stars and plays), never a music file. No rating, no
-//! playlist write, no delete, no tag edit, no scan is ever sent.
+//! this worker enables only those kinds. Subsonic has stars and scrobbles. Plex records a
+//! five-star track rating for a heart, a played-state mark for a counted play, and live timelines
+//! for playback sessions. These user-specific updates leave the music files untouched.
 //!
-//! **One thread** (`start`, for the app's lifetime, idle on a condition variable) does every
-//! write in turn, so a change made in the app and a sync's pass never cross:
+//! One thread serializes durable writes so a change made in the app and a sync's pass never
+//! cross. A second sends live Plex timelines independently of a large favourites or plays backlog.
 //! - a favourite changed in the app (`changed`): noted with its time in the database
 //!   (`library::marks::touched`) on the UI thread, then sent from here at once. If the server
 //!   cannot be reached it is not lost: the local value differs from the agreed one, and the
@@ -24,23 +23,44 @@
 //! and writing no agreement (`pass_while`, `flush_plays_while`).
 //!
 //! The server's play counts are not taken into the library: the app reports its own plays to the
-//! server, so taking the server's back would count each of them twice. Ratings are neither read
-//! nor sent: one changed in an older build and still waiting there is dropped, never sent
-//! (`library::marks`).
+//! server, so taking the server's back would count each of them twice. Legacy Subsonic ratings
+//! remain unused (`library::marks`).
 
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::rc::Rc;
-use std::sync::{Condvar, Mutex, OnceLock};
+use std::sync::{Arc, Condvar, Mutex, OnceLock};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use library::marks::{self, Plan, Row, Seen};
 use rusqlite::Connection;
-use subsonic::{Client, Error, Writes};
+use subsonic::{Error, Writes};
+use super::provider::Client;
+use super::timeline::{Event, Pending};
 
 use crate::state::State;
 
 /// What a sync read of the server's own values, by song id (songs not in it: not known this time).
 pub type View = HashMap<String, Seen>;
+
+// A sync may start within the same millisecond a write finishes. Order them without the wall clock.
+static FAVOURITE_READ: AtomicU64 = AtomicU64::new(0);
+
+#[derive(Debug, Default)]
+pub struct Snapshot {
+    generation: u64,
+    pub values: View,
+}
+
+impl Snapshot {
+    pub(super) fn begin() -> Self {
+        Self { generation: FAVOURITE_READ.fetch_add(1, Ordering::SeqCst) + 1, values: View::new() }
+    }
+}
+
+/// For each recently sent favourite, the most recent sync that had started when the server
+/// acknowledged it. The write thread discards these entries at the next fresh snapshot.
+type SentFavourites = Arc<Mutex<HashMap<String, u64>>>;
 
 /// Stars sent in one call.
 const STAR_CHUNK: usize = 50;
@@ -105,13 +125,53 @@ fn unstar_held(rows: &[Row], plans: &[Plan<bool>]) -> bool {
     unstars > UNSTAR_GUARD_MIN && unstars * 2 > agreed
 }
 
+/// Only this worker enables the user-selected writes. Catalog and playback clients stay read-only.
+struct Reporter {
+    sent: SentFavourites,
+    client: Client,
+    writes: Writes,
+}
+
+impl Reporter {
+    fn new(client: Client, writes: Writes, sent: SentFavourites) -> Self {
+        let writes = Writes { playlists: false, ..writes };
+        let client = match client {
+            Client::Subsonic(c) => Client::Subsonic(c.with_writes(writes)),
+            other => other,
+        };
+        Self { client, writes, sent }
+    }
+
+    fn stars(&self, ids: &[&str], value: bool, live: &dyn Fn() -> bool) -> Result<(), Error> {
+        if !self.writes.marks { return Err(Error::ReadOnly("star")); }
+        match &self.client {
+            Client::Subsonic(c) => if value { c.star(ids, &[], &[]) } else { c.unstar(ids, &[], &[]) },
+            // Plex accepts one rating per request.
+            Client::Plex(c) => {
+                let [id] = ids else { return Err(Error::BadResponse("expected one Plex track rating".into())) };
+                c.favourite(id, value, live)
+            }
+        }
+    }
+
+    fn scrobble(&self, id: &str, time: Option<i64>, submit: bool, live: &dyn Fn() -> bool) -> Result<(), Error> {
+        if !self.writes.plays { return Err(Error::ReadOnly("scrobble")); }
+        match &self.client {
+            Client::Subsonic(c) => c.scrobble(id, time, submit),
+            Client::Plex(c) if submit => c.mark_played(id, live),
+            // Playback state on Plex comes from its timeline.
+            Client::Plex(_) => Ok(()),
+        }
+    }
+}
+
 /// Compare every track the server has (or only `only`) with what the server said (`view`), and
 /// act on it (`library::marks`): the server's changes written here first, then the app's sent,
 /// each agreement recorded once the server took it. Sending stops at the first error that is not
 /// the song's own (no connection, the sign-in refused); what was not sent goes next time. (The
 /// thread runs `pass_while`; this, for the tests.)
 #[cfg(test)]
-pub fn pass(conn: &mut Connection, client: &Client, view: &View, only: Option<i64>) -> rusqlite::Result<Done> {
+fn pass(conn: &mut Connection, client: &Reporter, view: &Snapshot, only: Option<i64>) -> rusqlite::Result<Done> {
     pass_while(conn, client, view, only, &|| true)
 }
 
@@ -119,12 +179,19 @@ pub fn pass(conn: &mut Connection, client: &Client, view: &View, only: Option<i6
 /// generation): looked at before each request and inside each agreement's transaction, so once
 /// signed out (or the switches changed) nothing more is sent with this client, and no agreement
 /// is written after the sign-out's removal forgot them.
-fn pass_while(conn: &mut Connection, client: &Client, view: &View, only: Option<i64>, live: &dyn Fn() -> bool) -> rusqlite::Result<Done> {
+fn pass_while(conn: &mut Connection, client: &Reporter, view: &Snapshot, only: Option<i64>, live: &dyn Fn() -> bool) -> rusqlite::Result<Done> {
     let mut done = Done::default();
     let mut star: Vec<(String, bool)> = Vec::new();
     {
         let _w = (only.is_none()).then(crate::server::sync::writer);
-        let decide = |r: &Row| marks::decide_star(r.starred, &r.agreed, view.get(&r.song_id).copied().unwrap_or_default().starred);
+        let mut sent = client.sent.lock().unwrap_or_else(|e| e.into_inner());
+        if view.generation != 0 {
+            sent.retain(|_, generation| *generation >= view.generation);
+        }
+        let decide = |r: &Row| {
+            let seen = view.values.get(&r.song_id).filter(|_| !sent.contains_key(&r.song_id)).and_then(|s| s.starred);
+            marks::decide_star(r.starred, &r.agreed, seen)
+        };
         // Whether the server's unstars are held is decided on every track at once (read
         // before the writes; each chunk then decides on its tracks as they are by then).
         let held = only.is_none() && {
@@ -179,16 +246,22 @@ fn pass_while(conn: &mut Connection, client: &Client, view: &View, only: Option<
     let mut agreed_stars: Vec<(String, bool)> = Vec::new();
     'send: for value in [true, false] {
         let ids: Vec<&str> = star.iter().filter(|(_, v)| *v == value).map(|(id, _)| id.as_str()).collect();
-        for chunk in ids.chunks(STAR_CHUNK) {
+        let per_request = if matches!(client.client, Client::Plex(_)) { 1 } else { STAR_CHUNK };
+        for chunk in ids.chunks(per_request) {
             let send = |ids: &[&str]| {
                 if !live() {
                     return Err(Error::ReadOnly("signed out"));
                 }
-                if value { client.star(ids, &[], &[]) } else { client.unstar(ids, &[], &[]) }
+                client.stars(ids, value, live)?;
+                let generation = FAVOURITE_READ.load(Ordering::SeqCst);
+                let mut sent = client.sent.lock().unwrap_or_else(|e| e.into_inner());
+                sent.extend(ids.iter().map(|id| ((*id).to_owned(), generation)));
+                Ok(())
             };
             match send(chunk) {
                 Ok(()) => agreed_stars.extend(chunk.iter().map(|id| ((*id).to_owned(), value))),
                 // One of them is gone from the server: each alone, the gone one left out.
+                Err(Error::NotFound(_)) if chunk.len() == 1 => {},
                 Err(Error::NotFound(_)) => {
                     for id in chunk {
                         match send(&[id]) {
@@ -231,13 +304,13 @@ fn pass_while(conn: &mut Connection, client: &Client, view: &View, only: Option<
 /// server no longer has its song). How many were sent, and the error that stopped it. (The
 /// thread runs `flush_plays_while`; this, for the tests.)
 #[cfg(test)]
-pub fn flush_plays(conn: &Connection, client: &Client) -> rusqlite::Result<(usize, Option<Error>)> {
+fn flush_plays(conn: &Connection, client: &Reporter) -> rusqlite::Result<(usize, Option<Error>)> {
     flush_plays_while(conn, client, &|| true)
 }
 
 /// `flush_plays`, for as long as `live` says the client is still the one to send with: once it
 /// is not, the rest stays queued, unsent, for the next client.
-fn flush_plays_while(conn: &Connection, client: &Client, live: &dyn Fn() -> bool) -> rusqlite::Result<(usize, Option<Error>)> {
+fn flush_plays_while(conn: &Connection, client: &Reporter, live: &dyn Fn() -> bool) -> rusqlite::Result<(usize, Option<Error>)> {
     let mut sent = 0;
     loop {
         let batch = marks::queued_plays(conn, PLAY_CHUNK)?;
@@ -248,7 +321,7 @@ fn flush_plays_while(conn: &Connection, client: &Client, live: &dyn Fn() -> bool
             if !live() {
                 return Ok((sent, None));
             }
-            match client.scrobble(&p.song_id, Some(p.played_at), true) {
+            match client.scrobble(&p.song_id, Some(p.played_at), true, live) {
                 Ok(()) => sent += 1,
                 Err(Error::NotFound(_)) => log::info!("server: a play not reported, the song is no longer on the server"),
                 Err(e) => {
@@ -256,25 +329,65 @@ fn flush_plays_while(conn: &Connection, client: &Client, live: &dyn Fn() -> bool
                     return Ok((sent, Some(e)));
                 }
             }
-            marks::unqueue_play(conn, p.id)?;
+            if matches!(&client.client, Client::Plex(_)) {
+                let tx = library::db::write(conn)?;
+                if !live() { return Ok((sent, None)); }
+                marks::unqueue_play(&tx, p.id)?;
+                tx.commit()?;
+            } else {
+                marks::unqueue_play(conn, p.id)?;
+            }
         }
     }
 }
 
-/// A disconnected Subsonic catalog still queues changes for the next sign-in. Plex is read-only.
-fn catalog_supports_writes(conn: &Connection) -> rusqlite::Result<bool> {
-    Ok(library::remote::server(conn)?.is_some_and(|s| !super::provider::is_plex_identity(&s.identity)))
+/// A Plex catalog belongs to a machine, while ratings and plays belong to a user. On first
+/// connection with different credentials, discard the old user's pending writes before allowing
+/// this account to opt in. A restored sign-in keeps both the choices and pending work.
+pub(super) fn bind_plex(conn: &Connection, settings: &mut crate::settings::Settings, client: &super::plex::Client) -> rusqlite::Result<bool> {
+    let scope = client.write_scope();
+    if settings.plex_write_scope == scope { return Ok(false); }
+    settings.plex_marks = false;
+    settings.plex_plays = false;
+    let tx = library::db::write(conn)?;
+    let prefix = format!("{}:", client.catalog_identity());
+    tx.execute("DELETE FROM remote_plays WHERE instr(song_id, ?1) = 1", [&prefix])?;
+    tx.execute("DELETE FROM remote_marks WHERE instr(song_id, ?1) = 1", [&prefix])?;
+    tx.commit()?;
+    settings.plex_write_scope = scope;
+    Ok(true)
+}
+
+#[derive(PartialEq, Eq)]
+pub(crate) struct PlayDestination {
+    catalog: String,
+    plex_credential: Option<String>,
+}
+
+/// Offline plays use the retained catalog. A deferred local write may report only to the
+/// same catalog and Plex credential that were opted in when the play counted.
+pub(crate) fn play_destination(settings: &crate::settings::Settings, conn: &Connection) -> rusqlite::Result<Option<PlayDestination>> {
+    Ok(library::remote::server(conn)?.and_then(|server| {
+        let plex = super::provider::is_plex_identity(&server.identity);
+        writes_of(settings, plex).plays.then(|| PlayDestination {
+            catalog: server.identity,
+            plex_credential: plex.then(|| settings.plex_write_scope.clone()),
+        })
+    }))
 }
 
 pub fn reports_plays(settings: &crate::settings::Settings, conn: &Connection) -> rusqlite::Result<bool> {
-    Ok(settings.server_plays && catalog_supports_writes(conn)?)
+    Ok(play_destination(settings, conn)?.is_some())
 }
 
 /// The library's catalog is this client's server and user (`remote::server`'s identity), so
 /// what is sent is about the songs it has.
-fn holds_catalog_of(conn: &Connection, client: &Client) -> bool {
+fn holds_catalog_of(conn: &Connection, client: &Reporter) -> bool {
     match library::remote::server(conn) {
-        Ok(Some(s)) => s.identity == crate::server::identity(client.credentials()),
+        Ok(Some(s)) => s.identity == match &client.client {
+            Client::Subsonic(c) => crate::server::identity(c.credentials()),
+            Client::Plex(c) => c.catalog_identity(),
+        },
         Ok(None) => false,
         Err(e) => {
             log::warn!("server writes: {e}");
@@ -294,16 +407,33 @@ struct Work {
     /// one stops before its next request or agreement, unqueueing nothing.
     generation: u64,
     /// A pass after a sync, with what it read.
-    pass: Option<View>,
+    pass: Option<Snapshot>,
     /// Tracks whose favourite the app changed.
     tracks: Vec<i64>,
     plays: bool,
     now_playing: Option<String>,
+    timelines: Pending,
+    sending_timeline: bool,
 }
 
 impl Work {
     fn idle(&self) -> bool {
         self.client.is_none() || (self.pass.is_none() && self.tracks.is_empty() && !self.plays && self.now_playing.is_none())
+    }
+
+    fn take_timeline(&mut self) -> Option<(super::plex::Client, u64, Event)> {
+        let Some(Client::Plex(client)) = &self.client else { return None };
+        if !self.writes.plays { return None; }
+        let event = self.timelines.pop()?;
+        self.sending_timeline = true;
+        Some((client.clone(), self.generation, event))
+    }
+
+    fn finish_timeline(&mut self, generation: u64, failed: bool) {
+        if failed && self.generation == generation {
+            self.timelines.keep_latest();
+        }
+        self.sending_timeline = false;
     }
 }
 
@@ -325,23 +455,51 @@ fn kick(f: impl FnOnce(&mut Work)) {
     }
 }
 
+/// Live events carry a machine-scoped track ID and only enter the queue for the active catalog.
+fn send_timelines() {
+    library::background_thread();
+    let w = WORKER.get().expect("started");
+    loop {
+        let (client, generation, event) = {
+            let mut work = w.work.lock().unwrap_or_else(|e| e.into_inner());
+            loop {
+                if let Some(next) = work.take_timeline() { break next; }
+                work = w.ready.wait(work).unwrap_or_else(|e| e.into_inner());
+            }
+        };
+        let live = || lock().is_some_and(|g| g.generation == generation);
+        let result = if live() { client.timeline(&event, &live) } else { Ok(()) };
+        if let Err(e) = &result {
+            log::debug!("server: timeline not reported ({})", crate::server::class(e));
+        }
+        // An unreachable server needs the latest state when it returns. A missing track
+        // only affects its own notification.
+        let failed = result.is_err_and(|e| !matches!(e, Error::NotFound(_)));
+        kick(|g| g.finish_timeline(generation, failed));
+    }
+}
+
 /// Start the thread (once). `changed` is told, from that thread, of the local values the
 /// server's replaced.
 pub fn start(db: PathBuf, changed: impl Fn(Vec<Changed>) + Send + 'static) {
     if WORKER.set(Shared { work: Mutex::default(), ready: Condvar::new() }).is_err() {
         return;
     }
+    if let Err(e) = std::thread::Builder::new().name("mp-plex-timeline".into()).spawn(send_timelines) {
+        log::warn!("server: cannot start timeline reporter ({e})");
+    }
     let spawned = std::thread::Builder::new().name("mp-server-write".into()).spawn(move || {
         library::background_thread();
         let w = WORKER.get().expect("set above");
         let mut conn: Option<Connection> = None;
+        let sent = SentFavourites::default();
         loop {
             let (client, generation, pass, tracks, plays, now) = {
                 let mut g = w.work.lock().unwrap_or_else(|e| e.into_inner());
                 while g.idle() {
                     g = w.ready.wait(g).unwrap_or_else(|e| e.into_inner());
                 }
-                let client = g.client.clone().expect("checked").with_writes(Writes { playlists: false, ..g.writes });
+                let client = Reporter::new(g.client.clone().expect("checked"), g.writes, sent.clone());
                 (client, g.generation, g.pass.take(), std::mem::take(&mut g.tracks), std::mem::take(&mut g.plays), g.now_playing.take())
             };
             let live = || lock().is_some_and(|g| g.generation == generation);
@@ -364,7 +522,7 @@ pub fn start(db: PathBuf, changed: impl Fn(Vec<Changed>) + Send + 'static) {
             }
             let w = client.writes;
             if let Some(id) = now.filter(|_| w.plays && live())
-                && let Err(e) = client.scrobble(&id, None, false)
+                && let Err(e) = client.scrobble(&id, None, false, &live)
             {
                 log::debug!("server: now playing not said ({})", crate::server::class(&e));
             }
@@ -377,7 +535,7 @@ pub fn start(db: PathBuf, changed: impl Fn(Vec<Changed>) + Send + 'static) {
                     }
                 }
                 for t in tracks {
-                    match pass_while(conn, &client, &View::new(), Some(t), &live) {
+                    match pass_while(conn, &client, &Snapshot::default(), Some(t), &live) {
                         Ok(d) => taken.extend(d.changed),
                         Err(e) => log::warn!("server writes: {e}"),
                     }
@@ -400,10 +558,12 @@ pub fn start(db: PathBuf, changed: impl Fn(Vec<Changed>) + Send + 'static) {
 }
 
 /// The signed-in server's client, or None (signed out): nothing is sent without one.
-pub fn set_client(client: Option<Client>) {
+pub fn set_client(client: Option<Client>, writes: Writes) {
     kick(|w| {
         w.generation += 1;
         w.client = client;
+        w.writes = writes;
+        w.timelines = Pending::default();
         w.pass = None;
         w.tracks.clear();
         w.now_playing = None;
@@ -419,6 +579,8 @@ pub fn set_writes(writes: Writes) {
         // under way); what the switches still allow goes again.
         if (w.writes.marks && !writes.marks) || (w.writes.plays && !writes.plays) {
             w.generation += 1;
+            w.timelines = Pending::default();
+            w.now_playing = None;
             w.plays = true;
         }
         w.writes = Writes { playlists: false, ..writes };
@@ -426,12 +588,13 @@ pub fn set_writes(writes: Writes) {
 }
 
 /// The writes the settings allow.
-pub fn writes_of(s: &crate::settings::Settings) -> Writes {
-    Writes { marks: s.server_marks, plays: s.server_plays, playlists: false }
+pub fn writes_of(s: &crate::settings::Settings, plex: bool) -> Writes {
+    let (marks, plays) = if plex { (s.plex_marks, s.plex_plays) } else { (s.server_marks, s.server_plays) };
+    Writes { marks, plays, playlists: false }
 }
 
 /// A sync ended having read `view` of the server's own values: the pass, and the plays queued.
-pub fn after_sync(view: View) {
+pub fn after_sync(view: Snapshot) {
     kick(|w| {
         if w.client.is_some() {
             w.pass = Some(view);
@@ -443,11 +606,13 @@ pub fn after_sync(view: View) {
 /// The app changed track `id`'s favourite (the user did): noted, and sent at once when the
 /// server has the track and favourites are synced.
 pub fn changed(st: &Rc<State>, id: i64) {
-    if id < 0 || !st.settings.borrow().server_marks {
-        return;
-    }
-    let touched = catalog_supports_writes(&st.db).and_then(|supported| {
-        if supported { marks::touched(&st.db, id) } else { Ok(None) }
+    if id < 0 { return; }
+    let touched = library::remote::server(&st.db).and_then(|catalog| {
+        if catalog.is_some_and(|s| writes_of(&st.settings.borrow(), super::provider::is_plex_identity(&s.identity)).marks) {
+            marks::touched(&st.db, id)
+        } else {
+            Ok(None)
+        }
     });
     match touched {
         Ok(Some(_)) => kick(|w| {
@@ -472,7 +637,25 @@ pub fn now_playing(st: &Rc<State>, track: &library::Track) {
     }
     if let Some(id) = &track.remote_id {
         let id = id.clone();
-        kick(|w| w.now_playing = Some(id));
+        kick(|w| {
+            if w.writes.plays && matches!(w.client, Some(Client::Subsonic(_))) { w.now_playing = Some(id); }
+        });
+    }
+}
+
+pub(super) fn timeline(event: Event) {
+    kick(|w| {
+        if w.writes.plays && matches!(w.client, Some(Client::Plex(_))) {
+            w.timelines.push(event);
+        }
+    });
+}
+
+/// On graceful exit give the last stop a bounded chance to reach Plex.
+pub(crate) fn wait_for_timeline(timeout: std::time::Duration) {
+    if let Some(w) = WORKER.get() {
+        let g = w.work.lock().unwrap_or_else(|e| e.into_inner());
+        let _wait = w.ready.wait_timeout_while(g, timeout, |g| g.sending_timeline || !g.timelines.is_empty());
     }
 }
 
@@ -498,8 +681,6 @@ pub fn apply(st: &Rc<State>, changes: &[Changed]) {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Arc;
-
     use subsonic::mock::{self, Mock, Trouble};
 
     use super::*;
@@ -508,6 +689,7 @@ mod tests {
     const WRITES: &[&str] = &["star", "unstar", "setRating", "scrobble", "createPlaylist", "updatePlaylist", "deletePlaylist", "startScan"];
 
     struct Fixture {
+        sent: SentFavourites,
         dir: PathBuf,
         mock: Mock,
         creds: subsonic::Credentials,
@@ -527,14 +709,14 @@ mod tests {
             lib.albums = (0..albums).map(|i| mock::album(&format!("al{i}"), "Ann", &format!("Record {i}"), 2000, "2026-01-01T00:00:00Z", &[("One", 1, 200, 1000 + i, ""), ("Two", 2, 180, 2000 + i, "")])).collect();
             let mock = Mock::start("ann", "pw", lib).unwrap();
             let (creds, _) = subsonic::sign_in(&mock.url, "ann", "pw").unwrap();
-            Fixture { dir, mock, creds }
+            Fixture { dir, mock, creds, sent: SentFavourites::default() }
         }
-        fn client(&self, writes: Writes) -> Client {
-            Client::new(self.creds.clone(), true).unwrap().with_writes(writes)
+        fn client(&self, writes: Writes) -> Reporter {
+            Reporter::new(Client::Subsonic(subsonic::Client::new(self.creds.clone(), true).unwrap()), writes, self.sent.clone())
         }
         /// A sync (listing the catalog when `force`), and what it read of the server's values.
-        fn sync(&self, force: bool, marks: bool) -> View {
-            let client = crate::server::provider::Client::Subsonic(self.client(Writes::NONE));
+        fn sync(&self, force: bool, marks: bool) -> Snapshot {
+            let client = self.client(Writes::NONE).client;
             let job = Job { client, identity: "mock (ann)".into(), db: self.dir.join("library.db"), force, confirm_removal: false, cancel: Arc::default(), marks };
             match run(&job, &|_| {}) {
                 Outcome::Synced { seen, .. } | Outcome::UpToDate(seen) => seen,
@@ -577,6 +759,84 @@ mod tests {
         Writes { marks: true, ..Writes::NONE }
     }
 
+    #[test]
+    fn live_timelines_run_independently_and_shed_stale_events_after_failure() {
+        let client = super::super::plex::Client::new("http://127.0.0.1:1", "token", "machine", "test-client").unwrap();
+        let mut work = Work { client: Some(Client::Plex(client)), writes: Writes { plays: true, ..Writes::NONE }, ..Work::default() };
+        let event = |state| Event { song_id: "plex:machine:7".into(), state, time_ms: 1, duration_ms: 10 };
+        work.timelines.push(event("buffering"));
+        assert!(work.idle(), "a live event alone need not wake the durable writer");
+        work.plays = true;
+        work.pass = Some(Snapshot::default());
+        let (_, generation, first) = work.take_timeline().unwrap();
+        assert_eq!(first.state, "buffering");
+        assert!(work.sending_timeline && work.plays && work.pass.is_some());
+
+        work.timelines.push(event("playing"));
+        work.timelines.push(event("paused"));
+        work.timelines.push(event("stopped"));
+        work.finish_timeline(generation, true);
+        assert!(!work.sending_timeline);
+        assert_eq!(work.take_timeline().unwrap().2.state, "stopped");
+        assert!(work.timelines.is_empty());
+
+        work.generation += 1;
+        work.timelines.push(event("playing"));
+        work.timelines.push(event("paused"));
+        work.finish_timeline(generation, true);
+        assert_eq!(work.take_timeline().unwrap().2.state, "playing", "a failure from the old client leaves the new client's timeline intact");
+        work.writes = Writes::NONE;
+        assert!(work.take_timeline().is_none());
+    }
+
+    #[test]
+    fn plex_reporting_requires_an_opt_in_for_each_credential_and_preserves_pending_plays_on_restart() {
+        let conn = library::db::open_in_memory().unwrap();
+        let client = |token| super::super::plex::Client::new("http://127.0.0.1:1", token, "machine", "test-client").unwrap();
+        let a = client("first-user-token");
+        let b = client("second-user-token");
+        let mut settings = crate::settings::Settings::default();
+        assert_eq!(writes_of(&settings, true), Writes::NONE);
+        assert!(bind_plex(&conn, &mut settings, &a).unwrap());
+        settings.plex_plays = true;
+        settings.plex_marks = true;
+        conn.execute("INSERT INTO remote_plays (song_id, played_at) VALUES ('plex:machine:7', 100), ('elsewhere', 100)", []).unwrap();
+        conn.execute("INSERT INTO remote_marks (song_id, starred) VALUES ('plex:machine:7', 1), ('elsewhere', 1)", []).unwrap();
+        assert!(!bind_plex(&conn, &mut settings, &a).unwrap());
+        assert!(writes_of(&settings, true).plays && writes_of(&settings, true).marks);
+        assert_eq!(marks::queued_count(&conn).unwrap(), 2);
+        assert!(bind_plex(&conn, &mut settings, &b).unwrap());
+        assert_eq!(writes_of(&settings, true), Writes::NONE);
+        assert_eq!(marks::queued_plays(&conn, 10).unwrap()[0].song_id, "elsewhere");
+        assert_eq!(conn.query_row("SELECT song_id FROM remote_marks", [], |r| r.get::<_, String>(0)).unwrap(), "elsewhere");
+        let reporter = Reporter::new(Client::Plex(b), Writes::NONE, SentFavourites::default());
+        assert!(matches!(reporter.stars(&["plex:machine:7"], true, &|| true), Err(Error::ReadOnly(_))));
+        assert!(matches!(reporter.scrobble("plex:machine:7", Some(100), true, &|| true), Err(Error::ReadOnly(_))));
+    }
+
+    #[test]
+    fn stale_sync_cannot_undo_a_favourite_already_sent() {
+        let f = Fixture::new("stale-favourite");
+        let client = f.client(marks_only());
+        let mut conn = f.conn();
+        pass(&mut conn, &client, &f.sync(true, true), None).unwrap();
+        let track = f.track("al1-1");
+        for starred in [true, false] {
+            let stale = f.sync(false, true);
+            f.star_here("al1-1");
+            assert_eq!(pass(&mut conn, &client, &Snapshot::default(), Some(track)).unwrap().sent, 1);
+            assert_eq!(f.server("al1-1"), starred);
+            let result = pass(&mut conn, &client, &stale, None).unwrap();
+            assert!(result.changed.is_empty());
+            assert_eq!((result.sent, f.local("al1-1")), (0, starred));
+        }
+        // A fresh snapshot can take the very next change from the server.
+        f.mock.edit(|l| l.song_mut("al1-1").unwrap().starred = Some(mock::iso(library::db::now_ms())));
+        let fresh = f.sync(false, true);
+        assert_eq!(pass(&mut conn, &client, &fresh, None).unwrap().changed.len(), 1);
+        assert!(f.local("al1-1"));
+    }
+
     /// The first sync takes the union of the stars; later each side's change reaches the
     /// other, and round trips leave every value as it was.
     #[test]
@@ -607,12 +867,12 @@ mod tests {
         assert_eq!((f.local("al0-1"), f.local("al2-1")), (false, true));
         f.mock.edit(|l| l.song_mut("al2-1").unwrap().starred = None);
         let stars = f.sync(false, true);
-        assert!(stars.get("al2-1").is_some_and(|s| s.starred == Some(None)), "not listed again: the stars read alone");
+        assert!(stars.values.get("al2-1").is_some_and(|s| s.starred == Some(None)), "not listed again: the stars read alone");
         pass(&mut f.conn(), &client, &stars, None).unwrap();
         assert!(!f.local("al2-1"), "unstarred there with no scan");
         // Changed here: sent at once (the one track).
         f.star_here("al2-2");
-        let d = pass(&mut f.conn(), &client, &View::new(), Some(f.track("al2-2"))).unwrap();
+        let d = pass(&mut f.conn(), &client, &Snapshot::default(), Some(f.track("al2-2"))).unwrap();
         assert_eq!(d.sent, 1);
         assert!(f.server("al2-2"));
         // Every value as both sides have it after the round trips, and a sync after them
@@ -689,9 +949,9 @@ mod tests {
         let f = Fixture::new("odd-time");
         f.mock.edit(|l| l.song_mut("al0-1").unwrap().starred = Some("not a time".into()));
         let listed = f.sync(true, true);
-        assert_eq!(listed.get("al0-1").map(|s| s.starred), Some(Some(Some(0))));
+        assert_eq!(listed.values.get("al0-1").map(|s| s.starred), Some(Some(Some(0))));
         let stars = f.sync(false, true);
-        assert_eq!(stars.get("al0-1").map(|s| s.starred), Some(Some(Some(0))));
+        assert_eq!(stars.values.get("al0-1").map(|s| s.starred), Some(Some(Some(0))));
         pass(&mut f.conn(), &f.client(marks_only()), &listed, None).unwrap();
         assert!(f.local("al0-1"));
     }
@@ -721,7 +981,7 @@ mod tests {
         assert!(d.error.is_none(), "{:?}", d.error);
         assert_eq!(d.sent, 1, "the favourite only");
         assert!(!f.mock.requests().iter().any(|r| r.starts_with("setRating")), "{:?}", f.mock.requests());
-        let d = pass(&mut f.conn(), &client, &View::new(), Some(t)).unwrap();
+        let d = pass(&mut f.conn(), &client, &Snapshot::default(), Some(t)).unwrap();
         assert!(d.error.is_none() && d.sent == 0 && d.changed.is_empty(), "nothing to send for it, now or later: {d:?}");
         assert_eq!(f.writes_sent(), 1);
     }
@@ -782,7 +1042,7 @@ mod tests {
         f.mock.set_trouble(Trouble::Down);
         f.star_here("al1-1");
         f.star_here("al1-2");
-        let d = pass(&mut f.conn(), &client, &View::new(), Some(f.track("al1-1"))).unwrap();
+        let d = pass(&mut f.conn(), &client, &Snapshot::default(), Some(f.track("al1-1"))).unwrap();
         assert!(matches!(d.error, Some(Error::Network(_))) && d.sent == 0, "{d:?}");
         {
             let c = f.conn();
@@ -845,7 +1105,7 @@ mod tests {
             calls.set(calls.get() + 1);
             calls.get() <= 2
         };
-        let d = pass_while(&mut f.conn(), &client, &View::new(), Some(f.track("al1-1")), &live).unwrap();
+        let d = pass_while(&mut f.conn(), &client, &Snapshot::default(), Some(f.track("al1-1")), &live).unwrap();
         assert_eq!(d.sent, 1);
         assert!(f.server("al1-1"));
         let agreed: Option<bool> = c.query_row("SELECT starred FROM remote_marks WHERE song_id = 'al1-1'", [], |r| r.get(0)).unwrap();
@@ -853,7 +1113,7 @@ mod tests {
         // Stopped from the start: nothing sent, nothing written.
         f.star_here("al1-2");
         f.mock.clear_requests();
-        let d = pass_while(&mut f.conn(), &client, &View::new(), Some(f.track("al1-2")), &|| false).unwrap();
+        let d = pass_while(&mut f.conn(), &client, &Snapshot::default(), Some(f.track("al1-2")), &|| false).unwrap();
         assert_eq!((d.sent, f.writes_sent()), (0, 0));
         assert_eq!(flush_plays_while(&c, &client, &|| false).unwrap(), (0, None));
         assert_eq!(library::marks::queued_count(&c).unwrap(), 2);
@@ -886,11 +1146,11 @@ mod tests {
         f.star_here("al1-2");
         library::query::record_plays_for(&f.conn(), &mut vec![(f.track("al1-1"), 5).into()], true).unwrap();
         f.mock.clear_requests();
-        let d = pass(&mut f.conn(), &off, &View::new(), None).unwrap();
+        let d = pass(&mut f.conn(), &off, &Snapshot::default(), None).unwrap();
         assert!(matches!(d.error, Some(Error::ReadOnly(_))), "refused by the guard: {d:?}");
         let (sent, e) = flush_plays(&f.conn(), &off).unwrap();
         assert!(sent == 0 && matches!(e, Some(Error::ReadOnly("scrobble"))));
-        assert!(off.scrobble("al0-1", None, false).is_err());
+        assert!(off.scrobble("al0-1", None, false, &|| true).is_err());
         assert!(f.mock.requests().is_empty(), "no request at all: {:?}", f.mock.requests());
         // A sync with favourites off reads no stars.
         f.sync(false, false);

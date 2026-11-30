@@ -406,6 +406,11 @@ pub struct Settings {
     /// Settings > Library > Server: favourites of the server's tracks kept in step
     /// with the server, both ways (`server/write.rs`). On unless turned off.
     pub server_marks: bool,
+    /// Plex reporting is opt-in and belongs to the signed-in user on this server.
+    pub plex_marks: bool,
+    pub plex_plays: bool,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub plex_write_scope: String,
     /// Identifies this installation to Plex across browser sign-ins, including after sign-out.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub plex_client_id: String,
@@ -507,6 +512,9 @@ impl Default for Settings {
             stream_cache_mb: crate::server::streaming::DEFAULT_CAP_MB,
             stream_bitrate_kbps: None,
             server_marks: true,
+            plex_marks: false,
+            plex_plays: false,
+            plex_write_scope: String::new(),
             plex_client_id: String::new(),
             server_plays: true,
             server_lastfm: true,

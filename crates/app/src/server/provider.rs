@@ -1,15 +1,22 @@
 //! Read operations shared by catalog sync, cover fetching and playback.
-//! Only Subsonic exposes a write client and server lyrics.
+//! User-authorized reports pass through the server write worker. Server lyrics use Subsonic.
 
 mod subsonic_catalog;
 
 pub(super) use subsonic_catalog::star_time;
 
-use http_client::audio::{StreamSink, Streamed};
-use library::remote::RemoteAlbum;
+use http_client::audio::Streamed;
+use library::remote::{RemoteAlbum, StreamInfo};
 use subsonic::Error;
 
 use super::plex;
+
+/// A new media part cannot be spliced into an already-open original file.
+pub(super) trait PlaybackSink: http_client::audio::StreamSink {
+    fn replace_part(&mut self) -> bool;
+    /// Register the encoder before starting it, unless this download was already cancelled.
+    fn begin_transcode(&mut self, session: &std::sync::Arc<plex::Transcode>) -> bool;
+}
 
 #[derive(Clone)]
 pub enum Client {
@@ -63,13 +70,13 @@ impl Client {
     }
 
     /// A bitrate requests a progressive MP3 in kbps. Without one, play the original file.
-    pub fn stream_quality(&self, id: &str, bitrate: Option<u32>, from: u64, validator: Option<&str>, sink: &mut dyn StreamSink) -> Result<Streamed, Error> {
+    pub(super) fn stream_quality(&self, track: &mut StreamInfo, bitrate: Option<u32>, from: u64, validator: Option<&str>, sink: &mut dyn PlaybackSink) -> Result<Streamed, Error> {
         match self {
             Self::Subsonic(c) => {
                 let quality = bitrate.map_or(subsonic::Quality::Original, |max_bit_rate| subsonic::Quality::Transcode { format: "mp3".into(), max_bit_rate });
-                c.stream(id, &quality, from, validator, sink)
+                c.stream(&track.song_id, &quality, from, validator, sink)
             }
-            Self::Plex(c) => c.stream_quality(id, bitrate, from, validator, sink),
+            Self::Plex(c) => c.stream_quality(track, bitrate, from, validator, sink),
         }
     }
 

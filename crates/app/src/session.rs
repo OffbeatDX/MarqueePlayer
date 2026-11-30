@@ -17,6 +17,7 @@
 //! counted, once. How long it was heard is written with it, and again as the track plays on
 //! (`heard`: every few seconds, and when it stops).
 
+use std::collections::VecDeque;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
@@ -26,6 +27,7 @@ use slint::ComponentHandle;
 use crate::Player;
 use crate::playback;
 use crate::queue::{Queue, Repeat};
+use crate::server::write::{PlayDestination, play_destination};
 use crate::settings::RepeatSetting;
 use crate::state::State;
 
@@ -41,13 +43,37 @@ pub struct Saved {
     position_at: Instant,
     queue_at: Instant,
     /// Plays counted not yet written, in order.
-    plays: Vec<library::query::Play>,
+    plays: VecDeque<(library::query::Play, Option<PlayDestination>)>,
 }
 
 impl Default for Saved {
     fn default() -> Self {
         let long_ago = Instant::now().checked_sub(Duration::from_secs(60)).unwrap_or_else(Instant::now);
-        Self { revision: None, current: None, seconds: 0.0, playing: false, position_at: long_ago, queue_at: long_ago, plays: Vec::new() }
+        Self { revision: None, current: None, seconds: 0.0, playing: false, position_at: long_ago, queue_at: long_ago, plays: VecDeque::new() }
+    }
+}
+
+impl Saved {
+    pub(crate) fn forget_play_reports(&mut self) {
+        for (_, destination) in &mut self.plays {
+            *destination = None;
+        }
+    }
+
+    fn persist_plays(&mut self, db: &rusqlite::Connection, settings: &crate::settings::Settings) -> rusqlite::Result<(usize, bool)> {
+        let mut written = 0;
+        let mut report = false;
+        while let Some((play, original)) = self.plays.front() {
+            // A sync can replace the catalog while waiting for SQLite's writer.
+            let tx = library::db::write(db)?;
+            let to_server = original.is_some() && *original == play_destination(settings, &tx)?;
+            let n = library::query::record_play_in(&tx, *play, to_server)?;
+            tx.commit()?;
+            written += n;
+            report |= n > 0 && to_server;
+            self.plays.pop_front();
+        }
+        Ok((written, report))
     }
 }
 
@@ -56,7 +82,9 @@ impl Default for Saved {
 /// later saves write it. Returns its time (`plays.played_at`), which `heard` finds it by.
 pub fn record_play(st: &Rc<State>, id: i64, listened_ms: i64) -> i64 {
     let at = library::db::now();
-    st.session.borrow_mut().plays.push(library::query::Play { track: id, at, listened_ms: Some(listened_ms) });
+    let play = library::query::Play { track: id, at, listened_ms: Some(listened_ms) };
+    let destination = play_destination(&st.settings.borrow(), &st.db).ok().flatten();
+    st.session.borrow_mut().plays.push_back((play, destination));
     if !save_plays(st, true) {
         crate::views::flash(st, "Could not count the play: the library cannot be written now. It is tried again");
     }
@@ -68,7 +96,7 @@ pub fn record_play(st: &Rc<State>, id: i64, listened_ms: i64) -> i64 {
 /// may (the track stopped, the app quits); otherwise briefly, as a save does. Whether it is in
 /// (a play no longer there, its track gone from the library, counts as in).
 pub fn heard(st: &Rc<State>, (track, at): (i64, i64), listened_ms: i64, force: bool) -> bool {
-    if let Some(p) = st.session.borrow_mut().plays.iter_mut().find(|p| p.track == track && p.at == at) {
+    if let Some((p, _)) = st.session.borrow_mut().plays.iter_mut().find(|(p, _)| p.track == track && p.at == at) {
         p.listened_ms = Some(listened_ms);
         return true;
     }
@@ -103,9 +131,7 @@ fn save_plays(st: &Rc<State>, force: bool) -> bool {
         let _ = library::db::set_wait(&st.db, library::db::Wait::Brief);
     }
     // Plays of tracks the server has are queued for it with the play (`server/write.rs`).
-    let result = crate::server::write::reports_plays(&st.settings.borrow(), &st.db).and_then(|to_server| {
-        library::query::record_plays_for(&st.db, &mut sv.plays, to_server).map(|n| (n, to_server))
-    });
+    let result = sv.persist_plays(&st.db, &st.settings.borrow());
     let _ = library::db::set_wait(&st.db, library::db::Wait::Long);
     let left = sv.plays.len();
     drop(sv);
@@ -248,5 +274,49 @@ pub fn autosave(st: &Rc<State>, force: bool) {
         }
         // Busy (a scan is writing): the next tick tries again.
         Err(e) => log::debug!("session save deferred: {e}"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::settings::Settings;
+
+    #[test]
+    fn deferred_plays_keep_the_reporting_permission_of_the_counted_play() {
+        let db = library::db::open_in_memory().unwrap();
+        db.execute_batch(
+            "INSERT INTO remote_server (id, identity, connected_at) VALUES (1, 'plex:machine', 0);
+             INSERT INTO albums (id, key, title, album_artist, folder, added_at, first_seen) VALUES (1, 'a', 'Album', 'Artist', '/a', 1, 1);
+             INSERT INTO tracks (id, path, album_id, title, artist, duration, mtime, size, added_at, remote_id)
+                 VALUES (1, '/a/1.flac', 1, 'Track', 'Artist', 60, 1, 1, 1, 'plex:machine:7');",
+        ).unwrap();
+        let mut settings = Settings { server_plays: true, plex_write_scope: "user-a".into(), ..Settings::default() };
+        let mut saved = Saved::default();
+        let defer = |saved: &mut Saved, settings: &Settings, at| {
+            saved.plays.push_back(((1, at).into(), play_destination(settings, &db).unwrap()));
+        };
+        // The retained Plex catalog is also the destination when signed out or offline.
+        defer(&mut saved, &settings, 1);
+        settings.plex_plays = true;
+        defer(&mut saved, &settings, 2);
+        let flush = |saved: &mut Saved, settings: &Settings| saved.persist_plays(&db, settings).unwrap();
+        assert_eq!(flush(&mut saved, &settings), (2, true));
+        defer(&mut saved, &settings, 3);
+        settings.plex_write_scope = "user-b".into();
+        assert_eq!(flush(&mut saved, &settings), (1, false));
+
+        defer(&mut saved, &settings, 4);
+        saved.forget_play_reports(); // Off, then on again before saving.
+        assert_eq!(flush(&mut saved, &settings), (1, false));
+        defer(&mut saved, &settings, 5);
+        db.execute("UPDATE remote_server SET identity='http://navidrome user'", []).unwrap();
+        assert_eq!(flush(&mut saved, &settings), (1, false));
+        settings.server_plays = false;
+        assert!(play_destination(&settings, &db).unwrap().is_none());
+        assert_eq!(library::query::play_count(&db, 1).unwrap(), 5);
+        let queued = library::marks::queued_plays(&db, 10).unwrap();
+        assert_eq!(queued.len(), 1);
+        assert_eq!(queued[0].played_at, 2_000);
     }
 }

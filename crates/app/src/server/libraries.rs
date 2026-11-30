@@ -44,7 +44,7 @@ fn apply(st: &Rc<State>, index: usize) -> bool {
         c.problem = None;
         c.held = None;
         c.pending = None;
-        Some(account::save_plex_selection(&account::path(&st.paths.data), session))
+        Some(account::save_plex(&account::path(&st.paths.data), session))
     });
     let Some(saved) = result else { return false };
     if !saved {

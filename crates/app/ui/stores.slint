@@ -1080,9 +1080,13 @@ export global Server {
     in-out property <string> leftover;
     // Something needs the user (sign in again): marked on Settings' section list.
     in-out property <bool> attention;
-    // The switches below the sign-in (settings.json: server_marks, server_plays, server_lastfm).
-    in-out property <bool> sync-marks: true;
-    in-out property <bool> report-plays: true;
+    // Keep both providers' preferences so the sign-in tabs update these switches immediately.
+    in-out property <bool> subsonic-marks: true;
+    in-out property <bool> subsonic-plays: true;
+    in-out property <bool> plex-marks;
+    in-out property <bool> plex-plays;
+    out property <bool> sync-marks: plex ? signed-in && plex-marks : subsonic-marks;
+    out property <bool> report-plays: plex ? signed-in && plex-plays : subsonic-plays;
     in-out property <bool> lastfm-scrobbles: true;
 }
 

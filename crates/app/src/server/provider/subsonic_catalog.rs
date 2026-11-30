@@ -144,6 +144,7 @@ fn song_of(s: &subsonic::Song, album_artist: &str) -> RemoteSong {
         rating: None,
         play_count: s.play_count.map(|n| n as i64),
         path: opt(&s.path),
+        part_key: None,
     }
 }
 

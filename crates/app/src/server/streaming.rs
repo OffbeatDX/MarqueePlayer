@@ -5,10 +5,10 @@
 //! MarqueePlayer\stream`, `~/.cache/marquee-player/stream`, `cache\stream` under `MP_DATA_DIR`).
 //! Only the queue's current track, its next one (the engine's gapless next, `playback::sync_next`)
 //! and one more after those are fetched; nothing is fetched for a track merely listed on a page.
-//! The client is used for reads only: nothing is written to the server here.
+//! Plex encoder sessions are stopped when their downloads end or are cancelled.
 //!
 //! **One file per representation**, named by the song id, its size in the catalog (`key`) and,
-//! for MP3 transcodes, the bitrate. A change of source size invalidates every version.
+//! for MP3 transcodes, the bitrate. A known Plex Part key also distinguishes file versions.
 //! The catalog hash changes with the server's play counts and stars, so it isn't used. A file
 //! being written has a sidecar beside it (`<key>.partial`: its length and the stretches on disk),
 //! made before the file and removed only once the whole file is on disk and synced, so a partial
@@ -18,7 +18,7 @@
 //! sidecar whose size is not the catalog's is deleted. A whole file is played as any local file
 //! (`TrackRequest::new`): no network at all.
 //!
-//! **A file replaced on the server** under the same id and with the same size is told apart only
+//! **A file replaced on the server** under the same id, size and catalog Part key is told apart
 //! by the server's answers: the sidecar keeps the first answer's validator (`StreamHead::
 //! validator`: Navidrome sends the file's `Last-Modified`), each range asked later sends it as
 //! `If-Range`, and the server sends a changed file whole from its start (200) instead of a range of
@@ -60,7 +60,7 @@ use std::io::{self, Seek, SeekFrom, Write};
 use std::ops::{ControlFlow, Range};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
-use std::sync::{Arc, Condvar, Mutex, MutexGuard};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, Weak};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant, SystemTime};
 
@@ -69,7 +69,7 @@ use player_core::{Feed, TrackRequest};
 use serde::{Deserialize, Serialize};
 use subsonic::{StreamHead, StreamSink};
 
-use super::provider::Client;
+use super::{plex::Transcode, provider::Client};
 
 /// The cache's size by default: 2 GB (a few hundred lossless tracks; `DEFAULT_CAP_MB` in the
 /// settings).
@@ -145,7 +145,12 @@ impl Config {
 pub fn key(info: &StreamInfo) -> String {
     let safe = info.song_id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') && !info.song_id.is_empty() && info.song_id.len() <= 64;
     let id = if safe { info.song_id.clone() } else { format!("x{:016x}", fnv(info.song_id.as_bytes())) };
-    format!("{id}-{}", info.size.max(0))
+    let key = format!("{id}-{}", info.size.max(0));
+    // The Plex Part path includes a change stamp. A replacement can have the same size.
+    match &info.part_key {
+        Some(part) => format!("{key}-{:016x}", fnv(part.as_bytes())),
+        None => key,
+    }
 }
 
 fn fnv(b: &[u8]) -> u64 {
@@ -397,11 +402,17 @@ struct Download {
     file: CachedFile,
     info: StreamInfo,
     feed: Feed,
-    stop: Mutex<Option<Stop>>,
+    cancellation: Mutex<Cancellation>,
     woken: Condvar,
     /// The thread has returned (whole, failed or stopped): a new request starts another.
     ended: AtomicBool,
     thread: Mutex<Option<JoinHandle<()>>>,
+}
+
+#[derive(Default)]
+struct Cancellation {
+    reason: Option<Stop>,
+    transcode: Weak<Transcode>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -414,7 +425,7 @@ enum Stop {
 
 impl Download {
     fn stopping(&self) -> bool {
-        self.stop.lock().unwrap_or_else(|e| e.into_inner()).is_some()
+        self.cancellation.lock().unwrap_or_else(|e| e.into_inner()).reason.is_some()
     }
 
     /// Still fetching, so a request for its file joins it. Not once its feed failed: the thread
@@ -425,18 +436,23 @@ impl Download {
     }
 
     fn set_stop(&self, why: Stop) {
-        let mut s = self.stop.lock().unwrap_or_else(|e| e.into_inner());
-        if s.is_none() {
-            *s = Some(why);
+        let mut s = self.cancellation.lock().unwrap_or_else(|e| e.into_inner());
+        if s.reason.is_some() {
+            return;
         }
+        s.reason = Some(why);
         self.woken.notify_all();
+        // An encoder may still be preparing its first byte. Stop it without waiting for a read.
+        if let Some(session) = s.transcode.upgrade() {
+            let _ = std::thread::Builder::new().name("mp-plex-stop".into()).spawn(move || session.stop(false));
+        }
     }
 
     /// Wait `d` unless stopped first; true when stopped.
     fn pause(&self, d: Duration) -> bool {
         let deadline = Instant::now() + d;
-        let mut s = self.stop.lock().unwrap_or_else(|e| e.into_inner());
-        while s.is_none() {
+        let mut s = self.cancellation.lock().unwrap_or_else(|e| e.into_inner());
+        while s.reason.is_none() {
             let now = Instant::now();
             if now >= deadline {
                 return false;
@@ -463,6 +479,8 @@ impl Download {
 struct Inner {
     client: Option<Client>,
     downloads: HashMap<String, Arc<Download>>,
+    /// Includes encoders belonging to a previous download of the same song that is winding down.
+    transcodes: Vec<Weak<Transcode>>,
     /// The keys of the tracks the queue plays now and next (`keep`, and each `request` until the
     /// next `keep`): never evicted, and their downloads go on with no reader.
     kept: HashSet<String>,
@@ -496,7 +514,7 @@ impl Streamer {
         let cap = cfg.cap;
         Arc::new(Streamer {
             cfg,
-            inner: Mutex::new(Inner { client: None, downloads: HashMap::new(), kept: HashSet::new(), ahead: None, requested: HashMap::new(), quality: None, failures: HashMap::new(), cap, generation: 0 }),
+            inner: Mutex::new(Inner { client: None, downloads: HashMap::new(), transcodes: Vec::new(), kept: HashSet::new(), ahead: None, requested: HashMap::new(), quality: None, failures: HashMap::new(), cap, generation: 0 }),
             requests: AtomicUsize::new(0),
             running: AtomicUsize::new(0),
             known: AtomicU64::new(0),
@@ -609,6 +627,11 @@ impl Streamer {
             g.kept.insert(file.key.clone());
             (info, file)
         });
+        for d in g.downloads.values() {
+            if !g.kept.contains(&d.file.key) && d.feed.readers() == 0 {
+                d.set_stop(Stop::Quit);
+            }
+        }
         self.start_ahead(&mut g);
     }
 
@@ -637,7 +660,7 @@ impl Streamer {
             file,
             info: info.clone(),
             feed: Feed::new(),
-            stop: Mutex::new(None),
+            cancellation: Mutex::default(),
             woken: Condvar::new(),
             ended: AtomicBool::new(false),
             thread: Mutex::new(None),
@@ -727,6 +750,7 @@ impl Streamer {
         let mut failures = 0usize;
         let mut ranges = 0usize;
         let generated = d.file.bitrate.is_some();
+        let mut track = d.info.clone();
         let mut in_order = generated;
         loop {
             if disk.whole() {
@@ -763,7 +787,7 @@ impl Streamer {
             let validator = disk.validator.clone();
             let mut sink = Sink { s: self, d, disk: &mut disk, from, pos: from, limit, ended: None, io: None, wrote: 0, in_order };
             self.requests.fetch_add(1, Ordering::Relaxed);
-            let r = client.stream_quality(&d.info.song_id, d.file.bitrate, from, validator.as_deref(), &mut sink);
+            let r = client.stream_quality(&mut track, d.file.bitrate, from, validator.as_deref(), &mut sink);
             let (pos, ended, io_err, wrote) = (sink.pos, sink.ended.take(), sink.io.take(), sink.wrote);
             in_order |= sink.in_order;
             cursor = pos;
@@ -796,6 +820,9 @@ impl Streamer {
                     }
                     let _ = disk.persist_soon();
                 }
+                // A cancelled encoder can close its audio response with an error. Use the
+                // requested stop reason (including sign-out) at the top of the loop.
+                Err(_) if d.stopping() => continue,
                 // A fresh encoder run cannot resume bytes already given to the decoder.
                 Err(e) if e.is_retryable() && !(generated && wrote > 0) => {
                     if generated {
@@ -832,17 +859,32 @@ impl Streamer {
 
     /// Why the download should stop now, if it should.
     fn stop_reason(&self, d: &Download) -> Option<Stop> {
-        if let Some(s) = d.stop.lock().unwrap_or_else(|e| e.into_inner()).clone() {
+        if let Some(s) = d.cancellation.lock().unwrap_or_else(|e| e.into_inner()).reason.clone() {
             return Some(s);
         }
         let kept = self.lock().kept.contains(&d.file.key);
         (!kept && d.feed.readers() == 0).then_some(Stop::Quit)
     }
 
-    /// Every download told to stop (none fails: the app is quitting, or a test is done).
-    pub fn shutdown(&self) {
-        for d in self.lock().downloads.values() {
+    /// Stop fetching the queue immediately. A later Play can start new downloads.
+    fn stop_queue(&self) {
+        let mut g = self.lock();
+        g.ahead = None;
+        g.kept.clear();
+        g.requested.clear();
+        for d in g.downloads.values() {
             d.set_stop(Stop::Quit);
+        }
+    }
+
+    pub fn shutdown(&self) {
+        self.stop_queue();
+        let sessions: Vec<_> = self.lock().transcodes.iter().filter_map(Weak::upgrade).collect();
+        // A stalled audio body must not hold exit open. Give the stop workers, including
+        // any retry after a premature 404, one shared deadline. Idle exit returns immediately.
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while sessions.iter().any(|session| !session.stopped()) && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(5));
         }
     }
 
@@ -1052,6 +1094,29 @@ impl Sink<'_> {
     }
 }
 
+impl super::provider::PlaybackSink for Sink<'_> {
+    fn begin_transcode(&mut self, session: &Arc<Transcode>) -> bool {
+        let mut g = self.s.lock();
+        let mut cancellation = self.d.cancellation.lock().unwrap_or_else(|e| e.into_inner());
+        if cancellation.reason.is_some() {
+            return false;
+        }
+        let weak = Arc::downgrade(session);
+        cancellation.transcode = weak.clone();
+        g.transcodes.retain(|s| s.strong_count() > 0);
+        g.transcodes.push(weak);
+        true
+    }
+
+    fn replace_part(&mut self) -> bool {
+        if self.disk.filled.is_empty() {
+            return true;
+        }
+        self.ended = Some(Ended::Failed("the file changed on the server while it downloaded: play it again".into()));
+        false
+    }
+}
+
 impl StreamSink for Sink<'_> {
     fn start(&mut self, head: &StreamHead) -> ControlFlow<()> {
         match (self.disk.total, head.total) {
@@ -1234,6 +1299,13 @@ pub fn used() -> u64 {
     streamer().map_or(0, |s| s.known_used())
 }
 
+/// The player stopped or switched to radio. Its queue remains available for later playback.
+pub fn stop_queue() {
+    if let Some(s) = streamer() {
+        s.stop_queue();
+    }
+}
+
 /// The app is quitting: every download stops (what is written stays).
 pub fn shutdown() {
     if let Some(s) = streamer() {
@@ -1358,7 +1430,7 @@ pub fn step_quality(st: &std::rc::Rc<crate::state::State>, d: i32) {
     st.settings.borrow_mut().stream_bitrate_kbps = rate;
     st.save_settings_soon();
     set_quality(rate);
-    follow_queue(st);
+    crate::playback::sync_next(st);
     refresh_ui(st);
 }
 

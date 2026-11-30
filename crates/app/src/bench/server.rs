@@ -343,6 +343,10 @@ pub fn run() {
             views::settings_section(st, settings::nav::LIBRARY);
             let s = app.global::<Server>();
             check(r, "signed out at first", !s.get_signed_in() && !s.get_busy() && s.get_leftover().is_empty(), String::new());
+            s.set_plex(true);
+            check(r, "Plex reporting starts off", !s.get_sync_marks() && !s.get_report_plays(), String::new());
+            s.set_plex(false);
+            check(r, "returning to Subsonic restores its own reporting choices", s.get_sync_marks() && s.get_report_plays(), String::new());
         });
     }
     stage!(700, |_st, app, _r| {
@@ -400,7 +404,7 @@ pub fn run() {
         check(r, "the server's own tracks are in the library", f.counts.server == 60, format!("{}", f.counts.server));
         check(r, "the server's copies of the library's files are those tracks, once", f.counts.both >= 4 && f.counts.local + f.counts.both == one(st, "SELECT COUNT(*) FROM tracks WHERE path NOT LIKE 'navidrome:%'"), format!("{:?}", f.counts));
         check(r, "the status names the user, the server and the counts", s.get_title().contains(USER) && s.get_title().contains("Navidrome") && s.get_status().contains("on the server") && s.get_status().contains("Synced"), s.get_status().to_string());
-        check(r, "and that plain http is not encrypted", s.get_status().contains("not encrypted"), String::new());
+        check(r, "the status explains plain HTTP", s.get_status().to_ascii_lowercase().contains("not encrypted"), s.get_status().to_string());
         check(r, "the server's albums are listed once", one(st, "SELECT COUNT(*) FROM albums WHERE remote_id LIKE 'only%'") == 30, String::new());
         snapshot(app, "sv-04-synced");
         check_seen(r, "the sync after signing in", &[Job::Sync], true);
@@ -759,7 +763,7 @@ pub fn run() {
     });
     stage!(200, until "the server gone", idle, 30_000, |st, app, r| {
         let s = app.global::<Server>();
-        check(r, "a server gone is a quiet line, not a dialog", s.get_signed_in() && !s.get_attention() && s.get_detail().contains("as last synced"), s.get_detail().to_string());
+        check(r, "an unavailable server shows the sync error inline", s.get_signed_in() && !s.get_attention() && s.get_detail().starts_with("Last sync failed"), s.get_detail().to_string());
         check(r, "the library as it was", server::facts(&st.db).counts.server == 60, String::new());
         snapshot(app, "sv-08-unreachable");
         // The server lost its disks: one album left, and it scanned.

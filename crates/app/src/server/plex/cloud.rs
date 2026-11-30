@@ -153,7 +153,7 @@ fn connection_urls(entry: &Value) -> Vec<String> {
 
 // A shared server's "local" address is local to its owner. For an automatic, unencrypted
 // fallback, require an actual local IP as well as the flag from plex.tv.
-fn lan_address(url: &str) -> bool {
+pub(super) fn lan_address(url: &str) -> bool {
     let authority = url.strip_prefix("http://").unwrap_or("").split('/').next().unwrap_or("");
     let host = match authority.strip_prefix('[') {
         Some(v6) => v6.split(']').next().unwrap_or(""),
@@ -167,6 +167,17 @@ fn lan_address(url: &str) -> bool {
 }
 
 impl Resource {
+    /// Refresh uses plex.tv only to discover addresses. Keep the installed session's
+    /// credentials even when the browser is signed in to a different Plex account.
+    pub fn for_existing(mut self, client: &Client) -> Option<Self> {
+        if self.machine_id != client.machine_id {
+            return None;
+        }
+        self.token.clone_from(&client.token);
+        self.client_id.clone_from(&client.client_id);
+        Some(self)
+    }
+
     pub fn connect(&self, cancelled: &AtomicBool) -> Result<(Client, ServerInfo, String), &'static str> {
         let deadline = Instant::now() + Duration::from_secs(15);
         let mut reason = "Could not reach that Plex server. Is it online?";
@@ -181,8 +192,8 @@ impl Resource {
             // Leave time to try remote routes when a server advertises stale LAN addresses.
             // The HTTP client caches an agent per timeout, so use a few fixed budgets.
             let probe_ms = if remaining / (self.urls.len() - index) as u64 >= 3 { 3000 } else { 1000 };
-            let client = Client::new(url, &self.token, &self.machine_id, &self.client_id).map_err(|_| BAD_REPLY)?;
-            let Ok(info) = client.public_identity(probe_ms) else { continue };
+            let mut client = Client::new(url, &self.token, &self.machine_id, &self.client_id).map_err(|_| BAD_REPLY)?;
+            let Ok(info) = client.identity_at(url, probe_ms, None) else { continue };
             if info.machine_id != self.machine_id {
                 continue;
             }
@@ -195,8 +206,13 @@ impl Resource {
                 3..=7 => 3000,
                 _ => 8000,
             };
+            client.routes().connected();
             match client.check_music_access(read_ms) {
-                Ok(_) => return Ok((client, info, self.token.clone())),
+                Ok(_) => {
+                    client.restore_routes(&self.urls).map_err(|_| BAD_REPLY)?;
+                    client.routes().connected();
+                    return Ok((client, info, self.token.clone()));
+                }
                 Err(Error::NotPermitted(message)) if message == "no accessible Plex music libraries" => return Err("This Plex server has no music library you can access."),
                 Err(Error::WrongCredentials { .. } | Error::NotPermitted(_)) => reason = "The selected Plex server denied access to its library.",
                 Err(_) => reason = "The selected Plex server could not list its music libraries.",

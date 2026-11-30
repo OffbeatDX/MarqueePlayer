@@ -31,10 +31,37 @@ fn a_claimed_pin_discovers_servers_and_only_the_matching_machine_receives_its_to
     assert_eq!(servers[0].name, "Music");
     assert!(servers[0].connect(&AtomicBool::new(true)).is_err());
     let (client, info, sealed_secret) = servers[0].connect(&AtomicBool::new(false)).unwrap();
-    assert_eq!((client.base_url(), client.client_id(), info.machine_id.as_str(), sealed_secret.as_str()), (music_url.as_str(), "desktop", "music-id", SERVER_TOKEN));
+    assert_eq!((client.base_url().as_str(), client.client_id(), info.machine_id.as_str(), sealed_secret.as_str()), (music_url.as_str(), "desktop", "music-id", SERVER_TOKEN));
+    assert_eq!(client.alternate_urls().unwrap(), [wrong_url]);
     for handle in [cloud, wrong, music] {
         handle.join().unwrap();
     }
+}
+
+#[test]
+fn refreshing_an_existing_session_checks_its_machine_and_uses_its_saved_credentials() {
+    let session = Client::new("https://old.example", "saved-token", "my-machine", "saved-desktop").unwrap();
+    let worker = session.clone();
+    let (url, server_thread) = server(vec![
+        reply("GET", "/identity", None, 200, json!({"MediaContainer":{"machineIdentifier":"my-machine"}})),
+        reply("GET", "/library/sections", Some("saved-token"), 200, json!({"MediaContainer":{"size":1,"Directory":[{"key":"1","type":"artist"}]}})),
+        reply("GET", "/identity", None, 200, json!({"MediaContainer":{"machineIdentifier":"my-machine"}})),
+        reply("GET", "/next", Some("saved-token"), 200, json!({"MediaContainer":{"size":0}})),
+    ]);
+    let resource = Resource {
+        name: "Music".into(), machine_id: "other-machine".into(),
+        token: SERVER_TOKEN.into(), client_id: "browser-client".into(), urls: vec![url.clone()],
+    };
+    assert!(resource.clone().for_existing(&session).is_none());
+    let matching = Resource { machine_id: "my-machine".into(), ..resource }.for_existing(&session).unwrap();
+    assert!(matching.connect(&AtomicBool::new(true)).is_err());
+    let (verified, _, _) = matching.connect(&AtomicBool::new(false)).unwrap();
+    assert_eq!(verified.client_id(), "saved-desktop");
+    assert_eq!(worker.base_url(), "https://old.example");
+    session.refresh_routes_from(&verified).unwrap();
+    assert_eq!(worker.base_url(), url);
+    assert_eq!(worker.json("/next").unwrap()["size"], 0);
+    server_thread.join().unwrap();
 }
 
 #[test]

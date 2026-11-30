@@ -220,6 +220,9 @@ pub struct RemoteSong {
     /// The file's path on the server, as it says it (relative to its music folder): with `size`,
     /// what tells the same file on disk (`file_key`).
     pub path: Option<String>,
+    /// Original media endpoint from the catalog, when the server exposes one (Plex Part.key).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub part_key: Option<String>,
 }
 
 /// What a sync is given.
@@ -346,6 +349,7 @@ pub fn counts(conn: &Connection) -> rusqlite::Result<Counts> {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct StreamInfo {
     pub song_id: String,
+    pub part_key: Option<String>,
     pub suffix: Option<String>,
     pub content_type: Option<String>,
     pub size: i64,
@@ -355,10 +359,12 @@ pub struct StreamInfo {
 /// How to stream track `id` from the server: `None` for a track the server does not have.
 pub fn stream_info(conn: &Connection, track_id: i64) -> rusqlite::Result<Option<StreamInfo>> {
     conn.query_row(
-        "SELECT s.id, s.suffix, s.content_type, s.size, t.bitrate FROM tracks t JOIN remote_songs s ON s.id = t.remote_id WHERE t.id = ?1",
+        "SELECT s.id, s.suffix, s.content_type, s.size, t.bitrate, json_extract(s.data, '$.part_key')
+         FROM tracks t JOIN remote_songs s ON s.id = t.remote_id WHERE t.id = ?1",
         [track_id],
         |r| Ok(StreamInfo {
             song_id: r.get(0)?,
+            part_key: r.get(5)?,
             suffix: r.get(1)?,
             content_type: r.get(2)?,
             size: r.get::<_, Option<i64>>(3)?.unwrap_or(0),

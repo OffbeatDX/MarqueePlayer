@@ -311,6 +311,7 @@ pub fn play(st: &Rc<State>, station: Station, counted: bool) {
     let was_on_air = on_air();
     if !was_on_air {
         place_queue(st);
+        crate::playback::release_queue_streams();
         crate::metadata::details::ended();
     }
     let same = with(|r| r.on_air.as_ref().is_some_and(|a| a.station.url == station.url)).unwrap_or(false);

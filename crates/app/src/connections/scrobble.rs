@@ -434,10 +434,11 @@ mod tests {
         // Plays not reported to the server: the file the server has is the app's to scrobble.
         let not_reported = crate::settings::Settings { server_plays: false, ..off.clone() };
         assert!(!allowed(&not_reported, &server_only, &db) && allowed(&not_reported, &matched, &db) && allowed(&not_reported, &local, &db));
-        // Plex never receives plays. A matched file plays locally and can still scrobble.
+        // Plex reporting starts off. Enabling it uses the same duplicate-scrobble preference.
         db.execute("UPDATE remote_server SET identity = 'plex:abc'", []).unwrap();
         assert!(allowed(&off, &matched, &db));
         assert!(!allowed(&off, &server_only, &db));
+        assert!(!allowed(&crate::settings::Settings { plex_plays: true, ..off.clone() }, &matched, &db));
         // On (the default): every track, as before.
         let on = crate::settings::Settings::default();
         play(&on, &server_only);

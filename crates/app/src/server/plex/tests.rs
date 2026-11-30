@@ -4,12 +4,16 @@ use std::ops::ControlFlow;
 
 use serde_json::{Value, json};
 
+use http_client::audio::{self, StreamSink};
+use library::remote::StreamInfo;
+
 use super::*;
 
 const TOKEN: &str = "mock-music-token";
 const MACHINE: &str = "server-1";
 const PART: &str = "/library/parts/81/1708080808/file.flac";
 const MP3: &str = "/music/:/transcode/universal/start.mp3";
+const STOP: &str = "/video/:/transcode/universal/stop";
 
 pub(super) struct Response {
     method: &'static str,
@@ -24,14 +28,27 @@ pub(super) fn reply(method: &'static str, path: &'static str, token: Option<&'st
     Response { method, path, token, status, headers: "Content-Type: application/json\r\n", data: data.to_string().into_bytes() }
 }
 
+fn range_reply() -> Response {
+    Response { method: "GET", token: Some(TOKEN), path: PART, status: 206, headers: "Content-Type: audio/flac\r\nContent-Range: bytes 2-3/4\r\nETag: \"abc\"\r\n", data: b"34".to_vec() }
+}
+
+fn mp3_reply() -> Response {
+    Response { method: "GET", token: Some(TOKEN), path: MP3, status: 200, headers: "Content-Type: audio/mpeg\r\n", data: b"mp3".to_vec() }
+}
+
 fn container(path: &'static str, value: Value) -> Response {
     reply("GET", path, Some(TOKEN), 200, json!({"MediaContainer": value}))
+}
+
+fn public_identity(machine: &str) -> Response {
+    reply("GET", "/identity", None, 200, json!({"MediaContainer":{"machineIdentifier":machine}}))
 }
 
 pub(super) fn server(responses: Vec<Response>) -> (String, std::thread::JoinHandle<()>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
     let thread = std::thread::spawn(move || {
+        let mut started = None;
         for reply in responses {
             let (mut conn, _) = listener.accept().unwrap();
             let request: Vec<String> = BufReader::new(&conn).lines().map(Result::unwrap).take_while(|s| !s.is_empty()).collect();
@@ -42,8 +59,12 @@ pub(super) fn server(responses: Vec<Response>) -> (String, std::thread::JoinHand
                     "&directPlay=0&directStream=0&directStreamAudio=0&X-Plex-Client-Profile-Name=Generic",
                     "&X-Plex-Client-Profile-Extra=add-transcode-target%28type%3DmusicProfile%26context%3Dstreaming%26protocol%3Dhttp",
                     "%26container%3Dmp3%26audioCodec%3Dmp3%26replace%3Dtrue%29"));
+                assert!(started.replace(session.to_owned()).is_none(), "each encode stops before the next starts");
                 assert!(session.len() == 32 && session.bytes().all(|b| b.is_ascii_hexdigit()));
                 assert!(!request.iter().any(|h| h.to_ascii_lowercase().starts_with("range:") || h.to_ascii_lowercase().starts_with("if-range:")));
+            } else if reply.path == STOP {
+                let session = started.take().expect("a transcode must have started");
+                assert_eq!(request[0], format!("GET {STOP}?session={session} HTTP/1.1"));
             } else {
                 assert_eq!(request[0], format!("{} {} HTTP/1.1", reply.method, reply.path));
             }
@@ -77,9 +98,7 @@ fn capped_pages_and_playback_use_stable_ids_and_current_media_parts() {
         container("/library/sections/3/all?type=9&X-Plex-Container-Start=0&X-Plex-Container-Size=500", json!({"size":1,"offset":0,"totalSize":2,"Metadata":[album]})),
         container("/library/sections/3/all?type=9&X-Plex-Container-Start=1&X-Plex-Container-Size=499", json!({"size":1,"offset":1,"totalSize":2,"Metadata":[{"type":"album","ratingKey":11,"title":"D"}]})),
         container("/library/metadata/10/children?X-Plex-Container-Start=0&X-Plex-Container-Size=500", json!({"size":1,"Metadata":[track]})),
-        container("/identity", json!({"machineIdentifier":MACHINE})),
-        container("/library/metadata/20", json!({"size":1,"Metadata":[track]})),
-        Response { method: "GET", token: Some(TOKEN), path: PART, status: 206, headers: "Content-Type: audio/flac\r\nContent-Range: bytes 2-3/4\r\nETag: \"abc\"\r\n", data: b"34".to_vec() },
+        range_reply(),
     ]);
     let (client, info) = sign_in(&url, TOKEN, "mock").unwrap();
     assert_eq!(info.machine_id, MACHINE);
@@ -91,16 +110,69 @@ fn capped_pages_and_playback_use_stable_ids_and_current_media_parts() {
     assert_eq!((&*song.id, &*song.artist, song.disc, song.track, song.duration), ("plex:server-1:20", "Guest Artist", Some(1), Some(2), 12.125));
     assert_eq!((song.path.as_deref(), song.suffix.as_deref(), song.size, song.bitrate), (Some("/music/A/C.flac"), Some("flac"), 4, Some(750)));
 
-    let restored = Client::new(&url, TOKEN, MACHINE, client.client_id()).unwrap();
+    assert_eq!(song.part_key.as_deref(), Some(PART));
+    let mut stream = StreamInfo { song_id: song.id.clone(), part_key: song.part_key.clone(), ..Default::default() };
     let mut sink = Sink(Vec::new());
-    let head = restored.stream_quality(&song.id, None, 2, Some("\"abc\""), &mut sink).unwrap().head;
+    let head = client.stream_quality(&mut stream, None, 2, Some("\"abc\""), &mut sink).unwrap().head;
     assert!(head.range_honoured);
     assert_eq!((head.start, head.total), (2, Some(4)));
     assert_eq!(sink.0, b"34");
     join.join().unwrap();
 }
 
+/// An original in an old catalog is resolved once. A missing cached Part is refreshed
+/// once as well; subsequent range requests on this download go straight to the new Part.
+#[test]
+fn legacy_and_stale_parts_recover_without_repeating_metadata_on_seeks() {
+    const OLD: &str = "/library/parts/8/123/old.flac";
+    for saved in [None, Some(OLD), Some("https://other.example/unauthorized")] {
+        let track = json!({"type":"track","ratingKey":"20","Media":[{"Part":[{"key":PART}]}]});
+        let mut replies = vec![container("/identity", json!({"machineIdentifier":MACHINE}))];
+        if saved == Some(OLD) {
+            replies.push(reply("GET", OLD, Some(TOKEN), 410, Value::Null));
+        }
+        replies.push(container("/library/metadata/20", json!({"size":1,"Metadata":[track]})));
+        for _ in 0..2 {
+            replies.push(range_reply());
+        }
+        let (url, join) = server(replies);
+        let client = Client::new(&url, TOKEN, MACHINE, "mock").unwrap();
+        let mut stream = StreamInfo { song_id: "plex:server-1:20".into(), part_key: saved.map(str::to_owned), ..Default::default() };
+        for _ in 0..2 {
+            let mut sink = Sink(Vec::new());
+            assert!(client.stream_quality(&mut stream, None, 2, Some("\"abc\""), &mut sink).unwrap().head.range_honoured);
+            assert_eq!(sink.0, b"34");
+        }
+        assert_eq!(stream.part_key.as_deref(), Some(PART));
+        join.join().unwrap();
+    }
+}
+
+#[test]
+fn a_changed_part_cannot_append_to_a_previous_partial_file() {
+    let old = "/library/parts/8/123/old.flac";
+    let track = json!({"type":"track","ratingKey":"20","Media":[{"Part":[{"key":PART}]}]});
+    let (url, join) = server(vec![
+        container("/identity", json!({"machineIdentifier":MACHINE})),
+        reply("GET", old, Some(TOKEN), 404, Value::Null),
+        container("/library/metadata/20", json!({"size":1,"Metadata":[track]})),
+    ]);
+    let client = Client::new(&url, TOKEN, MACHINE, "mock").unwrap();
+    let mut stream = StreamInfo { song_id: "plex:server-1:20".into(), part_key: Some(old.into()), ..Default::default() };
+    let mut partial = Sink(b"12".to_vec());
+    assert!(client.stream_quality(&mut stream, None, 2, None, &mut partial).is_err());
+    assert_eq!(partial.0, b"12");
+    join.join().unwrap();
+}
+
 struct Sink(Vec<u8>);
+impl super::super::provider::PlaybackSink for Sink {
+    fn begin_transcode(&mut self, _: &std::sync::Arc<Transcode>) -> bool { true }
+    fn replace_part(&mut self) -> bool {
+        self.0.is_empty()
+    }
+}
+
 impl StreamSink for Sink {
     fn start(&mut self, _: &audio::StreamHead) -> ControlFlow<()> {
         ControlFlow::Continue(())
@@ -115,13 +187,72 @@ impl StreamSink for Sink {
 fn capped_mp3_starts_a_fresh_progressive_session() {
     let (url, join) = server(vec![
         container("/identity", json!({"machineIdentifier":MACHINE})),
-        Response { method: "GET", token: Some(TOKEN), path: MP3, status: 200, headers: "Content-Type: audio/mpeg\r\n", data: b"mp3".to_vec() },
+        mp3_reply(),
+        reply("GET", STOP, Some(TOKEN), 200, Value::Null),
     ]);
     let client = super::super::provider::Client::Plex(Client::new(&url, TOKEN, MACHINE, "mock").unwrap());
     let mut sink = Sink(Vec::new());
-    let played = client.stream_quality("plex:server-1:20", Some(128), 731, Some("\"old\""), &mut sink).unwrap();
+    let played = client.stream_quality(&mut StreamInfo { song_id: "plex:server-1:20".into(), ..Default::default() }, Some(128), 731, Some("\"old\""), &mut sink).unwrap();
     assert_eq!((played.head.start, played.head.total, played.head.content_type.as_deref()), (0, None, Some("audio/mpeg")));
     assert_eq!(sink.0, b"mp3");
+    join.join().unwrap();
+}
+
+#[test]
+fn cancelled_and_failed_mp3_requests_each_stop_their_own_session() {
+    struct Cancel<'a> { switch_route: &'a dyn Fn() }
+    impl StreamSink for Cancel<'_> {
+        fn start(&mut self, _: &audio::StreamHead) -> ControlFlow<()> { ControlFlow::Continue(()) }
+        fn chunk(&mut self, _: &[u8]) -> ControlFlow<()> {
+            (self.switch_route)();
+            ControlFlow::Break(())
+        }
+    }
+    impl super::super::provider::PlaybackSink for Cancel<'_> {
+        fn begin_transcode(&mut self, _: &std::sync::Arc<Transcode>) -> bool { true }
+        fn replace_part(&mut self) -> bool { unreachable!("transcodes use the track ID") }
+    }
+
+    let (first, first_join) = server(vec![
+        public_identity(MACHINE),
+        mp3_reply(),
+        public_identity(MACHINE),
+        reply("GET", STOP, Some(TOKEN), 404, Value::Null),
+    ]);
+    let (second, second_join) = server(vec![
+        public_identity(MACHINE),
+        public_identity(MACHINE),
+        reply("GET", MP3, Some(TOKEN), 503, Value::Null),
+        public_identity(MACHINE),
+        reply("GET", STOP, Some(TOKEN), 200, Value::Null),
+    ]);
+    let mut client = Client::new(&first, TOKEN, MACHINE, "mock").unwrap();
+    client.restore_routes(std::slice::from_ref(&second)).unwrap();
+    let switch_route = || {
+        client.route_failed(&first);
+        assert_eq!(client.verified_route().unwrap(), second);
+    };
+    let mut stream = StreamInfo { song_id: "plex:server-1:20".into(), ..Default::default() };
+    assert!(client.stream_quality(&mut stream, Some(128), 0, None, &mut Cancel { switch_route: &switch_route }).unwrap().stopped);
+    assert!(matches!(client.stream_quality(&mut stream, Some(128), 0, None, &mut Sink(Vec::new())), Err(Error::Server { http_status: Some(503), .. })));
+    first_join.join().unwrap();
+    second_join.join().unwrap();
+}
+
+#[test]
+fn transcode_cleanup_withholds_the_token_when_the_lan_address_changes_machine() {
+    let (url, join) = server(vec![
+        public_identity(MACHINE),
+        mp3_reply(),
+        public_identity("replacement"),
+        public_identity("replacement"),
+    ]);
+    let mut client = Client::new(&url, TOKEN, MACHINE, "mock").unwrap();
+    client.restore_routes(&[]).unwrap();
+    let mut track = StreamInfo { song_id: "plex:server-1:20".into(), ..Default::default() };
+    client.stream_quality(&mut track, Some(128), 0, None, &mut Sink(Vec::new())).unwrap();
+    // The replacement sees two public probes: cleanup and this next operation.
+    assert!(client.verify_machine().is_err());
     join.join().unwrap();
 }
 
@@ -134,6 +265,7 @@ fn failed_auth_partial_listings_and_server_replacement_are_errors() {
         refused,
         container("/identity", json!({"machineIdentifier":MACHINE})),
         container("/library/sections", json!({"size":1,"Directory":[{"type":"movie","key":"2"}]})),
+        container("/identity", json!({"machineIdentifier":MACHINE})),
         container("/library/sections/3/all?type=9&X-Plex-Container-Start=0&X-Plex-Container-Size=500", json!({"size":0,"totalSize":5})),
         container("/identity", json!({"machineIdentifier":"different"})),
     ]);
@@ -153,7 +285,7 @@ fn failed_auth_partial_listings_and_server_replacement_are_errors() {
 
 #[test]
 fn plex_web_addresses_keep_the_proxy_path() {
-    let base = |url| Client::new(url, TOKEN, MACHINE, "mock").unwrap().base;
+    let base = |url| Client::new(url, TOKEN, MACHINE, "mock").unwrap().base_url().to_owned();
     assert_eq!(base("http://example.org:32400/web/"), "http://example.org:32400");
     assert_eq!(base("example.org/plex/web/index.html#!/media/42"), "https://example.org/plex");
     assert_eq!(base("https://example.org/rest"), "https://example.org/rest");
@@ -168,6 +300,7 @@ fn titleless_plex_albums_and_tracks_keep_their_ids_and_neighbours() {
     let tagged = json!({"type":"track","ratingKey":"22","title":"Tagged","Media":[{"Part":[{"key":PART,"file":"D:/Music/A record/Disc 2/02.flac"}]}]});
     let hidden_file = json!({"type":"track","ratingKey":"23","index":3});
     let (url, join) = server(vec![
+        container("/identity", json!({"machineIdentifier":MACHINE})),
         container("/library/sections/7/all?type=9&X-Plex-Container-Start=0&X-Plex-Container-Size=500", json!({"size":2,"totalSize":2,"Metadata":[album,sibling]})),
         container("/library/metadata/10/children?X-Plex-Container-Start=0&X-Plex-Container-Size=500", json!({"size":3,"Metadata":[numbered,tagged,hidden_file]})),
     ]);
@@ -233,5 +366,38 @@ fn a_library_the_server_does_not_date_is_listed_at_every_sync() {
     let second = client.catalog_state().unwrap();
     assert!(second.dated);
     assert_ne!(first.last_scan, second.last_scan, "a scan is a new revision");
+    join.join().unwrap();
+}
+
+#[test]
+fn hearts_preserve_other_ratings_and_play_reports_use_scoped_tracks() {
+    let track = |rating: f64| json!({"size":1,"Metadata":[{"type":"track","ratingKey":"20","userRating":rating}]});
+    let id = "plex:server-1:20";
+    let library = "/library/sections/3/all?type=10&X-Plex-Container-Start=0&X-Plex-Container-Size=500";
+    let (url, join) = server(vec![
+        container("/identity", json!({"machineIdentifier":MACHINE})),
+        container(library, json!({"size":3,"totalSize":3,"Metadata":[
+            {"type":"track","ratingKey":"20","userRating":10.0,"lastRatedAt":123},
+            {"type":"track","ratingKey":"21","userRating":8.0},{"type":"track","ratingKey":"22","rating":10.0}]})),
+        reply("PUT", "/:/rate?identifier=com.plexapp.plugins.library&key=20&rating=10", Some(TOKEN), 200, Value::Null),
+        container("/library/metadata/20", track(8.0)),
+        container("/library/metadata/20", track(10.0)),
+        reply("PUT", "/:/rate?identifier=com.plexapp.plugins.library&key=20&rating=-1", Some(TOKEN), 200, Value::Null),
+        reply("POST", "/:/timeline?ratingKey=20&key=%2Flibrary%2Fmetadata%2F20&state=playing&time=42000&duration=90000", Some(TOKEN), 200, Value::Null),
+        reply("PUT", "/:/scrobble?identifier=com.plexapp.plugins.library&key=20", Some(TOKEN), 200, Value::Null),
+    ]);
+    let mut c = Client::new(&url, TOKEN, MACHINE, "mock").unwrap();
+    c.select_library(Some("3")).unwrap();
+    assert!(c.favourite("plex:other:20", true, &|| true).is_err());
+    assert!(c.mark_played("plex:other:20", &|| true).is_err());
+    let view = c.favourites().unwrap();
+    assert_eq!(view[id].starred, Some(Some(123000)));
+    assert_eq!((view["plex:server-1:21"].starred, view["plex:server-1:22"].starred), (Some(None), Some(None)));
+    assert!(matches!(c.favourite(id, true, &|| false), Err(Error::ReadOnly(_))));
+    c.favourite(id, true, &|| true).unwrap();
+    c.favourite(id, false, &|| true).unwrap(); // another app's four stars
+    c.favourite(id, false, &|| true).unwrap(); // five stars can be cleared
+    c.timeline(&crate::server::timeline::Event { song_id: id.into(), state: "playing", time_ms: 42000, duration_ms: 90000 }, &|| true).unwrap();
+    c.mark_played(id, &|| true).unwrap();
     join.join().unwrap();
 }
