@@ -1,6 +1,7 @@
 package com.offbeatdx.marquee.player
 
 import com.offbeatdx.marquee.player.data.StationDirectory
+import com.offbeatdx.marquee.player.update.AppUpdates
 import com.offbeatdx.marquee.player.data.Stations
 import com.offbeatdx.marquee.player.art.StationLogos
 import com.offbeatdx.marquee.player.data.PlayHistory
@@ -47,6 +48,7 @@ class MarqueeApp : Application(), SingletonImageLoader.Factory {
         Downloads.init(this)
         Availability.init(this)
         LyricsRepo.init(this)
+        AppUpdates.init(this)
         LyricsOffsetsStore.init(this)
         PlayHistory.init(this)
         Stations.init(this)

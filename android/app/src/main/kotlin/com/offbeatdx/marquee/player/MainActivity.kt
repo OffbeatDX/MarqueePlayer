@@ -1,5 +1,6 @@
 package com.offbeatdx.marquee.player
 
+import com.offbeatdx.marquee.player.update.AppUpdates
 import com.offbeatdx.marquee.core.art.Accent
 import com.offbeatdx.marquee.core.radio.StationTile
 import android.Manifest
@@ -134,6 +135,8 @@ class MainActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         player.connect()
+        // On the screen: the automatic update check, when it is on and due (no background job).
+        AppUpdates.onAppOpened()
     }
 
     override fun onStop() {

@@ -125,6 +125,11 @@ android/
 
 ## Decisions taken while building
 
+- **Updates**: GitHub's latest release, asked when Settings' Check now or Home's button is tapped,
+  and on `onStart` at most once a day with Check automatically on (off by default). No job, no
+  polling, nothing while hidden. A release without `MarqueePlayer-<version>-android.apk` is not
+  offered. Only the release build has the address (`UPDATES_API`); `:core`'s client is tested with
+  MockWebServer. The link is made from the tag, and the app never downloads the APK itself.
 - **Benchmark build**: release code (R8) signed with the debug key, read-only, `profileable`, `.bench`.
 - **Lyrics order**: server synced, LRCLIB synced, server plain, LRCLIB plain. Not found expires
   after 14 days. Fetched only while the view is open, plus the next track once.

@@ -71,6 +71,7 @@ import com.offbeatdx.marquee.player.ui.components.ReadOnlyBadge
 import com.offbeatdx.marquee.player.ui.components.SectionHeader
 import com.offbeatdx.marquee.player.ui.rememberPlayAlbum
 import com.offbeatdx.marquee.player.ui.theme.Palette
+import com.offbeatdx.marquee.player.update.AppUpdates
 import com.offbeatdx.marquee.player.ui.theme.Tokens
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -166,6 +167,7 @@ private fun TopBar(session: SessionState.SignedIn, onSettings: () -> Unit) {
         Box(Modifier.weight(1f)) {
             if (BuildConfig.READ_ONLY && session.readOnly) ReadOnlyBadge(session.testServer)
         }
+        if (AppUpdates.possibleInBuild) UpdateButton()
         IconButton(onClick = onSettings, modifier = Modifier.size(48.dp)) {
             Icon(Icons.Rounded.Settings, contentDescription = stringResource(R.string.settings_title))
         }

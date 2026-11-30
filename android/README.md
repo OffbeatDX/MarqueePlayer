@@ -107,6 +107,7 @@ and the log; plays and favourites not yet sent are never sent for another accoun
 | Interface > Home shelves | Order and show or hide them |
 | Interface > Library > Cover size | Small (three a row) or Large (two) |
 | Interface > Bottom bar | Leave out Search, Radio or Listening (they still open from Library's header) |
+| Updates | **Check now** asks GitHub for the latest release; a newer one with an APK shows its version and **Open** (its release page, where the APK is; nothing is downloaded by the app). **Check automatically** (off): when the app opens, at most once a day, a newer version announced once. Home's button beside Settings checks too (it spins), and becomes a download button that opens the release page. Test builds never ask |
 | About | Version, server, licence, source code, **Share diagnostics**, open-source licences |
 
 ## Using it
@@ -167,7 +168,9 @@ their own; the server is asked only on Random's reshuffle and Shuffle all.
   station is not encrypted: the network can see what you play); to radio-browser.info while the
   Radio page is open (your search, the tag, and a "click" for each of its stations you play); to a
   station's site for its logo (once, over https); to LRCLIB (artist, title, album and length) only
-  once "Look up lyrics online" is on. Requests name only `MarqueePlayer/<version>`. No analytics, no
+  once "Look up lyrics online" is on; to GitHub (api.github.com, which release is the latest) when
+  you check for updates, and when the app opens at most once a day with "Check automatically" on
+  (off by default). Requests name only `MarqueePlayer/<version>`. No analytics, no
   crash reporting.
 - Everything but station streams is https-only. Auto gets covers through the app's own provider,
   never URLs with the token.

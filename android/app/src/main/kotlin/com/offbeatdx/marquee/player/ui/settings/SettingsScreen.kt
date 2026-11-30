@@ -66,6 +66,7 @@ import com.offbeatdx.marquee.player.data.Library
 import com.offbeatdx.marquee.player.data.LyricsRepo
 import com.offbeatdx.marquee.player.data.OnlineLyrics
 import com.offbeatdx.marquee.player.diag.Diagnostics
+import com.offbeatdx.marquee.player.update.AppUpdates
 import com.offbeatdx.marquee.player.eq.EqStore
 import com.offbeatdx.marquee.player.net.NetworkMonitor
 import com.offbeatdx.marquee.player.offline.Availability
@@ -163,6 +164,7 @@ fun SettingsScreen(
                     LibrarySection()
                     BottomBarSection()
                 }
+                UpdatesSection()
                 AboutSection(session, server, onOpenLicences)
             }
         }
@@ -620,6 +622,44 @@ private fun AboutSection(session: SessionState.SignedIn, server: String?, onOpen
         }
         RowDivider()
         NavSettingRow(stringResource(R.string.settings_licences), null, onOpenLicences)
+    }
+}
+
+/**
+ * Updates (update/AppUpdates.kt): Check now, what it found (a newer version with Open, which opens
+ * its release page), and Check automatically. Test builds never ask GitHub: both rows say so.
+ */
+@Composable
+private fun UpdatesSection() {
+    val state by AppUpdates.state.collectAsStateWithLifecycle()
+    val auto by AppUpdates.auto.collectAsStateWithLifecycle()
+    val possible = AppUpdates.possibleInBuild
+    val newer = state.newer
+    SettingCard(stringResource(R.string.settings_updates)) {
+        SettingRow(
+            name = if (newer != null) stringResource(R.string.settings_updates_available, newer.version) else stringResource(R.string.settings_check_updates),
+            hint = when {
+                !possible -> stringResource(R.string.settings_updates_test)
+                state.checking -> stringResource(R.string.settings_updates_checking)
+                newer != null || state.outcome == null -> stringResource(R.string.settings_check_updates_hint)
+                else -> AppUpdates.line(state.outcome!!)
+            },
+            trailing = {
+                OutlinedButton(
+                    onClick = { if (newer != null) AppUpdates.openRelease() else AppUpdates.check(tapped = true) },
+                    enabled = possible && !state.checking,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text(stringResource(if (newer != null) R.string.open else R.string.settings_check_now)) }
+            },
+        )
+        RowDivider()
+        SwitchSettingRow(
+            name = stringResource(R.string.settings_updates_auto),
+            hint = stringResource(if (possible) R.string.settings_updates_auto_hint else R.string.settings_updates_test),
+            checked = auto && possible,
+            enabled = possible,
+            onToggle = AppUpdates::setAuto,
+        )
     }
 }
 

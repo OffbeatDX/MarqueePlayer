@@ -212,6 +212,21 @@
     <string name="settings_diagnostics_hint">Phone, settings, storage, last crash and log. No sign-in or server address</string>
     <string name="settings_diagnostics_failed">Couldn\'t build the diagnostics file</string>
     <string name="settings_share">Share</string>
+    <string name="settings_updates">Updates</string>
+    <string name="settings_check_updates">Check for updates</string>
+    <string name="settings_check_updates_hint">Asks github.com for the latest release. Nothing else is sent</string>
+    <string name="settings_check_now">Check now</string>
+    <string name="settings_updates_checking">Checking…</string>
+    <!-- %1$s: "2026.12.3.1". -->
+    <string name="settings_updates_available">Version %1$s is available</string>
+    <string name="settings_updates_latest">You have the latest version</string>
+    <string name="settings_updates_none">No release published yet</string>
+    <string name="settings_updates_offline">Couldn\'t reach GitHub. Try again later</string>
+    <string name="settings_updates_failed">GitHub\'s answer wasn\'t understood. Try again later</string>
+    <string name="settings_updates_auto">Check automatically</string>
+    <string name="settings_updates_auto_hint">When the app opens, at most once a day. Each new version is announced once</string>
+    <string name="settings_updates_test">Off in test builds</string>
+    <string name="updates_available">Marquee Player %1$s is available</string>
 
     <!-- Sizes ("1.2 GB", "340 MB"), in powers of 1024. -->
     <string name="size_gb">%1$s GB</string>

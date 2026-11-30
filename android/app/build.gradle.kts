@@ -89,10 +89,13 @@ android {
             buildConfigField("boolean", "READ_ONLY", "true")
             // No LRCLIB in test builds: lookups are off unless a local stand-in is pushed (loopback only).
             buildConfigField("String", "LRCLIB_URL", "\"\"")
+            // No GitHub in test builds: the update check is off (update/AppUpdates.kt).
+            buildConfigField("String", "UPDATES_API", "\"\"")
         }
         release {
             buildConfigField("boolean", "READ_ONLY", "false")
             buildConfigField("String", "LRCLIB_URL", "\"https://lrclib.net\"")
+            buildConfigField("String", "UPDATES_API", "\"https://api.github.com\"")
             // Signed with the release key above; unsigned when there is none.
             signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
@@ -110,6 +113,7 @@ android {
             matchingFallbacks += listOf("release")
             buildConfigField("boolean", "READ_ONLY", "true")
             buildConfigField("String", "LRCLIB_URL", "\"\"")
+            buildConfigField("String", "UPDATES_API", "\"\"")
         }
     }
     sourceSets {
