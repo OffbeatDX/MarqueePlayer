@@ -47,7 +47,7 @@ component LyricsView inherits Rectangle {
         }
     }
     accessible-role: AccessibleRole.list;
-    accessible-label: "Lyrics";
+    accessible-label: @tr("Lyrics");
     accessible-item-count: Lyrics.lines.length;
     accessible-delegate-focus: max(0, root.cursor);
     Timer {
@@ -135,7 +135,7 @@ component LyricsView inherits Rectangle {
         }
         // The lookup off, asked once: what it would send, and the answers (lyrics/mod.rs).
         if Lyrics.online == "offer": Text {
-            text: "Look them up online? This sends the artist, title, album and length to LRCLIB (lrclib.net).";
+            text: @tr("Look them up online? This sends the artist, title, album and length to LRCLIB (lrclib.net).");
             color: Theme.text-dim;
             font-size: Theme.font-body;
             wrap: word-wrap;
@@ -145,13 +145,13 @@ component LyricsView inherits Rectangle {
             spacing: 8px;
             TextButton {
                 primary: true;
-                text: "Look up lyrics online";
-                label: "Look up lyrics online: turn the lookup on and look up this track now";
+                text: @tr("Look up lyrics online");
+                label: @tr("Look up lyrics online: turn the lookup on and look up this track now");
                 clicked => { Actions.lyrics-offer(true); }
             }
             TextButton {
-                text: "Not now";
-                label: "Not now: keep the lookup off. Settings, Now playing, can turn it on later";
+                text: @tr("Not now");
+                label: @tr("Not now: keep the lookup off. Settings, Now playing, can turn it on later");
                 clicked => { Actions.lyrics-offer(false); }
             }
         }
@@ -159,16 +159,17 @@ component LyricsView inherits Rectangle {
         if Lyrics.online == "hint": HorizontalLayout {
             alignment: start;
             LinkText {
-                text: "Settings > Now playing";
+                text: @tr("Settings > Now playing");
                 font-size: Theme.font-body;
                 base-color: Theme.text;
                 tabbable: true;
-                accessible-label: "Open Settings, Now playing, where lyrics can be looked up online";
+                accessible-label: @tr("Open Settings, Now playing, where lyrics can be looked up online");
                 // settings::nav::NOW_PLAYING.
                 clicked => { Actions.settings-section(3); }
             }
             Text {
-                text: " can also look them up online.";
+                // Translators: follows the link "Settings > Now playing", in the same line.
+                text: @tr(" can also look them up online.");
                 color: Theme.text-dim;
                 font-size: Theme.font-body;
                 vertical-alignment: center;
@@ -177,11 +178,11 @@ component LyricsView inherits Rectangle {
         if Lyrics.online == "not-found" || Lyrics.online == "offline" || Lyrics.online == "failed" || Lyrics.online == "rejected": HorizontalLayout {
             alignment: start;
             LinkText {
-                text: Lyrics.online == "rejected" ? "Look up again" : "Try again";
+                text: Lyrics.online == "rejected" ? @tr("Look up again") : @tr("Try again");
                 font-size: Theme.font-body;
                 base-color: Theme.text;
                 tabbable: true;
-                accessible-label: Lyrics.online == "rejected" ? "Look up lyrics for this track online again" : "Try looking up lyrics online again";
+                accessible-label: Lyrics.online == "rejected" ? @tr("Look up lyrics for this track online again") : @tr("Try looking up lyrics online again");
                 clicked => { Actions.lyrics-retry(); }
             }
         }
@@ -231,10 +232,10 @@ component LyricsTiming inherits HorizontalLayout {
     padding-right: 10px;
     alignment: start;
     accessible-role: groupbox;
-    accessible-label: "Lyrics timing: " + (Lyrics.offset == 0 ? "as the lyrics have it" : Lyrics.offset-text);
-    Text { text: "Timing"; font-size: Theme.font-small; color: Theme.text-dim; vertical-alignment: center; accessible-role: none; }
+    accessible-label: Lyrics.offset == 0 ? @tr("Lyrics timing: as the lyrics have it") : @tr("Lyrics timing: {}", Lyrics.offset-text);
+    Text { text: @tr("Timing"); font-size: Theme.font-small; color: Theme.text-dim; vertical-alignment: center; accessible-role: none; }
     Rectangle { width: 6px; }
-    NudgeButton { glyph: Icons.minus; by: -1; label: "Lyrics 0.1 s earlier"; }
+    NudgeButton { glyph: Icons.minus; by: -1; label: @tr("Lyrics 0.1 s earlier"); }
     Text {
         text: Lyrics.offset-text;
         min-width: 52px;
@@ -244,15 +245,15 @@ component LyricsTiming inherits HorizontalLayout {
         font-weight: Lyrics.offset == 0 ? 400 : 700;
         color: Lyrics.offset == 0 ? Theme.text-dim : Theme.text;
     }
-    NudgeButton { glyph: Icons.plus; by: 1; label: "Lyrics 0.1 s later"; }
+    NudgeButton { glyph: Icons.plus; by: 1; label: @tr("Lyrics 0.1 s later"); }
     Rectangle { width: 6px; }
     if Lyrics.offset != 0: LinkText {
-        text: "Reset";
+        text: @tr("Reset");
         font-size: Theme.font-small;
         vertical-alignment: center;
         base-color: Theme.text-dim;
         tabbable: true;
-        accessible-label: "Reset the lyrics timing";
+        accessible-label: @tr("Reset the lyrics timing");
         clicked => { Actions.lyrics-reset-offset(); }
     }
 }
@@ -275,26 +276,26 @@ component LyricsNotice inherits VerticalLayout {
         alignment: start;
         spacing: 14px;
         if Lyrics.ask == "replace": LinkText {
-            text: "Replace";
+            text: @tr("Replace");
             font-size: Theme.font-small;
             base-color: Theme.text;
             tabbable: true;
-            accessible-label: "Replace the file with these lyrics";
+            accessible-label: @tr("Replace the file with these lyrics");
             clicked => { Actions.lyrics-answer("replace"); }
         }
         if Lyrics.ask == "tags": LinkText {
-            text: "Save into the tags";
+            text: @tr("Save into the tags");
             font-size: Theme.font-small;
             base-color: Theme.text;
             tabbable: true;
             clicked => { Actions.lyrics-answer("tags"); }
         }
         LinkText {
-            text: Lyrics.ask == "" ? "OK" : "Cancel";
+            text: Lyrics.ask == "" ? @tr("OK") : @tr("Cancel");
             font-size: Theme.font-small;
             base-color: Theme.text-dim;
             tabbable: true;
-            accessible-label: Lyrics.ask == "" ? "Dismiss the note" : "Cancel";
+            accessible-label: Lyrics.ask == "" ? @tr("Dismiss the note") : @tr("Cancel");
             clicked => { Actions.lyrics-answer(Lyrics.ask == "" ? "ok" : "cancel"); }
         }
     }
@@ -306,15 +307,15 @@ component LyricsSource inherits HorizontalLayout {
     padding-left: 10px;
     padding-right: 10px;
     alignment: start;
-    Text { text: "Lyrics from LRCLIB"; font-size: Theme.font-small; color: Theme.text-dim; vertical-alignment: center; }
+    Text { text: @tr("Lyrics from LRCLIB"); font-size: Theme.font-small; color: Theme.text-dim; vertical-alignment: center; }
     Text { text: "\u{00b7}"; font-size: Theme.font-small; color: Theme.text-dim; vertical-alignment: center; accessible-role: none; }
     LinkText {
-        text: "Wrong lyrics?";
+        text: @tr("Wrong lyrics?");
         font-size: Theme.font-small;
         vertical-alignment: center;
         base-color: Theme.text-dim;
         tabbable: true;
-        accessible-label: "These lyrics are wrong: remove them and do not look this track up again";
+        accessible-label: @tr("These lyrics are wrong: remove them and do not look this track up again");
         clicked => { Actions.lyrics-reject(); }
     }
 }
@@ -441,7 +442,7 @@ export component NowPlayingPage inherits Rectangle {
                     if Radio.live: LivePill { y: (parent.height - self.height) / 2; moving: Radio.state == ""; }
                 }
                 if Radio.on-air: Text {
-                    text: (Radio.format != "" ? Radio.format + "  ·  " : "") + (Radio.state != "" ? Radio.state : Radio.listening) + "  ·  ReplayGain does not apply to streams";
+                    text: @tr("{}  ·  ReplayGain does not apply to streams", (Radio.format != "" ? Radio.format + "  ·  " : "") + (Radio.state != "" ? Radio.state : Radio.listening));
                     horizontal-alignment: center;
                     font-size: Theme.font-small;
                     color: Radio.failed ? Theme.accent : Theme.text-faint;
@@ -488,7 +489,7 @@ export component NowPlayingPage inherits Rectangle {
                     spacing: 4px;
                     accessible-role: tab-list;
                     PanelTab {
-                        text: Radio.on-air ? "On this station" : "Up next";
+                        text: Radio.on-air ? @tr("On this station") : @tr("Up next");
                         selected: !root.viz-tab && !Lyrics.shown;
                         clicked => {
                             Lyrics.shown = false;
@@ -497,7 +498,7 @@ export component NowPlayingPage inherits Rectangle {
                         }
                     }
                     PanelTab {
-                        text: "Lyrics";
+                        text: @tr("Lyrics");
                         selected: !root.viz-tab && Lyrics.shown;
                         clicked => {
                             Lyrics.shown = true;
@@ -506,7 +507,7 @@ export component NowPlayingPage inherits Rectangle {
                         }
                     }
                     if root.in-panel: PanelTab {
-                        text: "Visualizer";
+                        text: @tr("Visualizer");
                         selected: root.viz-tab;
                         clicked => {
                             Visualizer.tab = true;
@@ -514,15 +515,15 @@ export component NowPlayingPage inherits Rectangle {
                         }
                     }
                     Rectangle { horizontal-stretch: 1; }
-                    if !root.viz-tab && !Lyrics.shown && !Radio.on-air: IconButton { glyph: Icons.shuffle; size: 32px; icon-size: 18px; active: Player.shuffle; label: Player.shuffle ? "Shuffle on" : "Shuffle off"; clicked => { Actions.toggle-shuffle(); } }
+                    if !root.viz-tab && !Lyrics.shown && !Radio.on-air: IconButton { glyph: Icons.shuffle; size: 32px; icon-size: 18px; active: Player.shuffle; label: Player.shuffle ? @tr("Shuffle on") : @tr("Shuffle off"); clicked => { Actions.toggle-shuffle(); } }
                     // The lyrics' menu: copy, save beside the track or into its tags, reset the
                     // timing; and the online lookup on or off.
                     if !root.viz-tab && Lyrics.shown && Player.has-track && !Radio.on-air: IconButton {
                         glyph: Icons.more;
                         size: 32px;
                         icon-size: 18px;
-                        label: Lyrics.lines.length > 0 ? "Lyrics options: copy, save, look up online" : "Lyrics options: look up online";
-                        tooltip: Lyrics.lines.length > 0 ? "Copy or save the lyrics, or look them up online" : "Look up lyrics online";
+                        label: Lyrics.lines.length > 0 ? @tr("Lyrics options: copy, save, look up online") : @tr("Lyrics options: look up online");
+                        tooltip: Lyrics.lines.length > 0 ? @tr("Copy or save the lyrics, or look them up online") : @tr("Look up lyrics online");
                         clicked => { Actions.lyrics-menu(self.absolute-position.x + self.width - 236px, self.absolute-position.y + self.height + 6px, false); }
                     }
                 }
@@ -544,7 +545,7 @@ export component NowPlayingPage inherits Rectangle {
                         spacing: 4px;
                         padding: 6px;
                         if Radio.heard.length == 0: Text {
-                            text: "Titles appear here as they play.";
+                            text: @tr("Titles appear here as they play.");
                             font-size: Theme.font-small;
                             color: Theme.text-faint;
                             wrap: word-wrap;
@@ -630,7 +631,7 @@ export component NowPlayingPage inherits Rectangle {
         size: 32px;
         icon-size: 18px;
         active: Player.visualizer;
-        label: "Visualizer: " + (Player.visualizer ? Visualizer.look-name + ", " + (Visualizer.placement == 0 ? "behind the page" : Visualizer.placement == 1 ? "in the panel" : "full page") : "off") + ". Options";
+        label: Player.visualizer ? @tr("Visualizer: {}, {}. Options", Visualizer.look-name, Visualizer.placement == 0 ? @tr("behind the page") : Visualizer.placement == 1 ? @tr("in the panel") : @tr("full page")) : @tr("Visualizer: off. Options");
         clicked => { Actions.viz-menu(self.absolute-position.x + self.width - 236px, self.absolute-position.y + self.height + 6px, false); }
     }
 }

@@ -1,5 +1,7 @@
 package com.offbeatdx.marquee.core.radio
 
+import com.offbeatdx.marquee.core.text.Text
+import com.offbeatdx.marquee.core.text.Words
 import com.offbeatdx.marquee.core.subsonic.await
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -29,7 +31,23 @@ data class DirectoryQuery(val name: String = "", val tag: String = "") {
 }
 
 /** Why the directory gave no list, in words for the page. */
-class DirectoryError(message: String) : Exception(message)
+/** The directory failed: [kind], and the HTTP status for [Kind.Answered]. The message is for the log. */
+class DirectoryError(val kind: Kind, val code: Int? = null) : Exception(
+    when (kind) {
+        Kind.Unreachable -> "The directory can't be reached"
+        Kind.Answered -> "The directory answered $code"
+        Kind.Unreadable -> "The directory's answer couldn't be read"
+    },
+) {
+    enum class Kind { Unreachable, Answered, Unreadable }
+
+    /** What the Radio page says. */
+    fun text(words: Words): String = when (kind) {
+        Kind.Unreachable -> words[Text.DirectoryUnreachable]
+        Kind.Answered -> words[Text.DirectoryAnswered, code ?: 0]
+        Kind.Unreadable -> words[Text.DirectoryUnreadable]
+    }
+}
 
 /**
  * The radio-browser.info directory: a free, public list of stations (no key), run by volunteers on
@@ -93,7 +111,7 @@ class RadioBrowser(
                 failed(server)
             }
         }
-        throw last ?: DirectoryError("The directory can't be reached")
+        throw last ?: DirectoryError(DirectoryError.Kind.Unreachable)
     }
 
     /** The servers to ask, in the order to try them: from a random one of the service's list. */
@@ -125,19 +143,19 @@ class RadioBrowser(
     }
 
     private suspend fun get(url: String): String {
-        val u = url.toHttpUrlOrNull() ?: throw DirectoryError("The directory can't be reached")
+        val u = url.toHttpUrlOrNull() ?: throw DirectoryError(DirectoryError.Kind.Unreachable)
         val request = Request.Builder().url(u).header("User-Agent", userAgent).header("Accept", "application/json").get().build()
         val response = try {
             http.newCall(request).await()
         } catch (e: IOException) {
-            throw DirectoryError("The directory can't be reached")
+            throw DirectoryError(DirectoryError.Kind.Unreachable)
         }
         return response.use { r ->
-            if (r.code != 200) throw DirectoryError("The directory answered ${r.code}")
+            if (r.code != 200) throw DirectoryError(DirectoryError.Kind.Answered, r.code)
             try {
                 r.body?.string().orEmpty()
             } catch (e: IOException) {
-                throw DirectoryError("The directory can't be reached")
+                throw DirectoryError(DirectoryError.Kind.Unreachable)
             }
         }
     }
@@ -190,9 +208,9 @@ class RadioBrowser(
             val entries = try {
                 json.decodeFromString(ListSerializer(Entry.serializer()), body)
             } catch (e: SerializationException) {
-                throw DirectoryError("The directory's answer couldn't be read")
+                throw DirectoryError(DirectoryError.Kind.Unreadable)
             } catch (e: IllegalArgumentException) {
-                throw DirectoryError("The directory's answer couldn't be read")
+                throw DirectoryError(DirectoryError.Kind.Unreadable)
             }
             return entries.asSequence()
                 .filter { it.lastcheckok != 0L }

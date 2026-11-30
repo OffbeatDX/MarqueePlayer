@@ -17,8 +17,10 @@ pub enum Route {
     /// Its draft is kept while elsewhere (playlists/smart.rs), so Back and Forward return to it.
     SmartEdit(i64),
     /// A home shelf in full: its query, its title, and for a random shelf the shuffle.
-    /// Also a genre's or label's albums (from the Genres page).
-    Shelf { query: ShelfQuery, title: String, seed: i64 },
+    /// Also a genre's or label's albums (from the Genres page). The title is the one the user
+    /// gave (or the genre's name), as written; `None` for the query's own, translated when shown,
+    /// so a change of language renames the open page.
+    Shelf { query: ShelfQuery, title: Option<String>, seed: i64 },
     /// One section of a search in full ("See all").
     SearchAll { kind: SearchKind, query: String },
     /// Settings, showing one of its sections (`settings::nav::SECTIONS`). Changing the
@@ -37,43 +39,44 @@ impl Route {
     /// The page name shown in the navigation pill.
     pub fn title(&self) -> String {
         match self {
-            Route::Shelf { title, .. } => title.clone(),
+            Route::Shelf { title: Some(title), .. } => title.clone(),
+            Route::Shelf { query, title: None, .. } => marquee_i18n::tr_str(&query.default_title()),
             Route::SearchAll { kind, query } => search_title(*kind, query),
-            Route::SmartEdit(id) if *id < 0 => "New smart playlist".into(),
-            Route::SmartEdit(_) => "Edit smart playlist".into(),
-            other => other.page_name().into(),
+            Route::SmartEdit(id) if *id < 0 => tr!("New smart playlist"),
+            Route::SmartEdit(_) => tr!("Edit smart playlist"),
+            other => marquee_i18n::tr_static(other.page_name()).into(),
         }
     }
 
     fn page_name(&self) -> &'static str {
         match self {
-            Route::Album(_) => "Album",
-            Route::Artist(_) => "Artist",
-            Route::Playlist(_) => "Playlist",
-            Route::SmartEdit(_) => "Smart playlist",
-            Route::Shelf { .. } => "Shelf",
-            Route::SearchAll { .. } => "Search",
-            Route::Settings(_) => "Settings",
+            Route::Album(_) => tr_noop!("Album"),
+            Route::Artist(_) => tr_noop!("Artist"),
+            Route::Playlist(_) => tr_noop!("Playlist"),
+            Route::SmartEdit(_) => tr_noop!("Smart playlist"),
+            Route::Shelf { .. } => tr_noop!("Shelf"),
+            Route::SearchAll { .. } => tr_noop!("Search"),
+            Route::Settings(_) => tr_noop!("Settings"),
             Route::Page(p) => match p {
-                Page::Home => "Home",
-                Page::Albums => "Albums",
-                Page::Album => "Album",
-                Page::Artist => "Artist",
-                Page::Search => "Search",
-                Page::Playlists => "Playlists",
-                Page::Playlist => "Playlist",
-                Page::NowPlaying => "Now playing",
-                Page::Settings => "Settings",
-                Page::Shelves => "Home shelves",
-                Page::Shelf => "Shelf",
-                Page::Artists => "Artists",
-                Page::Genres => "Genres",
-                Page::Labels => "Labels",
-                Page::Tracks => "Tracks",
-                Page::Smart => "Smart playlist",
-                Page::SmartEdit => "Smart playlist",
-                Page::Listening => "Listening",
-                Page::Radio => "Radio",
+                Page::Home => tr_noop!("Home"),
+                Page::Albums => tr_noop!("Albums"),
+                Page::Album => tr_noop!("Album"),
+                Page::Artist => tr_noop!("Artist"),
+                Page::Search => tr_noop!("Search"),
+                Page::Playlists => tr_noop!("Playlists"),
+                Page::Playlist => tr_noop!("Playlist"),
+                Page::NowPlaying => tr_noop!("Now playing"),
+                Page::Settings => tr_noop!("Settings"),
+                Page::Shelves => tr_noop!("Home shelves"),
+                Page::Shelf => tr_noop!("Shelf"),
+                Page::Artists => tr_noop!("Artists"),
+                Page::Genres => tr_noop!("Genres"),
+                Page::Labels => tr_noop!("Labels"),
+                Page::Tracks => tr_noop!("Tracks"),
+                Page::Smart => tr_noop!("Smart playlist"),
+                Page::SmartEdit => tr_noop!("Smart playlist"),
+                Page::Listening => tr_noop!("Listening"),
+                Page::Radio => tr_noop!("Radio"),
             },
         }
     }
@@ -81,12 +84,11 @@ impl Route {
 
 /// A search section's full page title ("Albums for “night”"), on the page and in the pill.
 pub fn search_title(kind: SearchKind, query: &str) -> String {
-    let what = match kind {
-        SearchKind::Albums => "Albums",
-        SearchKind::Artists => "Artists",
-        SearchKind::Tracks => "Tracks",
-    };
-    format!("{what} for “{}”", query.trim())
+    match kind {
+        SearchKind::Albums => tr!("Albums for “{}”", query.trim()),
+        SearchKind::Artists => tr!("Artists for “{}”", query.trim()),
+        SearchKind::Tracks => tr!("Tracks for “{}”", query.trim()),
+    }
 }
 
 const LIMIT: usize = 100;
@@ -193,8 +195,10 @@ mod tests {
 
     #[test]
     fn a_shelf_page_is_a_place_with_its_title_and_shuffle() {
-        let shelf = Route::Shelf { query: ShelfQuery::Random, title: "Explore".into(), seed: 42 };
+        let shelf = Route::Shelf { query: ShelfQuery::Random, title: Some("Explore".into()), seed: 42 };
         assert_eq!(shelf.title(), "Explore");
+        let default = Route::Shelf { query: ShelfQuery::RecentlyAdded, title: None, seed: 0 };
+        assert_eq!(default.title(), "Recently added");
         let mut h = History::default();
         h.push(shelf.clone(), 0.0);
         h.push(Route::Album(7), -900.0);

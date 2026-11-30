@@ -4,6 +4,8 @@ import com.offbeatdx.marquee.core.art.Accent
 import com.offbeatdx.marquee.core.library.ShelfId
 import com.offbeatdx.marquee.core.library.Shelves
 import com.offbeatdx.marquee.core.playback.StreamQuality
+import com.offbeatdx.marquee.core.text.Text
+import com.offbeatdx.marquee.core.text.Words
 
 /**
  * Home's shelves as the user arranged them (Settings > Home > Edit shelves): every shelf in an
@@ -124,10 +126,10 @@ object QualityChoices {
         StreamQuality.opus(96),
     )
 
-    fun label(q: StreamQuality): String = if (q.isOriginal) "Original" else "Opus ${q.maxBitRate}"
+    fun label(q: StreamQuality, words: Words): String = if (q.isOriginal) words[Text.QualityOriginal] else words[Text.QualityOpus, q.maxBitRate ?: 0]
 
     /** Short, for a segmented control on a phone: "Original", "320", "192"… */
-    fun shortLabel(q: StreamQuality): String = if (q.isOriginal) "Original" else "${q.maxBitRate}"
+    fun shortLabel(q: StreamQuality, words: Words): String = if (q.isOriginal) words[Text.QualityOriginal] else words.number((q.maxBitRate ?: 0).toLong())
 
     /** A stored quality that is no longer offered shows as the offered one nearest in bitrate. */
     fun nearestOffered(q: StreamQuality): StreamQuality {
@@ -170,7 +172,6 @@ sealed interface AccentChoice {
             0xF07A84, // red
         )
         val SWATCHES: List<Int> = RAW.map { Accent.usable(it).first }
-        val NAMES: List<String> = listOf("Lavender", "Sky", "Teal", "Green", "Amber", "Coral", "Pink", "Red")
 
         fun decode(text: String?): AccentChoice {
             if (text == null || text == "cover") return FromCover
@@ -198,10 +199,10 @@ object LyricsOnline {
 }
 
 /** The bottom bar's tabs that can be left out (Home and Library always show), as the desktop's sidebar switches. */
-enum class NavTab(val key: String, val title: String) {
-    Search("search", "Search"),
-    Radio("radio", "Radio"),
-    Listening("listening", "Listening"),
+enum class NavTab(val key: String) {
+    Search("search"),
+    Radio("radio"),
+    Listening("listening"),
 }
 
 /**
@@ -227,9 +228,9 @@ data class BottomBarTabs(val hidden: Set<NavTab> = emptySet()) {
  * dense wall of covers, so three a row on a phone by default, two when chosen larger; a window at
  * least [WIDE_DP] wide (a tablet, a phone on its side) has one more a row.
  */
-enum class LibraryGrid(val key: String, val title: String) {
-    Small("small", "Small"),
-    Large("large", "Large"),
+enum class LibraryGrid(val key: String) {
+    Small("small"),
+    Large("large"),
     ;
 
     /** Covers a row in a window [widthDp] wide. */

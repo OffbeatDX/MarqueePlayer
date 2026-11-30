@@ -477,7 +477,7 @@ export component AlbumTile inherits Rectangle {
     width: size;
     height: cover.height + 50px;
     accessible-role: list-item;
-    accessible-label: root.album.title + ", " + root.album.artist + (root.album.year != "" ? ", " + root.album.year : "") + (root.album.remote ? ", from the server" : "");
+    accessible-label: root.album.title + ", " + root.album.artist + (root.album.year != "" ? ", " + root.album.year : "") + (root.album.remote ? @tr(", from the server") : "");
     accessible-item-index: root.index;
     accessible-action-default => { root.open(); }
     function menu-at(x: length, y: length) {
@@ -757,7 +757,7 @@ export component TrackListRow inherits Rectangle {
     out property <bool> hovered: ta.has-hover;
     accessible-role: list-item;
     accessible-label: root.track.title + ", " + root.track.artist + (root.show-album ? ", " + root.track.album : "") + ", " + root.track.duration
-        + (root.show-details && root.track.details != "" ? ", " + root.track.details : "") + (root.track.remote ? ", from the server" : "");
+        + (root.show-details && root.track.details != "" ? ", " + root.track.details : "") + (root.track.remote ? @tr(", from the server") : "");
     accessible-item-index: root.index;
     accessible-item-selectable: true;
     accessible-item-selected: root.track.selected;
@@ -863,8 +863,8 @@ export component TrackListRow inherits Rectangle {
             alignment: end;
             spacing: 2px;
             opacity: ta.has-hover || root.focused ? 1 : 0;
-            IconButton { y: 8px; glyph: Icons.queue; size: 32px; icon-size: 18px; label: "Add to queue"; tabbable: false; clicked => { root.enqueue(false); } }
-            IconButton { y: 8px; glyph: Icons.plus; size: 32px; icon-size: 18px; label: "Play next"; tabbable: false; clicked => { root.enqueue(true); } }
+            IconButton { y: 8px; glyph: Icons.queue; size: 32px; icon-size: 18px; label: @tr("Add to queue"); tabbable: false; clicked => { root.enqueue(false); } }
+            IconButton { y: 8px; glyph: Icons.plus; size: 32px; icon-size: 18px; label: @tr("Play next"); tabbable: false; clicked => { root.enqueue(true); } }
         }
         // Technical details: quiet, right-aligned, one width for every row so they line up.
         if root.show-details: Text {
@@ -883,7 +883,7 @@ export component TrackListRow inherits Rectangle {
             size: 32px;
             icon-size: 18px;
             active: root.track.favourite;
-            label: root.track.favourite ? "Remove from favourites" : "Add to favourites";
+            label: root.track.favourite ? @tr("Remove from favourites") : @tr("Add to favourites");
             tabbable: false;
             opacity: root.track.favourite || ta.has-hover || root.focused ? 1 : 0;
             clicked => { root.favourite(); }
@@ -918,7 +918,7 @@ component TypingScope inherits FocusScope {
 
 export component SearchField inherits Rectangle {
     in-out property <string> text;
-    in property <string> placeholder: "Search";
+    in property <string> placeholder: @tr("Search");
     callback edited(string);
     callback accepted(string);
     callback escape();
@@ -1109,7 +1109,7 @@ export component Segmented inherits Rectangle {
     accessible-role: radio-group;
     accessible-label: root.label;
     accessible-value: root.selected >= 0 && root.selected < root.options.length ? root.options[root.selected] : "";
-    accessible-description: "Left and Right choose";
+    accessible-description: @tr("Left and Right choose");
     accessible-action-increment => { root.pick(root.selected + 1); }
     accessible-action-decrement => { root.pick(root.selected - 1); }
     function pick(i: int) {
@@ -1205,7 +1205,7 @@ export component Stepper inherits Rectangle {
     }
     lay := HorizontalLayout {
         padding: 2px;
-        IconButton { glyph: Icons.minus; size: 28px; icon-size: 16px; tabbable: false; label: root.label + " down"; clicked => { root.step(-1); } }
+        IconButton { glyph: Icons.minus; size: 28px; icon-size: 16px; tabbable: false; label: @tr("{} down", root.label); clicked => { root.step(-1); } }
         Text {
             width: root.value-width;
             text: root.value;
@@ -1216,7 +1216,7 @@ export component Stepper inherits Rectangle {
             color: Theme.text;
             accessible-role: none;
         }
-        IconButton { glyph: Icons.plus; size: 28px; icon-size: 16px; tabbable: false; label: root.label + " up"; clicked => { root.step(1); } }
+        IconButton { glyph: Icons.plus; size: 28px; icon-size: 16px; tabbable: false; label: @tr("{} up", root.label); clicked => { root.step(1); } }
     }
     FocusRing { shown: fs.has-focus; radius: root.height / 2; }
 }
@@ -1335,11 +1335,11 @@ export component SettingRow inherits Rectangle {
             if root.more != "": HorizontalLayout {
                 alignment: start;
                 LinkText {
-                    text: root.expanded ? "Less" : "More";
+                    text: root.expanded ? @tr("Less") : @tr("More");
                     font-size: Theme.font-small;
                     base-color: Theme.text-dim;
                     tabbable: true;
-                    accessible-label: (root.expanded ? "Less about " : "More about ") + root.label;
+                    accessible-label: root.expanded ? @tr("Less about {}", root.label) : @tr("More about {}", root.label);
                     accessible-expandable: true;
                     accessible-expanded: root.expanded;
                     clicked => { root.expanded = !root.expanded; }
@@ -1381,7 +1381,7 @@ export component ProgressLine inherits Rectangle {
     background: Theme.surface-hi;
     accessible-role: progress-indicator;
     accessible-label: root.label;
-    accessible-value: round(clamp(root.value, 0, 1) * 100) + "%";
+    accessible-value: @tr("{}%", round(clamp(root.value, 0, 1) * 100));
     Rectangle {
         x: 0;
         width: parent.width * clamp(root.value, 0, 1);

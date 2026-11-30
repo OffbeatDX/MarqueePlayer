@@ -1,5 +1,8 @@
 package com.offbeatdx.marquee.player.ui.library
 
+import androidx.compose.ui.res.stringResource
+import com.offbeatdx.marquee.player.R
+import com.offbeatdx.marquee.player.i18n.AppText
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
@@ -105,7 +108,7 @@ fun PlaylistScreen(id: String, onBack: () -> Unit) {
         return
     }
     SongsPage(
-        label = "Playlist",
+        label = stringResource(R.string.library_playlist),
         title = playlist.name,
         note = playlist.comment?.takeIf { it.isNotBlank() },
         coverArt = playlist.coverArt,
@@ -157,8 +160,8 @@ fun FavouriteSongsScreen(onBack: () -> Unit) {
     // Unfavourited here (in a read-write build) leaves the list at once.
     val songs = remember(all, favourites) { all.filter { Library.isFavourite(it.id, it.starred, favourites) } }
     SongsPage(
-        label = "Favourites",
-        title = "Favourite songs",
+        label = stringResource(R.string.source_favourites),
+        title = stringResource(R.string.library_favourite_songs),
         note = null,
         coverArt = songs.firstOrNull()?.coverArt,
         songs = songs,
@@ -193,7 +196,7 @@ private fun SongsPage(
     val palette = Palette.current
     CollectionPage(
         coverArt = coverArt,
-        coverDescription = "Cover of $title",
+        coverDescription = stringResource(R.string.cover_of, title),
         onBack = onBack,
         coverModifier = coverModifier,
         info = { wide ->
@@ -216,14 +219,14 @@ private fun SongsPage(
             // Wraps rather than pushing Download off a narrow phone with a large font.
             @OptIn(ExperimentalLayoutApi::class)
             FlowRow(m, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                AccentButton("Play", Icons.Rounded.PlayArrow, onClick = { player.playSongs(songs, 0) }, enabled = songs.isNotEmpty())
-                QuietButton("Shuffle", Icons.Rounded.Shuffle, onClick = { player.playSongs(songs, 0, shuffled = true) }, enabled = songs.isNotEmpty())
+                AccentButton(stringResource(R.string.play), Icons.Rounded.PlayArrow, onClick = { player.playSongs(songs, 0) }, enabled = songs.isNotEmpty())
+                QuietButton(stringResource(R.string.action_shuffle), Icons.Rounded.Shuffle, onClick = { player.playSongs(songs, 0, shuffled = true) }, enabled = songs.isNotEmpty())
                 if (download != null) DownloadButton(download, PinKind.Playlist, download.playlist.id, download.playlist.name)
             }
         },
         rows = {
             if (songs.isEmpty()) {
-                item(key = "empty") { Text("No songs.", color = palette.textDim, modifier = Modifier.padding(16.dp)) }
+                item(key = "empty") { Text(stringResource(R.string.no_songs), color = palette.textDim, modifier = Modifier.padding(16.dp)) }
             }
             itemsIndexed(songs, key = { i, s -> "s$i-${s.id}" }, contentType = { _, _ -> "song" }) { i, s ->
                 SongRow(s, SongLead.Cover, onClick = { player.playSongs(songs, i) }, showAlbum = true)
@@ -270,7 +273,7 @@ class GenreViewModel(private val genre: String) : ViewModel() {
         viewModelScope.launch {
             try {
                 val songs = Library.genreSongs(genre)
-                if (songs.isEmpty()) Library.post("No songs in $genre") else play(songs)
+                if (songs.isEmpty()) Library.post(AppText.get(R.string.library_no_songs_in, genre)) else play(songs)
             } catch (e: SubsonicError) {
                 Library.post(errorMessage(e))
             } finally {
@@ -292,7 +295,7 @@ fun GenreScreen(genre: String, albumCount: Int, songCount: Int, onBack: () -> Un
             Row(verticalAlignment = Alignment.CenterVertically) {
                 BackButton(onBack)
                 Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                    Text("Genre", style = MaterialTheme.typography.labelSmall, color = palette.accent)
+                    Text(stringResource(R.string.library_genre), style = MaterialTheme.typography.labelSmall, color = palette.accent)
                     Text(
                         genre,
                         style = MaterialTheme.typography.headlineSmall,
@@ -303,7 +306,7 @@ fun GenreScreen(genre: String, albumCount: Int, songCount: Int, onBack: () -> Un
                 }
             }
             Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                AccentButton("Shuffle genre", Icons.Rounded.Shuffle, onClick = { vm.shuffle { player.playSongs(it, 0) } }, enabled = !shuffling && songCount > 0)
+                AccentButton(stringResource(R.string.library_shuffle_genre), Icons.Rounded.Shuffle, onClick = { vm.shuffle { player.playSongs(it, 0) } }, enabled = !shuffling && songCount > 0)
                 if (shuffling) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                 Text(
                     listOf(albumsLabel(albumCount), songCountLabel(songCount)).joinToString(" · "),

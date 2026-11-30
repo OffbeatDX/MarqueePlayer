@@ -1,5 +1,7 @@
 package com.offbeatdx.marquee.core.lyrics
 
+import com.offbeatdx.marquee.core.text.Text
+import com.offbeatdx.marquee.core.text.Words
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
@@ -29,23 +31,24 @@ object LyricsTiming {
     }
 
     /** As the desktop shows it: "+0.3 s", "−1.2 s" (a minus sign), "0.0 s". */
-    fun text(offsetMs: Long): String {
+    fun text(offsetMs: Long, words: Words): String {
         val sign = when {
             offsetMs > 0 -> "+"
             offsetMs < 0 -> "−"
             else -> ""
         }
-        val abs = kotlin.math.abs(offsetMs)
-        return "$sign${abs / 1000}.${(abs % 1000) / 100} s"
+        return words[Text.LyricsOffsetSeconds, sign + tenths(offsetMs, words)]
     }
 
     /** For TalkBack: "0.3 seconds later", "1.2 seconds earlier", "as the lyrics say". */
-    fun spoken(offsetMs: Long): String {
-        if (offsetMs == 0L) return "as the lyrics say"
-        val abs = kotlin.math.abs(offsetMs)
-        val s = "${abs / 1000}.${(abs % 1000) / 100} seconds"
-        return if (offsetMs > 0) "$s later" else "$s earlier"
+    fun spoken(offsetMs: Long, words: Words): String {
+        if (offsetMs == 0L) return words[Text.LyricsOffsetNone]
+        return words[if (offsetMs > 0) Text.LyricsOffsetLater else Text.LyricsOffsetEarlier, tenths(offsetMs, words)]
     }
+
+    /** 1234 ms → "1.2" (cut, not rounded, as the desktop shows it). */
+    private fun tenths(offsetMs: Long, words: Words): String =
+        words.decimal((kotlin.math.abs(offsetMs) / 100) / 10.0, maxDigits = 1, minDigits = 1)
 }
 
 /**

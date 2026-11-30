@@ -59,7 +59,7 @@ object Stations {
         val c = AppSession.current ?: return
         val list = c.getInternetRadioStations()
             .filter { it.streamUrl.isNotBlank() }
-            .map { Station(it.id, it.name.ifBlank { "Station ${it.id}" }, it.streamUrl, it.homePageUrl, StationSource.Server) }
+            .map { Station(it.id, it.name.ifBlank { com.offbeatdx.marquee.player.i18n.AppText.get(com.offbeatdx.marquee.player.R.string.station_numbered, it.id) }, it.streamUrl, it.homePageUrl, StationSource.Server) }
         AppLog.i(TAG, "server stations: ${list.size}")
         _server.value = list
         withContext(Dispatchers.IO) { prefs.edit().putString(KEY_SERVER, Station.encodeList(list)).apply() }

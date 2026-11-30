@@ -81,7 +81,7 @@ object StationStreams {
         // No title of its own: the item's metadata wins over the stream's in the player's merged metadata,
         // and the title the station sends (ICY) is what controllers should see ([PlaybackService.stationMetadata]).
         val meta = MediaMetadata.Builder()
-            .setArtist("LIVE")
+            .setArtist(com.offbeatdx.marquee.player.i18n.AppText.get(com.offbeatdx.marquee.player.R.string.live))
             .setStation(station.name)
             .setIsPlayable(true)
             .setIsBrowsable(false)

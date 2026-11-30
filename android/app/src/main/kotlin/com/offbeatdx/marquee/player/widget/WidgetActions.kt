@@ -3,6 +3,8 @@ package com.offbeatdx.marquee.player.widget
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
+import com.offbeatdx.marquee.player.R
+import com.offbeatdx.marquee.player.i18n.AppText
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -86,9 +88,9 @@ class WidgetButtonReceiver : BroadcastReceiver() {
         toast(
             app,
             when (kept) {
-                null -> "Your server's stations are kept by your server"
-                true -> "Added to your stations"
-                false -> "Removed from your stations"
+                null -> AppText.get(R.string.radio_server_kept)
+                true -> AppText.get(R.string.radio_added)
+                false -> AppText.get(R.string.radio_removed)
             },
         )
         AppLog.i(TAG, "widget button FAVOURITE (station, ${if (kept == null) "server's" else if (kept) "kept" else "removed"})")
@@ -115,7 +117,7 @@ class WidgetButtonReceiver : BroadcastReceiver() {
         main.postDelayed({
             if (!done && playing) {
                 AppLog.w(TAG, "widget button ${action.substringAfterLast('.')}: nothing started in time")
-                toast(app, "Couldn't start playing")
+                toast(app, AppText.get(R.string.widget_couldnt_start))
             }
             finish()
         }, if (playing) PLAY_TIMEOUT_MS else TIMEOUT_MS)
@@ -140,9 +142,9 @@ class WidgetButtonReceiver : BroadcastReceiver() {
                         val code = runCatching { f.get() }.getOrNull()?.resultCode
                         when {
                             code == SessionResult.RESULT_SUCCESS -> Unit
-                            code == SessionError.ERROR_PERMISSION_DENIED && BuildConfig.READ_ONLY -> toast(app, "Read-only test build")
+                            code == SessionError.ERROR_PERMISSION_DENIED && BuildConfig.READ_ONLY -> toast(app, AppText.get(R.string.settings_read_only_build))
                             code == SessionError.ERROR_BAD_VALUE -> Unit // nothing playing to heart
-                            else -> toast(app, "Couldn't save that. Check the connection.")
+                            else -> toast(app, AppText.get(R.string.save_failed))
                         }
                         main.postDelayed(finish, 200)
                     }, MoreExecutors.directExecutor())
@@ -181,7 +183,7 @@ class WidgetButtonReceiver : BroadcastReceiver() {
                 }
 
                 override fun onPlayerError(error: PlaybackException) {
-                    toast(app, "Couldn't start playing")
+                    toast(app, AppText.get(R.string.widget_couldnt_start))
                     main.postDelayed(finish, 200)
                 }
             }

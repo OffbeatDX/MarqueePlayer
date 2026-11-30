@@ -103,29 +103,29 @@ pub fn output_line(out: &OutputInfo, source: &AudioInfo) -> String {
     let rate = audio::khz(out.rate);
     // "not resampled" by the system; while the engine converts the track (a crossfade across
     // rates, `conversion_text`) that would read as untouched, so it is left out.
-    let untouched = if converted(out).is_some() { "" } else { ", not resampled" };
+    let untouched = if converted(out).is_some() { String::new() } else { tr!(", not resampled") };
     // Through a sound server (Linux): the rate its graph runs at, once known, and whether
     // it resamples; "bit-perfect" when the setting asked for the track's rate and got it.
     if let Some(server) = out.server {
         return match out.mix_rate {
-            Some(mix) if mix != out.rate => format!("Output: {server}, {} kHz ({server} resamples from {rate} kHz)", audio::khz(mix)),
-            Some(_) if out.exclusive.is_some() => format!("Output: {server}, {rate} kHz, bit-perfect rate{untouched}"),
-            Some(_) => format!("Output: {server}, {rate} kHz{untouched}"),
-            None => format!("Output: {server}, {rate} kHz"),
+            Some(mix) if mix != out.rate => tr!("Output: {}, {} kHz ({} resamples from {} kHz)", server, audio::khz(mix), server, rate),
+            Some(_) if out.exclusive.is_some() => tr!("Output: {}, {} kHz, bit-perfect rate{}", server, rate, untouched),
+            Some(_) => tr!("Output: {}, {} kHz{}", server, rate, untouched),
+            None => tr!("Output: {}, {} kHz", server, rate),
         };
     }
     if let Some(format) = &out.format {
-        let mut t = format!("Output: {rate} kHz, exclusive, {format}");
+        let mut t = tr!("Output: {} kHz, exclusive, {}", rate, format);
         // 16-bit devices get a deeper source reduced, with TPDF dither (exclusive.rs).
         if format == "16-bit" && source.bit_depth.is_some_and(|b| b > 16) {
-            t.push_str(", dithered");
+            t.push_str(&tr!(", dithered"));
         }
         return t;
     }
     match out.mix_rate {
-        Some(mix) if mix != out.rate => format!("Output: shared, {} kHz (Windows resamples from {rate} kHz)", audio::khz(mix)),
-        Some(_) => format!("Output: shared, {rate} kHz{untouched}"),
-        None => format!("Output: shared, {rate} kHz"),
+        Some(mix) if mix != out.rate => tr!("Output: shared, {} kHz (Windows resamples from {} kHz)", audio::khz(mix), rate),
+        Some(_) => tr!("Output: shared, {} kHz{}", rate, untouched),
+        None => tr!("Output: shared, {} kHz", rate),
     }
 }
 
@@ -141,7 +141,7 @@ pub fn conversion_text(out: &OutputInfo) -> String {
     match converted(out) {
         Some(r) => {
             let k = audio::khz(r);
-            format!("Converted from {k} kHz since the crossfade (a pause returns to {k} kHz)")
+            tr!("Converted from {} kHz since the crossfade (a pause returns to {} kHz)", k, k)
         }
         None => String::new(),
     }
@@ -151,7 +151,7 @@ pub fn conversion_text(out: &OutputInfo) -> String {
 /// narrow form (`unit` false) "FLAC · 16/44.1 → 48".
 pub fn short_with_conversion(short: String, out: Option<&OutputInfo>, unit: bool) -> String {
     match out.and_then(|o| converted(o).map(|_| o.rate)) {
-        Some(to) if !short.is_empty() => format!("{short} \u{2192} {}{}", audio::khz(to), if unit { " kHz" } else { "" }),
+        Some(to) if !short.is_empty() => format!("{} \u{2192} {}{}", short, audio::khz(to), if unit { " kHz" } else { "" }),
         _ => short,
     }
 }
@@ -159,7 +159,7 @@ pub fn short_with_conversion(short: String, out: Option<&OutputInfo>, unit: bool
 /// "Equalizer: Bass boost" while the equalizer changes the sound; "" otherwise (off, or
 /// on and flat: then the samples pass through untouched).
 pub fn eq_text(changes_sound: bool, preset: &str) -> String {
-    if changes_sound { format!("Equalizer: {preset}") } else { String::new() }
+    if changes_sound { tr!("Equalizer: {}", preset) } else { String::new() }
 }
 
 /// "−6.2 dB", "+1.5 dB", "0.0 dB": a gain to a tenth, with a true minus sign.
@@ -173,15 +173,14 @@ fn db_text(db: f32) -> String {
 /// "No ReplayGain tags" with ReplayGain on and nothing tagged; "" with it off.
 pub fn gain_text(applied: Option<Applied>, on: bool) -> String {
     let Some(a) = applied else {
-        return if on { "No ReplayGain tags".to_owned() } else { String::new() };
+        return if on { tr!("No ReplayGain tags") } else { String::new() };
     };
-    let source = match a.source {
-        GainSource::Track => "track",
-        GainSource::Album => "album",
+    let mut t = match a.source {
+        GainSource::Track => tr!("ReplayGain {}, track", db_text(a.db)),
+        GainSource::Album => tr!("ReplayGain {}, album", db_text(a.db)),
     };
-    let mut t = format!("ReplayGain {}, {source}", db_text(a.db));
     if a.capped {
-        t.push_str(" (lowered to its peak)");
+        t.push_str(&format!(" ({})", tr!("lowered to its peak")));
     }
     t
 }
@@ -206,29 +205,29 @@ pub struct Levelling {
 pub fn levelling(mode: player_core::GainMode, applied: Option<Option<Applied>>) -> Levelling {
     use player_core::GainMode;
     let (name, does, long) = match mode {
-        GainMode::Track => ("Track", "Every song at the same loudness.", "Every song plays at the same loudness."),
-        GainMode::Album => ("Album", "Albums keep their own dynamics.", "Albums keep their own quiet and loud songs."),
-        GainMode::Off => ("Off", "Songs play as mastered.", "Songs play as mastered, louder or quieter."),
+        GainMode::Track => (tr!("Track"), tr!("Every song at the same loudness."), tr!("Every song plays at the same loudness.")),
+        GainMode::Album => (tr!("Album"), tr!("Albums keep their own dynamics."), tr!("Albums keep their own quiet and loud songs.")),
+        GainMode::Off => (tr!("Off"), tr!("Songs play as mastered."), tr!("Songs play as mastered, louder or quieter.")),
     };
     let (value, gain, line, now) = match (mode, applied) {
-        (GainMode::Off, _) => ("Off".to_owned(), false, does, String::new()),
+        (GainMode::Off, _) => (tr!("Off"), false, does, String::new()),
         (_, None) => (String::new(), false, does, String::new()),
-        (_, Some(None)) => ("no tags".to_owned(), false, "No ReplayGain tags: it plays as mastered.", "No ReplayGain tags on this song: it plays as mastered.".to_owned()),
+        (_, Some(None)) => (tr!("no tags"), false, tr!("No ReplayGain tags: it plays as mastered."), tr!("No ReplayGain tags on this song: it plays as mastered.")),
         (_, Some(Some(a))) => {
             // Album mode on a song tagged only per track takes the track's gain: say so.
             let fallback = mode == GainMode::Album && a.source == GainSource::Track;
             let (line, more) = match (fallback, a.capped) {
-                (true, true) => ("No album tag: its track gain, lowered to its peak.", " (its track gain: no album tag; lowered to its peak)"),
-                (true, false) => ("No album tag: this song's track gain.", " (its track gain: no album tag)"),
-                (false, true) if mode == GainMode::Album => ("Album gain, lowered to this song's peak.", " (lowered to its peak)"),
-                (false, true) => ("Same loudness, lowered to this song's peak.", " (lowered to its peak)"),
-                (false, false) => (does, ""),
+                (true, true) => (tr!("No album tag: its track gain, lowered to its peak."), tr!(" (its track gain: no album tag; lowered to its peak)")),
+                (true, false) => (tr!("No album tag: this song's track gain."), tr!(" (its track gain: no album tag)")),
+                (false, true) if mode == GainMode::Album => (tr!("Album gain, lowered to this song's peak."), tr!(" (lowered to its peak)")),
+                (false, true) => (tr!("Same loudness, lowered to this song's peak."), tr!(" (lowered to its peak)")),
+                (false, false) => (does, String::new()),
             };
-            (db_text(a.db), true, line, format!("{} on this song{more}.", db_text(a.db)))
+            (db_text(a.db), true, line, tr!("{} on this song{}.", db_text(a.db), more))
         }
     };
-    let spoken = [format!("Volume levelling (ReplayGain): {name}."), long.to_owned(), now].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join("\n");
-    Levelling { value, gain, line: line.to_owned(), spoken }
+    let spoken = [tr!("Volume levelling (ReplayGain): {}.", name), long, now].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join("\n");
+    Levelling { value, gain, line, spoken }
 }
 
 /// What the Sound panel says reaches the device, in full: the output line without its
@@ -236,7 +235,9 @@ pub fn levelling(mode: player_core::GainMode, applied: Option<Option<Applied>>) 
 /// conversion; "" with nothing reaching it. Its foot's tooltip, and what a screen reader says.
 pub fn sound_output_text(out: &OutputInfo, source: &AudioInfo) -> String {
     let line = output_line(out, source);
-    let line = line.strip_prefix("Output: ").unwrap_or(&line);
+    // "Output:" in the language in use: the line up to its first colon (a full-width one in
+    // Chinese and Japanese).
+    let line = line.split_once([':', '\u{ff1a}']).map_or(line.as_str(), |(_, rest)| rest.trim_start());
     let mut c = line.chars();
     let line: String = c.next().map(|f| f.to_uppercase().chain(c).collect()).unwrap_or_default();
     [line, conversion_text(out)].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" \u{b7} ")
@@ -251,25 +252,25 @@ pub fn sound_format_text(out: &OutputInfo, source: &AudioInfo) -> String {
         return String::new();
     }
     let rate = audio::khz(out.rate);
-    let conv = converted(out).map(|r| format!(" \u{b7} converted from {}", audio::khz(r))).unwrap_or_default();
+    let conv = converted(out).map(|r| tr!(" \u{b7} converted from {}", audio::khz(r))).unwrap_or_default();
     // "not resampled" by the system, unless the engine converts it (then that is said).
-    let untouched = if conv.is_empty() { " \u{b7} not resampled" } else { conv.as_str() };
+    let untouched = if conv.is_empty() { format!(" \u{b7} {}", tr!("not resampled")) } else { conv.clone() };
     let mut t = if let Some(server) = out.server {
         match out.mix_rate {
-            Some(mix) if mix != out.rate => format!("{server} {} kHz \u{b7} resampled from {rate}{conv}", audio::khz(mix)),
-            Some(_) if out.exclusive.is_some() => format!("{server} {rate} kHz \u{b7} bit-perfect rate{conv}"),
-            Some(_) => format!("{server} {rate} kHz{untouched}"),
-            None => format!("{server} {rate} kHz{conv}"),
+            Some(mix) if mix != out.rate => tr!("{} {} kHz \u{b7} resampled from {}{}", server, audio::khz(mix), rate, conv),
+            Some(_) if out.exclusive.is_some() => tr!("{} {} kHz \u{b7} bit-perfect rate{}", server, rate, conv),
+            Some(_) => tr!("{} {} kHz{}", server, rate, untouched),
+            None => tr!("{} {} kHz{}", server, rate, conv),
         }
     } else if let Some(format) = &out.format {
         // 16-bit devices get a deeper source reduced, with TPDF dither (exclusive.rs).
-        let dither = if format == "16-bit" && source.bit_depth.is_some_and(|b| b > 16) { " \u{b7} dithered" } else { "" };
-        format!("Exclusive {format} / {rate} kHz{dither}{conv}")
+        let dither = if format == "16-bit" && source.bit_depth.is_some_and(|b| b > 16) { format!(" \u{b7} {}", tr!("dithered")) } else { String::new() };
+        tr!("Exclusive {} / {} kHz{}{}", format, rate, dither, conv)
     } else {
         match out.mix_rate {
-            Some(mix) if mix != out.rate => format!("Shared {} kHz \u{b7} resampled from {rate}{conv}", audio::khz(mix)),
-            Some(_) => format!("Shared {rate} kHz{untouched}"),
-            None => format!("Shared {rate} kHz{conv}"),
+            Some(mix) if mix != out.rate => tr!("Shared {} kHz \u{b7} resampled from {}{}", audio::khz(mix), rate, conv),
+            Some(_) => tr!("Shared {} kHz{}", rate, untouched),
+            None => tr!("Shared {} kHz{}", rate, conv),
         }
     };
     if out.exclusive.is_none() && out.note.is_some() {
@@ -282,7 +283,7 @@ pub fn sound_format_text(out: &OutputInfo, source: &AudioInfo) -> String {
 /// "Speakers · Focusrite USB" (Windows names an output by its kind, then the device).
 pub fn device_text(name: &str) -> String {
     match name.strip_suffix(')').and_then(|n| n.split_once(" (")) {
-        Some((kind, what)) if !kind.trim().is_empty() && !what.trim().is_empty() => format!("{kind} \u{b7} {what}"),
+        Some((kind, what)) if !kind.trim().is_empty() && !what.trim().is_empty() => format!("{} \u{b7} {}", kind, what),
         _ => name.to_owned(),
     }
 }
@@ -313,16 +314,16 @@ pub fn sound(st: &Rc<State>) {
     };
     let failing = crate::output::failing();
     let device = match &info {
-        _ if failing => "No sound".to_owned(),
+        _ if failing => tr!("No sound"),
         Some(i) => i.device.clone(),
-        None => crate::output::chosen_device_name(&st.settings.borrow()).unwrap_or_else(|| "System default".to_owned()),
+        None => crate::output::chosen_device_name(&st.settings.borrow()).unwrap_or_else(|| tr!("System default")),
     };
     let line = if failing {
-        "The device cannot be opened".to_owned()
+        tr!("The device cannot be opened")
     } else if info.as_ref().is_some_and(|i| i.missing) {
-        "The chosen device is not connected".to_owned()
+        tr!("The chosen device is not connected")
     } else if short.is_empty() {
-        "Not playing".to_owned()
+        tr!("Not playing")
     } else {
         short
     };
@@ -386,16 +387,16 @@ pub fn now_playing(st: &Rc<State>) {
     p.set_details_remote(remote);
     // A server track's details are the library's (from the catalog) and the decoder's, as a
     // file's are; where it comes from is said quietly after them.
-    let full = if remote { format!("{} \u{b7} from the server", audio::full(&info)) } else { audio::full(&info) };
+    let full = if remote { tr!("{} \u{b7} from the server", audio::full(&info)) } else { audio::full(&info) };
     p.set_details_full(full.as_str().into());
     let conversion = out.as_ref().map(conversion_text).unwrap_or_default();
     let spoken = audio::spoken(&info);
     // What the bar's marks show, said (the marks themselves are not read out).
-    let spoken = if audio::hi_res(&info) { format!("{spoken}, hi-res") } else { spoken };
-    let spoken = if remote && !spoken.is_empty() { format!("{spoken}, from the server") } else { spoken };
+    let spoken = if audio::hi_res(&info) { tr!("{}, hi-res", spoken) } else { spoken };
+    let spoken = if remote && !spoken.is_empty() { tr!("{}, from the server", spoken) } else { spoken };
     // "..., converted from 44.1 kHz since the crossfade (...)": its first letter lowered.
     let said = conversion.get(..1).map(|c| format!("{}{}", c.to_lowercase(), &conversion[1..])).unwrap_or_default();
-    p.set_details_spoken(if said.is_empty() { spoken } else { format!("{spoken}, {said}") }.into());
+    p.set_details_spoken(if said.is_empty() { spoken } else { format!("{}, {}", spoken, said) }.into());
     // What reaches the device: only once the engine plays this track.
     let mut parts = Vec::new();
     if let (Some(s), Some(out)) = (&stream, out) {
@@ -439,14 +440,13 @@ pub fn size_text(bytes: u64) -> String {
     } else {
         format!("{:.0} KB", (b / 1024.0).ceil())
     };
-    format!("{short} ({} bytes)", audio::thousands(bytes))
+    tr!("{} ({} bytes)", short, audio::thousands(bytes))
 }
 
 /// The date a Unix time falls on, in local time: "15 Nov 2026".
 pub fn date_text(unix_secs: i64) -> String {
     let (y, m, d) = local_date(unix_secs);
-    const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-    format!("{d} {} {y}", MONTHS[(m.clamp(1, 12) - 1) as usize])
+    crate::dates::day_month_year(d, m, y)
 }
 
 /// (year, month, day) of days since 1970-01-01 (proleptic Gregorian; Hinnant's civil_from_days).
@@ -471,7 +471,7 @@ fn local_date(unix_secs: i64) -> (i64, u32, u32) {
 /// "2 (stereo)", "1 (mono)", "6 (5.1)".
 fn channels_row(c: u8) -> String {
     match c {
-        2 => "2 (stereo)".to_owned(),
+        2 => tr!("2 (stereo)"),
         n => match audio::channels_text(n) {
             Some(t) if !t.ends_with("channels") => format!("{n} ({t})"),
             _ => n.to_string(),
@@ -499,48 +499,48 @@ pub fn property_rows(track: &Track, k: &Known) -> Vec<(String, String)> {
     let mut row = |l: &str, v: String| rows.push((l.to_owned(), v));
     if track.is_remote() {
         // No file here: what the rows say is the server's catalog's, and the decoder's.
-        row("Source", "From the server".to_owned());
+        row(&tr!("Source"), tr!("From the server"));
     }
     if a.is_known() {
-        row("Format", format!("{} ({})", a.codec.name(), if a.codec.lossless() { "lossless" } else { "lossy" }));
+        row(&tr!("Format"), if a.codec.lossless() { tr!("{} (lossless)", a.codec.name()) } else { tr!("{} (lossy)", a.codec.name()) });
     } else {
-        row("Format", "Not known".to_owned());
+        row(&tr!("Format"), tr!("Not known"));
     }
     if let Some(b) = a.bit_depth {
-        row("Bit depth", format!("{b}-bit"));
+        row(&tr!("Bit depth"), format!("{b}-bit"));
     }
     if let Some(r) = a.sample_rate {
-        row("Sample rate", format!("{} kHz", audio::khz(r)));
+        row(&tr!("Sample rate"), format!("{} kHz", audio::khz(r)));
     }
     if let Some(b) = a.bitrate {
-        row("Bitrate", if a.codec.lossless() || a.codec == Codec::Unknown { audio::kbps_text(b) } else { format!("{} (average)", audio::kbps_text(b)) });
+        row(&tr!("Bitrate"), if a.codec.lossless() || a.codec == Codec::Unknown { audio::kbps_text(b) } else { tr!("{} (average)", audio::kbps_text(b)) });
     }
     if let Some(c) = a.channels {
-        row("Channels", channels_row(c));
+        row(&tr!("Channels"), channels_row(c));
     }
     let duration = k.report.as_ref().map(|r| r.duration).filter(|d| *d > 0.0).unwrap_or(track.duration);
-    row("Duration", crate::rows::format_time(duration));
+    row(&tr!("Duration"), crate::rows::format_time(duration));
     if let Some(s) = k.size.or(k.extras.as_ref().map(|e| e.size.max(0) as u64)) {
-        row("Size", size_text(s));
+        row(&tr!("Size"), size_text(s));
     }
     match k.report.as_ref().map(|r| r.replaygain.as_slice()) {
-        Some([]) => row("ReplayGain", "No tags".to_owned()),
-        Some(tags) => row("ReplayGain", tags.iter().map(|(l, v)| format!("{l} {v}")).collect::<Vec<_>>().join("\n")),
+        Some([]) => row(&tr!("ReplayGain"), tr!("No tags")),
+        Some(tags) => row(&tr!("ReplayGain"), tags.iter().map(|(l, v)| format!("{l} {v}")).collect::<Vec<_>>().join("\n")),
         None => {}
     }
     match &k.extras {
         Some(e) => {
-            row("Added", date_text(e.added_at));
+            row(&tr!("Added"), date_text(e.added_at));
             row(
-                "Plays",
+                &tr!("Plays"),
                 match (e.plays, e.last_played) {
-                    (0, _) => "Never played".to_owned(),
-                    (n, Some(last)) => format!("{} \u{b7} last {}", if n == 1 { "1 play".to_owned() } else { format!("{} plays", audio::thousands(n as u64)) }, date_text(last)),
-                    (n, None) => format!("{n} plays"),
+                    (0, _) => tr!("Never played"),
+                    (n, Some(last)) => tr!("{} \u{b7} last {}", tr!("{n} play" | "{n} plays" % n), date_text(last)),
+                    (n, None) => tr!("{n} play" | "{n} plays" % n),
                 },
             );
         }
-        None => row("Library", "Not in the library (opened from outside)".to_owned()),
+        None => row(&tr!("Library"), tr!("Not in the library (opened from outside)")),
     }
     rows
 }

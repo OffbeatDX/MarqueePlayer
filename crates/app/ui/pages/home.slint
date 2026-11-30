@@ -73,19 +73,19 @@ component CoverRow inherits Rectangle {
             glyph: Icons.shuffle;
             size: 32px;
             icon-size: 18px;
-            tooltip: "Reshuffle";
+            tooltip: @tr("Reshuffle");
             clicked => { root.reshuffle(); }
         }
         HorizontalLayout {
             alignment: end;
             spacing: 4px;
-            SeeAll { label: "See all of " + root.title; clicked => { root.see-all(); } }
+            SeeAll { label: @tr("See all of {}", root.title); clicked => { root.see-all(); } }
             Rectangle { width: 8px; }
             if root.content-w > root.width: IconButton {
                 glyph: Icons.chevron-left;
                 size: 32px;
                 icon-size: 20px;
-                label: "Scroll left";
+                label: @tr("Scroll left");
                 // The arrow keys on the row do this from the keyboard.
                 tabbable: false;
                 clicked => { flick.content-x = min(0px, flick.content-x + root.width * 0.8); }
@@ -94,7 +94,7 @@ component CoverRow inherits Rectangle {
                 glyph: Icons.chevron-right;
                 size: 32px;
                 icon-size: 20px;
-                label: "Scroll right";
+                label: @tr("Scroll right");
                 tabbable: false;
                 clicked => { flick.content-x = max(root.width - root.content-w, flick.content-x - root.width * 0.8); }
             }
@@ -166,7 +166,7 @@ component HeroThumb inherits Rectangle {
     width: size;
     height: size;
     accessible-role: list-item;
-    accessible-label: root.album.title + ", " + root.album.artist + (root.current ? ", shown" : "");
+    accessible-label: root.current ? @tr("{}, {}, shown", root.album.title, root.album.artist) : root.album.title + ", " + root.album.artist;
     Cover {
         size: root.size;
         source: root.album.cover;
@@ -261,7 +261,7 @@ component HeroShelf inherits Rectangle {
                         color: hero-ta.has-hover || hero-fs.has-focus ? Theme.accent.brighter(20%) : Theme.accent;
                         letter-spacing: 1px;
                         accessible-role: button;
-                        accessible-label: "See all of " + root.shelf.title;
+                        accessible-label: @tr("See all of {}", root.shelf.title);
                         accessible-action-default => { Actions.shelf-open(root.shelf.index); }
                         hero-fs := FocusTarget { activated => { Actions.shelf-open(root.shelf.index); } }
                         hero-ta := TouchArea { mouse-cursor: pointer; clicked => { Actions.shelf-open(root.shelf.index); } }
@@ -279,14 +279,14 @@ component HeroShelf inherits Rectangle {
                     padding-top: 12px;
                     spacing: 10px;
                     alignment: start;
-                    TextButton { text: "Play"; glyph: Icons.play; primary: true; clicked => { Actions.play-album(root.album.id); } }
-                    TextButton { text: "Shuffle"; glyph: Icons.shuffle; clicked => { Actions.shuffle-album(root.album.id); } }
+                    TextButton { text: @tr("Play"); glyph: Icons.play; primary: true; clicked => { Actions.play-album(root.album.id); } }
+                    TextButton { text: @tr("Shuffle"); glyph: Icons.shuffle; clicked => { Actions.shuffle-album(root.album.id); } }
                     if root.shelf.random: IconButton {
                         glyph: Icons.shuffle;
                         size: 36px;
                         icon-size: 18px;
-                        tooltip: "Reshuffle";
-                        label: "Reshuffle " + root.shelf.title;
+                        tooltip: @tr("Reshuffle");
+                        label: @tr("Reshuffle {}", root.shelf.title);
                         clicked => { Actions.shelf-reshuffle(root.shelf.index); }
                     }
                 }
@@ -348,7 +348,7 @@ export component HomePage inherits Rectangle {
         height: 38px;
         accessible-role: progress-indicator;
         accessible-label: Activity.title + (Activity.text != "" ? ": " + Activity.text : "");
-        accessible-value: Activity.progress >= 0 ? round(clamp(Activity.progress, 0, 1) * 100) + "%" : "";
+        accessible-value: Activity.progress >= 0 ? @tr("{}%", round(clamp(Activity.progress, 0, 1) * 100)) : "";
         VerticalLayout {
             alignment: center;
             spacing: 6px;
@@ -402,9 +402,9 @@ export component HomePage inherits Rectangle {
             // once there are albums), what it does and how far.
             if Home.empty: VerticalLayout {
                 spacing: 12px;
-                Text { text: Activity.shown && Activity.title != "" ? Activity.title : "Nothing here yet"; font-size: Theme.font-display; font-weight: 800; color: Theme.text; wrap: word-wrap; }
+                Text { text: Activity.shown && Activity.title != "" ? Activity.title : @tr("Nothing here yet"); font-size: Theme.font-display; font-weight: 800; color: Theme.text; wrap: word-wrap; }
                 Text {
-                    text: !Activity.shown ? "Add a music folder or connect a server." : Activity.text;
+                    text: !Activity.shown ? @tr("Add a music folder or connect a server.") : Activity.text;
                     font-size: Theme.font-title;
                     color: Theme.text-dim;
                     wrap: word-wrap;
@@ -417,7 +417,7 @@ export component HomePage inherits Rectangle {
                 }
                 if Activity.shown && !Activity.sync && Library.status-note != "": Text { text: Library.status-note; font-size: Theme.font-small; color: Theme.text-faint; wrap: word-wrap; }
                 if Activity.shown: Text {
-                    text: "Albums appear here as they are read.";
+                    text: @tr("Albums appear here as they are read.");
                     font-size: Theme.font-body;
                     color: Theme.text-faint;
                     wrap: word-wrap;
@@ -425,9 +425,9 @@ export component HomePage inherits Rectangle {
                 if !Activity.shown: HorizontalLayout {
                     alignment: start;
                     spacing: 10px;
-                    TextButton { text: "Add folder"; glyph: Icons.folder; primary: true; clicked => { Actions.add-folder(); } }
+                    TextButton { text: @tr("Add folder"); glyph: Icons.folder; primary: true; clicked => { Actions.add-folder(); } }
                     // Settings > Library's sign-in, in view, its address field focused.
-                    if !Server.signed-in: TextButton { text: "Connect a server"; glyph: Icons.cloud; label: "Connect a music server in Settings"; clicked => { Actions.server-open-sign-in(); } }
+                    if !Server.signed-in: TextButton { text: @tr("Connect a server"); glyph: Icons.cloud; label: @tr("Connect a music server in Settings"); clicked => { Actions.server-open-sign-in(); } }
                 }
             }
             for shelf in Home.shelves: Rectangle {
@@ -450,12 +450,12 @@ export component HomePage inherits Rectangle {
                         glyph: Icons.shuffle;
                         size: 32px;
                         icon-size: 18px;
-                        tooltip: "Reshuffle";
+                        tooltip: @tr("Reshuffle");
                         clicked => { Actions.shelf-reshuffle(shelf.index); }
                     }
                     HorizontalLayout {
                         alignment: end;
-                        SeeAll { label: "See all of " + shelf.title; clicked => { Actions.shelf-open(shelf.index); } }
+                        SeeAll { label: @tr("See all of {}", shelf.title); clicked => { Actions.shelf-open(shelf.index); } }
                     }
                 }
                 g := CoverGrid {

@@ -151,13 +151,13 @@ impl Line {
             (Kind::Text | Kind::Choice, _) => Value::Text(self.a.clone()),
             (Kind::Number, Op::Between) => Value::Range(parse_number(self.field, &self.a)?, parse_number(self.field, &self.b)?),
             (Kind::Number, _) => Value::Num(parse_number(self.field, &self.a)?),
-            (Kind::Date, Op::InLast | Op::NotInLast) => Value::Ago(parse_count(&self.a).ok_or("Type how many")?, self.unit),
+            (Kind::Date, Op::InLast | Op::NotInLast) => Value::Ago(parse_count(&self.a).ok_or_else(|| tr!("Type how many"))?, self.unit),
             (Kind::Date, Op::Between) => Value::Dates(parse_date(&self.a)?, parse_date(&self.b)?),
             (Kind::Date, _) => Value::Date(parse_date(&self.a)?),
             (Kind::Bool, _) => Value::None,
             (Kind::Playlist, _) => Value::Id(self.id),
         };
-        let within = if self.field == Field::PlaysIn { Some((parse_count(&self.within).ok_or("Say how far back to count plays")?, self.within_unit)) } else { None };
+        let within = if self.field == Field::PlaysIn { Some((parse_count(&self.within).ok_or_else(|| tr!("Say how far back to count plays"))?, self.within_unit)) } else { None };
         let c = Cond { field: self.field, op: self.op, value, within };
         c.check()?;
         Ok(c)
@@ -189,9 +189,9 @@ fn parse_count(s: &str) -> Option<u32> {
 
 fn parse_date(s: &str) -> Result<DateSpec, String> {
     if s.trim().is_empty() {
-        return Err("Type a date, like 2024-03-15 (or 2024-03, or 2024)".into());
+        return Err(tr!("Type a date, like 2024-03-15 (or 2024-03, or 2024)"));
     }
-    DateSpec::parse(s).ok_or_else(|| format!("\u{201c}{}\u{201d} is not a date: type it like 2024-03-15 (or 2024-03, or 2024)", s.trim()))
+    DateSpec::parse(s).ok_or_else(|| tr!("\u{201c}{}\u{201d} is not a date: type it like 2024-03-15 (or 2024-03, or 2024)", s.trim()))
 }
 
 /// A number typed for a field, in the field's own units: a length as "3:30", "1:02:03" or
@@ -200,39 +200,39 @@ pub fn parse_number(field: Field, s: &str) -> Result<f64, String> {
     let s = s.trim();
     if s.is_empty() {
         return Err(match field {
-            Field::Duration => "Type a length, like 3:30".into(),
-            Field::Year => "Type a year".into(),
-            _ => "Type a number".into(),
+            Field::Duration => tr!("Type a length, like 3:30"),
+            Field::Year => tr!("Type a year"),
+            _ => tr!("Type a number"),
         });
     }
     match field {
         Field::Duration => {
             let parts: Vec<&str> = s.split(':').collect();
             let nums: Option<Vec<u64>> = parts.iter().map(|p| p.trim().parse::<u64>().ok()).collect();
-            let nums = nums.ok_or_else(|| format!("\u{201c}{s}\u{201d} is not a length: type it like 3:30"))?;
+            let nums = nums.ok_or_else(|| tr!("\u{201c}{}\u{201d} is not a length: type it like 3:30", s))?;
             let secs = match nums.as_slice() {
                 [m] => m.checked_mul(60),
                 [m, sec] if *sec < 60 => m.checked_mul(60).and_then(|v| v.checked_add(*sec)),
                 [h, m, sec] if *m < 60 && *sec < 60 => h.checked_mul(3600).and_then(|v| v.checked_add(m * 60 + sec)),
-                _ => return Err(format!("\u{201c}{s}\u{201d} is not a length: type it like 3:30")),
+                _ => return Err(tr!("\u{201c}{}\u{201d} is not a length: type it like 3:30", s)),
             };
             // No track is near this long; more would not fit (or lose its seconds).
             match secs.filter(|v| *v < 1_000_000_000_000) {
                 Some(v) => Ok(v as f64),
-                None => Err(format!("\u{201c}{s}\u{201d} is longer than any track could be")),
+                None => Err(tr!("\u{201c}{}\u{201d} is longer than any track could be", s)),
             }
         }
         Field::SampleRate => {
-            let v: f64 = s.trim_end_matches("kHz").trim().replace(',', ".").parse().map_err(|_| format!("\u{201c}{s}\u{201d} is not a sample rate: type it in kHz, like 44.1"))?;
+            let v: f64 = s.trim_end_matches("kHz").trim().replace(',', ".").parse().map_err(|_| tr!("\u{201c}{}\u{201d} is not a sample rate: type it in kHz, like 44.1", s))?;
             if !v.is_finite() || v <= 0.0 {
-                return Err("Type a sample rate in kHz, like 44.1".into());
+                return Err(tr!("Type a sample rate in kHz, like 44.1"));
             }
             Ok(if v >= 1000.0 { v.round() } else { (v * 1000.0).round() })
         }
         _ => {
-            let v: u64 = s.parse().map_err(|_| format!("\u{201c}{s}\u{201d} is not a whole number"))?;
+            let v: u64 = s.parse().map_err(|_| tr!("\u{201c}{}\u{201d} is not a whole number", s))?;
             if field == Field::Year && !(1000..=9999).contains(&v) {
-                return Err("Type a year, like 1999".into());
+                return Err(tr!("Type a year, like 1999"));
             }
             Ok(v as f64)
         }
@@ -267,7 +267,7 @@ impl Order {
 
     fn sort(&self) -> Result<Sort, String> {
         let key = match self.key {
-            SortKey::PlaysIn(..) => SortKey::PlaysIn(parse_count(&self.n).ok_or("Say how far back to count plays")?, self.unit),
+            SortKey::PlaysIn(..) => SortKey::PlaysIn(parse_count(&self.n).ok_or_else(|| tr!("Say how far back to count plays"))?, self.unit),
             k => k,
         };
         Ok(Sort { key, desc: self.desc })
@@ -275,14 +275,15 @@ impl Order {
 
     /// The direction's two ways, worded for its key.
     fn directions(&self) -> [&'static str; 2] {
-        match self.key {
-            SortKey::ArtistAlbum | SortKey::Title | SortKey::Artist | SortKey::Album => ["A to Z", "Z to A"],
-            SortKey::Year => ["oldest first", "newest first"],
-            SortKey::Added | SortKey::LastPlayed => ["longest ago first", "most recent first"],
-            SortKey::Duration => ["shortest first", "longest first"],
+        let pair = match self.key {
+            SortKey::ArtistAlbum | SortKey::Title | SortKey::Artist | SortKey::Album => [tr_noop!("A to Z"), tr_noop!("Z to A")],
+            SortKey::Year => [tr_noop!("oldest first"), tr_noop!("newest first")],
+            SortKey::Added | SortKey::LastPlayed => [tr_noop!("longest ago first"), tr_noop!("most recent first")],
+            SortKey::Duration => [tr_noop!("shortest first"), tr_noop!("longest first")],
             SortKey::Random => ["", ""],
-            _ => ["least first", "most first"],
-        }
+            _ => [tr_noop!("least first"), tr_noop!("most first")],
+        };
+        pair.map(|d| if d.is_empty() { d } else { marquee_i18n::tr_static(d) })
     }
 }
 
@@ -463,7 +464,7 @@ impl Draft {
                     Item::Line(l) => Node::Cond(l.cond().map_err(|e| (At::Item(path.clone()), e))?),
                     Item::Group { all, items } => {
                         if items.is_empty() {
-                            return Err((At::Item(path.clone()), "This group has no rules yet: add one, or remove the group".into()));
+                            return Err((At::Item(path.clone()), tr!("This group has no rules yet: add one, or remove the group")));
                         }
                         Node::Group(Group { all: *all, nodes: nodes(items, path)? })
                     }
@@ -482,7 +483,7 @@ impl Draft {
         let limit = if let Some(raw) = &self.limit_unknown {
             Some(Limiting::Unknown(raw.clone()))
         } else if self.limit_on {
-            let n = parse_count(&self.limit_n).ok_or((At::Limit, "Type how many".to_owned()))?;
+            let n = parse_count(&self.limit_n).ok_or((At::Limit, tr!("Type how many")))?;
             Some(Limiting::Known(Limit { n, unit: self.limit_unit, by: self.by.sort().map_err(|e| (At::Limit, e))? }))
         } else {
             None
@@ -623,48 +624,48 @@ impl Draft {
         let list = |title: &str, labels: Vec<String>, checked: Option<usize>| Options { title: title.into(), labels, checked, filterable: false };
         let units = |n: &str, current: Unit| {
             let n = parse_count(n).unwrap_or(2);
-            list("Unit", Unit::ALL.iter().map(|u| u.words(n).to_owned()).collect(), Unit::ALL.iter().position(|u| *u == current))
+            list(&tr!("Unit"), Unit::ALL.iter().map(|u| u.words(n).to_owned()).collect(), Unit::ALL.iter().position(|u| *u == current))
         };
         let sort_keys = |current: SortKey| {
             list(
-                "Order",
+                &tr!("Order"),
                 SortKey::CHOICES.iter().map(|k| k.label().to_owned()).collect(),
                 SortKey::CHOICES.iter().position(|k| std::mem::discriminant(k) == std::mem::discriminant(&current)),
             )
         };
         match (at, role) {
-            (At::Join, Role::Join) => list("Match", vec!["all".into(), "any".into()], Some(usize::from(!self.all))),
+            (At::Join, Role::Join) => list(&tr!("Match"), vec![tr!("all"), tr!("any")], Some(usize::from(!self.all))),
             (At::Item(p), Role::Join) => match self.item(p) {
-                Some(Item::Group { all, .. }) => list("Match", vec!["all".into(), "any".into()], Some(usize::from(!*all))),
+                Some(Item::Group { all, .. }) => list(&tr!("Match"), vec![tr!("all"), tr!("any")], Some(usize::from(!*all))),
                 _ => Options::default(),
             },
             (At::Sort, Role::SortKey) => sort_keys(self.order.key),
-            (At::Sort, Role::SortDir) => list("Direction", self.order.directions().iter().map(|s| (*s).to_owned()).collect(), Some(usize::from(self.order.desc))),
+            (At::Sort, Role::SortDir) => list(&tr!("Direction"), self.order.directions().iter().map(|s| (*s).to_owned()).collect(), Some(usize::from(self.order.desc))),
             (At::Sort, Role::SortUnit) => units(&self.order.n, self.order.unit),
             (At::Limit, Role::LimitUnit) => {
                 let n = parse_count(&self.limit_n).unwrap_or(2);
-                list("Limit", LimitUnit::ALL.iter().map(|u| u.words(n).to_owned()).collect(), LimitUnit::ALL.iter().position(|u| *u == self.limit_unit))
+                list(&tr!("Limit"), LimitUnit::ALL.iter().map(|u| u.words(n).to_owned()).collect(), LimitUnit::ALL.iter().position(|u| *u == self.limit_unit))
             }
             (At::Limit, Role::ByKey) => sort_keys(self.by.key),
-            (At::Limit, Role::ByDir) => list("Direction", self.by.directions().iter().map(|s| (*s).to_owned()).collect(), Some(usize::from(self.by.desc))),
+            (At::Limit, Role::ByDir) => list(&tr!("Direction"), self.by.directions().iter().map(|s| (*s).to_owned()).collect(), Some(usize::from(self.by.desc))),
             (At::Limit, Role::ByUnit) => units(&self.by.n, self.by.unit),
             (At::Item(p), role) => {
                 let Some(Item::Line(l)) = self.item(p) else { return Options::default() };
                 match role {
                     Role::Field => Options {
-                        title: "Field".into(),
+                        title: tr!("Field"),
                         labels: Field::ALL.iter().map(|f| f.label().to_owned()).collect(),
                         checked: Field::ALL.iter().position(|f| *f == l.field),
                         filterable: true,
                     },
-                    Role::Op => list("Condition", l.field.ops().iter().map(|o| l.field.op_label(*o).to_owned()).collect(), l.field.ops().iter().position(|o| *o == l.op)),
+                    Role::Op => list(&tr!("Condition"), l.field.ops().iter().map(|o| l.field.op_label(*o).to_owned()).collect(), l.field.ops().iter().position(|o| *o == l.op)),
                     Role::Unit => units(&l.a, l.unit),
                     Role::WithinUnit => units(&l.within, l.within_unit),
                     Role::A if l.field == Field::Playlist => {
                         let p = names.pickable();
                         Options {
-                            title: "Playlist".into(),
-                            labels: p.iter().map(|p| if p.2 { format!("{} (smart)", p.1) } else { p.1.clone() }).collect(),
+                            title: tr!("Playlist"),
+                            labels: p.iter().map(|p| if p.2 { tr!("{} (smart)", p.1) } else { p.1.clone() }).collect(),
                             checked: p.iter().position(|p| p.0 == l.id),
                             filterable: true,
                         }
@@ -795,8 +796,8 @@ impl Draft {
             At::Join,
             Row {
                 kind: JOIN,
-                slots: vec![words("Tracks that match"), choice(Role::Join, if self.all { "all" } else { "any" }, "Match all or any of these rules", false), words("of these rules")],
-                label: format!("Tracks that match {} of these rules", if self.all { "all" } else { "any" }),
+                slots: vec![words(&tr!("Tracks that match")), choice(Role::Join, &if self.all { tr!("all") } else { tr!("any") }, &tr!("Match all or any of these rules"), false), words(&tr!("of these rules"))],
+                label: tr!("Tracks that match {} of these rules", if self.all { "all" } else { "any" }),
                 ..Row::default()
             },
         )];
@@ -811,9 +812,9 @@ impl Draft {
                     }
                     Item::Group { all, items } => Row {
                         kind: GROUP,
-                        slots: vec![words("Any track matching"), choice(Role::Join, if *all { "all" } else { "any" }, "Match all or any of this group's rules", false), words("of:")],
-                        error: if items.is_empty() { "This group has no rules yet: add one, or remove the group".into() } else { String::new() },
-                        label: format!("A group: tracks matching {} of its rules", if *all { "all" } else { "any" }),
+                        slots: vec![words(&tr!("Any track matching")), choice(Role::Join, &if *all { tr!("all") } else { tr!("any") }, &tr!("Match all or any of this group's rules"), false), words(&tr!("of:"))],
+                        error: if items.is_empty() { tr!("This group has no rules yet: add one, or remove the group") } else { String::new() },
+                        label: tr!("A group: tracks matching {} of its rules", if *all { "all" } else { "any" }),
                         ..Row::default()
                     },
                     Item::Unknown(node) => {
@@ -822,14 +823,14 @@ impl Draft {
                             _ => String::new(),
                         };
                         let note = if why == smart::RATINGS_GONE {
-                            "A rule about ratings, which are no longer kept. It matches nothing: remove it.".to_owned()
+                            tr!("A rule about ratings, which are no longer kept. It matches nothing: remove it.")
                         } else {
-                            format!("A rule from a newer version of Marquee Player ({why}). It matches nothing here and is kept as it is.")
+                            tr!("A rule from a newer version of Marquee Player ({}). It matches nothing here and is kept as it is.", why)
                         };
                         Row {
                             kind: UNKNOWN,
                             note,
-                            label: "A rule this version cannot use".into(),
+                            label: tr!("A rule this version cannot use"),
                             ..Row::default()
                         }
                     }
@@ -852,38 +853,38 @@ impl Draft {
     /// The order and limit card's lines.
     pub fn tail_rows(&self) -> Vec<(At, Row)> {
         let order_slots = |o: &Order, key_role: Role, dir_role: Role, n_role: Role, unit_role: Role, what: &str| -> Vec<Slot> {
-            let mut v = vec![choice(key_role, o.key.label(), &format!("{what}: order"), false)];
+            let mut v = vec![choice(key_role, o.key.label(), &tr!("{}: order", what), false)];
             if let SortKey::PlaysIn(..) = o.key {
-                v.push(text(n_role, &o.n, "30", &format!("{what}: how far back"), 6, parse_count(&o.n).is_none()));
-                v.push(choice(unit_role, o.unit.words(parse_count(&o.n).unwrap_or(2)), &format!("{what}: unit"), false));
+                v.push(text(n_role, &o.n, "30", &tr!("{}: how far back", what), 6, parse_count(&o.n).is_none()));
+                v.push(choice(unit_role, &o.unit.words(parse_count(&o.n).unwrap_or(2)), &tr!("{}: unit", what), false));
             }
             if o.key != SortKey::Random {
-                v.push(choice(dir_role, o.directions()[usize::from(o.desc)], &format!("{what}: direction"), false));
+                v.push(choice(dir_role, o.directions()[usize::from(o.desc)], &tr!("{}: direction", what), false));
             }
             v
         };
-        let mut sort = vec![words("Sort by")];
-        sort.extend(order_slots(&self.order, Role::SortKey, Role::SortDir, Role::SortN, Role::SortUnit, "Sort"));
+        let mut sort = vec![words(&tr!("Sort by"))];
+        sort.extend(order_slots(&self.order, Role::SortKey, Role::SortDir, Role::SortN, Role::SortUnit, &tr!("Sort")));
         let sort_row = Row {
             kind: SORT,
             slots: sort,
-            note: if self.order_unknown.is_some() { "Sorted in a way from a newer version: shown by artist and album here. Choose an order to replace it.".into() } else { String::new() },
+            note: if self.order_unknown.is_some() { tr!("Sorted in a way from a newer version: shown by artist and album here. Choose an order to replace it.") } else { String::new() },
             error: self.order.sort().err().unwrap_or_default(),
-            label: "Order".into(),
+            label: tr!("Order"),
             ..Row::default()
         };
-        let mut limit = vec![Slot { kind: SWITCH, role: Role::LimitOn.index(), on: self.limit_on, label: "Limit the playlist".into(), ..Slot::default() }, words("Limit to")];
+        let mut limit = vec![Slot { kind: SWITCH, role: Role::LimitOn.index(), on: self.limit_on, label: tr!("Limit the playlist"), ..Slot::default() }, words(&tr!("Limit to"))];
         let n_bad = self.limit_on && parse_count(&self.limit_n).is_none();
-        limit.push(text(Role::LimitN, &self.limit_n, "25", "Limit: how many", 6, n_bad));
-        limit.push(choice(Role::LimitUnit, self.limit_unit.words(parse_count(&self.limit_n).unwrap_or(2)), "Limit: tracks, minutes or hours", false));
-        limit.push(words("chosen by"));
-        limit.extend(order_slots(&self.by, Role::ByKey, Role::ByDir, Role::ByN, Role::ByUnit, "Limit"));
+        limit.push(text(Role::LimitN, &self.limit_n, "25", &tr!("Limit: how many"), 6, n_bad));
+        limit.push(choice(Role::LimitUnit, &self.limit_unit.words(parse_count(&self.limit_n).unwrap_or(2)), &tr!("Limit: tracks, minutes or hours"), false));
+        limit.push(words(&tr!("chosen by")));
+        limit.extend(order_slots(&self.by, Role::ByKey, Role::ByDir, Role::ByN, Role::ByUnit, &tr!("Limit")));
         let limit_row = Row {
             kind: LIMIT,
             slots: limit,
-            error: if n_bad { "Type how many: a whole number above 0".into() } else if self.limit_on { self.by.sort().err().unwrap_or_default() } else { String::new() },
-            note: if self.limit_unknown.is_some() { "A limit from a newer version: nothing is shown rather than more than it allows. Switch it off or set one to replace it.".into() } else { String::new() },
-            label: "Limit".into(),
+            error: if n_bad { tr!("Type how many: a whole number above 0") } else if self.limit_on { self.by.sort().err().unwrap_or_default() } else { String::new() },
+            note: if self.limit_unknown.is_some() { tr!("A limit from a newer version: nothing is shown rather than more than it allows. Switch it off or set one to replace it.") } else { String::new() },
+            label: tr!("Limit"),
             ..Row::default()
         };
         vec![(At::Sort, sort_row), (At::Limit, limit_row)]
@@ -904,10 +905,10 @@ fn text(role: Role, t: &str, placeholder: &str, label: &str, chars: usize, inval
 
 /// A rule's line: field, operator, value(s), with the words between.
 fn line_row(l: &Line, names: &Names, number: usize) -> Row {
-    let what = format!("Rule {number}");
+    let what = tr!("Rule {}", number);
     let err = if l.touched || !l.a.is_empty() { l.cond().err() } else { None };
     let bad = err.is_some();
-    let mut slots = vec![choice(Role::Field, l.field.label(), &format!("{what}: field"), false)];
+    let mut slots = vec![choice(Role::Field, l.field.label(), &tr!("{}: field", what), false)];
     let value_text = |role: Role, s: &str, chars: usize| -> Slot {
         let placeholder = match l.field {
             Field::Duration => "3:30",
@@ -916,23 +917,23 @@ fn line_row(l: &Line, names: &Names, number: usize) -> Row {
             _ if l.field.kind() == Kind::Date => "2024-03-15",
             _ => "",
         };
-        text(role, s, placeholder, &format!("{what}: value"), chars, bad)
+        text(role, s, placeholder, &tr!("{}: value", what), chars, bad)
     };
     if l.field == Field::PlaysIn {
-        slots.push(text(Role::Within, &l.within, "30", &format!("{what}: how far back"), 6, parse_count(&l.within).is_none()));
-        slots.push(choice(Role::WithinUnit, l.within_unit.words(parse_count(&l.within).unwrap_or(2)), &format!("{what}: unit"), false));
+        slots.push(text(Role::Within, &l.within, "30", &tr!("{}: how far back", what), 6, parse_count(&l.within).is_none()));
+        slots.push(choice(Role::WithinUnit, &l.within_unit.words(parse_count(&l.within).unwrap_or(2)), &tr!("{}: unit", what), false));
     }
-    slots.push(choice(Role::Op, l.field.op_label(l.op), &format!("{what}: condition"), false));
+    slots.push(choice(Role::Op, l.field.op_label(l.op), &tr!("{}: condition", what), false));
     match (l.field.kind(), l.op) {
         (Kind::Bool, _) => {}
         (Kind::Choice, Op::Is | Op::IsNot) => {
-            let t = if l.a.trim().is_empty() { "Choose\u{2026}".to_owned() } else { l.a.clone() };
-            slots.push(choice(Role::A, &t, &format!("{what}: value"), bad));
+            let t = if l.a.trim().is_empty() { tr!("Choose\u{2026}") } else { l.a.clone() };
+            slots.push(choice(Role::A, &t, &tr!("{}: value", what), bad));
         }
-        (Kind::Text | Kind::Choice, _) => slots.push(text(Role::A, &l.a, "text", &format!("{what}: text"), 22, bad)),
+        (Kind::Text | Kind::Choice, _) => slots.push(text(Role::A, &l.a, "text", &tr!("{}: text", what), 22, bad)),
         (Kind::Playlist, _) => {
-            let t = names.playlist(l.id).unwrap_or_else(|| if l.id > 0 { "a missing playlist".into() } else { "Choose\u{2026}".into() });
-            slots.push(choice(Role::A, &t, &format!("{what}: playlist"), bad));
+            let t = names.playlist(l.id).unwrap_or_else(|| if l.id > 0 { tr!("a missing playlist") } else { tr!("Choose\u{2026}") });
+            slots.push(choice(Role::A, &t, &tr!("{}: playlist", what), bad));
         }
         (Kind::Number, op) => {
             let chars = match l.field {
@@ -941,32 +942,32 @@ fn line_row(l: &Line, names: &Names, number: usize) -> Row {
             };
             slots.push(value_text(Role::A, &l.a, chars));
             if op == Op::Between {
-                slots.push(words("and"));
+                slots.push(words(&tr!("and")));
                 slots.push(value_text(Role::B, &l.b, chars));
             }
             match l.field {
                 Field::Bitrate => slots.push(words("kbps")),
                 Field::SampleRate => slots.push(words("kHz")),
-                Field::BitDepth => slots.push(words("bits")),
-                Field::Plays | Field::PlaysIn => slots.push(words(if l.a.trim() == "1" && op != Op::Between { "play" } else { "plays" })),
+                Field::BitDepth => slots.push(words(&tr!("bits"))),
+                Field::Plays | Field::PlaysIn => slots.push(words(&tr!("play" | "plays" % if op == Op::Between { 2 } else { l.a.trim().parse::<i64>().unwrap_or(2) }))),
                 _ => {}
             }
         }
         (Kind::Date, Op::InLast | Op::NotInLast) => {
             slots.push(value_text(Role::A, &l.a, 5));
-            slots.push(choice(Role::Unit, l.unit.words(parse_count(&l.a).unwrap_or(2)), &format!("{what}: unit"), false));
+            slots.push(choice(Role::Unit, &l.unit.words(parse_count(&l.a).unwrap_or(2)), &tr!("{}: unit", what), false));
         }
         (Kind::Date, op) => {
             slots.push(value_text(Role::A, &l.a, 11));
             if op == Op::Between {
-                slots.push(words("and"));
+                slots.push(words(&tr!("and")));
                 slots.push(value_text(Role::B, &l.b, 11));
             }
         }
     }
     let label = match l.cond() {
-        Ok(c) => format!("{what}: {}", smart::cond_words(&c, &|id| names.playlist(id))),
-        Err(_) => format!("{what}: {} {}", l.field.label(), l.field.op_label(l.op)),
+        Ok(c) => tr!("{}: {}", what, smart::cond_words(&c, &|id| names.playlist(id))),
+        Err(_) => format!("{}: {} {}", what, l.field.label(), l.field.op_label(l.op)),
     };
     Row { kind: RULE, slots, error: err.unwrap_or_default(), label, ..Row::default() }
 }

@@ -301,7 +301,7 @@ export component AppWindow inherits PlatformWindow {
                 border-radius: 8px;
                 background: #000000c0;
                 readout := Text {
-                    text: "Side buttons: " + Nav.input-readout;
+                    text: @tr("Side buttons: {}", Nav.input-readout);
                     color: #ffffff;
                     font-size: Theme.font-small;
                 }
@@ -461,13 +461,13 @@ export component Tray inherits SystemTrayIcon {
     callback activated();
     clicked => { activated(); }
     Menu {
-        MenuItem { title: playing ? "Pause" : "Play"; activated => { toggle-play(); } }
-        MenuItem { title: "Next"; activated => { next(); } }
-        MenuItem { title: "Previous"; activated => { previous(); } }
+        MenuItem { title: playing ? @tr("Pause") : @tr("Play"); activated => { toggle-play(); } }
+        MenuItem { title: @tr("Next"); activated => { next(); } }
+        MenuItem { title: @tr("Previous"); activated => { previous(); } }
         MenuSeparator { }
-        MenuItem { title: "Show Marquee Player"; activated => { show-window(); } }
-        MenuItem { title: "Mini player"; activated => { mini-player(); } }
-        MenuItem { title: "About Marquee Player"; activated => { about(); } }
-        MenuItem { title: "Quit"; activated => { quit(); } }
+        MenuItem { title: @tr("Show Marquee Player"); activated => { show-window(); } }
+        MenuItem { title: @tr("Mini player"); activated => { mini-player(); } }
+        MenuItem { title: @tr("About Marquee Player"); activated => { about(); } }
+        MenuItem { title: @tr("Quit"); activated => { quit(); } }
     }
 }

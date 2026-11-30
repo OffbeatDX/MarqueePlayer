@@ -1,5 +1,7 @@
 package com.offbeatdx.marquee.core.widget
 
+import com.offbeatdx.marquee.core.text.Text
+import com.offbeatdx.marquee.core.text.Words
 import kotlin.math.floor
 
 /*
@@ -157,33 +159,34 @@ data class NowView(
             album: String,
             station: Boolean,
             favourite: Boolean,
+            words: Words,
         ): NowView {
             if (!hasItem) {
                 return NowView(
                     shuffleAll = true, label = null, live = false,
-                    title = "Nothing in the queue", subtitle = "Shuffle your whole library", shortSubtitle = "Shuffle your library",
-                    playLabel = "Shuffle all", playIcon = PlayIcon.Play, heartLabel = "", heartFilled = false,
+                    title = words[Text.NowNothingQueued], subtitle = words[Text.NowShuffleLibrary], shortSubtitle = words[Text.NowShuffleLibraryShort],
+                    playLabel = words[Text.NowShuffleAll], playIcon = PlayIcon.Play, heartLabel = "", heartFilled = false,
                 )
             }
             // LIVE while a station plays; a station stopped is just "Radio" until Play joins it again.
             val live = station && playing
-            val subtitle = if (station) "Live radio" else listOf(artist, album).filter { it.isNotBlank() }.joinToString(" · ")
+            val subtitle = if (station) words[Text.NowLiveRadio] else listOf(artist, album).filter { it.isNotBlank() }.joinToString(" · ")
             return NowView(
                 shuffleAll = false,
                 label = when {
                     live -> null
-                    station -> "Radio"
-                    playing -> "Now playing"
-                    else -> "Paused"
+                    station -> words[Text.NowRadio]
+                    playing -> words[Text.NowPlaying]
+                    else -> words[Text.NowPaused]
                 },
                 live = live,
-                title = title.ifBlank { if (station) "Radio" else "Unknown title" },
+                title = title.ifBlank { words[if (station) Text.NowRadio else Text.UnknownTitle] },
                 subtitle = subtitle,
-                shortSubtitle = if (station) "Live radio" else artist,
+                shortSubtitle = if (station) words[Text.NowLiveRadio] else artist,
                 playLabel = when {
-                    !playing -> "Play"
-                    station -> "Stop"
-                    else -> "Pause"
+                    !playing -> words[Text.NowPlay]
+                    station -> words[Text.NowStop]
+                    else -> words[Text.NowPause]
                 },
                 playIcon = when {
                     !playing -> PlayIcon.Play
@@ -191,10 +194,10 @@ data class NowView(
                     else -> PlayIcon.Pause
                 },
                 heartLabel = when {
-                    station && favourite -> "Remove from your stations"
-                    station -> "Add to your stations"
-                    favourite -> "Remove from favourites"
-                    else -> "Add to favourites"
+                    station && favourite -> words[Text.NowStationRemove]
+                    station -> words[Text.NowStationAdd]
+                    favourite -> words[Text.NowFavouriteRemove]
+                    else -> words[Text.NowFavouriteAdd]
                 },
                 heartFilled = favourite,
                 station = station,

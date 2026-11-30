@@ -25,7 +25,7 @@ pub fn open_folder(target: &Path) -> bool {
 /// What "Show in Finder" would do, for the bench's report (nothing is run).
 #[cfg(feature = "bench")]
 pub fn describe_show(path: &str) -> String {
-    format!("open -R \"{path}\"")
+    format!("open -R \"{}\"", path)
 }
 
 /// Open a web page in the default browser.
@@ -70,7 +70,7 @@ pub fn paste_text(max_bytes: usize) -> Result<Option<String>, String> {
     if text.is_empty() {
         Ok(None)
     } else if text.len() > max_bytes {
-        Err(format!("The clipboard holds too much text to paste ({:.1} MB)", text.len() as f64 / 1_048_576.0))
+        Err(tr!("The clipboard holds too much text to paste ({} MB)", marquee_i18n::dec(text.len() as f64 / 1_048_576.0, 1)))
     } else {
         Ok(Some(text))
     }

@@ -42,7 +42,7 @@ pub fn import_dialog(st: &Rc<State>) {
 
 /// The name a file comes in under: its name without the extension.
 pub fn name_of(path: &Path) -> String {
-    path.file_stem().map(|s| s.to_string_lossy().trim().to_owned()).filter(|s| !s.is_empty()).unwrap_or_else(|| "Imported playlist".into())
+    path.file_stem().map(|s| s.to_string_lossy().trim().to_owned()).filter(|s| !s.is_empty()).unwrap_or_else(|| tr!("Imported playlist"))
 }
 
 /// A file read and matched to the library.
@@ -56,7 +56,7 @@ struct Read {
 }
 
 fn read(st: &Rc<State>, path: &Path) -> Result<Read, String> {
-    let bytes = std::fs::read(path).map_err(|e| format!("Could not read {}: {e}", path.display()))?;
+    let bytes = std::fs::read(path).map_err(|e| tr!("Could not read {}: {}", path.display(), e))?;
     let entries = m3u::parse(&m3u::decode(&bytes));
     let library: Vec<(String, i64)> = query::track_paths(&st.db).unwrap_or_default();
     let roots = st.settings.borrow().folders.clone();
@@ -171,7 +171,7 @@ fn pump(st: &Rc<State>) {
             continue;
         };
         if r.m.ids.is_empty() {
-            let line = format!("{} was left as it is: none of the {} entries of {} are in the library.", q(&existing.name), r.entries, q(&r.file));
+            let line = tr!("{} was left as it is: none of the {} entries of {} are in the library.", q(&existing.name), r.entries, q(&r.file));
             with_batch(|b| {
                 b.lines.push(line);
                 b.missing.extend(r.m.missing.iter().map(|m| format!("{}: {m}", r.file)));
@@ -197,16 +197,16 @@ fn ask_about(st: &Rc<State>, r: Read, existing: &Playlist, all: &[Playlist]) {
     let rest = nameclash::later_clashes(&r.name, &later, &names);
     let alt = nameclash::numbered(&r.name, &names);
     let file = match r.m.missing.len() {
-        0 => format!("The file {} brings {}.", q(&r.file), nameclash::tracks(r.m.ids.len())),
-        n => format!("The file {} brings {} ({n} of its {} entries {} not in the library).", q(&r.file), nameclash::tracks(r.m.ids.len()), r.entries, if n == 1 { "is" } else { "are" }),
+        0 => tr!("The file {} brings {}.", q(&r.file), nameclash::tracks(r.m.ids.len())),
+        n => tr!("The file {} brings {} ({n} of its {} entries is not in the library)." | "The file {} brings {} ({n} of its {} entries are not in the library)." % n, q(&r.file), nameclash::tracks(r.m.ids.len()), r.entries),
     };
     let a = nameclash::Ask {
-        title: format!("A playlist called {} already exists", q(&existing.name)),
-        text: format!("{}. {file}", nameclash::holds(existing)),
+        title: tr!("A playlist called {} already exists", q(&existing.name)),
+        text: format!("{}. {}", nameclash::holds(existing), file),
         note: if existing.smart() {
-            format!("A file cannot replace a smart playlist. Keep both imports it as {}.", q(&alt))
+            tr!("A file cannot replace a smart playlist. Keep both imports it as {}.", q(&alt))
         } else {
-            format!("Replace gives {} the file\u{2019}s tracks instead of its own. Keep both imports the file as {}.", q(&existing.name), q(&alt))
+            tr!("Replace gives {} the file\u{2019}s tracks instead of its own. Keep both imports the file as {}.", q(&existing.name), q(&alt))
         },
         can_replace: !existing.smart(),
         rest,
@@ -235,10 +235,10 @@ fn settle(st: &Rc<State>, r: Read, choice: Choice) {
     let all = query::playlists(&st.db).unwrap_or_default();
     let plan = plan(&r.name, &all, choice);
     let line = match carry_out(&st.db, &plan, &r.m.ids) {
-        Err(e) => format!("Could not import {}: {e}", q(&r.file)),
+        Err(e) => tr!("Could not import {}: {}", q(&r.file), e),
         Ok(None) => {
             let kept = nameclash::find(&r.name, &all, None).map_or(r.name.as_str(), |p| p.name.as_str());
-            format!("{} was left as it is: {} was not imported.", q(kept), q(&r.file))
+            tr!("{} was left as it is: {} was not imported.", q(kept), q(&r.file))
         }
         Ok(Some(id)) => {
             let (verb, name) = match &plan {
@@ -253,9 +253,9 @@ fn settle(st: &Rc<State>, r: Read, choice: Choice) {
             }
             with_batch(|b| b.last = Some((id, r.m.clone())));
             match (r.entries, r.m.missing.len()) {
-                (0, _) => format!("{verb} {}: the file lists no tracks.", q(name)),
-                (n, 0) => format!("{verb} {}: all {n} entries matched.", q(name)),
-                (n, miss) => format!("{verb} {}: {} of {n} entries matched; {miss} not in the library:", q(name), n - miss),
+                (0, _) => tr!("{} {}: the file lists no tracks.", verb, q(name)),
+                (n, 0) => tr!("{} {}: {n} entry matched." | "{} {}: all {n} entries matched." % n, verb, q(name)),
+                (n, miss) => tr!("{} {}: {} of {} entries matched; {} not in the library:", verb, q(name), n - miss, n, miss),
             }
         }
     };
@@ -277,7 +277,7 @@ fn finish(st: &Rc<State>) {
     if !on_page {
         let text = match b.lines.as_slice() {
             [one] => one.trim_end_matches(':').to_owned(),
-            many => format!("{} playlist files imported: see Playlists", many.len()),
+            many => tr!("{} playlist files imported: see Playlists", many.len()),
         };
         views::flash_long(st, &text);
     }
@@ -300,12 +300,12 @@ pub fn export_dialog(st: &Rc<State>, id: i64, relative: bool) {
     if !crate::dialog_allowed("export playlist") {
         return;
     }
-    let name = query::playlist_name(&st.db, id).ok().flatten().unwrap_or_else(|| "Playlist".into());
+    let name = query::playlist_name(&st.db, id).ok().flatten().unwrap_or_else(|| tr!("Playlist"));
     let file: String = name.chars().map(|c| if r#"\/:*?"<>|"#.contains(c) { '_' } else { c }).collect();
     let picked = rfd::FileDialog::new()
-        .set_title(if relative { "Export playlist (paths relative to the file)" } else { "Export playlist" })
+        .set_title(if relative { tr!("Export playlist (paths relative to the file)") } else { tr!("Export playlist") })
         .set_file_name(format!("{file}.m3u8"))
-        .add_filter("M3U8 playlist", &["m3u8"])
+        .add_filter(tr!("M3U8 playlist"), &["m3u8"])
         .save_file();
     if let Some(path) = picked {
         export_file(st, id, &path, relative);
@@ -327,10 +327,10 @@ pub fn export_file(st: &Rc<State>, id: i64, path: &Path, relative: bool) -> bool
 /// have no file for a playlist file to name).
 pub fn exported(total: usize, skipped: usize) -> String {
     let written = total - skipped.min(total);
-    let n = |k: usize| if k == 1 { "1 track".to_owned() } else { format!("{k} tracks") };
+    let n = |k: usize| tr!("{n} track" | "{n} tracks" % k);
     match skipped {
-        0 => format!("Exported {}", n(written)),
-        s => format!("Exported {}; left out {} only on the server (no file to name)", n(written), n(s)),
+        0 => tr!("Exported {}", n(written)),
+        s => tr!("Exported {}; left out {} only on the server (no file to name)", n(written), n(s)),
     }
 }
 
@@ -353,7 +353,7 @@ pub fn write_tracks(st: &Rc<State>, tracks: &[library::Track], path: &Path, rela
             true
         }
         Err(e) => {
-            views::flash_long(st, &format!("Could not export: {e}"));
+            views::flash_long(st, &tr!("Could not export: {}", e));
             false
         }
     }

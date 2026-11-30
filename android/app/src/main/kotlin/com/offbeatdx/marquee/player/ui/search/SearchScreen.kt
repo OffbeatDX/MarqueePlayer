@@ -1,5 +1,8 @@
 package com.offbeatdx.marquee.player.ui.search
 
+import androidx.compose.ui.res.stringResource
+import com.offbeatdx.marquee.player.R
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -179,13 +182,13 @@ fun SearchScreen(
         TextField(
             value = state.query,
             onValueChange = vm::onQuery,
-            placeholder = { Text("Artists, albums, songs") },
+            placeholder = { Text(stringResource(R.string.search_hint)) },
             leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
             trailingIcon = {
                 if (state.searching) {
                     CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                 } else if (state.query.isNotEmpty()) {
-                    IconButton(onClick = { vm.onQuery(""); focus.requestFocus() }) { Icon(Icons.Rounded.Close, contentDescription = "Clear") }
+                    IconButton(onClick = { vm.onQuery(""); focus.requestFocus() }) { Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.settings_clear)) }
                 }
             },
             singleLine = true,
@@ -205,7 +208,7 @@ fun SearchScreen(
             state.query.isBlank() -> Recent(recent, onPick = { vm.onQuery(it); LibraryPrefs.addRecent(it) }, onRemove = LibraryPrefs::removeRecent)
             state.error != null && result == null -> Note(state.error.orEmpty())
             result == null -> Unit
-            result.artist.isEmpty() && result.album.isEmpty() && result.song.isEmpty() -> Note("Nothing found for “${state.answered}”.")
+            result.artist.isEmpty() && result.album.isEmpty() && result.song.isEmpty() -> Note(stringResource(R.string.search_nothing_found, state.answered))
             LocalWide.current -> WideResults(result, state.answered, openAlbum, openArtist, playSongs, onSeeAll)
             else -> NarrowResults(result, state.answered, openAlbum, openArtist, playSongs, onSeeAll)
         }
@@ -221,25 +224,25 @@ private fun Note(text: String) {
 @Composable
 private fun Recent(recent: List<String>, onPick: (String) -> Unit, onRemove: (String) -> Unit) {
     val palette = Palette.current
-    if (recent.isEmpty()) return Note("Search your library.")
+    if (recent.isEmpty()) return Note(stringResource(R.string.search_your_library))
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item(key = "title") {
             Text(
-                "Recent searches",
+                stringResource(R.string.search_recent),
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.padding(horizontal = Tokens.PageMargin, vertical = 8.dp).semantics { heading() },
             )
         }
         items(recent, key = { it }) { q ->
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable(role = Role.Button, onClickLabel = "Search again") { onPick(q) }
+                Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable(role = Role.Button, onClickLabel = stringResource(R.string.search_again)) { onPick(q) }
                     .padding(start = Tokens.PageMargin, end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(Icons.Rounded.History, contentDescription = null, tint = palette.textDim)
                 Text(q, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(horizontal = 16.dp))
                 IconButton(onClick = { onRemove(q) }, modifier = Modifier.size(48.dp)) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Remove $q from recent searches", tint = palette.textDim)
+                    Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.search_remove_recent, q), tint = palette.textDim)
                 }
             }
         }
@@ -258,9 +261,9 @@ private fun NarrowResults(
 ) {
     val songs = r.song.take(SONGS_SHOWN)
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
-        section(r.artist.size, ARTISTS_SHOWN, "Artists") { onSeeAll(query, KIND_ARTISTS) }
+        section(r.artist.size, ARTISTS_SHOWN, R.string.library_artists) { onSeeAll(query, KIND_ARTISTS) }
         items(r.artist.take(ARTISTS_SHOWN), key = { "ar-${it.id}" }, contentType = { "artist" }) { ArtistRow(it, openArtist) }
-        section(r.album.size, ALBUMS_SHOWN, "Albums") { onSeeAll(query, KIND_ALBUMS) }
+        section(r.album.size, ALBUMS_SHOWN, R.string.library_albums) { onSeeAll(query, KIND_ALBUMS) }
         if (r.album.isNotEmpty()) {
             item(key = "albums", contentType = "albums") {
                 LazyRow(contentPadding = PaddingValues(horizontal = Tokens.PageMargin), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -268,17 +271,17 @@ private fun NarrowResults(
                 }
             }
         }
-        section(r.song.size, SONGS_SHOWN, "Songs") { onSeeAll(query, KIND_SONGS) }
+        section(r.song.size, SONGS_SHOWN, R.string.search_songs) { onSeeAll(query, KIND_SONGS) }
         itemsIndexed(songs, key = { i, s -> "s$i-${s.id}" }, contentType = { _, _ -> "song" }) { i, s ->
             SongRow(s, SongLead.Cover, onClick = { play(songs, i) }, showAlbum = true)
         }
     }
 }
 
-private fun LazyListScope.section(count: Int, shown: Int, title: String, onSeeAll: () -> Unit) {
+private fun LazyListScope.section(count: Int, shown: Int, @StringRes title: Int, onSeeAll: () -> Unit) {
     if (count == 0) return
     item(key = "t-$title", contentType = "title") {
-        SectionHeader(title, Modifier.padding(start = Tokens.PageMargin, end = 8.dp, top = 8.dp), onOpen = if (count > shown) onSeeAll else null)
+        SectionHeader(stringResource(title), Modifier.padding(start = Tokens.PageMargin, end = 8.dp, top = 8.dp), onOpen = if (count > shown) onSeeAll else null)
     }
 }
 
@@ -299,9 +302,9 @@ private fun WideResults(
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
-        gridSection(r.artist.size, ARTISTS_SHOWN, "Artists") { onSeeAll(query, KIND_ARTISTS) }
+        gridSection(r.artist.size, ARTISTS_SHOWN, R.string.library_artists) { onSeeAll(query, KIND_ARTISTS) }
         items(r.artist.take(ARTISTS_SHOWN), key = { "ar-${it.id}" }, span = { GridItemSpan(half(maxLineSpan)) }, contentType = { "artist" }) { ArtistRow(it, openArtist) }
-        gridSection(r.album.size, ALBUMS_SHOWN, "Albums") { onSeeAll(query, KIND_ALBUMS) }
+        gridSection(r.album.size, ALBUMS_SHOWN, R.string.library_albums) { onSeeAll(query, KIND_ALBUMS) }
         if (r.album.isNotEmpty()) {
             item(key = "albums", span = { GridItemSpan(maxLineSpan) }, contentType = "albums") {
                 LazyRow(contentPadding = PaddingValues(horizontal = Tokens.PageMargin), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -309,7 +312,7 @@ private fun WideResults(
                 }
             }
         }
-        gridSection(r.song.size, SONGS_SHOWN, "Songs") { onSeeAll(query, KIND_SONGS) }
+        gridSection(r.song.size, SONGS_SHOWN, R.string.search_songs) { onSeeAll(query, KIND_SONGS) }
         itemsIndexed(songs, key = { i, s -> "s$i-${s.id}" }, span = { _, _ -> GridItemSpan(half(maxLineSpan)) }, contentType = { _, _ -> "song" }) { i, s ->
             SongRow(s, SongLead.Cover, onClick = { play(songs, i) }, showAlbum = true)
         }
@@ -318,10 +321,10 @@ private fun WideResults(
 
 private fun half(line: Int) = if (line >= 4) line / 2 else line
 
-private fun LazyGridScope.gridSection(count: Int, shown: Int, title: String, onSeeAll: () -> Unit) {
+private fun LazyGridScope.gridSection(count: Int, shown: Int, @StringRes title: Int, onSeeAll: () -> Unit) {
     if (count == 0) return
     item(key = "t-$title", span = { GridItemSpan(maxLineSpan) }, contentType = "title") {
-        SectionHeader(title, Modifier.padding(start = Tokens.PageMargin, end = 8.dp, top = 8.dp), onOpen = if (count > shown) onSeeAll else null)
+        SectionHeader(stringResource(title), Modifier.padding(start = Tokens.PageMargin, end = 8.dp, top = 8.dp), onOpen = if (count > shown) onSeeAll else null)
     }
 }
 

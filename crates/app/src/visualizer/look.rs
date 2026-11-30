@@ -47,19 +47,19 @@ impl Style {
     pub const RING: [Style; 3] = [Style::Radial, Style::Saturn, Style::Eclipse];
 
     pub fn label(self) -> &'static str {
-        match self {
-            Style::Bars => "Bars",
-            Style::Line => "Line",
-            Style::Radial => "Ripples",
-            Style::Bonfire => "Bonfire",
-            Style::Saturn => "Saturn",
-            Style::Eclipse => "Eclipse",
-        }
+        marquee_i18n::tr_static(match self {
+            Style::Bars => tr_noop!("Bars"),
+            Style::Line => tr_noop!("Line"),
+            Style::Radial => tr_noop!("Ripples"),
+            Style::Bonfire => tr_noop!("Bonfire"),
+            Style::Saturn => tr_noop!("Saturn"),
+            Style::Eclipse => tr_noop!("Eclipse"),
+        })
     }
 
     /// Its name where the kinds of ring are not under "Ring" (a preset's tooltip).
     pub fn full_label(self) -> String {
-        if self.around() { format!("Ring: {}", self.label()) } else { self.label().to_owned() }
+        if self.around() { tr!("Ring: {}", self.label()) } else { self.label().to_owned() }
     }
 
     /// It has a reflection to show (a ring has no baseline to mirror at).
@@ -109,32 +109,32 @@ impl Colours {
     pub const ALL: [Colours; 9] = [Colours::Accent, Colours::Cover, Colours::Classic, Colours::Prism, Colours::Rainbow, Colours::Ember, Colours::Ice, Colours::Sunset, Colours::Custom];
 
     pub fn label(self) -> &'static str {
-        match self {
-            Colours::Accent => "Accent",
-            Colours::Cover => "Cover",
-            Colours::Classic => "Classic",
-            Colours::Prism => "Prism",
-            Colours::Rainbow => "Rainbow",
-            Colours::Ember => "Ember",
-            Colours::Ice => "Ice",
-            Colours::Sunset => "Sunset",
-            Colours::Custom => "Custom",
-        }
+        marquee_i18n::tr_static(match self {
+            Colours::Accent => tr_noop!("Accent"),
+            Colours::Cover => tr_noop!("Cover"),
+            Colours::Classic => tr_noop!("Classic"),
+            Colours::Prism => tr_noop!("Prism"),
+            Colours::Rainbow => tr_noop!("Rainbow"),
+            Colours::Ember => tr_noop!("Ember"),
+            Colours::Ice => tr_noop!("Ice"),
+            Colours::Sunset => tr_noop!("Sunset"),
+            Colours::Custom => tr_noop!("Custom"),
+        })
     }
 
     /// What a screen reader and the tooltip say.
     pub fn describe(self) -> &'static str {
-        match self {
-            Colours::Accent => "Accent: the cover's colour",
-            Colours::Cover => "Cover: the cover's own colours",
-            Colours::Classic => "Classic: green, yellow and red",
-            Colours::Prism => "Prism: pink through mint to lavender",
-            Colours::Rainbow => "Rainbow: every hue",
-            Colours::Ember => "Ember: deep red to glowing orange",
-            Colours::Ice => "Ice: deep blue to white",
-            Colours::Sunset => "Sunset: violet, rose and peach",
-            Colours::Custom => "Custom: three colours you choose",
-        }
+        marquee_i18n::tr_static(match self {
+            Colours::Accent => tr_noop!("Accent: the cover's colour"),
+            Colours::Cover => tr_noop!("Cover: the cover's own colours"),
+            Colours::Classic => tr_noop!("Classic: green, yellow and red"),
+            Colours::Prism => tr_noop!("Prism: pink through mint to lavender"),
+            Colours::Rainbow => tr_noop!("Rainbow: every hue"),
+            Colours::Ember => tr_noop!("Ember: deep red to glowing orange"),
+            Colours::Ice => tr_noop!("Ice: deep blue to white"),
+            Colours::Sunset => tr_noop!("Sunset: violet, rose and peach"),
+            Colours::Custom => tr_noop!("Custom: three colours you choose"),
+        })
     }
 
     /// A fixed gradient, bottom (or left) first: (position 0..1, rgb).
@@ -170,22 +170,22 @@ impl Colours {
 
 /// The colours a custom gradient picks from, by name.
 pub const SWATCHES: [(&str, [u8; 3]); 16] = [
-    ("Red", [0xff, 0x3b, 0x3b]),
-    ("Orange", [0xff, 0x8a, 0x1e]),
-    ("Amber", [0xff, 0xbf, 0x1e]),
-    ("Yellow", [0xff, 0xe8, 0x3c]),
-    ("Lime", [0xa8, 0xe6, 0x1e]),
-    ("Green", [0x2e, 0xd0, 0x64]),
-    ("Teal", [0x1e, 0xc8, 0xaa]),
-    ("Cyan", [0x2e, 0xd2, 0xf0]),
-    ("Sky", [0x5a, 0xaa, 0xff]),
-    ("Blue", [0x3c, 0x64, 0xff]),
-    ("Indigo", [0x6e, 0x50, 0xf0]),
-    ("Violet", [0xa0, 0x50, 0xf0]),
-    ("Magenta", [0xe6, 0x3c, 0xdc]),
-    ("Pink", [0xff, 0x6e, 0xaa]),
-    ("White", [0xf3, 0xf0, 0xf7]),
-    ("Grey", [0x8c, 0x8a, 0x96]),
+    (tr_noop!("Red"), [0xff, 0x3b, 0x3b]),
+    (tr_noop!("Orange"), [0xff, 0x8a, 0x1e]),
+    (tr_noop!("Amber"), [0xff, 0xbf, 0x1e]),
+    (tr_noop!("Yellow"), [0xff, 0xe8, 0x3c]),
+    (tr_noop!("Lime"), [0xa8, 0xe6, 0x1e]),
+    (tr_noop!("Green"), [0x2e, 0xd0, 0x64]),
+    (tr_noop!("Teal"), [0x1e, 0xc8, 0xaa]),
+    (tr_noop!("Cyan"), [0x2e, 0xd2, 0xf0]),
+    (tr_noop!("Sky"), [0x5a, 0xaa, 0xff]),
+    (tr_noop!("Blue"), [0x3c, 0x64, 0xff]),
+    (tr_noop!("Indigo"), [0x6e, 0x50, 0xf0]),
+    (tr_noop!("Violet"), [0xa0, 0x50, 0xf0]),
+    (tr_noop!("Magenta"), [0xe6, 0x3c, 0xdc]),
+    (tr_noop!("Pink"), [0xff, 0x6e, 0xaa]),
+    (tr_noop!("White"), [0xf3, 0xf0, 0xf7]),
+    (tr_noop!("Grey"), [0x8c, 0x8a, 0x96]),
 ];
 
 /// The swatch a hex colour is (by name), or the nearest.
@@ -260,20 +260,20 @@ impl Placement {
     pub const ALL: [Placement; 3] = [Placement::Behind, Placement::Panel, Placement::Page];
 
     pub fn label(self) -> &'static str {
-        match self {
-            Placement::Behind => "Behind the page",
-            Placement::Panel => "In the panel",
-            Placement::Page => "Full page",
-        }
+        marquee_i18n::tr_static(match self {
+            Placement::Behind => tr_noop!("Behind the page"),
+            Placement::Panel => tr_noop!("In the panel"),
+            Placement::Page => tr_noop!("Full page"),
+        })
     }
 
     /// As the pill says it after "Visualizer: ".
     pub fn words(self) -> &'static str {
-        match self {
-            Placement::Behind => "behind the page",
-            Placement::Panel => "in the panel",
-            Placement::Page => "full page",
-        }
+        marquee_i18n::tr_static(match self {
+            Placement::Behind => tr_noop!("behind the page"),
+            Placement::Panel => tr_noop!("in the panel"),
+            Placement::Page => tr_noop!("full page"),
+        })
     }
 
     /// The next placement of the key that cycles them: behind, in the panel, full page, and
@@ -469,30 +469,30 @@ impl Preset {
     }
 
     pub fn label(self) -> &'static str {
-        match self {
-            Preset::Classic => "Classic",
-            Preset::Prism => "Prism",
-            Preset::Halo => "Halo",
-            Preset::Bonfire => "Bonfire",
-            Preset::Saturn => "Saturn",
-            Preset::Eclipse => "Eclipse",
-            Preset::Skyline => "Skyline",
-            Preset::Calm => "Calm",
-        }
+        marquee_i18n::tr_static(match self {
+            Preset::Classic => tr_noop!("Classic"),
+            Preset::Prism => tr_noop!("Prism"),
+            Preset::Halo => tr_noop!("Halo"),
+            Preset::Bonfire => tr_noop!("Bonfire"),
+            Preset::Saturn => tr_noop!("Saturn"),
+            Preset::Eclipse => tr_noop!("Eclipse"),
+            Preset::Skyline => tr_noop!("Skyline"),
+            Preset::Calm => tr_noop!("Calm"),
+        })
     }
 
     pub fn describe(self) -> &'static str {
-        match self {
-            Preset::Classic => "Bars in the cover's colour, behind the page",
-            Preset::Prism => "A bright line in a soft spectrum",
-            Preset::Halo => "A glowing ring around the cover",
-            Preset::Bonfire => "Sparks rising from a glowing line",
-            Preset::Saturn => "A tilted ring of dust round the cover",
+        marquee_i18n::tr_static(match self {
+            Preset::Classic => tr_noop!("Bars in the cover's colour, behind the page"),
+            Preset::Prism => tr_noop!("A bright line in a soft spectrum"),
+            Preset::Halo => tr_noop!("A glowing ring around the cover"),
+            Preset::Bonfire => tr_noop!("Sparks rising from a glowing line"),
+            Preset::Saturn => tr_noop!("A tilted ring of dust round the cover"),
 
-            Preset::Eclipse => "A glow at the cover's rim, flaring on the beat",
-            Preset::Skyline => "Fine bars, low notes in the middle",
-            Preset::Calm => "A slow, soft line",
-        }
+            Preset::Eclipse => tr_noop!("A glow at the cover's rim, flaring on the beat"),
+            Preset::Skyline => tr_noop!("Fine bars, low notes in the middle"),
+            Preset::Calm => tr_noop!("A slow, soft line"),
+        })
     }
 
     pub fn from_id(id: &str) -> Option<Preset> {
@@ -599,11 +599,11 @@ pub fn fps_index(s: &VizSettings, auto: bool) -> i32 {
 
 /// Settings' line for the automatic rate: the rate now, and why.
 pub fn fps_auto_words(p: crate::platform::Power) -> &'static str {
-    match (p.battery, p.low_power) {
-        (true, _) => "now 30, on the battery. Up to 60 (the display's rate, if lower) on the power adapter, unless Low Power Mode is on.",
-        (false, true) => "now 30: Low Power Mode is on. Up to 60 (the display's rate, if lower) on the power adapter with it off.",
-        (false, false) => "now up to 60 (the display's rate, if lower), on the power adapter. 30 on the battery or in Low Power Mode, to save power.",
-    }
+    marquee_i18n::tr_static(match (p.battery, p.low_power) {
+        (true, _) => tr_noop!("now 30, on the battery. Up to 60 (the display's rate, if lower) on the power adapter, unless Low Power Mode is on."),
+        (false, true) => tr_noop!("now 30: Low Power Mode is on. Up to 60 (the display's rate, if lower) on the power adapter with it off."),
+        (false, false) => tr_noop!("now up to 60 (the display's rate, if lower), on the power adapter. 30 on the battery or in Low Power Mode, to save power."),
+    })
 }
 
 /// What settings.json keeps (`"visualizer_look"`). The on/off switch is `visualizer`, apart;

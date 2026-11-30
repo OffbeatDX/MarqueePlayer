@@ -155,16 +155,16 @@ impl Preset {
 /// The built-in presets, in the order the picker lists them. The gains are
 /// `fit_graphic(target)` for each `target` below (the test checks they still are).
 pub const BUILT_IN: [Preset; 10] = [
-    Preset { name: "Flat", gains: [0.0; 10] },
-    Preset { name: "Bass boost", gains: [5.4, 4.7, 1.1, -0.3, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] },
-    Preset { name: "Bass reducer", gains: [-5.4, -4.7, -1.1, 0.3, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] },
-    Preset { name: "Treble boost", gains: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.1, 0.0, 3.6, 4.9] },
-    Preset { name: "Treble reducer", gains: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.1, 0.0, -3.6, -4.9] },
-    Preset { name: "Vocal", gains: [-2.6, -2.5, -1.7, 0.1, 0.1, -0.1, 2.6, 1.4, -0.1, 0.0] },
-    Preset { name: "Loudness", gains: [8.4, 5.3, 3.7, 2.2, 0.5, -0.2, 0.0, 0.0, 0.0, 0.0] },
-    Preset { name: "Warm", gains: [1.8, 1.2, 0.8, 0.5, 0.2, -0.2, -0.5, -0.9, -1.6, -2.4] },
-    Preset { name: "Bright", gains: [-1.8, -1.2, -0.8, -0.5, -0.2, 0.2, 0.5, 0.9, 1.6, 2.4] },
-    Preset { name: "Spoken word", gains: [-7.1, -6.5, -2.6, 0.5, 0.1, 0.0, 2.6, 1.5, -0.3, -2.1] },
+    Preset { name: marquee_i18n::tr_noop!("Flat"), gains: [0.0; 10] },
+    Preset { name: marquee_i18n::tr_noop!("Bass boost"), gains: [5.4, 4.7, 1.1, -0.3, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] },
+    Preset { name: marquee_i18n::tr_noop!("Bass reducer"), gains: [-5.4, -4.7, -1.1, 0.3, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] },
+    Preset { name: marquee_i18n::tr_noop!("Treble boost"), gains: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.1, 0.0, 3.6, 4.9] },
+    Preset { name: marquee_i18n::tr_noop!("Treble reducer"), gains: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.1, 0.0, -3.6, -4.9] },
+    Preset { name: marquee_i18n::tr_noop!("Vocal"), gains: [-2.6, -2.5, -1.7, 0.1, 0.1, -0.1, 2.6, 1.4, -0.1, 0.0] },
+    Preset { name: marquee_i18n::tr_noop!("Loudness"), gains: [8.4, 5.3, 3.7, 2.2, 0.5, -0.2, 0.0, 0.0, 0.0, 0.0] },
+    Preset { name: marquee_i18n::tr_noop!("Warm"), gains: [1.8, 1.2, 0.8, 0.5, 0.2, -0.2, -0.5, -0.9, -1.6, -2.4] },
+    Preset { name: marquee_i18n::tr_noop!("Bright"), gains: [-1.8, -1.2, -0.8, -0.5, -0.2, 0.2, 0.5, 0.9, 1.6, 2.4] },
+    Preset { name: marquee_i18n::tr_noop!("Spoken word"), gains: [-7.1, -6.5, -2.6, 0.5, 0.1, 0.0, 2.6, 1.5, -0.3, -2.1] },
 ];
 
 pub fn built_in(name: &str) -> Option<&'static Preset> {

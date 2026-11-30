@@ -7,6 +7,7 @@
 //! - `bench`: every bench mode through the bench runner (`bench/mod.rs`);
 //! - `perf`: what a change costs to draw against its base, two builds compared (`perf/`);
 //! - `media`: the README's screenshots and loops, taken again (`media.rs`);
+//! - `i18n`: the messages to translate, into the template and the catalogs (`i18n.rs`);
 //! - `release`: a numbered release for this system, packaged (`release/`).
 //!
 //! Where cargo builds, for every command: `--target-dir DIR`, else `CARGO_TARGET_DIR`, else
@@ -18,6 +19,7 @@ mod build;
 mod check;
 mod cmd;
 mod media;
+mod i18n;
 mod perf;
 mod release;
 mod report;
@@ -39,6 +41,8 @@ Commands:
            invented fixtures, encoded as WebP into docs/images
   release  a numbered release for this system, in dist/: Windows, the portable zip and the
            installer; Linux, the AppImage; macOS, the disk image
+  i18n     the messages to translate, extracted into translations/ (template and catalogs);
+           --check checks them (docs/translating.md)
   help     this text (`cargo xtask help <command>`, or `<command> --help`, for one command)
 
 Options every command takes:
@@ -73,12 +77,13 @@ fn run(command: &str, args: Vec<String>) -> Result<(), Fail> {
         "bench" => bench::run(args),
         "perf" => perf::run(args),
         "media" => media::run(args),
+        "i18n" => i18n::run(args),
         "help" | "--help" | "-h" => match args.first().map(String::as_str) {
             None => {
                 println!("{HELP}");
                 Ok(())
             }
-            Some(c @ ("build" | "check" | "bench" | "perf" | "media" | "release")) => run(c, vec!["--help".into()]),
+            Some(c @ ("build" | "check" | "bench" | "perf" | "media" | "release" | "i18n")) => run(c, vec!["--help".into()]),
             Some(other) => Err(Fail::usage(format!("no command is called `{other}` (cargo xtask --help lists them)"))),
         },
         other => Err(Fail::usage(format!("no command is called `{other}` (cargo xtask --help lists them)"))),

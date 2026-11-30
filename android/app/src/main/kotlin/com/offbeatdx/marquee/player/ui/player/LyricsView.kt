@@ -1,5 +1,8 @@
 package com.offbeatdx.marquee.player.ui.player
 
+import androidx.compose.ui.res.stringResource
+import com.offbeatdx.marquee.player.R
+import com.offbeatdx.marquee.player.i18n.rememberWords
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Button
@@ -108,7 +111,7 @@ fun LyricsPanel(
     val ui = if (state.songId == np.songId) state.ui else LyricsUi.Loading
     PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = onRefresh, modifier = modifier) {
         when (ui) {
-            LyricsUi.Loading -> Message(busy = true, text = "Looking for lyrics…")
+            LyricsUi.Loading -> Message(busy = true, text = stringResource(R.string.lyrics_looking))
             is LyricsUi.Shown -> Column(Modifier.fillMaxSize()) {
                 val shown = remember(ui.lyrics, offsetMs) { ui.lyrics.shiftedBy(offsetMs) }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -116,15 +119,15 @@ fun LyricsPanel(
                 }
                 LyricsFooter(shown, offsetMs, onOffset)
             }
-            LyricsUi.Instrumental -> Message(text = "Instrumental", note = "From LRCLIB")
+            LyricsUi.Instrumental -> Message(text = stringResource(R.string.lyrics_instrumental), note = stringResource(R.string.lyrics_from_lrclib))
             is LyricsUi.NotFound -> Message(
-                text = "No lyrics found",
-                note = ui.searchReason,
-                action = "Search online",
+                text = stringResource(R.string.lyrics_not_found),
+                note = ui.searchReason?.let { stringResource(it) },
+                action = stringResource(R.string.lyrics_search_online),
                 actionEnabled = ui.searchReason == null,
                 onAction = onSearchOnline,
             )
-            is LyricsUi.Failed -> Message(text = ui.message, action = "Try again", onAction = onRetry)
+            is LyricsUi.Failed -> Message(text = ui.message, action = stringResource(R.string.try_again), onAction = onRetry)
             LyricsUi.Offer -> OnlineOffer(onAcceptOffer, onDismissOffer)
         }
     }
@@ -179,11 +182,10 @@ private fun OnlineOffer(onAccept: () -> Unit, onDismiss: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Text("No lyrics for this track", style = MaterialTheme.typography.titleMedium, color = palette.text, textAlign = TextAlign.Center)
+            Text(stringResource(R.string.lyrics_none_for_track), style = MaterialTheme.typography.titleMedium, color = palette.text, textAlign = TextAlign.Center)
             Spacer(Modifier.height(8.dp))
             Text(
-                "Look them up online? Marquee Player would send the artist, title, album and length to " +
-                    "LRCLIB (lrclib.net). Nothing else is sent.",
+                stringResource(R.string.lyrics_offer),
                 style = MaterialTheme.typography.bodySmall,
                 color = palette.textDim,
                 textAlign = TextAlign.Center,
@@ -193,8 +195,8 @@ private fun OnlineOffer(onAccept: () -> Unit, onDismiss: () -> Unit) {
                 onClick = onAccept,
                 modifier = Modifier.heightIn(min = 48.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = palette.accent, contentColor = palette.onAccent),
-            ) { Text("Look up lyrics online") }
-            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text("Not now", color = palette.textDim) }
+            ) { Text(stringResource(R.string.settings_lyrics_online)) }
+            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.not_now), color = palette.textDim) }
         }
     }
 }
@@ -208,30 +210,32 @@ private fun OnlineOffer(onAccept: () -> Unit, onDismiss: () -> Unit) {
 private fun LyricsFooter(lyrics: Lyrics, offsetMs: Long, onOffset: (Long) -> Unit) {
     val palette = Palette.current
     val small = MaterialTheme.typography.labelMedium
+    val words = rememberWords()
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
         if (lyrics.synced) {
-            Text("Timing", style = small, color = palette.textFaint, modifier = Modifier.padding(start = 4.dp, end = 2.dp))
+            val timingState = stringResource(R.string.lyrics_timing_state, LyricsTiming.spoken(offsetMs, words))
+            Text(stringResource(R.string.lyrics_timing), style = small, color = palette.textFaint, modifier = Modifier.padding(start = 4.dp, end = 2.dp))
             val step = { by: Long -> onOffset(LyricsTiming.nudge(offsetMs, by)) }
-            TimingButton("\u2212", "Show the lyrics earlier", onClick = { step(-LyricsTiming.STEP_MS) }, onLongClick = { step(-LyricsTiming.BIG_STEP_MS) })
+            TimingButton("\u2212", stringResource(R.string.lyrics_earlier), onClick = { step(-LyricsTiming.STEP_MS) }, onLongClick = { step(-LyricsTiming.BIG_STEP_MS) })
             Box(
                 Modifier
                     .heightIn(min = 48.dp)
-                    .clickable(enabled = offsetMs != 0L, role = Role.Button, onClickLabel = "Reset the timing") { onOffset(0) }
-                    .semantics { stateDescription = "Lyrics timing ${LyricsTiming.spoken(offsetMs)}" },
+                    .clickable(enabled = offsetMs != 0L, role = Role.Button, onClickLabel = stringResource(R.string.lyrics_timing_reset)) { onOffset(0) }
+                    .semantics { stateDescription = timingState },
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    LyricsTiming.text(offsetMs),
+                    LyricsTiming.text(offsetMs, words),
                     style = small,
                     color = if (offsetMs != 0L) palette.accent else palette.textDim,
                     modifier = Modifier.padding(horizontal = 4.dp),
                 )
             }
-            TimingButton("+", "Show the lyrics later", onClick = { step(LyricsTiming.STEP_MS) }, onLongClick = { step(LyricsTiming.BIG_STEP_MS) })
+            TimingButton("+", stringResource(R.string.lyrics_later), onClick = { step(LyricsTiming.STEP_MS) }, onLongClick = { step(LyricsTiming.BIG_STEP_MS) })
         }
         Spacer(Modifier.weight(1f))
         Text(
-            if (lyrics.source == LyricsSource.Server) "From your server" else "From LRCLIB",
+            stringResource(if (lyrics.source == LyricsSource.Server) R.string.lyrics_from_server else R.string.lyrics_from_lrclib),
             style = small.copy(fontWeight = FontWeight.Medium),
             color = palette.textFaint,
             modifier = Modifier.padding(end = 4.dp),
@@ -245,7 +249,7 @@ private fun TimingButton(symbol: String, label: String, onClick: () -> Unit, onL
     Box(
         Modifier
             .size(48.dp)
-            .combinedClickable(role = Role.Button, onClickLabel = label, onLongClickLabel = "$label by a second", onLongClick = onLongClick, onClick = onClick)
+            .combinedClickable(role = Role.Button, onClickLabel = label, onLongClickLabel = stringResource(R.string.lyrics_by_a_second, label), onLongClick = onLongClick, onClick = onClick)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
@@ -378,7 +382,7 @@ private fun SyncedLyrics(lyrics: Lyrics, np: NowPlaying, onSeek: (Long) -> Unit)
             ) {
                 AssistChip(
                     onClick = { following = true },
-                    label = { Text("Back to current line") },
+                    label = { Text(stringResource(R.string.lyrics_back_to_current)) },
                     leadingIcon = { Icon(Icons.Rounded.MyLocation, contentDescription = null, modifier = Modifier.size(18.dp)) },
                     colors = AssistChipDefaults.assistChipColors(
                         containerColor = palette.surfaceHi,
@@ -414,7 +418,7 @@ private fun LyricLineText(text: String, state: LineState, timeLabel: String?, on
         color = color,
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(role = Role.Button, onClickLabel = timeLabel?.let { "Play from $it" }, onClick = onClick)
+            .clickable(role = Role.Button, onClickLabel = timeLabel?.let { stringResource(R.string.lyrics_play_from, it) }, onClick = onClick)
             // Room on the right for the current line's slight enlargement.
             .padding(start = 4.dp, end = 24.dp, top = 7.dp, bottom = 7.dp)
             .graphicsLayer {

@@ -1,5 +1,12 @@
 package com.offbeatdx.marquee.player.ui.album
 
+import com.offbeatdx.marquee.player.ui.components.PageGlow
+import com.offbeatdx.marquee.player.art.Art
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
+import com.offbeatdx.marquee.player.R
+import com.offbeatdx.marquee.player.i18n.rememberWords
 import com.offbeatdx.marquee.player.AppScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -121,17 +128,26 @@ fun AlbumScreen(id: String, onBack: () -> Unit, onOpenArtist: (String) -> Unit) 
         }
         return
     }
+    // The page glows in this album's cover accent, not the playing one's.
+    val cover = album.coverArt
+    // Lint misreads this producer (as Art.animatedAccent's, in the baseline): it does assign value.
+    @android.annotation.SuppressLint("ProduceStateDoesNotAssignValue")
+    val coverAccent by produceState(cover?.let { Art.knownAccent(it) }, cover) {
+        if (cover != null) value = Art.accent(cover)
+    }
+    PageGlow(coverAccent)
     val songs = album.song
     val rows = remember(songs) { rowsOf(songs) }
     // The album's format line, from the songs' details this page already has.
-    val format = remember(songs) { AlbumFormat.summary(songs) }
+    val words = rememberWords()
+    val format = remember(songs, words) { AlbumFormat.summary(songs, words) }
     val openActions = LocalItemActions.current
     val favourite = Library.isFavourite(album.id, album.starred, favourites)
     val play = { index: Int, shuffled: Boolean -> player.playSongs(songs, index, shuffled) }
     val toggleFavourite = { scope.launch { Library.setFavourite(Item.OfAlbum(album), !favourite) }; Unit }
     CollectionPage(
         coverArt = album.coverArt,
-        coverDescription = "Cover of ${album.name}",
+        coverDescription = stringResource(R.string.cover_of, album.name),
         onBack = onBack,
         coverModifier = Modifier.itemGestures(Item.OfAlbum(album), onClick = {}, place = ActionPlace(onOwnPage = true), role = null),
         info = { wide -> Info(album, format, wide, onOpenArtist) },
@@ -165,7 +181,7 @@ private fun LazyListScope.tracks(rows: List<ListRow>, albumArtist: String?, play
     ) { r ->
         when (r) {
             is ListRow.Disc -> Text(
-                "Disc ${r.number}",
+                stringResource(R.string.album_disc, r.number),
                 style = MaterialTheme.typography.labelSmall,
                 color = Palette.current.textDim,
                 modifier = Modifier.padding(start = Tokens.PageMargin, top = 18.dp, bottom = 6.dp).semantics { heading() },
@@ -186,7 +202,7 @@ private fun LazyListScope.tracks(rows: List<ListRow>, albumArtist: String?, play
 private fun Info(album: Album, format: String?, wide: Boolean, onOpenArtist: (String) -> Unit) {
     val palette = Palette.current
     Column {
-        AccentLabel("Album")
+        AccentLabel(stringResource(R.string.album_label))
         Text(
             album.name,
             style = if (wide) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.displaySmall,
@@ -201,7 +217,7 @@ private fun Info(album: Album, format: String?, wide: Boolean, onOpenArtist: (St
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
-                    .clickable(enabled = album.artistId != null, role = Role.Button, onClickLabel = "Open artist") {
+                    .clickable(enabled = album.artistId != null, role = Role.Button, onClickLabel = stringResource(R.string.open_artist)) {
                         album.artistId?.let(onOpenArtist)
                     }
                     .padding(vertical = 4.dp),
@@ -212,7 +228,7 @@ private fun Info(album: Album, format: String?, wide: Boolean, onOpenArtist: (St
         Text(
             listOfNotNull(
                 album.year?.takeIf { it > 0 }?.toString(),
-                if (tracks == 1) "1 track" else "$tracks tracks",
+                pluralStringResource(R.plurals.tracks, tracks, tracks),
                 formatLength(length),
             ).joinToString(" · "),
             style = MaterialTheme.typography.bodySmall,
@@ -232,13 +248,13 @@ private fun AlbumButtons(album: Album, favourite: Boolean, play: (Int, Boolean) 
         // A FlowRow: with a large font on a narrow phone Shuffle wraps under Play instead of pushing
         // the heart and Download off the edge.
         FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            AccentButton("Play", Icons.Rounded.PlayArrow, onClick = { play(0, false) }, enabled = album.song.isNotEmpty())
-            QuietButton("Shuffle", Icons.Rounded.Shuffle, onClick = { play(0, true) }, enabled = album.song.isNotEmpty())
+            AccentButton(stringResource(R.string.play), Icons.Rounded.PlayArrow, onClick = { play(0, false) }, enabled = album.song.isNotEmpty())
+            QuietButton(stringResource(R.string.action_shuffle), Icons.Rounded.Shuffle, onClick = { play(0, true) }, enabled = album.song.isNotEmpty())
         }
         IconButton(onClick = onFavourite, modifier = Modifier.size(48.dp)) {
             Icon(
                 if (favourite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                contentDescription = if (favourite) "Remove the album from favourites" else "Add the album to favourites",
+                contentDescription = stringResource(if (favourite) R.string.album_favourite_remove else R.string.album_favourite_add),
                 tint = if (favourite) palette.accent else palette.textDim,
             )
         }

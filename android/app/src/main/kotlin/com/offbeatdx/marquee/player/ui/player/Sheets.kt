@@ -1,5 +1,8 @@
 package com.offbeatdx.marquee.player.ui.player
 
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
+import com.offbeatdx.marquee.player.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -61,20 +64,20 @@ fun SleepSheet(sleep: SleepState, onChoose: (Int) -> Unit, onDismiss: () -> Unit
     ) {
         DarkSheetBars()
         Column(Modifier.padding(bottom = 16.dp)) {
-            Text("Sleep timer", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 20.dp).semantics { heading() })
+            Text(stringResource(R.string.sleep_timer), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 20.dp).semantics { heading() })
             Text(
-                sleepLabel(sleep, short = false) ?: "Off",
+                sleepLabel(sleep, short = false) ?: stringResource(R.string.off),
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (sleep == SleepState.Off) palette.textDim else palette.accent,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
             )
             val options = listOf(
-                "Off" to PlaybackCommands.SLEEP_OFF,
-                "15 minutes" to 15,
-                "30 minutes" to 30,
-                "45 minutes" to 45,
-                "1 hour" to 60,
-                "End of this track" to PlaybackCommands.SLEEP_END_OF_TRACK,
+                stringResource(R.string.off) to PlaybackCommands.SLEEP_OFF,
+                pluralStringResource(R.plurals.sleep_minutes, 15, 15) to 15,
+                pluralStringResource(R.plurals.sleep_minutes, 30, 30) to 30,
+                pluralStringResource(R.plurals.sleep_minutes, 45, 45) to 45,
+                pluralStringResource(R.plurals.sleep_hours, 1, 1) to 60,
+                stringResource(R.string.sleep_end_of_track) to PlaybackCommands.SLEEP_END_OF_TRACK,
             )
             for ((label, minutes) in options) {
                 val chosen = (minutes == PlaybackCommands.SLEEP_OFF && sleep == SleepState.Off) ||
@@ -114,10 +117,10 @@ fun sleepLabel(sleep: SleepState, short: Boolean): String? {
     }
     return when (sleep) {
         SleepState.Off -> null
-        SleepState.EndOfTrack -> if (short) "Track" else "Stops at the end of this track"
+        SleepState.EndOfTrack -> stringResource(if (short) R.string.sleep_track else R.string.sleep_stops_end_of_track)
         is SleepState.At -> {
             val minutes = ((sleep.endsAtWallMs - now.longValue + 59_999) / 60_000).coerceAtLeast(0)
-            if (short) "$minutes min" else "Stops in $minutes min"
+            if (short) stringResource(R.string.core_duration_min, minutes) else stringResource(R.string.sleep_stops_in, minutes)
         }
     }
 }

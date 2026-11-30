@@ -1,5 +1,7 @@
 package com.offbeatdx.marquee.core.diag
 
+import com.offbeatdx.marquee.core.text.Text
+import com.offbeatdx.marquee.core.text.Words
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.net.IDN
@@ -41,5 +43,5 @@ object ServerAddress {
 }
 
 /** The release build's account line under "Signed in as …": `music.example.com · Navidrome 0.64.2`. */
-fun accountSummary(url: String, server: String?): String =
-    listOfNotNull(ServerAddress.display(url), server?.takeIf { it.isNotBlank() }).joinToString(" · ").ifEmpty { "Signed in" }
+fun accountSummary(url: String, server: String?, words: Words): String =
+    listOfNotNull(ServerAddress.display(url), server?.takeIf { it.isNotBlank() }).joinToString(" · ").ifEmpty { words[Text.SignedIn] }

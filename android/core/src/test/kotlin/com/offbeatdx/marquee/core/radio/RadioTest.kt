@@ -1,5 +1,7 @@
 package com.offbeatdx.marquee.core.radio
 
+import com.offbeatdx.marquee.core.text.TestWords
+import com.offbeatdx.marquee.core.text.Text
 import com.offbeatdx.marquee.core.playback.withAdded
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -39,12 +41,12 @@ class RadioTest {
 
     @Test
     fun aStreamTypedOnThePhoneIsHttpsOrPlainHttpForStationsOnly() {
-        assertEquals("no scheme is https", "https://stream.example/radio", StationUrl.check(" stream.example/radio ").url)
-        assertEquals("http://stream.example/radio", StationUrl.check("http://stream.example/radio").url)
-        assertEquals("http://127.0.0.1:8099/live", StationUrl.check("http://127.0.0.1:8099/live").url)
-        assertNotNull(StationUrl.check("").error)
-        assertNotNull(StationUrl.check("ftp://x.example/a").error)
-        assertNotNull(StationUrl.check("mms://x.example/a").error)
+        assertEquals("no scheme is https", "https://stream.example/radio", StationUrl.check(" stream.example/radio ", TestWords).url)
+        assertEquals("http://stream.example/radio", StationUrl.check("http://stream.example/radio", TestWords).url)
+        assertEquals("http://127.0.0.1:8099/live", StationUrl.check("http://127.0.0.1:8099/live", TestWords).url)
+        assertNotNull(StationUrl.check("", TestWords).error)
+        assertNotNull(StationUrl.check("ftp://x.example/a", TestWords).error)
+        assertNotNull(StationUrl.check("mms://x.example/a", TestWords).error)
         assertTrue(StationUrl.isPlainHttp("http://stream.example/radio"))
         assertFalse(StationUrl.isPlainHttp("https://stream.example/radio"))
         assertFalse("the loopback stand-in never leaves the phone", StationUrl.isPlainHttp("http://127.0.0.1:8099/live"))
@@ -68,10 +70,10 @@ class RadioTest {
         assertEquals(s.id, s.uuid)
         assertNull("a station added by URL has no uuid", Station("7", "X", "https://x/").copy(source = StationSource.Phone).uuid)
         assertEquals("jazz · smooth · bebop · NL", s.tagLine)
-        assertEquals("MP3 · 192 kbps · 14k plays today", s.detailLine)
-        assertEquals("AAC+", s.copy(codec = "AAC+", bitrate = 0, clicksToday = 0).detailLine)
-        assertEquals("1 play today", s.copy(codec = "unknown", bitrate = 0, clicksToday = 1).detailLine)
-        assertEquals("", Station("1", "Y", "https://y/").detailLine)
+        assertEquals("MP3 · 192 kbps · 14k plays today", s.detailLine(TestWords))
+        assertEquals("AAC+", s.copy(codec = "AAC+", bitrate = 0, clicksToday = 0).detailLine(TestWords))
+        assertEquals("1 play today", s.copy(codec = "unknown", bitrate = 0, clicksToday = 1).detailLine(TestWords))
+        assertEquals("", Station("1", "Y", "https://y/").detailLine(TestWords))
         // Kept on the phone: what shows and plays offline, not the day's counts.
         val back = Station.decode(Station.encode(s))!!
         assertEquals(s.copy(clicksToday = 0), back)

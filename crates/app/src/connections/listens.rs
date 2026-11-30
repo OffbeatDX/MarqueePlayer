@@ -123,23 +123,22 @@ pub fn needs_attention(s: &Status) -> bool {
 pub fn describe(s: &Status, server: &str) -> (String, bool, bool, String) {
     let queued = match s.queued {
         0 => String::new(),
-        1 => " 1 listen waiting to be sent.".into(),
-        n => format!(" {n} listens waiting to be sent."),
+        n => tr!(" {n} listen waiting to be sent." | " {n} listens waiting to be sent." % n),
     };
     let note = if s.note.is_empty() { String::new() } else { format!(" {}.", s.note.trim_end_matches('.')) };
     let to = match server.split_once("://") {
-        Some((_, host)) if !host.is_empty() => format!(" to {host}"),
+        Some((_, host)) if !host.is_empty() => tr!(" to {}", host),
         _ => String::new(),
     };
     match &s.state {
         LbState::Disconnected => (queued.trim().to_owned(), false, false, String::new()),
-        LbState::Connecting => ("Checking the token\u{2026}".into(), false, true, String::new()),
+        LbState::Connecting => (tr!("Checking the token\u{2026}"), false, true, String::new()),
         // The token is fine, the account is not (no verified e-mail address): the server's words.
         LbState::Connected { user } if !s.refused.is_empty() => {
-            (format!("{} The listens are kept until it accepts them.{queued}", s.refused.trim()), true, false, user.clone())
+            (tr!("{} The listens are kept until it accepts them.{}", s.refused.trim(), queued), true, false, user.clone())
         }
-        LbState::Connected { user } => (format!("Sending listens as {user}{to}.{note}{queued}"), true, false, user.clone()),
-        LbState::Reconnect => (format!("ListenBrainz refused this token. Connect again.{queued}"), false, false, String::new()),
+        LbState::Connected { user } => (tr!("Sending listens as {}{}.{}{}", user, to, note, queued), true, false, user.clone()),
+        LbState::Reconnect => (tr!("ListenBrainz refused this token. Connect again.{}", queued), false, false, String::new()),
         LbState::Error(e) => (format!("{e}{queued}"), false, false, String::new()),
     }
 }
@@ -173,9 +172,9 @@ pub fn diagnostics(st: &State) -> String {
     let place = if server.trim().is_empty() { "listenbrainz.org" } else { "own server" };
     STATUS.with(|s| match s.borrow().as_ref().map(|s| (&s.state, s.queued)) {
         _ if !own => "off".into(),
-        Some((LbState::Connected { .. }, q)) => format!("on ({place}, {q} waiting)"),
-        Some((LbState::Reconnect, q)) => format!("to connect again ({q} waiting)"),
-        Some((LbState::Error(_), q)) if q > 0 => format!("not connected ({q} waiting)"),
+        Some((LbState::Connected { .. }, q)) => tr!("on ({}, {} waiting)", place, q),
+        Some((LbState::Reconnect, q)) => tr!("to connect again ({} waiting)", q),
+        Some((LbState::Error(_), q)) if q > 0 => tr!("not connected ({} waiting)", q),
         _ => "off".into(),
     })
 }

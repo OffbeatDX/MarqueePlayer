@@ -36,7 +36,8 @@
 //!   the current user on Windows, a file of mode 0600 on Linux and macOS.
 //! - `system`: facts about the system (`os_version`, `reduced_motion`, `light_panel`,
 //!   `tray_icon_size`, `local_offset_secs`, `offset_at`, `local_date`, `cpu_time`, `tray_host`,
-//!   `ui_font`, `THEME_FONT`, the credits of what only this system links), the power it runs
+//!   `ui_font`, `THEME_FONT`, the fonts for Han text `han_fonts` and `HAN_RARE`, the credits of
+//!   what only this system links), the power it runs
 //!   on where the app follows it (`power`, `watch_power`: macOS only, `None` elsewhere),
 //!   the wording that names it (`words`), and a display's refreshes as they happen
 //!   (`vblanks`: Windows only, `None` elsewhere).
@@ -324,6 +325,30 @@ pub struct Words {
     /// Settings > System, the setting that starts the app with the session: "Start with
     /// Windows", "Open at login".
     pub autostart: &'static str,
+}
+
+impl Words {
+    /// Each in the language in use (`tr_noop!` where they are written).
+    pub fn translated(self) -> Words {
+        let t = |s: &'static str| if s.is_empty() { s } else { marquee_i18n::tr_static(s) };
+        Words {
+            tagline: t(self.tagline),
+            show_in: t(self.show_in),
+            show_file: t(self.show_file),
+            show_folder: t(self.show_folder),
+            open_folder_in: t(self.open_folder_in),
+            copy_names: t(self.copy_names),
+            copy_label: t(self.copy_label),
+            default_output: t(self.default_output),
+            exclusive_title: t(self.exclusive_title),
+            exclusive_hint: t(self.exclusive_hint),
+            exclusive_more: t(self.exclusive_more),
+            profile: t(self.profile),
+            tray_place: t(self.tray_place),
+            output_more: t(self.output_more),
+            autostart: t(self.autostart),
+        }
+    }
 }
 
 /// What the media controls show of the playing state, beyond the track.

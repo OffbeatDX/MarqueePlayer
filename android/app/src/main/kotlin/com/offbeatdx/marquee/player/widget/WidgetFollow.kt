@@ -1,5 +1,7 @@
 package com.offbeatdx.marquee.player.widget
 
+import com.offbeatdx.marquee.player.i18n.AppLanguage
+import androidx.glance.appwidget.updateAll
 import android.content.Context
 import com.offbeatdx.marquee.player.data.Library
 import com.offbeatdx.marquee.player.data.PlayHistory
@@ -67,6 +69,17 @@ object WidgetFollow {
                     RadioWidget.refresh(app, "look changed")
                     ListeningWidget.refresh(app, "look changed")
                 }
+        }
+        scope.launch {
+            // The app's language changed: every placed widget is drawn again in it.
+            AppLanguage.changes.drop(1).collect {
+                AppLog.i(TAG, "widgets: language changed")
+                ListeningLive.data.value = ListeningWidget.load(app).takeIf { Widgets.anyPlaced(app, ListeningWidget::class.java) }
+                PlayerWidget.updateAll(app)
+                AlbumsWidget().updateAll(app)
+                RadioWidget().updateAll(app)
+                ListeningWidget().updateAll(app)
+            }
         }
         scope.launch { Library.shelfFetched.collect { AlbumsWidget.onShelf(app, it) } }
         scope.launch {

@@ -198,7 +198,7 @@ fn db_error(e: impl std::fmt::Display) -> Outcome {
 fn sync_error(e: remote::SyncError) -> Outcome {
     match e {
         remote::SyncError::Db(e) => db_error(e),
-        remote::SyncError::OtherServer { .. } => Outcome::Library("the library holds another server's music; sign out of it first".into()),
+        remote::SyncError::OtherServer { .. } => Outcome::Library(tr!("the library holds another server's music; sign out of it first")),
     }
 }
 

@@ -131,16 +131,12 @@ impl Unit {
     }
 
     /// "days", or "day" for one.
-    pub fn words(self, n: u32) -> &'static str {
-        match (self, n == 1) {
-            (Unit::Days, true) => "day",
-            (Unit::Days, false) => "days",
-            (Unit::Weeks, true) => "week",
-            (Unit::Weeks, false) => "weeks",
-            (Unit::Months, true) => "month",
-            (Unit::Months, false) => "months",
-            (Unit::Years, true) => "year",
-            (Unit::Years, false) => "years",
+    pub fn words(self, n: u32) -> String {
+        match self {
+            Unit::Days => marquee_i18n::tr!("day" | "days" % n),
+            Unit::Weeks => marquee_i18n::tr!("week" | "weeks" % n),
+            Unit::Months => marquee_i18n::tr!("month" | "months" % n),
+            Unit::Years => marquee_i18n::tr!("year" | "years" % n),
         }
     }
 }

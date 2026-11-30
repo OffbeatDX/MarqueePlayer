@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The languages the app offers: Settings > Interface > Language lists these, in this order, and so
+     does Android 13+'s per-app language screen. en-GB is res/values (the source text); each other one
+     has its values folder (values-fr, values-en-rUS, values-b+zh+Hans…) with at least its own name
+     (language_name). Adding a language: its folder and one line here (README, "Languages").
+     Spanish is two: es-ES is values-es-rES (Spain); es-419 is values-es, Latin American Spanish, which
+     every other Spanish locale (es-MX, es-AR, es-US…) falls back to. -->
+<locale-config xmlns:android="http://schemas.android.com/apk/res/android">
+    <locale android:name="en-GB" />
+    <locale android:name="en-US" />
+    <locale android:name="de" />
+    <locale android:name="es-ES" />
+    <locale android:name="es-419" />
+    <locale android:name="fr" />
+    <locale android:name="it" />
+    <locale android:name="nl" />
+    <locale android:name="pl" />
+    <locale android:name="pt-BR" />
+    <locale android:name="ru" />
+    <locale android:name="ja" />
+    <locale android:name="zh-Hans" />
+    <locale android:name="zh-Hant" />
+    <locale android:name="ko" />
+</locale-config>

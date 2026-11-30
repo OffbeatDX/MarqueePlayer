@@ -374,7 +374,7 @@ pub fn next_look(st: &Rc<State>) {
     if !st.settings.borrow().visualizer {
         crate::toggle_visualizer(st);
     }
-    crate::views::flash(st, &format!("Visualizer: {}", pick_name(p, &us)));
+    crate::views::flash(st, &tr!("Visualizer: {}", pick_name(p, &us)));
 }
 
 /// The key that cycles where it shows: behind the page, in the panel (its tab chosen, or
@@ -396,8 +396,8 @@ pub fn cycle_placement(st: &Rc<State>) {
     }
     placement_changed(st);
     let here = app.global::<Nav>().get_page() == Page::NowPlaying;
-    let words = if was_on { p.words().to_owned() } else { format!("on, {}", p.words()) };
-    crate::views::flash(st, &format!("Visualizer: {words}{}", if here { "" } else { " (on Now playing)" }));
+    let words = if was_on { p.words().to_owned() } else { tr!("on, {}", p.words()) };
+    crate::views::flash(st, &tr!("Visualizer: {}{}", words, if here { "" } else { " (on Now playing)" }));
 }
 
 /// One choice of the look, by what it is ("style", "colours", "colour_by", "detail",
@@ -478,7 +478,7 @@ pub fn set_opacity(st: &Rc<State>, pct: u32) {
             }
         })
     });
-    crate::views::flash(st, &format!("Visualizer opacity {pct}%"));
+    crate::views::flash(st, &tr!("Visualizer opacity {}%", pct));
 }
 
 /// The custom gradient's colour `slot` (0 bottom, 2 top), a swatch on either way.
@@ -504,7 +504,7 @@ pub fn reset(st: &Rc<State>) {
     publish(st);
     placement_changed(st);
     restyle(st);
-    crate::views::flash(st, "Visualizer reset");
+    crate::views::flash(st, &tr!("Visualizer reset"));
 }
 
 fn placement_changed(st: &Rc<State>) {
@@ -537,7 +537,7 @@ pub fn publish(st: &Rc<State>) {
     let based = s.based_on.clone().filter(|n| us.iter().any(|u| &u.name == n));
     g.set_look_name(match current {
         Some(p) => pick_name(p, &us),
-        None => "Custom".to_owned(),
+        None => tr!("Custom"),
     }
     .into());
     g.set_user_current(match current {
@@ -573,13 +573,13 @@ pub fn publish(st: &Rc<State>) {
     g.set_can_mirror(matches!(l.style, Style::Bars | Style::Line));
     g.set_refl_size(pct_text(l.reflection_size).into());
     g.set_refl_strength(pct_text(l.reflection_strength).into());
-    g.set_sensitivity(if l.sensitivity == 0 { "0 dB".into() } else { format!("{:+} dB", l.sensitivity).into() });
+    g.set_sensitivity(if l.sensitivity == 0 { tr!("0 dB").into() } else { format!("{:+} dB", l.sensitivity).into() });
     g.set_intensity(pct_text(l.intensity).into());
     g.set_opacity(pct_text(l.strength(s.placement == Placement::Behind)).into());
     g.set_opacity_behind(pct_text(l.prominence).into());
     g.set_opacity_elsewhere(pct_text(l.opacity).into());
     g.set_refl_share(if l.reflection && l.style.reflects() { l.reflection_size } else { 0.0 });
-    let names: Vec<SharedString> = l.custom.iter().map(|c| look::SWATCHES[look::swatch_of(c)].0.into()).collect();
+    let names: Vec<SharedString> = l.custom.iter().map(|c| marquee_i18n::tr_static(look::SWATCHES[look::swatch_of(c)].0).into()).collect();
     let cols: Vec<slint::Color> = l.custom.iter().map(|c| look::parse_hex(c).unwrap_or([255; 3])).map(|[r, gr, b]| slint::Color::from_rgb_u8(r, gr, b)).collect();
     g.set_custom_names(ModelRc::new(VecModel::from(names)));
     g.set_custom(ModelRc::new(VecModel::from(cols)));
@@ -591,7 +591,7 @@ pub fn publish(st: &Rc<State>) {
 
 /// A look in a few words, for a user preset's tooltip: "Ring, cover colours".
 pub fn describe(l: &Look) -> String {
-    format!("{}, {} colours", l.style.full_label(), l.colours.label().to_lowercase())
+    tr!("{}, {} colours", l.style.full_label(), l.colours.label().to_lowercase())
 }
 
 /// The colour schemes' swatches (the cover's change with the track).
@@ -1261,19 +1261,19 @@ pub fn menu_entries(st: &State, app: &AppWindow) -> Vec<crate::menus::Entry> {
     let current = s.current(&t, &us);
     let on = st.settings.borrow().visualizer;
     let pick = |label: &str, act: Act, checked: bool| if checked { Entry::Checked { label: label.into(), act } } else { Entry::Item { label: label.into(), act } };
-    let mut v = vec![pick("Visualizer", Act::VizToggle, on)];
+    let mut v = vec![pick(&tr!("Visualizer"), Act::VizToggle, on)];
     let now = (l.strength(s.placement == Placement::Behind) * 100.0).round() as u32;
     v.push(Entry::Choices {
-        label: format!("Opacity: {now}%"),
+        label: tr!("Opacity: {}%", now),
         children: OPACITY_STEPS.iter().map(|&p| pick(&format!("{p}%"), Act::VizOpacity(p), p == now)).collect(),
     });
     v.push(Entry::Separator);
-    v.push(Entry::Heading { label: "Presets".into() });
+    v.push(Entry::Heading { label: tr!("Presets") });
     v.extend(Preset::ALL.iter().enumerate().map(|(i, p)| pick(p.label(), Act::VizPreset(i), current == Some(Pick::BuiltIn(*p)))));
     if !us.is_empty() {
         let mine = match current {
-            Some(Pick::User(i)) => format!("Your presets: {}", us[i].name),
-            _ => "Your presets".to_owned(),
+            Some(Pick::User(i)) => tr!("Your presets: {}", us[i].name),
+            _ => tr!("Your presets"),
         };
         v.push(Entry::Choices {
             label: mine,
@@ -1281,10 +1281,10 @@ pub fn menu_entries(st: &State, app: &AppWindow) -> Vec<crate::menus::Entry> {
         });
     }
     v.push(Entry::Separator);
-    v.push(Entry::Heading { label: "Where it shows".into() });
+    v.push(Entry::Heading { label: tr!("Where it shows") });
     v.extend(Placement::ALL.iter().enumerate().map(|(i, p)| pick(p.label(), Act::VizPlacement(i), *p == s.placement)));
     v.push(Entry::Separator);
-    v.push(Entry::Item { label: "Visualizer settings\u{2026}".into(), act: Act::VizSettings });
+    v.push(Entry::Item { label: tr!("Visualizer settings\u{2026}"), act: Act::VizSettings });
     v
 }
 

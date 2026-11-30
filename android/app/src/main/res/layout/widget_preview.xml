@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The Now playing widget in the picker (API 31+ previewLayout): the 4x1 strip with an invented song. -->
+<!-- android:tint, not AppCompat's app:tint: a widget preview is drawn as RemoteViews. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:ignore="UseAppTint"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_preview_card_lilac"

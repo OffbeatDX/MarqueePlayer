@@ -13,6 +13,7 @@
 
     <!-- No backup: the session is encrypted with a Keystore key that a restore could not bring along. -->
     <!-- Predictive back: the system shows where Back goes while the gesture is in progress. -->
+    <!-- Languages: the system's per-app language screen (Android 13+) lists locales_config's. -->
     <application
         android:name=".MarqueeApp"
         android:allowBackup="false"
@@ -20,6 +21,7 @@
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
+        android:localeConfig="@xml/locales_config"
         android:supportsRtl="true"
         android:theme="@style/Theme.Marquee">
         <!-- Android Auto: a media app, browsed through PlaybackService. -->
@@ -136,6 +138,16 @@
             android:name="androidx.work.impl.foreground.SystemForegroundService"
             android:foregroundServiceType="dataSync"
             tools:node="merge" />
+
+        <!-- The language changed while the app wasn't running (the system's, or on Android 13+ this
+             app's own in system Settings): the widgets and the notification channels are redrawn in it. -->
+        <receiver
+            android:name=".i18n.LocaleChangedReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.LOCALE_CHANGED" />
+            </intent-filter>
+        </receiver>
 
         <!-- Media buttons (Bluetooth, headsets) start the service when it isn't running; it then
              resumes the saved queue (onPlaybackResumption), when there is one. -->

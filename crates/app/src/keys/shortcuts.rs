@@ -228,29 +228,29 @@ pub fn run(st: &Rc<State>, s: Shortcut) {
         Action::Next => playback::next(st),
         Action::VolumeUp | Action::VolumeDown => {
             let v = playback::nudge_volume(st, if a == Action::VolumeUp { 1 } else { -1 });
-            views::flash(st, &format!("Volume {}%", (v * 100.0).round()));
+            views::flash(st, &tr!("Volume {}%", (v * 100.0).round()));
         }
         Action::Mute => {
             playback::toggle_mute(st);
-            views::flash(st, if st.settings.borrow().muted { "Muted" } else { "Sound on" });
+            views::flash(st, &if st.settings.borrow().muted { tr!("Muted") } else { tr!("Sound on") });
         }
         Action::Shuffle => {
             playback::toggle_shuffle(st);
-            views::flash(st, if st.queue.borrow().shuffled() { "Shuffle on" } else { "Shuffle off" });
+            views::flash(st, &if st.queue.borrow().shuffled() { tr!("Shuffle on") } else { tr!("Shuffle off") });
         }
         Action::Repeat => {
             playback::cycle_repeat(st);
             let r = app.global::<crate::Player>().get_repeat();
-            views::flash(st, ["Repeat off", "Repeat all", "Repeat one"][r.clamp(0, 2) as usize]);
+            views::flash(st, &[tr!("Repeat off"), tr!("Repeat all"), tr!("Repeat one")][r.clamp(0, 2) as usize]);
         }
         Action::Favourite => {
             if views::playing_track_id(st) < 0 {
-                views::flash(st, "Nothing is playing");
+                views::flash(st, &tr!("Nothing is playing"));
                 return;
             }
             // Not changed: the pill already says why.
             if let Some(fav) = playback::toggle_favourite_current(st) {
-                views::flash(st, if fav { "Added to favourites" } else { "Removed from favourites" });
+                views::flash(st, &if fav { tr!("Added to favourites") } else { tr!("Removed from favourites") });
             }
         }
         Action::NowPlaying => {
@@ -273,7 +273,7 @@ pub fn run(st: &Rc<State>, s: Shortcut) {
         }
         Action::Visualizer => {
             crate::toggle_visualizer(st);
-            views::flash(st, if st.settings.borrow().visualizer { "Visualizer on" } else { "Visualizer off" });
+            views::flash(st, &if st.settings.borrow().visualizer { tr!("Visualizer on") } else { tr!("Visualizer off") });
         }
         Action::VisualizerLook => crate::visualizer::next_look(st),
         Action::VisualizerPlace => crate::visualizer::cycle_placement(st),

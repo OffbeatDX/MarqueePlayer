@@ -76,14 +76,14 @@ pub fn set_autostart(_edition: &Edition, on: bool) -> Result<(), String> {
         return match std::fs::remove_file(&path) {
             Ok(()) => Ok(()),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
-            Err(e) => Err(format!("cannot remove {} ({e})", path.display())),
+            Err(e) => Err(tr!("cannot remove {} ({})", path.display(), e)),
         };
     }
     let exe = this_exe().ok_or("cannot tell where the app is")?;
     if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir).map_err(|e| format!("cannot make {} ({e})", dir.display()))?;
+        std::fs::create_dir_all(dir).map_err(|e| tr!("cannot make {} ({})", dir.display(), e))?;
     }
-    std::fs::write(&path, agent_plist(&exe)).map_err(|e| format!("cannot write {} ({e})", path.display()))
+    std::fs::write(&path, agent_plist(&exe)).map_err(|e| tr!("cannot write {} ({})", path.display(), e))
 }
 
 pub fn default_apps_available(_edition: &Edition) -> bool {

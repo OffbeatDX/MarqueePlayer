@@ -98,18 +98,21 @@ fun Pill(
                 .clip(PillShape)
                 .then(if (filled) Modifier.background(palette.accent) else Modifier.background(GhostFill).border(1.dp, GhostBorder, PillShape))
                 .indication(interaction, ripple())
-                .padding(start = if (icon != null) (if (small) 9.dp else 11.dp) else (if (small) 11.dp else 14.dp), end = if (small) 11.dp else 14.dp, top = 4.dp, bottom = 4.dp),
+                // An empty text: the icon alone, as a round button (padded alike on both sides).
+                .padding(start = if (icon != null) (if (small) 9.dp else 11.dp) else (if (small) 11.dp else 14.dp), end = if (text.isEmpty() && icon != null) (if (small) 9.dp else 11.dp) else if (small) 11.dp else 14.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(if (small) 4.dp else 6.dp),
         ) {
             if (icon != null) Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(if (small) 15.dp else 18.dp))
-            Text(
-                text,
-                style = if (small) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
-                color = content,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            if (text.isNotEmpty()) {
+                Text(
+                    text,
+                    style = if (small) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
+                    color = content,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }

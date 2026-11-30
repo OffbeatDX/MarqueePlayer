@@ -95,7 +95,7 @@ impl ksni::Tray for Item {
     }
 
     fn title(&self) -> String {
-        "Marquee Player".into()
+        "Marquee Player".to_owned()
     }
 
     fn icon_pixmap(&self) -> Vec<ksni::Icon> {
@@ -126,14 +126,14 @@ impl ksni::Tray for Item {
             ksni::menu::StandardItem { label: label.into(), activate: Box::new(move |t: &mut Item| send(t.on, e)), ..Default::default() }.into()
         }
         vec![
-            item(if self.playing { "Pause" } else { "Play" }, TrayEvent::TogglePlay),
-            item("Next", TrayEvent::Next),
-            item("Previous", TrayEvent::Previous),
+            item(&if self.playing { tr!("Pause") } else { tr!("Play") }, TrayEvent::TogglePlay),
+            item(&tr!("Next"), TrayEvent::Next),
+            item(&tr!("Previous"), TrayEvent::Previous),
             ksni::MenuItem::Separator,
-            item("Show Marquee Player", TrayEvent::ShowWindow),
-            item("Mini player", TrayEvent::MiniPlayer),
-            item("About Marquee Player", TrayEvent::About),
-            item("Quit", TrayEvent::Quit),
+            item(&tr!("Show Marquee Player"), TrayEvent::ShowWindow),
+            item(&tr!("Mini player"), TrayEvent::MiniPlayer),
+            item(&tr!("About Marquee Player"), TrayEvent::About),
+            item(&tr!("Quit"), TrayEvent::Quit),
         ]
     }
 }

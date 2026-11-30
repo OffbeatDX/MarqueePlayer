@@ -96,7 +96,7 @@ impl Client {
                 .into_iter()
                 .map(|a| ListedAlbum { album: RemoteAlbum { id: a.id, ..Default::default() }, song_count: a.song_count })
                 .collect()),
-            Self::Plex(c) => c.albums(section.ok_or_else(|| Error::BadResponse("missing Plex music section".into()))?, size, offset),
+            Self::Plex(c) => c.albums(section.ok_or_else(|| Error::BadResponse(tr!("missing Plex music section")))?, size, offset),
         }
     }
 
@@ -131,5 +131,5 @@ impl Client {
 }
 
 fn short_album(read: usize, expected: u32) -> Error {
-    Error::BadResponse(format!("the album came with {read} of its {expected} songs"))
+    Error::BadResponse(tr!("the album came with {} of its {} songs", read, expected))
 }

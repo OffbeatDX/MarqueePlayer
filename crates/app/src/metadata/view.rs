@@ -240,7 +240,7 @@ pub fn shown(values: &[String], expanded: bool) -> (Vec<String>, bool) {
         let total = v.chars().count();
         if expanded {
             match cut(v, EXPANDED_CHARS, usize::MAX) {
-                Some(c) => out.push(format!("{c}\u{2026}\n({} more characters; Copy has them all)", audio::thousands((total - c.chars().count()) as u64))),
+                Some(c) => out.push(tr!("{}\u{2026}\n({} more characters; Copy has them all)", c, audio::thousands((total - c.chars().count()) as u64))),
                 None => out.push(v.clone()),
             }
             expandable |= cut(v, PREVIEW_CHARS, PREVIEW_LINES).is_some();
@@ -255,7 +255,7 @@ pub fn shown(values: &[String], expanded: bool) -> (Vec<String>, bool) {
         }
     }
     if values.len() > MAX_VALUES {
-        out.push(format!("and {} more values", values.len() - MAX_VALUES));
+        out.push(tr!("and {} more values", values.len() - MAX_VALUES));
     }
     (out.iter().map(|v| breakable(v)).collect(), expandable)
 }
@@ -263,7 +263,7 @@ pub fn shown(values: &[String], expanded: bool) -> (Vec<String>, bool) {
 /// "1,234 characters" for a long value, the notes of expandable rows.
 fn length_note(values: &[String]) -> String {
     let n: usize = values.iter().map(|v| v.chars().count()).sum();
-    format!("{} characters", audio::thousands(n as u64))
+    tr!("{} characters", audio::thousands(n as u64))
 }
 
 // ---- Copy all --------------------------------------------------------------------------
@@ -279,13 +279,14 @@ pub fn copy_all(head: &[String], lines: &[Line]) -> String {
         match l.kind {
             Kind::Heading => {
                 out.push('\n');
-                out.push_str(&l.label);
+                out.push_str(&marquee_i18n::tr_str(&l.label));
                 out.push('\n');
             }
             Kind::Field | Kind::Picture => {
                 let value = if l.copy.is_empty() { l.values.join("; ") } else { l.copy.clone() };
                 let value = value.replace('\n', "\n      ");
-                out.push_str(&format!("  {}: {value}", l.label));
+                out.push_str(&format!("  {}: {}", marquee_i18n::tr_str(&l.label), value));
+
                 if !l.note.is_empty() {
                     out.push_str(&format!("  ({})", l.note.replace('\n', " ")));
                 }
@@ -330,7 +331,7 @@ pub enum FileRead {
 }
 
 /// What View metadata says of a track only the server has, where a file's tags would be.
-pub const FROM_SERVER: &str = "From the server: this track has no file here, so no tags to read or edit.";
+pub const FROM_SERVER: &str = tr_noop!("From the server: this track has no file here, so no tags to read or edit.");
 
 #[derive(Clone, Debug)]
 pub struct ReadFile {
@@ -389,12 +390,12 @@ pub fn grouped_by(key: &str) -> (String, String) {
     // An album only a server has, without a MusicBrainz id: the server's own album
     // (`library::remote`), which has no folder or tags here.
     if key.starts_with("nd:") {
-        return ("The server's album".into(), "No MusicBrainz release id in the server's catalog".into());
+        return (tr!("The server's album"), tr!("No MusicBrainz release id in the server's catalog"));
     }
     match key.strip_prefix("mb:") {
-        Some(id) => ("Its MusicBrainz release".into(), id.to_owned()),
-        None if key.starts_with("t:various artists|") => ("A compilation: its title and folder".into(), "No MusicBrainz release id in its tags".into()),
-        None => ("Album artist, title and folder".into(), "No MusicBrainz release id in its tags".into()),
+        Some(id) => (tr!("Its MusicBrainz release"), id.to_owned()),
+        None if key.starts_with("t:various artists|") => (tr!("A compilation: its title and folder"), tr!("No MusicBrainz release id in its tags")),
+        None => (tr!("Album artist, title and folder"), tr!("No MusicBrainz release id in its tags")),
     }
 }
 
@@ -417,53 +418,53 @@ pub fn library_lines(t: &TrackInput) -> Vec<Line> {
     let scanned = drafted.as_ref().or_else(|| read.and_then(|r| r.scanned.as_ref()));
     let derived = scanned.map(|s| library::scan::display_names(s, path));
     let mut v = Vec::new();
-    let changed = |now: &str| if drafted.is_some() { format!("Once saved, the library shows {}", q(now)) } else { format!("The file now says {}; the next scan takes it", q(now)) };
+    let changed = |now: &str| if drafted.is_some() { tr!("Once saved, the library shows {}", q(now)) } else { tr!("The file now says {}; the next scan takes it", q(now)) };
     let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
     let compilation = t.album.as_ref().is_some_and(|a| a.compilation);
 
-    let mut title = Line::field("Title", tr.title.clone());
-    let mut artist = Line::field("Artist", tr.artist.clone());
-    let mut album = Line::field("Album", tr.album.clone());
-    let mut album_artist = Line::field("Album artist", tr.album_artist.clone());
+    let mut title = Line::field(tr_noop!("Title"), tr.title.clone());
+    let mut artist = Line::field(tr_noop!("Artist"), tr.artist.clone());
+    let mut album = Line::field(tr_noop!("Album"), tr.album.clone());
+    let mut album_artist = Line::field(tr_noop!("Album artist"), tr.album_artist.clone());
     if let (Some(s), Some((d_title, d_artist, d_album))) = (scanned, &derived) {
         if s.from_name.title {
-            title.note = format!("No title tag: from the file's name, {}", q(&stem));
+            title.note = tr!("No title tag: from the file's name, {}", q(&stem));
         } else if d_title != &tr.title {
             title = title.with_note(changed(d_title)).attention(true);
         }
         if s.artist.is_none() {
-            artist.note = if s.album_artist.is_some() { "No artist tag: the album artist".into() } else { "No artist tags".into() };
+            artist.note = if s.album_artist.is_some() { tr!("No artist tag: the album artist") } else { tr!("No artist tags") };
         } else if d_artist != &tr.artist {
             artist = artist.with_note(changed(d_artist)).attention(true);
         }
         if s.album.is_none() {
-            album.note = "No album tag: the folder's name".into();
+            album.note = tr!("No album tag: the folder's name");
         } else if names::norm(d_album) != names::norm(&tr.album) {
-            album = album.with_note(format!("The album's title, as most of its tracks have it: this file says {}", q(d_album))).attention(true);
+            album = album.with_note(tr!("The album's title, as most of its tracks have it: this file says {}", q(d_album))).attention(true);
         } else if d_album != &tr.album {
-            album.note = format!("This file spells it {}: the album takes its tracks' most common spelling", q(d_album));
+            album.note = tr!("This file spells it {}: the album takes its tracks' most common spelling", q(d_album));
         }
         let own = s.album_artist.clone();
         if compilation && !own.as_deref().is_some_and(names::is_various) {
             album_artist.note = if s.compilation {
-                "A compilation: this file is flagged as part of one, so its album is under Various Artists".into()
+                tr!("A compilation: this file is flagged as part of one, so its album is under Various Artists")
             } else {
-                "A compilation: different artists and no album artist tag, so one album under Various Artists".into()
+                tr!("A compilation: different artists and no album artist tag, so one album under Various Artists")
             };
         } else if let Some(own) = own {
             if names::norm(&own) != names::norm(&tr.album_artist) {
-                album_artist = album_artist.with_note(format!("The album's, as most of its tracks have it: this file says {}", q(&own))).attention(true);
+                album_artist = album_artist.with_note(tr!("The album's, as most of its tracks have it: this file says {}", q(&own))).attention(true);
             }
         } else if names::norm(&library::scan::album_artist_of(s)) == names::norm(&tr.album_artist) {
-            album_artist.note = if s.artist.is_some() { "No album artist tag: its tracks' artist".into() } else { "No artist tags at all".into() };
+            album_artist.note = if s.artist.is_some() { tr!("No album artist tag: its tracks' artist") } else { tr!("No artist tags at all") };
         } else {
-            album_artist.note = "No album artist tag on this file: the album's other tracks name it".into();
+            album_artist.note = tr!("No album artist tag on this file: the album's other tracks name it");
         }
     }
     // Who the library credits: each artist of a credit that names several, featured ones too.
     if t.credits.len() > 1 && artist.note.is_empty() {
-        let names: Vec<String> = t.credits.iter().map(|c| if c.featured { format!("{} (featured)", c.name) } else { c.name.clone() }).collect();
-        artist.note = format!("Credits {}: the track is on each one's page", names.join(", "));
+        let names: Vec<String> = t.credits.iter().map(|c| if c.featured { tr!("{} (featured)", c.name) } else { c.name.clone() }).collect();
+        artist.note = tr!("Credits {}: the track is on each one's page", names.join(", "));
         if scanned.is_some_and(|s| s.title.as_deref().is_some_and(|ti| !names::title_featured(ti).is_empty())) {
             artist.note.push_str(" (the title names a featured artist)");
         }
@@ -472,19 +473,19 @@ pub fn library_lines(t: &TrackInput) -> Vec<Line> {
 
     // The album's date as stored, and where a scan of this file takes it from.
     if let Some(a) = &t.album {
-        let mut date = Line::field("Date", a.date.clone().unwrap_or_else(|| "None".into()));
+        let mut date = Line::field(tr_noop!("Date"), a.date.clone().unwrap_or_else(|| tr!("None")));
         if let (Some(r), Some(s)) = (read, scanned) {
             match (date_source(&r.fields), &s.date) {
                 (Some((key, raw)), Some(d)) => {
-                    let from = if key == "DATE" { String::new() } else { format!("From {key} (no DATE tag)") };
-                    let norm = if &raw != d { format!("read from {} as {}", q(&raw), q(d)) } else { String::new() };
+                    let from = if key == "DATE" { String::new() } else { tr!("From {} (no DATE tag)", key) };
+                    let norm = if &raw != d { tr!("read from {} as {}", q(&raw), q(d)) } else { String::new() };
                     let mut note = [from, norm].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join("; ");
                     if a.date.as_deref() != Some(d.as_str()) {
                         let same_year = a.date.as_deref().and_then(|x| x.get(..4)) == d.get(..4);
                         note = if same_year {
-                            format!("The album's: this file says {}", q(d))
+                            tr!("The album's: this file says {}", q(d))
                         } else {
-                            format!("The album's, as most of its tracks have it: this file says {}", q(d))
+                            tr!("The album's, as most of its tracks have it: this file says {}", q(d))
                         };
                         date.attention = !same_year;
                     }
@@ -494,56 +495,56 @@ pub fn library_lines(t: &TrackInput) -> Vec<Line> {
                     date.note = note;
                 }
                 _ if a.date.is_some() => {
-                    date.note = "This file has no date: the album's, from its other tracks".into();
+                    date.note = tr!("This file has no date: the album's, from its other tracks");
                 }
-                _ => date.note = "No date tags".into(),
+                _ => date.note = tr!("No date tags"),
             }
         }
         v.push(date);
     }
-    let genre_text = if t.genres.is_empty() { t.genre.clone().unwrap_or_else(|| "None".into()) } else { t.genres.join(", ") };
-    let mut genre = Line::field(if t.genres.len() > 1 { "Genres" } else { "Genre" }, genre_text);
+    let genre_text = if t.genres.is_empty() { t.genre.clone().unwrap_or_else(|| tr!("None")) } else { t.genres.join(", ") };
+    let mut genre = Line::field(if t.genres.len() > 1 { tr_noop!("Genres") } else { tr_noop!("Genre") }, genre_text);
     genre.values = if t.genres.len() > 1 { t.genres.clone() } else { genre.values };
     if let Some(s) = scanned
         && s.genre != t.genre
     {
-        genre = genre.with_note(changed(s.genre.as_deref().unwrap_or("no genre"))).attention(true);
+        genre = genre.with_note(changed(s.genre.as_deref().unwrap_or(&tr!("no genre")))).attention(true);
     } else if t.genres.len() > 1 {
-        genre.note = "The track, and its album, is under each of these genres".into();
+        genre.note = tr!("The track, and its album, is under each of these genres");
     }
     v.push(genre);
     let mut place = Vec::new();
     if let Some(d) = tr.disc_no {
-        place.push(format!("Disc {d}"));
+        place.push(tr!("Disc {}", d));
     }
     place.push(match tr.track_no {
-        Some(n) => format!("track {n}"),
-        None => "no track number".into(),
+        Some(n) => tr!("track {}", n),
+        None => tr!("no track number"),
     });
-    let mut pos = Line::field("Disc and track", {
+    let mut pos = Line::field(tr_noop!("Disc and track"), {
         let s = place.join(", ");
         s[..1].to_uppercase() + &s[1..]
     });
     if let Some(s) = scanned {
         if s.track_no != tr.track_no || s.disc_no != tr.disc_no {
-            pos = pos.with_note("The file's numbers changed since the last scan").attention(true);
+            pos = pos.with_note(tr!("The file's numbers changed since the last scan")).attention(true);
         } else if s.from_name.track {
-            pos.note = format!("No track number tag: from the file's name, {}", q(&stem));
+            pos.note = tr!("No track number tag: from the file's name, {}", q(&stem));
         } else if let Some(raw) = &s.track_raw {
-            pos.note = format!("The track number tag is {}, not a number: ordered by file name", q(raw));
+            pos.note = tr!("The track number tag is {}, not a number: ordered by file name", q(raw));
         }
     }
     v.push(pos);
     if let Some(a) = &t.album {
         let (how, detail) = grouped_by(&a.key);
-        let mut g = Line::field("Album grouped by", how).with_note(detail);
+        let mut g = Line::field(tr_noop!("Album grouped by"), how).with_note(detail);
         if let (Some(s), true) = (scanned, !a.key.is_empty())
             && !same_album(&a.key, s, path)
         {
             g = if drafted.is_some() {
-                g.with_note("Once saved, this file moves to another album, with its plays and favourites")
+                g.with_note(tr!("Once saved, this file moves to another album, with its plays and favourites"))
             } else {
-                g.with_note("By its tags now, this file belongs to another album; the next scan moves it").attention(true)
+                g.with_note(tr!("By its tags now, this file belongs to another album; the next scan moves it")).attention(true)
             };
         }
         v.push(g);
@@ -551,9 +552,15 @@ pub fn library_lines(t: &TrackInput) -> Vec<Line> {
     // A draft's consequences are marked as such, not as something to look into.
     if drafted.is_some() {
         for l in &mut v {
-            if l.attention || l.note.starts_with("Once saved") {
+            // What saving will do ("Once saved, …" in English), told from the notes by their
+            // translations: the album move, or "the library shows …" around its value.
+            let moves = tr!("Once saved, this file moves to another album, with its plays and favourites");
+            let shows = tr!("Once saved, the library shows {}", '\u{0}');
+            let (pre, post) = shows.split_once('\u{0}').unwrap_or((shows.as_str(), ""));
+            let once = |n: &str| n == moves || (n.len() > pre.len() + post.len() && n.starts_with(pre) && n.ends_with(post));
+            if l.attention || once(&l.note) {
                 l.attention = false;
-                l.changed = l.note.starts_with("Once saved");
+                l.changed = once(&l.note);
             }
         }
     }
@@ -649,7 +656,7 @@ pub fn r128_db(raw: &str) -> Option<String> {
 /// "3/12" as "3 of 12".
 fn of_total(v: &str) -> String {
     match v.split_once('/') {
-        Some((n, t)) if !n.trim().is_empty() && !t.trim().is_empty() => format!("{} of {}", n.trim(), t.trim()),
+        Some((n, t)) if !n.trim().is_empty() && !t.trim().is_empty() => tr!("{} of {}", n.trim(), t.trim()),
         _ => v.to_owned(),
     }
 }
@@ -662,7 +669,7 @@ fn field_lines(f: &Field, blocks: &[BlockKind]) -> Vec<Line> {
     let make = |s: &meta::Source, note: String| {
         let key = f.def.map(|d| d.key).unwrap_or("");
         let values: Vec<String> = match s.binary {
-            Some(n) if s.values.is_empty() => vec![format!("Binary data, {}", details::size_text(n as u64))],
+            Some(n) if s.values.is_empty() => vec![tr!("Binary data, {}", details::size_text(n as u64))],
             _ => match key {
                 "TRACKNUMBER" | "DISCNUMBER" => s.values.iter().map(|v| of_total(v)).collect(),
                 _ => s.values.clone(),
@@ -673,7 +680,7 @@ fn field_lines(f: &Field, blocks: &[BlockKind]) -> Vec<Line> {
             _ => String::new(),
         };
         if f.def.is_none() && s.values.is_empty() && s.binary.is_none() {
-            extra = "Empty".into();
+            extra = tr!("Empty");
         }
         let note = [extra, note].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" \u{b7} ");
         Line {
@@ -692,7 +699,7 @@ fn field_lines(f: &Field, blocks: &[BlockKind]) -> Vec<Line> {
             .iter()
             .map(|s| {
                 let others: Vec<&String> = all.iter().filter(|n| **n != names(s)).collect();
-                let note = if others.is_empty() { format!("{}, twice with different values", names(s)) } else { format!("{}: differs from {}", names(s), others.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(", ")) };
+                let note = if others.is_empty() { tr!("{}, twice with different values", names(s)) } else { tr!("{}: differs from {}", names(s), others.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(", ")) };
                 make(s, note).attention(true)
             })
             .collect()
@@ -711,7 +718,7 @@ pub const NEW_COVER: usize = usize::MAX - 1;
 
 /// "“A”, “B”", or "nothing".
 fn quoted(v: &[String]) -> String {
-    if v.is_empty() { "nothing".into() } else { v.iter().map(|s| q(s)).collect::<Vec<_>>().join(", ") }
+    if v.is_empty() { tr!("nothing") } else { v.iter().map(|s| q(s)).collect::<Vec<_>>().join(", ") }
 }
 
 /// A field's lines with tag editing on: as `field_lines`, each saying what editing it does;
@@ -740,9 +747,9 @@ fn edit_lines(f: &Field, blocks: &[BlockKind], fields: &[Field], draft: Option<&
         let mut l = base(c.new.clone());
         l.changed = true;
         l.note = match (c.old.is_empty(), c.new.is_empty()) {
-            (_, true) => format!("Removed when you save (it was {})", quoted(&c.old)),
-            (true, false) => "Not set before: added when you save".into(),
-            _ => format!("Was {}", quoted(&c.old)),
+            (_, true) => tr!("Removed when you save (it was {})", quoted(&c.old)),
+            (true, false) => tr!("Not set before: added when you save"),
+            _ => tr!("Was {}", quoted(&c.old)),
         };
         return vec![l];
     }
@@ -750,7 +757,7 @@ fn edit_lines(f: &Field, blocks: &[BlockKind], fields: &[Field], draft: Option<&
         // A common field the file does not have (or holds within another: a total in "3/12").
         let mut l = base(metadata::tagedit::values_of(fields, &key));
         if !l.empty {
-            l.note = "Held with the number".into();
+            l.note = tr!("Held with the number");
         }
         return vec![l];
     }
@@ -767,17 +774,17 @@ fn edit_lines(f: &Field, blocks: &[BlockKind], fields: &[Field], draft: Option<&
 
 /// The Edit history: saves that wrote these files, newest first.
 fn history_lines(e: &EditView) -> Vec<Line> {
-    let mut v = vec![Line::heading("Edit history")];
+    let mut v = vec![Line::heading(tr_noop!("Edit history"))];
     if e.history.is_empty() {
-        v.push(Line::note("No saves of these files are kept.", false));
+        v.push(Line::note(tr!("No saves of these files are kept."), false));
     }
     for (i, (when, what, n, undone)) in e.history.iter().enumerate() {
         let mut l = Line::field(when, what.clone());
         l.id = format!("h:{i}");
         if *undone {
-            l.note = "Undone".into();
+            l.note = tr!("Undone");
         } else {
-            l.note = if *n == 1 { "Undo\u{2026}: puts back what it changed, if the file is still as it left it".into() } else { format!("Undo\u{2026}: puts back what it changed in these {n} files, if they are still as it left them") };
+            l.note = if *n == 1 { tr!("Undo\u{2026}: puts back what it changed, if the file is still as it left it") } else { tr!("Undo\u{2026}: puts back what it changed in this {n} file, if it is still as it left it" | "Undo\u{2026}: puts back what it changed in these {n} files, if they are still as it left them" % *n) };
             l.act = Act::Undo(i);
         }
         v.push(l);
@@ -795,8 +802,8 @@ pub fn lyrics_summary(text: &str) -> String {
     format!(
         "{} characters \u{b7} {} \u{b7} {}",
         audio::thousands(text.chars().count() as u64),
-        if lines == 1 { "1 line".to_owned() } else { format!("{lines} lines") },
-        if synced { "synced (time stamps)" } else { "plain text" }
+        tr!("{n} line" | "{n} lines" % lines),
+        if synced { tr!("synced (time stamps)") } else { tr!("plain text") }
     )
 }
 
@@ -804,7 +811,7 @@ pub fn lyrics_summary(text: &str) -> String {
 pub fn picture_text(format: &str, size: Option<(u32, u32)>, bytes: u64) -> String {
     let mut parts = vec![format.to_owned()];
     if let Some((w, h)) = size {
-        parts.push(format!("{} \u{d7} {} px", audio::thousands(u64::from(w)), audio::thousands(u64::from(h))));
+        parts.push(tr!("{} \u{d7} {} px", audio::thousands(u64::from(w)), audio::thousands(u64::from(h))));
     }
     parts.push(short_size(bytes));
     parts.join(" \u{b7} ")
@@ -818,31 +825,31 @@ pub fn short_size(bytes: u64) -> String {
 
 /// Every line of a track's view.
 pub fn track_lines(t: &TrackInput) -> Vec<Line> {
-    let mut v = vec![Line::heading("In the library")];
+    let mut v = vec![Line::heading(tr_noop!("In the library"))];
     if t.track.id > 0 {
         v.extend(library_lines(t));
     } else {
-        v.push(Line::note("Not in the library: a file opened from outside it.", false));
+        v.push(Line::note(tr!("Not in the library: a file opened from outside it."), false));
     }
     let read = match &t.file {
         FileRead::Pending => {
-            v.push(Line::heading("Tags"));
-            v.push(Line::note("Reading the file\u{2026}", false));
+            v.push(Line::heading(tr_noop!("Tags")));
+            v.push(Line::note(tr!("Reading the file\u{2026}"), false));
             None
         }
         FileRead::Missing => {
-            v.push(Line::heading("Tags"));
-            v.push(Line::note("The file is not there: moved, deleted, or on a drive not connected.", true));
+            v.push(Line::heading(tr_noop!("Tags")));
+            v.push(Line::note(tr!("The file is not there: moved, deleted, or on a drive not connected."), true));
             None
         }
         FileRead::Unreadable(e) => {
-            v.push(Line::heading("Tags"));
-            v.push(Line::note(format!("The file could not be read: {e}"), true));
+            v.push(Line::heading(tr_noop!("Tags")));
+            v.push(Line::note(tr!("The file could not be read: {}", e), true));
             None
         }
         FileRead::Server => {
-            v.push(Line::heading("From the server"));
-            v.push(Line::note(FROM_SERVER, false));
+            v.push(Line::heading(tr_noop!("From the server")));
+            v.push(Line::note(marquee_i18n::tr_static(FROM_SERVER), false));
             None
         }
         FileRead::Read(r) => Some(r.as_ref()),
@@ -853,12 +860,12 @@ pub fn track_lines(t: &TrackInput) -> Vec<Line> {
         let edit = t.edit.as_ref().filter(|_| r.editable.is_ok());
         let draft = edit.and_then(|e| e.draft.file(&t.track.path));
         if let (Some(_), Err(why)) = (&t.edit, &r.editable) {
-            v.push(Line::heading("Tags"));
-            v.push(Line::note(format!("This file cannot be edited: {why}."), false));
+            v.push(Line::heading(tr_noop!("Tags")));
+            v.push(Line::note(tr!("This file cannot be edited: {}.", why), false));
         }
         if r.fields.is_empty() && edit.is_none() {
-            v.push(Line::heading("Tags"));
-            v.push(Line::note("This file has no tags.", false));
+            v.push(Line::heading(tr_noop!("Tags")));
+            v.push(Line::note(tr!("This file has no tags."), false));
         }
         for g in [Group::Main, Group::Ids, Group::Sort, Group::Loudness, Group::Encoding] {
             let mut fields: Vec<Field> = r.fields.iter().filter(|f| f.group() == g).cloned().collect();
@@ -882,7 +889,7 @@ pub fn track_lines(t: &TrackInput) -> Vec<Line> {
             let mut first = true;
             for f in &fields {
                 if first {
-                    v.push(Line::heading(if g == Group::Main && fields.is_empty() { "Tags" } else { g.title() }));
+                    v.push(Line::heading(if g == Group::Main && fields.is_empty() { tr_noop!("Tags") } else { g.title() }));
                     first = false;
                 }
                 match edit {
@@ -891,14 +898,14 @@ pub fn track_lines(t: &TrackInput) -> Vec<Line> {
                 }
             }
             if g == Group::Main && edit.is_some_and(|e| !e.all_fields) {
-                v.push(Line::action("", "Show every field you can edit", Act::AllFields));
+                v.push(Line::action("", tr!("Show every field you can edit"), Act::AllFields));
             }
         }
         // Pictures.
-        v.push(Line::heading("Pictures"));
+        v.push(Line::heading(tr_noop!("Pictures")));
         let new_cover = draft.and_then(|d| d.cover.as_ref());
         if r.tags.pictures.is_empty() && new_cover.is_none() {
-            v.push(Line::note("No embedded pictures.", false));
+            v.push(Line::note(tr!("No embedded pictures."), false));
         }
         for (i, p) in r.tags.pictures.iter().enumerate() {
             let mut note = Vec::new();
@@ -911,7 +918,7 @@ pub fn track_lines(t: &TrackInput) -> Vec<Line> {
             let front = p.front || blocks.get(p.block) == Some(&BlockKind::Mp4);
             let going = new_cover.is_some() && front;
             if going {
-                note.push(if matches!(new_cover, Some(metadata::tagedit::Cover::Remove)) { "Removed when you save".into() } else { "Replaced when you save".into() });
+                note.push(if matches!(new_cover, Some(metadata::tagedit::Cover::Remove)) { tr!("Removed when you save") } else { tr!("Replaced when you save") });
             }
             let text = picture_text(&p.format, p.size, p.bytes as u64);
             v.push(Line {
@@ -933,42 +940,42 @@ pub fn track_lines(t: &TrackInput) -> Vec<Line> {
                     let (text, from) = p.describe();
                     v.push(Line {
                         kind: Kind::Picture,
-                        label: "New front cover".into(),
+                        label: tr!("New front cover"),
                         values: vec![text],
-                        note: [from.unwrap_or_default(), "Written when you save".into()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" \u{b7} "),
+                        note: [from.unwrap_or_default(), tr!("Written when you save")].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" \u{b7} "),
                         thumb: Some(NEW_COVER),
                         changed: true,
                         id: "p:new".into(),
                         ..Default::default()
                     });
-                    v.push(Line::action("", "Keep the cover as it is", Act::Cover(CoverAct::Keep)));
+                    v.push(Line::action("", tr!("Keep the cover as it is"), Act::Cover(CoverAct::Keep)));
                 }
-                Some(metadata::tagedit::Cover::Remove) => v.push(Line::action("", "Keep the cover as it is", Act::Cover(CoverAct::Keep))),
+                Some(metadata::tagedit::Cover::Remove) => v.push(Line::action("", tr!("Keep the cover as it is"), Act::Cover(CoverAct::Keep))),
                 None => {
-                    v.push(Line::action("", if has_front { "Replace the front cover\u{2026}" } else { "Add a front cover\u{2026}" }, Act::Cover(CoverAct::Pick)));
+                    v.push(Line::action("", if has_front { tr!("Replace the front cover\u{2026}") } else { tr!("Add a front cover\u{2026}") }, Act::Cover(CoverAct::Pick)));
                     if has_front {
-                        v.push(Line::action("", "Remove the front cover", Act::Cover(CoverAct::Remove)));
+                        v.push(Line::action("", tr!("Remove the front cover"), Act::Cover(CoverAct::Remove)));
                     }
                 }
             }
             let _ = e;
         }
         // Lyrics: present or not, how long; the text only on Copy.
-        v.push(Line::heading("Lyrics"));
+        v.push(Line::heading(tr_noop!("Lyrics")));
         let lyric_fields: Vec<&Field> = r.fields.iter().filter(|f| f.group() == Group::Lyrics).collect();
-        let lrc = r.lrc.as_ref().map(|name| format!("The app shows {} beside the file instead", q(name)));
+        let lrc = r.lrc.as_ref().map(|name| tr!("The app shows {} beside the file instead", q(name)));
         if lyric_fields.is_empty() {
-            let mut l = Line::field("Lyrics", "None in the tags");
+            let mut l = Line::field(tr_noop!("Lyrics"), "None in the tags");
             l.copy.clear();
             if let Some(name) = &r.lrc {
-                l.note = format!("The app shows {} beside the file", q(name));
+                l.note = tr!("The app shows {} beside the file", q(name));
             }
             v.push(l);
         }
         for f in lyric_fields {
             for s in &f.sources {
                 let text = s.values.join("\n");
-                let summary = if s.binary.is_some() && s.values.is_empty() { format!("Binary data, {}", details::size_text(s.binary.unwrap_or(0) as u64)) } else { lyrics_summary(&text) };
+                let summary = if s.binary.is_some() && s.values.is_empty() { tr!("Binary data, {}", details::size_text(s.binary.unwrap_or(0) as u64)) } else { lyrics_summary(&text) };
                 let mut note = vec![blocks.get(s.block).map(|b| b.name()).unwrap_or_default() + " " + &s.key];
                 note.extend(lrc.clone());
                 v.push(Line {
@@ -983,7 +990,7 @@ pub fn track_lines(t: &TrackInput) -> Vec<Line> {
             }
         }
         if r.tags.dropped > 0 {
-            v.push(Line::note(format!("{} more items are in the file than are read here.", audio::thousands(r.tags.dropped as u64)), true));
+            v.push(Line::note(tr!("{} more items are in the file than are read here.", audio::thousands(r.tags.dropped as u64)), true));
         }
     }
     if let Some(e) = &t.edit
@@ -994,13 +1001,13 @@ pub fn track_lines(t: &TrackInput) -> Vec<Line> {
     // The file: its details, size and history (what the Properties panel showed). A track only
     // the server has: the server's file, as its catalog describes it, with no path here.
     let remote = matches!(t.file, FileRead::Server);
-    v.push(Line::heading(if remote { "The server's file" } else { "File" }));
+    v.push(Line::heading(if remote { tr_noop!("The server's file") } else { tr_noop!("File") }));
     if let Some(why) = audio::unplayable_format(&t.track.audio, None) {
-        let what = if remote { "The server's file cannot be played here" } else { "This file cannot be played" };
-        v.push(Line::note(format!("{what}: {why}."), true));
+        let what = if remote { tr!("The server's file cannot be played here") } else { tr!("This file cannot be played") };
+        v.push(Line::note(format!("{}: {}.", what, why), true));
     }
     if !remote {
-        v.push(Line::field("Path", t.track.path.clone()));
+        v.push(Line::field(tr_noop!("Path"), t.track.path.clone()));
     }
     let known = Known {
         report: read.and_then(|r| r.report.clone()),
@@ -1035,9 +1042,9 @@ pub fn track_lines(t: &TrackInput) -> Vec<Line> {
 /// "Show the other 100", "Show 300 more (2,700 not listed yet)".
 fn more_text(rest: usize) -> String {
     if rest <= PAGE_ROWS {
-        format!("Show the other {}", audio::thousands(rest as u64))
+        tr!("Show the other {}", audio::thousands(rest as u64))
     } else {
-        format!("Show {PAGE_ROWS} more ({} not listed yet)", audio::thousands(rest as u64))
+        tr!("Show {} more ({} not listed yet)", PAGE_ROWS, audio::thousands(rest as u64))
     }
 }
 
@@ -1080,7 +1087,7 @@ pub struct Checks {
 }
 
 fn tracks_n(n: usize) -> String {
-    if n == 1 { "1 track".into() } else { format!("{n} tracks") }
+    tr!("{n} track" | "{n} tracks" % n)
 }
 
 /// The values of one tag across the album: the most common (ties: the first seen) is the
@@ -1097,12 +1104,12 @@ fn spread(c: &mut Checks, what: &str, label_missing: &str, values: &[(usize, Opt
         return;
     }
     let top = counts.iter().enumerate().max_by_key(|(i, (_, n))| (*n, std::cmp::Reverse(*i))).map(|(_, (v, _))| v.clone()).unwrap_or_default();
-    let show = |v: &Option<String>| v.as_deref().map(q).unwrap_or_else(|| "none".into());
-    c.summary.push((what.to_owned(), counts.iter().map(|(v, n)| format!("{} on {}", show(v), tracks_n(*n))).collect::<Vec<_>>().join(", ")));
+    let show = |v: &Option<String>| v.as_deref().map(q).unwrap_or_else(|| tr!("none"));
+    c.summary.push((what.to_owned(), counts.iter().map(|(v, n)| tr!("{} on {}", show(v), tracks_n(*n))).collect::<Vec<_>>().join(", ")));
     for (i, v) in values {
         if *v != top {
             c.rows[*i].push(match v {
-                Some(v) => format!("{what} {}", q(v)),
+                Some(v) => format!("{} {}", what, q(v)),
                 None => label_missing.to_owned(),
             });
         }
@@ -1117,35 +1124,35 @@ pub fn check_album(tracks: &[TrackFacts]) -> Checks {
     let unreadable = tracks.iter().filter(|t| matches!(t.file, FileBrief::Unreadable(_))).count();
     for (i, t) in tracks.iter().enumerate() {
         match &t.file {
-            FileBrief::Missing => c.rows[i].push("File missing".into()),
-            FileBrief::Unreadable(e) => c.rows[i].push(format!("Could not be read ({e})")),
+            FileBrief::Missing => c.rows[i].push(tr!("File missing")),
+            FileBrief::Unreadable(e) => c.rows[i].push(tr!("Could not be read ({})", e)),
             _ => {}
         }
     }
     if missing + unreadable > 0 {
         let mut parts = Vec::new();
         if missing > 0 {
-            parts.push(format!("{} missing", tracks_n(missing)));
+            parts.push(tr!("{} missing", tracks_n(missing)));
         }
         if unreadable > 0 {
-            parts.push(format!("{} not readable", tracks_n(unreadable)));
+            parts.push(tr!("{} not readable", tracks_n(unreadable)));
         }
-        c.summary.push(("Files".into(), parts.join(", ")));
+        c.summary.push((tr_noop!("Files").into(), parts.join(", ")));
     }
     // Tags, over the files read.
     let read: Vec<(usize, &Brief)> = tracks.iter().enumerate().filter_map(|(i, t)| if let FileBrief::Read(b) = &t.file { Some((i, b)) } else { None }).collect();
     let col = |f: fn(&Brief) -> Option<String>| read.iter().map(|(i, b)| (*i, f(b))).collect::<Vec<_>>();
-    spread(&mut c, "Album", "No album tag", &col(|b| b.album.clone()));
-    spread(&mut c, "Album artist", "No album artist tag", &col(|b| b.album_artist.clone()));
-    spread(&mut c, "Date", "No date", &col(|b| b.date.clone()));
-    spread(&mut c, "Genre", "No genre", &col(|b| b.genre.clone()));
-    spread(&mut c, "MusicBrainz release", "No MusicBrainz release id", &col(|b| b.mb_album.clone()));
+    spread(&mut c, tr_noop!("Album"), &tr!("No album tag"), &col(|b| b.album.clone()));
+    spread(&mut c, tr_noop!("Album artist"), &tr!("No album artist tag"), &col(|b| b.album_artist.clone()));
+    spread(&mut c, tr_noop!("Date"), &tr!("No date"), &col(|b| b.date.clone()));
+    spread(&mut c, tr_noop!("Genre"), &tr!("No genre"), &col(|b| b.genre.clone()));
+    spread(&mut c, tr_noop!("MusicBrainz release"), &tr!("No MusicBrainz release id"), &col(|b| b.mb_album.clone()));
     let with_rg = read.iter().filter(|(_, b)| b.replaygain).count();
     if with_rg > 0 && with_rg < read.len() {
-        c.summary.push(("ReplayGain".into(), format!("Missing on {} of {}", read.len() - with_rg, tracks_n(read.len()))));
+        c.summary.push((tr_noop!("ReplayGain").into(), tr!("Missing on {} of {}", read.len() - with_rg, tracks_n(read.len()))));
         for (i, b) in &read {
             if !b.replaygain {
-                c.rows[*i].push("No ReplayGain".into());
+                c.rows[*i].push(tr!("No ReplayGain"));
             }
         }
     }
@@ -1158,7 +1165,7 @@ pub fn check_album(tracks: &[TrackFacts]) -> Checks {
             None => {
                 unnumbered += 1;
                 c.number[i] = true;
-                c.rows[i].push("No track number".into());
+                c.rows[i].push(tr!("No track number"));
             }
         }
     }
@@ -1176,41 +1183,41 @@ pub fn check_album(tracks: &[TrackFacts]) -> Checks {
         for (i, no) in nums {
             if seen[no] > 1 {
                 c.number[*i] = true;
-                c.rows[*i].push(format!("Track number {no} used {} times", seen[no]));
+                c.rows[*i].push(tr!("Track number {} used {n} time" | "Track number {} used {n} times" % seen[no], no));
             }
         }
         let mut dup: Vec<u32> = seen.iter().filter(|(_, n)| **n > 1).map(|(no, _)| *no).collect();
         dup.sort_unstable();
-        twice.extend(dup.iter().map(|no| if several_discs { format!("{no} (disc {d})") } else { no.to_string() }));
+        twice.extend(dup.iter().map(|no| if several_discs { tr!("{} (disc {})", no, d) } else { no.to_string() }));
         let max = nums.iter().map(|(_, n)| *n).max().unwrap_or(0);
         // Counted, and only the first 12 listed: a tag can say track 4000000000. Every number not
         // missing is one of the tracks, so the listing stops after at most `nums.len() + 12` steps.
         let absent = max as usize - seen.keys().filter(|&&k| (1..=max).contains(&k)).count();
         if absent > 0 {
             let list = (1..=max).filter(|k| !seen.contains_key(k)).take(12).map(|k| k.to_string()).collect::<Vec<_>>().join(", ") + if absent > 12 { ", \u{2026}" } else { "" };
-            gaps.push(if several_discs { format!("{list} on disc {d}") } else { list });
+            gaps.push(if several_discs { tr!("{} on disc {}", list, d) } else { list });
         }
     }
     let mut numbering = Vec::new();
     if !gaps.is_empty() {
-        numbering.push(format!("No track {}", gaps.join("; ")));
+        numbering.push(tr!("No track {}", gaps.join("; ")));
     }
     if !twice.is_empty() {
-        numbering.push(format!("used twice: {}", twice.join(", ")));
+        numbering.push(tr!("used twice: {}", twice.join(", ")));
     }
     if unnumbered > 0 {
-        numbering.push(format!("{} without a number", tracks_n(unnumbered)));
+        numbering.push(tr!("{} without a number", tracks_n(unnumbered)));
     }
     if !numbering.is_empty() {
         let s = numbering.join("; ");
-        c.summary.push(("Track numbers".into(), s[..1].to_uppercase() + &s[1..]));
+        c.summary.push((tr_noop!("Track numbers").into(), s[..1].to_uppercase() + &s[1..]));
     }
     let with_disc = tracks.iter().filter(|t| t.disc.is_some()).count();
     if with_disc > 0 && with_disc < n {
-        c.summary.push(("Disc numbers".into(), format!("Missing on {} of {}", n - with_disc, tracks_n(n))));
+        c.summary.push((tr_noop!("Disc numbers").into(), tr!("Missing on {} of {}", n - with_disc, tracks_n(n))));
         for (i, t) in tracks.iter().enumerate() {
             if t.disc.is_none() {
-                c.rows[i].push("No disc number".into());
+                c.rows[i].push(tr!("No disc number"));
             }
         }
     }
@@ -1225,7 +1232,7 @@ pub fn check_album(tracks: &[TrackFacts]) -> Checks {
     }
     if formats.len() > 1 {
         formats.sort_by_key(|(_, _, v)| std::cmp::Reverse(v.len()));
-        c.summary.push(("Formats".into(), formats.iter().map(|(_, name, v)| format!("{name} on {}", tracks_n(v.len()))).collect::<Vec<_>>().join(", ")));
+        c.summary.push((tr_noop!("Formats").into(), formats.iter().map(|(_, name, v)| tr!("{} on {}", name, tracks_n(v.len()))).collect::<Vec<_>>().join(", ")));
         for (_, _, v) in formats.iter().skip(1) {
             for i in v {
                 c.format[*i] = true;
@@ -1293,7 +1300,7 @@ pub struct Fix {
 
 fn length_text(secs: f64) -> String {
     if secs >= 3600.0 {
-        format!("{} h {} min", (secs / 3600.0) as u64, ((secs % 3600.0) / 60.0) as u64)
+        tr!("{} h {} min", (secs / 3600.0) as u64, ((secs % 3600.0) / 60.0) as u64)
     } else {
         crate::rows::format_time(secs)
     }
@@ -1313,7 +1320,7 @@ fn majority(values: impl Iterator<Item = Option<String>>) -> Option<(String, usi
 
 pub fn album_lines(a: &AlbumInput) -> Vec<Line> {
     let f = &a.facts;
-    let mut v = vec![Line::heading("Album")];
+    let mut v = vec![Line::heading(tr_noop!("Album"))];
     let opt = |label: &str, value: &Option<String>| value.as_ref().map(|x| Line::field(label, x.clone()));
     // The album's values are the most common among its tracks (scan::album_values): say so
     // where its files now mostly say something else (changed since the last scan).
@@ -1322,7 +1329,7 @@ pub fn album_lines(a: &AlbumInput) -> Vec<Line> {
         let (top, n) = majority(briefs.iter().map(|b| pick(b)))?;
         let same = |x: &str| stored.is_some_and(|s| names::norm(s) == names::norm(x));
         let stored_n = briefs.iter().filter(|b| pick(b).is_some_and(|x| same(&x))).count();
-        (!same(&top) && n > stored_n).then(|| format!("{n} of its {} now say {}; the next scan takes it", tracks_n(briefs.len()), q(&top)))
+        (!same(&top) && n > stored_n).then(|| tr!("{} of its {} now say {}; the next scan takes it", n, tracks_n(briefs.len()), q(&top)))
     };
     let mark = |mut l: Line, note: Option<String>| {
         if let Some(n) = note {
@@ -1331,80 +1338,80 @@ pub fn album_lines(a: &AlbumInput) -> Vec<Line> {
         }
         l
     };
-    v.push(mark(Line::field("Title", f.title.clone()), most(Some(&f.title), |b| b.album.clone())));
-    let mut aa = Line::field(if f.artists.len() > 1 { "Album artists" } else { "Album artist" }, f.album_artist.clone());
+    v.push(mark(Line::field(tr_noop!("Title"), f.title.clone()), most(Some(&f.title), |b| b.album.clone())));
+    let mut aa = Line::field(if f.artists.len() > 1 { tr_noop!("Album artists") } else { tr_noop!("Album artist") }, f.album_artist.clone());
     if f.compilation {
-        aa.note = "A compilation: flagged as one, or different artists without an album artist tag".into();
+        aa.note = tr!("A compilation: flagged as one, or different artists without an album artist tag");
     } else if f.artists.len() > 1 {
-        aa.note = format!("{}: the album is on each one's page", f.artists.join(", "));
+        aa.note = tr!("{}: the album is on each one's page", f.artists.join(", "));
     } else if !briefs.is_empty() && briefs.iter().all(|b| b.album_artist.is_none()) {
-        aa.note = "No album artist tag: its tracks' artist".into();
+        aa.note = tr!("No album artist tag: its tracks' artist");
     }
     v.push(if f.compilation { aa } else { mark(aa, most(Some(&f.album_artist), |b| b.album_artist.clone())) });
-    v.extend(opt("Album artist sort", &f.album_artist_sort));
-    v.push(mark(f.date.as_ref().map_or_else(|| Line::field("Date", "None"), |d| Line::field("Date", d.clone())), most(f.date.as_deref(), |b| b.date.clone())));
-    v.extend(opt("Original date", &f.original_date));
-    v.extend(opt("Release date", &f.release_date));
+    v.extend(opt(tr_noop!("Album artist sort"), &f.album_artist_sort));
+    v.push(mark(f.date.as_ref().map_or_else(|| Line::field(tr_noop!("Date"), tr!("None")), |d| Line::field(tr_noop!("Date"), d.clone())), most(f.date.as_deref(), |b| b.date.clone())));
+    v.extend(opt(tr_noop!("Original date"), &f.original_date));
+    v.extend(opt(tr_noop!("Release date"), &f.release_date));
     if f.genres.len() > 1 {
-        let mut g = Line::field("Genres", f.genres.join(", ")).with_note("Every genre of its tracks, the most common first: the album is under each");
+        let mut g = Line::field(tr_noop!("Genres"), f.genres.join(", ")).with_note(tr!("Every genre of its tracks, the most common first: the album is under each"));
         g.values = f.genres.clone();
         v.push(g);
     } else {
-        v.extend(opt("Genre", &f.genre).map(|l| mark(l, most(f.genre.as_deref(), |b| b.genre.clone()))));
+        v.extend(opt(tr_noop!("Genre"), &f.genre).map(|l| mark(l, most(f.genre.as_deref(), |b| b.genre.clone()))));
     }
-    v.extend(opt("Label", &f.label));
-    v.extend(opt("Release type", &f.release_type));
+    v.extend(opt(tr_noop!("Label"), &f.label));
+    v.extend(opt(tr_noop!("Release type"), &f.release_type));
     if let Some(e) = &a.edit {
         album_edit_lines(a, e, &mut v);
     }
 
-    v.push(Line::heading("In the library"));
+    v.push(Line::heading(tr_noop!("In the library")));
     let (how, detail) = grouped_by(&f.key);
-    v.push(Line::field("Grouped by", how).with_note(detail.clone()));
+    v.push(Line::field(tr_noop!("Grouped by"), how).with_note(detail.clone()));
     if library::remote::is_remote(&f.folder) {
         // An album only the server has: no folder here.
-        v.push(Line::field("Source", "From the server").with_note("No folder here: its tracks are the server's files"));
+        v.push(Line::field(tr_noop!("Source"), "From the server").with_note(tr!("No folder here: its tracks are the server's files")));
     } else {
-        v.push(Line::field("Folder", f.folder.clone()));
+        v.push(Line::field(tr_noop!("Folder"), f.folder.clone()));
     }
     let added = details::date_text(f.added_at / 1000);
-    let mut added_line = Line::field("Added", added);
+    let mut added_line = Line::field(tr_noop!("Added"), added);
     if f.added_source.as_deref() == Some("navidrome") {
-        added_line.note = format!("Imported from Navidrome; first seen here {}", details::date_text(f.first_seen / 1000));
+        added_line.note = tr!("Imported from Navidrome; first seen here {}", details::date_text(f.first_seen / 1000));
     }
     v.push(added_line);
-    v.push(Line::field("Favourite", f.favourite_since.map_or_else(|| "No".to_owned(), |t| format!("Yes, since {}", details::date_text(t)))));
+    v.push(Line::field(tr_noop!("Favourite"), f.favourite_since.map_or_else(|| tr!("No"), |t| tr!("Yes, since {}", details::date_text(t)))));
     v.push(Line::field(
-        "Plays",
+        tr_noop!("Plays"),
         match (f.plays, f.last_played) {
-            (0, _) => "Never played".to_owned(),
-            (n, Some(last)) => format!("{} \u{b7} last {}", if n == 1 { "1 play".into() } else { format!("{} plays", audio::thousands(n as u64)) }, details::date_text(last)),
-            (n, None) => format!("{n} plays"),
+            (0, _) => tr!("Never played"),
+            (n, Some(last)) => tr!("{} \u{b7} last {}", tr!("{n} play" | "{n} plays" % n), details::date_text(last)),
+            (n, None) => tr!("{n} play" | "{n} plays" % n),
         },
     ));
     let discs: HashSet<u32> = a.tracks.iter().map(|t| t.disc_no.unwrap_or(1)).collect();
-    v.push(Line::field("Tracks", if discs.len() > 1 { format!("{} on {} discs", tracks_n(a.tracks.len()), discs.len()) } else { tracks_n(a.tracks.len()) }));
-    v.push(Line::field("Length", length_text(a.tracks.iter().map(|t| t.duration).sum())));
-    v.push(Line::field("Size", details::size_text(f.size.max(0) as u64)));
+    v.push(Line::field(tr_noop!("Tracks"), if discs.len() > 1 { tr!("{} on {} discs", tracks_n(a.tracks.len()), discs.len()) } else { tracks_n(a.tracks.len()) }));
+    v.push(Line::field(tr_noop!("Length"), length_text(a.tracks.iter().map(|t| t.duration).sum())));
+    v.push(Line::field(tr_noop!("Size"), details::size_text(f.size.max(0) as u64)));
     let summary = audio::album_summary(&a.tracks.iter().map(|t| (t.audio, t.duration)).collect::<Vec<_>>());
-    v.push(Line::field("Format", if summary.line.is_empty() { "Not read yet".into() } else { summary.line }));
+    v.push(Line::field(tr_noop!("Format"), if summary.line.is_empty() { tr!("Not read yet") } else { summary.line }));
 
-    v.push(Line::heading("Cover"));
+    v.push(Line::heading(tr_noop!("Cover")));
     let cover = match &a.cover {
-        CoverFound::Pending => Line::field("Cover", "Looking\u{2026}"),
+        CoverFound::Pending => Line::field(tr_noop!("Cover"), "Looking\u{2026}"),
         CoverFound::Embedded { file, kind, text } => {
-            let mut l = Line::field("Cover", text.clone()).with_note(format!("{kind}, embedded in {}", q(file)));
-            l.copy = format!("{text}, {kind} embedded in {file}");
+            let mut l = Line::field(tr_noop!("Cover"), text.clone()).with_note(tr!("{}, embedded in {}", kind, q(file)));
+            l.copy = tr!("{}, {} embedded in {}", text, kind, file);
             l
         }
         CoverFound::Folder { file, text } => {
-            let mut l = Line::field("Cover", text.clone()).with_note(format!("{} in the album's folder", q(file)));
-            l.copy = format!("{text}, {file} in the album's folder");
+            let mut l = Line::field(tr_noop!("Cover"), text.clone()).with_note(tr!("{} in the album's folder", q(file)));
+            l.copy = tr!("{}, {} in the album's folder", text, file);
             l
         }
-        CoverFound::None { first } => Line::field("Cover", "None found").with_note(match first {
-            Some(f) => format!("No picture in {} and no image in the folder", q(f)),
-            None => "No image in the folder".into(),
+        CoverFound::None { first } => Line::field(tr_noop!("Cover"), "None found").with_note(match first {
+            Some(f) => tr!("No picture in {} and no image in the folder", q(f)),
+            None => tr!("No image in the folder"),
         }),
     };
     v.push(Line { kind: Kind::Picture, thumb: a.has_thumb.then_some(0), ..cover });
@@ -1419,34 +1426,34 @@ pub fn album_lines(a: &AlbumInput) -> Vec<Line> {
                 let (text, from) = p.describe();
                 v.push(Line {
                     kind: Kind::Picture,
-                    label: "New front cover".into(),
+                    label: tr!("New front cover"),
                     values: vec![text],
-                    note: [from.unwrap_or_default(), format!("Embedded in {} when you save, in place of their front covers", tracks_n(covers.iter().flatten().count()))].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" \u{b7} "),
+                    note: [from.unwrap_or_default(), tr!("Embedded in {} when you save, in place of their front covers", tracks_n(covers.iter().flatten().count()))].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" \u{b7} "),
                     thumb: Some(NEW_COVER),
                     changed: true,
                     id: "p:new".into(),
                     ..Default::default()
                 });
-                v.push(Line::action("", "Keep the covers as they are", Act::Cover(CoverAct::Keep)));
+                v.push(Line::action("", tr!("Keep the covers as they are"), Act::Cover(CoverAct::Keep)));
             }
             Some(metadata::tagedit::Cover::Remove) => {
-                let mut l = Line::note(format!("The front cover is removed from {} when you save", tracks_n(covers.iter().flatten().count())), false);
+                let mut l = Line::note(tr!("The front cover is removed from {} when you save", tracks_n(covers.iter().flatten().count())), false);
                 l.changed = true;
                 v.push(l);
-                v.push(Line::action("", "Keep the covers as they are", Act::Cover(CoverAct::Keep)));
+                v.push(Line::action("", tr!("Keep the covers as they are"), Act::Cover(CoverAct::Keep)));
             }
             None if n > 0 => {
-                let what = if fronts > 0 { format!("Replace the front cover of {}\u{2026}", if n == a.tracks.len() { format!("all {}", tracks_n(n)) } else { tracks_n(n) }) } else { format!("Embed a front cover in {}\u{2026}", if n == a.tracks.len() { format!("all {}", tracks_n(n)) } else { tracks_n(n) }) };
+                let what = if fronts > 0 { tr!("Replace the front cover of {}\u{2026}", if n == a.tracks.len() { tr!("all {}", tracks_n(n)) } else { tracks_n(n) }) } else { tr!("Embed a front cover in {}\u{2026}", if n == a.tracks.len() { tr!("all {}", tracks_n(n)) } else { tracks_n(n) }) };
                 v.push(Line::action("", what, Act::Cover(CoverAct::Pick)));
                 if fronts > 0 {
-                    v.push(Line::action("", format!("Remove the embedded front cover from {}", tracks_n(fronts)), Act::Cover(CoverAct::Remove)));
+                    v.push(Line::action("", tr!("Remove the embedded front cover from {}", tracks_n(fronts)), Act::Cover(CoverAct::Remove)));
                 }
             }
             None => {}
         }
     }
     if a.facts.art.is_none() && matches!(a.cover, CoverFound::Embedded { .. } | CoverFound::Folder { .. }) {
-        v.push(Line::note("Not shown yet: the next scan of this folder takes it.", false));
+        v.push(Line::note(tr!("Not shown yet: the next scan of this folder takes it."), false));
     }
 
     // What the tracks disagree on: with a draft, as they will once it is saved.
@@ -1455,9 +1462,9 @@ pub fn album_lines(a: &AlbumInput) -> Vec<Line> {
     let new_of = |i: usize, k: &str| path_draft(i).and_then(|d| d.fields.get(k)).map(|c| c.new.clone());
     let facts = draft_facts(a);
     let checks = check_album(&facts);
-    v.push(Line::heading("Consistency"));
+    v.push(Line::heading(tr_noop!("Consistency")));
     if draft.is_some_and(|d| !d.is_empty()) {
-        v.push(Line::note("As the tracks will be once your changes are saved.", false));
+        v.push(Line::note(tr!("As the tracks will be once your changes are saved."), false));
     }
     let pending = facts.iter().filter(|t| t.file == FileBrief::Pending).count();
     let fixes = if a.edit.is_some() && pending == 0 { album_fixes(a, &facts) } else { Vec::new() };
@@ -1468,13 +1475,13 @@ pub fn album_lines(a: &AlbumInput) -> Vec<Line> {
         }
     }
     if pending > 0 {
-        v.push(Line::note(format!("Reading the tags of {}\u{2026} {} of {} done", tracks_n(facts.len()), facts.len() - pending, facts.len()), false));
+        v.push(Line::note(tr!("Reading the tags of {}\u{2026} {} of {} done", tracks_n(facts.len()), facts.len() - pending, facts.len()), false));
     } else if checks.summary.is_empty() {
-        v.push(Line::note("The tracks agree: nothing to fix.", false));
+        v.push(Line::note(tr!("The tracks agree: nothing to fix."), false));
     }
 
-    v.push(Line::heading("Tracks"));
-    v.push(Line { kind: Kind::TableHead, cells: ["Disc", "#", "Title", "Artist", "Length", "Format"].map(str::to_owned).to_vec(), ..Default::default() });
+    v.push(Line::heading(tr_noop!("Tracks")));
+    v.push(Line { kind: Kind::TableHead, cells: [tr_noop!("Disc"), "#", tr_noop!("Title"), tr_noop!("Artist"), tr_noop!("Length"), tr_noop!("Format")].map(str::to_owned).to_vec(), ..Default::default() });
     let several_discs = facts.iter().map(|t| t.disc.unwrap_or(1)).collect::<HashSet<u32>>().len() > 1;
     let limit = a.table_limit.max(PAGE_ROWS);
     let editable = |i: usize| a.edit.is_some() && a.briefs.get(i).and_then(Option::as_ref).is_some_and(|b| b.editable.is_ok());
@@ -1484,18 +1491,18 @@ pub fn album_lines(a: &AlbumInput) -> Vec<Line> {
         let disc = facts[i].disc;
         let mut was = Vec::new();
         if number.is_some() {
-            was.push(t.track_no.map_or_else(|| "no number".to_owned(), |n| format!("number {n}")));
+            was.push(t.track_no.map_or_else(|| tr!("no number"), |n| tr!("number {}", n)));
         }
         if title.is_some() {
-            was.push(format!("title {}", q(&t.title)));
+            was.push(tr!("title {}", q(&t.title)));
         }
         if artist.is_some() {
-            was.push(format!("artist {}", q(&t.artist)));
+            was.push(tr!("artist {}", q(&t.artist)));
         }
         if new_of(i, "DISCNUMBER").is_some() {
-            was.push(t.disc_no.map_or_else(|| "no disc number".to_owned(), |n| format!("disc {n}")));
+            was.push(t.disc_no.map_or_else(|| tr!("no disc number"), |n| tr!("disc {}", n)));
         }
-        let changed_note = if was.is_empty() { String::new() } else { format!("Before: {}", was.join(", ")) };
+        let changed_note = if was.is_empty() { String::new() } else { tr!("Before: {}", was.join(", ")) };
         let note = [changed_note, issues.clone()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" \u{b7} ");
         v.push(Line {
             kind: Kind::Track,
@@ -1581,7 +1588,7 @@ fn album_edit_lines(a: &AlbumInput, _e: &EditView, v: &mut Vec<Line>) {
         _ => None,
     };
     // Rows the album has no value for yet: there to be filled in.
-    for (key, label, after) in [("GENRE", "Genre", "Release date"), ("LABEL", "Label", "Genre"), ("DISCTOTAL", "Total discs", "Label"), ("COMPILATION", "Compilation", "Total discs")] {
+    for (key, label, after) in [("GENRE", tr_noop!("Genre"), "Release date"), ("LABEL", tr_noop!("Label"), "Genre"), ("DISCTOTAL", tr_noop!("Total discs"), "Label"), ("COMPILATION", tr_noop!("Compilation"), "Total discs")] {
         let present = v[start..].iter().take_while(|l| l.kind != Kind::Heading).any(|l| key_of(&l.label) == Some(key) || l.label == label);
         if !present {
             let at = v[start..].iter().take_while(|l| l.kind != Kind::Heading).position(|l| l.label == after || key_of(&l.label) == key_of(after)).map_or(start + v[start..].iter().take_while(|l| l.kind != Kind::Heading).count(), |p| start + p + 1);
@@ -1607,38 +1614,38 @@ fn album_edit_lines(a: &AlbumInput, _e: &EditView, v: &mut Vec<Line>) {
             l.changed = true;
             l.attention = false;
             l.note = match (changed, was.is_empty()) {
-                (1, true) => "On 1 track when you save; it had none before".to_owned(),
-                (n, true) => format!("On {} when you save; they had none before", tracks_n(n)),
-                (1, false) => format!("On 1 track when you save; it was {}", quoted(&was)),
-                (n, false) => format!("On {} when you save; most had {}", tracks_n(n), quoted(&was)),
+                (1, true) => tr!("On 1 track when you save; it had none before"),
+                (n, true) => tr!("On {} when you save; they had none before", tracks_n(n)),
+                (1, false) => tr!("On 1 track when you save; it was {}", quoted(&was)),
+                (n, false) => tr!("On {} when you save; most had {}", tracks_n(n), quoted(&was)),
             };
         } else if matches!(key, "DISCTOTAL" | "COMPILATION") || l.values.is_empty() {
             l.values = value.clone();
         }
         if key == "COMPILATION" {
-            l.values = l.values.iter().map(|x| if x == "1" { "Yes".into() } else { "No".into() }).collect();
+            l.values = l.values.iter().map(|x| if x == "1" { tr!("Yes") } else { tr!("No") }).collect();
         }
-        l.empty = l.values.is_empty() || l.values.iter().all(|x| x == "None");
+        l.empty = l.values.is_empty() || l.values.iter().all(|x| *x == tr!("None"));
         if l.empty {
             l.values.clear();
         }
     }
     // Said once, under the heading: what editing these does.
     if n > 0 && !pending {
-        let what = if n == a.tracks.len() { format!("all {}", tracks_n(n)) } else { format!("the {} that can be edited (of {})", tracks_n(n), a.tracks.len()) };
-        v.insert(start, Line::note(format!("Editing a field here sets it on {what}."), false));
+        let what = if n == a.tracks.len() { tr!("all {}", tracks_n(n)) } else { tr!("the {} that can be edited (of {})", tracks_n(n), a.tracks.len()) };
+        v.insert(start, Line::note(tr!("Editing a field here sets it on {}.", what), false));
     }
 }
 
 /// The check a fix belongs under.
 fn fix_for(key: &str) -> &'static str {
     match key {
-        "ALBUM" => "Album",
-        "ALBUMARTIST" => "Album artist",
-        "DATE" => "Date",
-        "GENRE" => "Genre",
-        "TRACKNUMBER" => "Track numbers",
-        "DISCNUMBER" => "Disc numbers",
+        "ALBUM" => tr_noop!("Album"),
+        "ALBUMARTIST" => tr_noop!("Album artist"),
+        "DATE" => tr_noop!("Date"),
+        "GENRE" => tr_noop!("Genre"),
+        "TRACKNUMBER" => tr_noop!("Track numbers"),
+        "DISCNUMBER" => tr_noop!("Disc numbers"),
         _ => "",
     }
 }
@@ -1650,7 +1657,7 @@ pub fn album_fixes(a: &AlbumInput, facts: &[TrackFacts]) -> Vec<Fix> {
     let editable: Vec<usize> = (0..a.tracks.len()).filter(|i| a.briefs.get(*i).and_then(Option::as_ref).is_some_and(|b| b.editable.is_ok())).collect();
     let briefs: Vec<(usize, &Brief)> = facts.iter().enumerate().filter_map(|(i, t)| if let FileBrief::Read(b) = &t.file { Some((i, b)) } else { None }).collect();
     let mut out = Vec::new();
-    let mut tag = |key: &str, label: &str, pick: fn(&Brief) -> Option<String>| {
+    let mut tag = |key: &str, label: &'static str, pick: fn(&Brief) -> Option<String>| {
         let values: Vec<(usize, Option<String>)> = briefs.iter().map(|(i, b)| (*i, pick(b))).collect();
         let Some((top, _)) = majority(values.iter().map(|(_, v)| v.clone())) else { return };
         let differ: Vec<usize> = values.iter().filter(|(i, v)| v.as_deref() != Some(top.as_str()) && editable.contains(i)).map(|(i, _)| *i).collect();
@@ -1658,15 +1665,15 @@ pub fn album_fixes(a: &AlbumInput, facts: &[TrackFacts]) -> Vec<Fix> {
             return;
         }
         out.push(Fix {
-            label: format!("Set {label} to {} on the {} that differ{}", q(&top), tracks_n(differ.len()), if differ.len() == 1 { "s" } else { "" }),
+            label: tr!("Set {} to {} on the {n} track that differs" | "Set {} to {} on the {n} tracks that differ" % differ.len(), marquee_i18n::tr_static(label), q(&top)),
             key: key.to_owned(),
             tracks: differ.into_iter().map(|i| (i, vec![top.clone()])).collect(),
         });
     };
-    tag("ALBUM", "the album", |b| b.album.clone());
-    tag("ALBUMARTIST", "the album artist", |b| b.album_artist.clone());
-    tag("DATE", "the date", |b| b.date.clone());
-    tag("GENRE", "the genre", |b| b.genre.clone());
+    tag("ALBUM", tr_noop!("the album"), |b| b.album.clone());
+    tag("ALBUMARTIST", tr_noop!("the album artist"), |b| b.album_artist.clone());
+    tag("DATE", tr_noop!("the date"), |b| b.date.clone());
+    tag("GENRE", tr_noop!("the genre"), |b| b.genre.clone());
     // Numbers: 1, 2, 3... on each disc, in the order of the files' names.
     let mut by_disc: std::collections::BTreeMap<u32, Vec<usize>> = std::collections::BTreeMap::new();
     for (i, f) in facts.iter().enumerate() {
@@ -1687,11 +1694,11 @@ pub fn album_fixes(a: &AlbumInput, facts: &[TrackFacts]) -> Vec<Fix> {
         facts.iter().any(|f| !seen.insert((f.disc.unwrap_or(1), f.number)))
     } || by_disc.values().any(|idx| idx.iter().filter_map(|i| facts[*i].number).max().unwrap_or(0) as usize != idx.len());
     if numbers_off && !numbering.is_empty() {
-        out.push(Fix { label: format!("Number the tracks in file order ({} to change)", tracks_n(numbering.len())), key: "TRACKNUMBER".into(), tracks: numbering });
+        out.push(Fix { label: tr!("Number the tracks in file order ({} to change)", tracks_n(numbering.len())), key: "TRACKNUMBER".into(), tracks: numbering });
     }
     let without: Vec<usize> = (0..facts.len()).filter(|i| facts[*i].disc.is_none() && editable.contains(i)).collect();
     if !without.is_empty() && without.len() < facts.len() {
-        out.push(Fix { label: format!("Fill in disc 1 on the {} without a disc number", tracks_n(without.len())), key: "DISCNUMBER".into(), tracks: without.into_iter().map(|i| (i, vec!["1".into()])).collect() });
+        out.push(Fix { label: tr!("Fill in disc 1 on the {} without a disc number", tracks_n(without.len())), key: "DISCNUMBER".into(), tracks: without.into_iter().map(|i| (i, vec!["1".into()])).collect() });
     }
     out
 }
@@ -1822,7 +1829,7 @@ pub fn open_track(st: &Rc<State>, track: Track) {
 /// An album's view (from its tile, the album page).
 pub fn open_album(st: &Rc<State>, id: i64) {
     let Ok(Some(facts)) = library::query::album_facts(&st.db, id) else {
-        crate::views::flash(st, "Album not found");
+        crate::views::flash(st, &tr!("Album not found"));
         return;
     };
     if !start(st) {
@@ -1956,7 +1963,7 @@ fn edit_state(p: &Path, tags: &FileTags) -> (Option<library::edit::Expect>, Resu
         }
     };
     let editable = match (&expect, editable) {
-        (None, Ok(())) => Err("it could not be read again".into()),
+        (None, Ok(())) => Err(tr!("it could not be read again")),
         (_, e) => e.map_err(lower),
     };
     (expect, editable)
@@ -2090,7 +2097,7 @@ fn find_cover(f: &AlbumFacts) -> (CoverFound, Option<meta::Thumb>) {
         let format = img.extension().map(|e| e.to_string_lossy().to_uppercase()).unwrap_or_default().replace("JPG", "JPEG");
         return match meta::image_file(&img, true) {
             Ok(f) => (CoverFound::Folder { file: name(&img), text: picture_text(&format, f.size, f.bytes) }, f.thumb),
-            Err(e) => (CoverFound::Folder { file: name(&img), text: format!("Could not be read: {e}") }, None),
+            Err(e) => (CoverFound::Folder { file: name(&img), text: tr!("Could not be read: {}", e) }, None),
         };
     }
     (CoverFound::None { first: first.as_ref().map(|p| name(p)) }, None)
@@ -2112,7 +2119,8 @@ fn to_row(l: &Line, expanded: bool, thumbs: &[Image], new_cover: Option<&Image>)
             Kind::TableHead => 4,
             Kind::Track => 5,
         },
-        label: l.label.as_str().into(),
+        // The labels are the source's (the code compares them): shown in the language in use.
+        label: marquee_i18n::tr_str(&l.label).into(),
         values: ModelRc::new(VecModel::from(values.into_iter().map(SharedString::from).collect::<Vec<_>>())),
         note: note.into(),
         attention: l.attention,
@@ -2121,7 +2129,7 @@ fn to_row(l: &Line, expanded: bool, thumbs: &[Image], new_cover: Option<&Image>)
         copyable: !l.copy.is_empty(),
         has_thumb: thumb.is_some(),
         thumb: thumb.unwrap_or_default(),
-        cells: ModelRc::new(VecModel::from(l.cells.iter().map(|c| SharedString::from(c.as_str())).collect::<Vec<_>>())),
+        cells: ModelRc::new(VecModel::from(l.cells.iter().map(|c| if l.kind == Kind::TableHead { marquee_i18n::tr_str(c).into() } else { SharedString::from(c.as_str()) }).collect::<Vec<_>>())),
         number_attention: l.number_attention,
         format_attention: l.format_attention,
         selectable: l.selectable(),
@@ -2196,18 +2204,18 @@ fn render(st: &Rc<State>, fresh: bool) {
             let i = &t.input;
             let sub = [i.track.artist.as_str(), i.track.album.as_str()].iter().filter(|s| !s.is_empty()).copied().collect::<Vec<_>>().join(" \u{b7} ");
             let blocks = match &i.file {
-                FileRead::Read(r) if r.tags.blocks.is_empty() => "No tags".to_owned(),
-                FileRead::Read(r) => format!("Tags: {}", r.tags.blocks.iter().map(|b| b.name()).collect::<Vec<_>>().join(", ")),
-                FileRead::Pending => "Reading the file\u{2026}".into(),
-                FileRead::Missing => "File missing".into(),
-                FileRead::Unreadable(_) => "File not readable".into(),
-                FileRead::Server => "From the server".into(),
+                FileRead::Read(r) if r.tags.blocks.is_empty() => tr!("No tags"),
+                FileRead::Read(r) => tr!("Tags: {}", r.tags.blocks.iter().map(|b| b.name()).collect::<Vec<_>>().join(", ")),
+                FileRead::Pending => tr!("Reading the file\u{2026}"),
+                FileRead::Missing => tr!("File missing"),
+                FileRead::Unreadable(_) => tr!("File not readable"),
+                FileRead::Server => tr!("From the server"),
             };
             (track_lines(i), ["TRACK".into(), i.track.title.clone(), sub, blocks], &t.thumbs)
         } else if let Some(a) = &v.album {
             let f = &a.input.facts;
             let thumbs = a.thumb.as_slice();
-            (album_lines(&a.input), ["ALBUM".into(), f.title.clone(), f.album_artist.clone(), f.date.clone().unwrap_or_else(|| "No date".into())], thumbs)
+            (album_lines(&a.input), ["ALBUM".into(), f.title.clone(), f.album_artist.clone(), f.date.clone().unwrap_or_else(|| tr!("No date"))], thumbs)
         } else {
             return None;
         };
@@ -2231,9 +2239,9 @@ fn render(st: &Rc<State>, fresh: bool) {
     m.set_no_file(path_of_view().is_some_and(|p| library::remote::is_remote(&p)));
     m.set_can_back(can_back);
     let (status, attention) = with(|v| match v.track.as_ref().map(|t| &t.input.file) {
-        Some(FileRead::Missing) => ("The file is missing: what the library knows is shown.".to_owned(), true),
-        Some(FileRead::Unreadable(_)) => ("The file could not be read: what the library knows is shown.".to_owned(), true),
-        Some(FileRead::Server) => ("On the server only: what the library knows is shown.".to_owned(), false),
+        Some(FileRead::Missing) => (tr!("The file is missing: what the library knows is shown."), true),
+        Some(FileRead::Unreadable(_)) => (tr!("The file could not be read: what the library knows is shown."), true),
+        Some(FileRead::Server) => (tr!("On the server only: what the library knows is shown."), false),
         _ => (String::new(), false),
     })
     .unwrap_or_default();
@@ -2464,11 +2472,11 @@ pub fn copy(st: &Rc<State>, i: i32) {
     if line.copy.is_empty() {
         return;
     }
-    let what = if line.kind == Kind::Track { "Path".to_owned() } else { line.label.clone() };
+    let what = if line.kind == Kind::Track { tr!("Path") } else { marquee_i18n::tr_str(&line.label) };
     if crate::explorer::copy_text(&line.copy) {
-        flash(st, &format!("Copied {}", what.to_lowercase().replace("musicbrainz", "MusicBrainz").replace("isrc", "ISRC")));
+        flash(st, &tr!("Copied: {}", what));
     } else {
-        flash(st, "Could not copy");
+        flash(st, &tr!("Could not copy"));
     }
 }
 
@@ -2490,9 +2498,9 @@ pub fn copy_all_text(st: &Rc<State>) -> Option<String> {
 pub fn copy_everything(st: &Rc<State>) {
     let Some(text) = copy_all_text(st) else { return };
     if crate::explorer::copy_text(&text) {
-        flash(st, "Copied everything");
+        flash(st, &tr!("Copied everything"));
     } else {
-        flash(st, "Could not copy");
+        flash(st, &tr!("Could not copy"));
     }
 }
 
@@ -2509,7 +2517,7 @@ fn path_of_view() -> Option<String> {
 pub fn explore(st: &Rc<State>) {
     let path = path_of_view().unwrap_or_default();
     if path.is_empty() || !crate::explorer::show(&path) {
-        flash(st, "Not found on disk");
+        flash(st, &tr!("Not found on disk"));
     }
 }
 
@@ -2587,7 +2595,7 @@ fn start_values(v: &Viewer, edit: &Edit) -> Option<Vec<String>> {
             let a = v.album.as_ref()?;
             let mut x = album_value(&a.input, k).0;
             if k == "COMPILATION" {
-                x = x.iter().map(|f| if f == "1" { "Yes".into() } else { "No".into() }).collect();
+                x = x.iter().map(|f| if f == "1" { tr!("Yes") } else { tr!("No") }).collect();
             }
             x
         }
@@ -2963,7 +2971,7 @@ pub fn cover(st: &Rc<State>, act: CoverAct) {
         CoverAct::Remove => set_cover(st, Some(metadata::tagedit::Cover::Remove)),
         CoverAct::Pick => {
             let Some(path) = metadata::tagedit::pick_image() else { return };
-            flash(st, "Reading the image\u{2026}");
+            flash(st, &tr!("Reading the image\u{2026}"));
             let s = session();
             let spawned = std::thread::Builder::new().name("mp-cover-pick".into()).spawn(move || {
                 library::background_thread();
@@ -3057,7 +3065,7 @@ pub fn review(st: &Rc<State>) {
     });
     match ready {
         Some(true) => show_review(st),
-        _ => flash(st, "Nothing to save"),
+        _ => flash(st, &tr!("Nothing to save")),
     }
 }
 
@@ -3071,7 +3079,7 @@ fn review_undo(st: &Rc<State>, i: usize) {
     match j.undo_edits(&save) {
         Ok(edits) => {
             with(|v| {
-                v.review = Some(Review { edits, label: format!("Undo: {}", save.header.label), undoes: Some(save.header.id.clone()) });
+                v.review = Some(Review { edits, label: tr!("Undo: {}", save.header.label), undoes: Some(save.header.id.clone()) });
                 v.stage = Stage::Review;
             });
             show_review(st);
@@ -3094,13 +3102,13 @@ fn show_review(st: &Rc<State>) {
                 lines.push(Line { kind: Kind::Note, values: vec![s.clone()], ..Default::default() });
             }
         }
-        let files = if n == 1 { "1 file".to_owned() } else { format!("{n} files") };
+        let files = tr!("{n} file" | "{n} files" % n);
         let undo = r.undoes.is_some();
-        let title = if undo { format!("Undo this save? {files} change back") } else { format!("Save these changes? {files} will change") };
+        let title = if undo { tr!("Undo this save? {} change back", files) } else { tr!("Save these changes? {} will change", files) };
         let note = if undo {
-            "Each file goes back to how it was before that save; one changed since is left alone and named.".to_owned()
+            tr!("Each file goes back to how it was before that save; one changed since is left alone and named.")
         } else {
-            "Each file is checked before it is replaced; one that fails is left as it is. Edit history can undo the save.".to_owned()
+            tr!("Each file is checked before it is replaced; one that fails is left as it is. Edit history can undo the save.")
         };
         Some((title, note, lines.iter().map(|l| to_row(l, false, &[], None)).collect::<Vec<_>>(), n))
     })
@@ -3111,7 +3119,7 @@ fn show_review(st: &Rc<State>) {
     m.set_review_title(title.into());
     m.set_review_note(note.into());
     m.set_review_rows(ModelRc::new(VecModel::from(rows)));
-    m.set_save_label(if with(|v| v.review.as_ref().is_some_and(|r| r.undoes.is_some())) == Some(true) { format!("Undo in {}", if n == 1 { "1 file".into() } else { format!("{n} files") }) } else if n == 1 { "Save 1 file".into() } else { format!("Save {n} files") }.into());
+    m.set_save_label(if with(|v| v.review.as_ref().is_some_and(|r| r.undoes.is_some())) == Some(true) { tr!("Undo in {}", tr!("{n} file" | "{n} files" % n)) } else { tr!("Save {n} file" | "Save {n} files" % n) }.into());
     sync_edit(st);
     bump_overlay(&m);
 }
@@ -3151,14 +3159,14 @@ pub fn save(st: &Rc<State>) {
     log::info!("tag editor: saving {total} files ({})", r.label);
     let started = metadata::tagedit::save(st, r.edits, r.label, r.undoes, on_saving);
     if !started {
-        flash(st, "Saving is not possible now");
+        flash(st, &tr!("Saving is not possible now"));
         return;
     }
     with(|v| v.stage = Stage::Saving);
     if let Some(app) = st.app.upgrade() {
         let m = app.global::<Meta>();
         m.set_progress(0.0);
-        m.set_progress_text(format!("Saving 1 of {total}\u{2026}").into());
+        m.set_progress_text(tr!("Saving 1 of {}\u{2026}", total).into());
         m.set_can_cancel(total > 1);
     }
     sync_edit(st);
@@ -3174,7 +3182,7 @@ pub fn cancel_save(st: &Rc<State>) {
     if let Some(app) = st.app.upgrade() {
         let m = app.global::<Meta>();
         m.set_can_cancel(false);
-        m.set_progress_text("Stopping after the file being saved\u{2026}".into());
+        m.set_progress_text(tr!("Stopping after the file being saved\u{2026}").into());
     }
 }
 
@@ -3187,7 +3195,7 @@ fn on_saving(st: &Rc<State>, msg: metadata::tagedit::Saving) {
                 m.set_progress(done as f32 / total as f32);
             }
             if done < total && m.get_can_cancel() {
-                m.set_progress_text(format!("Saving {} of {total}: {name}", done + 1).into());
+                m.set_progress_text(tr!("Saving {} of {}: {}", done + 1, total, name).into());
             }
         }
         metadata::tagedit::Saving::Done(o) => {
@@ -3281,7 +3289,7 @@ pub fn undo_result(st: &Rc<State>) {
     match j.undo_edits(&save) {
         Ok(edits) => {
             with(|v| {
-                v.review = Some(Review { edits, label: format!("Undo: {}", save.header.label), undoes: Some(save.header.id.clone()) });
+                v.review = Some(Review { edits, label: tr!("Undo: {}", save.header.label), undoes: Some(save.header.id.clone()) });
                 v.stage = Stage::Review;
             });
             show_review(st);
@@ -3389,7 +3397,7 @@ pub fn discard(st: &Rc<State>) {
         }
     });
     render(st, false);
-    flash(st, "Changes discarded");
+    flash(st, &tr!("Changes discarded"));
     focus_list(st);
 }
 
@@ -3397,7 +3405,7 @@ pub fn discard(st: &Rc<State>) {
 pub fn close_request(st: &Rc<State>) {
     let stage = with(|v| (v.stage, !v.draft.is_empty())).unwrap_or((Stage::View, false));
     match stage {
-        (Stage::Saving, _) => flash(st, "Saving: Cancel stops after the file being saved"),
+        (Stage::Saving, _) => flash(st, &tr!("Saving: Cancel stops after the file being saved")),
         (Stage::Review | Stage::Confirm, _) => back_to_edit(st),
         (Stage::Result, _) => result_done(st),
         (Stage::View, true) => {
@@ -3419,8 +3427,8 @@ pub fn close_request(st: &Rc<State>) {
 /// `None` when nothing would be lost.
 pub fn blocks_quit() -> Option<&'static str> {
     with(|v| match (v.stage, v.draft.is_empty()) {
-        (Stage::Saving, _) => Some("Tags are being saved: quit again when the save is done (or Cancel it)"),
-        (_, false) => Some("You have unsaved tag changes: save or discard them, then quit again"),
+        (Stage::Saving, _) => Some(marquee_i18n::tr_static(tr_noop!("Tags are being saved: quit again when the save is done (or Cancel it)"))),
+        (_, false) => Some(marquee_i18n::tr_static(tr_noop!("You have unsaved tag changes: save or discard them, then quit again"))),
         _ => None,
     })
     .flatten()

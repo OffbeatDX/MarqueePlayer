@@ -41,7 +41,7 @@ pub fn install(log: PathBuf) {
             .downcast_ref::<&str>()
             .map(|s| (*s).to_owned())
             .or_else(|| info.payload().downcast_ref::<String>().cloned())
-            .unwrap_or_else(|| "unknown panic".to_owned());
+            .unwrap_or_else(|| tr!("unknown panic"));
         let at = info.location().map(|l| format!("{}:{}", l.file(), l.line())).unwrap_or_default();
         let caught = library::guard::active() || player_core::guard::active();
         let backtrace = std::backtrace::Backtrace::force_capture();
@@ -56,7 +56,7 @@ pub fn install(log: PathBuf) {
         // The tray's wheel hook (if the pointer is over the icon) goes first: the system's
         // mouse input must not wait on a process that is going down.
         crate::platform::tray::release();
-        let message = message(&format!("Something went wrong inside Marquee Player ({what})."));
+        let message = message(&tr!("Something went wrong inside Marquee Player ({}).", what));
         if name == "main" {
             // Unwinding out of the event loop ends the process: `main` shows this once it has.
             *PENDING.lock().unwrap_or_else(|e| e.into_inner()) = Some(message);
@@ -98,7 +98,7 @@ pub fn install(log: PathBuf) {
 /// The message for a fatal error: what happened, that the app closes, where the log is, how to
 /// send it.
 pub fn message(what: &str) -> String {
-    let log = LOG.get().map(|p| p.display().to_string()).unwrap_or_else(|| "marquee-player.log in the app's data folder".into());
+    let log = LOG.get().map(|p| p.display().to_string()).unwrap_or_else(|| tr!("marquee-player.log in the app's data folder"));
     format!(
         "{what}\n\nMarquee Player has to close. Your library, playlists and settings are kept.\n\n\
          What happened is written in its log:\n{log}\n\

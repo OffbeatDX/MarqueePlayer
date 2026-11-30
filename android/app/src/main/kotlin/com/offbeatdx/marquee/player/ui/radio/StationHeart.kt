@@ -1,5 +1,8 @@
 package com.offbeatdx.marquee.player.ui.radio
 
+import androidx.compose.ui.res.stringResource
+import com.offbeatdx.marquee.player.R
+import com.offbeatdx.marquee.player.i18n.AppText
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Favorite
@@ -31,16 +34,16 @@ fun StationHeart(station: Station, modifier: Modifier = Modifier) {
     IconButton(
         onClick = {
             when (Stations.toggleKept(station)) {
-                null -> Library.post("Server stations are kept on the server")
-                true -> Library.post("Added to your stations")
-                false -> Library.post("Removed from your stations")
+                null -> Library.post(AppText.get(R.string.radio_server_kept))
+                true -> Library.post(AppText.get(R.string.radio_added))
+                false -> Library.post(AppText.get(R.string.radio_removed))
             }
         },
         modifier = modifier.size(48.dp),
     ) {
         Icon(
             if (kept) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-            contentDescription = if (kept) "Remove from your stations" else "Add to your stations",
+            contentDescription = stringResource(if (kept) R.string.core_now_station_remove else R.string.core_now_station_add),
             tint = if (kept) palette.accent else palette.text,
         )
     }

@@ -278,10 +278,10 @@ fn generation() -> u64 {
 fn info(tracks: &[Track]) -> String {
     let n = tracks.len();
     if n == 0 {
-        return "No tracks match its rules now".into();
+        return tr!("No tracks match its rules now");
     }
     let total: f64 = tracks.iter().map(|t| t.duration).sum();
-    format!("{n} {} \u{b7} {}", if n == 1 { "track" } else { "tracks" }, views::duration_text(total))
+    tr!("{n} track \u{b7} {}" | "{n} tracks \u{b7} {}" % n, views::duration_text(total))
 }
 
 fn names_of_playlists(st: &State) -> impl Fn(i64) -> Option<String> + '_ {
@@ -313,7 +313,7 @@ pub fn fill_page(st: &Rc<State>, id: i64) -> bool {
         }
         None => {
             show_tracks(st, &[], &rules.problems());
-            p.set_info("Working it out\u{2026}".into());
+            p.set_info(tr!("Working it out\u{2026}").into());
             ask_page(st, id);
         }
     }
@@ -348,7 +348,7 @@ fn got_page(st: &Rc<State>, id: i64, generation_then: u64, out: Result<Outcome, 
         Ok(o) => o,
         Err(e) => {
             log::warn!("smart playlist {id}: {e}");
-            Outcome { tracks: Vec::new(), problems: vec![format!("It could not be worked out: {e}")] }
+            Outcome { tracks: Vec::new(), problems: vec![tr!("It could not be worked out: {}", e)] }
         }
     };
     let same = UI.with(|u| {
@@ -385,7 +385,7 @@ pub fn shown_tracks(st: &State) -> Vec<Track> {
 
 /// Delete on a row, or Alt+Up / Down: a smart playlist's order and contents are its rules'.
 pub fn hint(st: &Rc<State>) {
-    views::flash_long(st, "A smart playlist fills itself: edit its rules instead");
+    views::flash_long(st, &tr!("A smart playlist fills itself: edit its rules instead"));
 }
 
 /// A new shuffle for the open smart playlist (its random order or selection).
@@ -418,14 +418,14 @@ pub fn playlist_rows(lists: &[query::Playlist]) -> Vec<crate::PlaylistRow> {
         .iter()
         .map(|p| {
             let (summary, info) = match &p.rules {
-                None => (String::new(), format!("{} {}", p.tracks, if p.tracks == 1 { "track" } else { "tracks" })),
+                None => (String::new(), tr!("{n} track" | "{n} tracks" % p.tracks)),
                 Some(json) => {
                     let s = Smart::from_json(json);
                     let count = UI.with(|u| u.borrow().counts.get(&p.id).copied());
                     if count.is_none_or(|c| c.0 != generation) {
                         stale.push((p.id, s.clone()));
                     }
-                    let info = count.map_or(String::new(), |(_, n, _)| format!("{n} {}", if n == 1 { "track" } else { "tracks" }));
+                    let info = count.map_or(String::new(), |(_, n, _)| tr!("{n} track" | "{n} tracks" % n));
                     (smart::summary(&s, &names), info)
                 }
             };
@@ -499,7 +499,7 @@ fn got_act(st: &Rc<State>, id: i64, act: Act, tracks: Vec<Track>) {
         Act::Enqueue => {
             let n = tracks.len();
             crate::playback::enqueue(st, tracks, false);
-            views::flash(st, &format!("Added {n} {} to the queue", if n == 1 { "track" } else { "tracks" }));
+            views::flash(st, &tr!("Added {n} track to the queue" | "Added {n} tracks to the queue" % n));
         }
         Act::Export { path, relative } => {
             crate::playlists::file::write_tracks(st, &tracks, &path, relative);
@@ -538,7 +538,7 @@ pub fn open_from_search(st: &Rc<State>) {
     views::navigate(st, Route::SmartEdit(-1));
     let e = app.global::<SmartEdit>();
     e.set_name_focus_seq(e.get_name_focus_seq() + 1);
-    views::flash(st, "Not saved yet: name it, then Save");
+    views::flash(st, &tr!("Not saved yet: name it, then Save"));
 }
 
 /// Edit smart playlist `id`'s rules.
@@ -560,12 +560,12 @@ pub fn duplicate(st: &Rc<State>, from: Option<i64>) {
     };
     let Some((name, s)) = base else {
         if from.is_none() {
-            set_save_error(st, "Fix the rule marked below first.");
+            set_save_error(st, &tr!("Fix the rule marked below first."));
         }
         return;
     };
     let taken: Vec<String> = query::playlists(&st.db).unwrap_or_default().into_iter().map(|p| p.name).collect();
-    let mut d = Draft::from_smart(None, &smartedit::unique_name(&format!("{} copy", name.trim()), &taken), &s);
+    let mut d = Draft::from_smart(None, &smartedit::unique_name(&tr!("{} copy", name.trim()), &taken), &s);
     d.dirty = true;
     UI.with(|u| u.borrow_mut().draft = Some(d));
     if from.is_none() && matches!(st.history.borrow().current, Route::SmartEdit(_)) {
@@ -577,7 +577,7 @@ pub fn duplicate(st: &Rc<State>, from: Option<i64>) {
         let e = app.global::<SmartEdit>();
         e.set_name_focus_seq(e.get_name_focus_seq() + 1);
     }
-    views::flash(st, "A copy, not saved yet");
+    views::flash(st, &tr!("A copy, not saved yet"));
 }
 
 /// Show the editor for route `SmartEdit(id)`: the draft kept for it (Back and Forward), or
@@ -860,14 +860,14 @@ fn ask_preview(st: &Rc<State>) {
                 u.preview_seq
             });
             if e.get_count_attention() || e.get_count().is_empty() {
-                e.set_count("Working it out\u{2026}".into());
+                e.set_count(tr!("Working it out\u{2026}").into());
                 e.set_count_attention(false);
             }
             send(Job::Preview { seq, smart: s, me: draft.id, ctx: ctx() });
         }
         Err((_, why)) => {
             UI.with(|u| u.borrow_mut().preview_seq += 1);
-            e.set_count(format!("Nothing to show yet: {}", lower_first(&why)).into());
+            e.set_count(tr!("Nothing to show yet: {}", lower_first(&why)).into());
             e.set_count_attention(true);
             e.set_preview_note("".into());
             st.lists.preview.set(Vec::new(), HashSet::new(), false);
@@ -893,18 +893,18 @@ fn got_preview(st: &Rc<State>, seq: u64, out: Result<Outcome, String>) {
     let out = match out {
         Ok(o) => o,
         Err(e2) => {
-            e.set_count(format!("It could not be worked out: {e2}").into());
+            e.set_count(tr!("It could not be worked out: {}", e2).into());
             e.set_count_attention(true);
             return;
         }
     };
     let n = out.tracks.len();
     let total: f64 = out.tracks.iter().map(|t| t.duration).sum();
-    e.set_count(if n == 0 { "Matches no tracks now".into() } else { format!("Matches {n} {} \u{b7} {}", if n == 1 { "track" } else { "tracks" }, views::duration_text(total)).into() });
+    e.set_count(if n == 0 { tr!("Matches no tracks now").into() } else { tr!("Matches {n} track \u{b7} {}" | "Matches {n} tracks \u{b7} {}" % n, views::duration_text(total)).into() });
     e.set_count_attention(false);
     let mut note = Vec::new();
     if n > PREVIEW_ROWS {
-        note.push(format!("The first {PREVIEW_ROWS} of {n}, in the playlist\u{2019}s order."));
+        note.push(tr!("The first {} of {}, in the playlist\u{2019}s order.", PREVIEW_ROWS, marquee_i18n::count(n)));
     }
     note.extend(out.problems.iter().cloned());
     e.set_preview_note(note.join(" ").into());
@@ -929,12 +929,12 @@ pub fn save(st: &Rc<State>) {
     let Some(draft) = UI.with(|u| u.borrow().draft.clone()) else { return };
     let name = draft.name.trim().to_owned();
     if name.is_empty() {
-        e.set_name_error("Name the playlist first.".into());
+        e.set_name_error(tr!("Name the playlist first.").into());
         e.set_name_focus_seq(e.get_name_focus_seq() + 1);
         return;
     }
     if let Some(other) = query::playlists(&st.db).unwrap_or_default().into_iter().find(|p| Some(p.id) != draft.id && crate::playlists::newplaylist::same_name(&p.name, &name)) {
-        e.set_name_error(format!("There is already a playlist called \u{201c}{}\u{201d}: give this one another name.", other.name).into());
+        e.set_name_error(tr!("There is already a playlist called \u{201c}{}\u{201d}: give this one another name.", other.name).into());
         e.set_name_focus_seq(e.get_name_focus_seq() + 1);
         return;
     }
@@ -944,13 +944,13 @@ pub fn save(st: &Rc<State>) {
             // Every line's problem shows now, not only those already touched.
             with_draft(|d| touch_all(&mut d.items));
             refresh(st);
-            e.set_save_error(format!("Not saved yet: {}", lower_first(&why)).into());
+            e.set_save_error(tr!("Not saved yet: {}", lower_first(&why)).into());
             focus_invalid(st, &at);
             return;
         }
     };
     if let Some(via) = smart::would_cycle(&st.db, draft.id, &s) {
-        e.set_save_error(format!("Not saved: \u{201c}{via}\u{201d} would bring this playlist into itself. Choose another playlist in that rule.").into());
+        e.set_save_error(tr!("Not saved: \u{201c}{}\u{201d} would bring this playlist into itself. Choose another playlist in that rule.", via).into());
         return;
     }
     let json = s.to_json();
@@ -962,7 +962,7 @@ pub fn save(st: &Rc<State>) {
         Ok(id) => id,
         Err(err) => {
             log::warn!("saving smart playlist {name:?}: {err}");
-            e.set_save_error(format!("Could not save it: {err}").into());
+            e.set_save_error(tr!("Could not save it: {}", err).into());
             return;
         }
     };
@@ -975,7 +975,7 @@ pub fn save(st: &Rc<State>) {
     });
     views::playlists_changed(st);
     views::replace(st, Route::Playlist(id));
-    views::flash(st, &format!("Saved \u{201c}{name}\u{201d}"));
+    views::flash(st, &tr!("Saved \u{201c}{}\u{201d}", name));
 }
 
 fn touch_all(items: &mut [smartedit::Item]) {
@@ -1003,8 +1003,8 @@ fn open_choice(st: &Rc<State>, key: i32, role: i32, x: f32, y: f32) {
     let n = names(st);
     let Some(o) = UI.with(|u| u.borrow().draft.as_ref().map(|d| d.options(&at, role, &n))) else { return };
     if o.labels.is_empty() {
-        let what = if role == Role::A { "There is nothing in the library to choose from yet" } else { "Nothing to choose" };
-        views::flash(st, what);
+        let what = if role == Role::A { tr!("There is nothing in the library to choose from yet") } else { tr!("Nothing to choose") };
+        views::flash(st, &what);
         return;
     }
     let Some(app) = st.app.upgrade() else { return };
@@ -1239,7 +1239,7 @@ pub fn wire(app: &AppWindow) {
             let Some(id) = st.open_playlist.get() else { return };
             // Not deleted: it stays open.
             if let Err(e) = query::delete_playlist(&st.db, id) {
-                return views::not_written(st, "Could not delete the playlist", &e);
+                return views::not_written(st, &tr!("Could not delete the playlist"), &e);
             }
             UI.with(|u| u.borrow_mut().pages.retain(|c| c.0 != id));
             views::playlists_changed(st);
@@ -1256,7 +1256,7 @@ pub fn freeze(st: &Rc<State>, id: i64) {
     let ids: Vec<i64> = shown_tracks(st).iter().map(|t| t.id).collect();
     let name = query::playlist_name(&st.db, id).ok().flatten().unwrap_or_default();
     let (x, y) = st.app.upgrade().map_or((400.0, 300.0), |app| (app.global::<MenuStore>().get_x(), app.global::<MenuStore>().get_y()));
-    crate::playlists::newplaylist::open(st, crate::playlists::newplaylist::Target::Tracks(ids), &format!("{name} (saved)"), x, y);
+    crate::playlists::newplaylist::open(st, crate::playlists::newplaylist::Target::Tracks(ids), &tr!("{} (saved)", name), x, y);
 }
 
 /// The menu's Rename on the smart playlist's page: rename in place.

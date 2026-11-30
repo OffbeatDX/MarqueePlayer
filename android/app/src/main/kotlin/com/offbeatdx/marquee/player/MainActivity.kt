@@ -10,18 +10,20 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import com.offbeatdx.marquee.player.art.StationLogos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
@@ -49,7 +51,8 @@ class PlayerHolder(app: Application) : AndroidViewModel(app) {
     override fun onCleared() = player.disconnect()
 }
 
-class MainActivity : ComponentActivity() {
+/** An AppCompatActivity for the per-app language: AppCompat applies it to the activity on Android 12. */
+class MainActivity : AppCompatActivity() {
     private val session: SessionViewModel by viewModels()
     private val holder: PlayerHolder by viewModels()
     private val player: PlayerConnection get() = holder.player
@@ -66,12 +69,23 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) handleOpen(intent)
         player.onBeforePlay = ::askForNotificationsOnce
         setContent {
+            // The state's text (the quality line) is made outside the composition: again in a new language.
+            val language = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+            androidx.compose.runtime.LaunchedEffect(language) { player.languageChanged() }
             val np by player.state.collectAsStateWithLifecycle()
             val pureBlack by UiSettings.pureBlack.collectAsStateWithLifecycle()
             val accentChoice by UiSettings.accent.collectAsStateWithLifecycle()
             // The accent follows the playing cover (fallback when nothing plays or it has no art), or is fixed.
-            // A station has no cover: its tile's colour, made usable as an accent, as on the desktop.
-            val stationAccent = np.station?.takeIf { np.hasItem }?.let { Accent.usable(StationTile.colour(it.name)).first }
+            // A station has no cover: its logo's colour, as on the desktop; its tile's colour without a
+            // logo (or until it has loaded), or for a grey one.
+            val station = np.station?.takeIf { np.hasItem }
+            val favicon = station?.favicon
+            // Lint misreads this producer (as Art.animatedAccent's, in the baseline): it does assign value.
+            @android.annotation.SuppressLint("ProduceStateDoesNotAssignValue")
+            val logoAccent by produceState<Int?>(null, favicon) {
+                value = StationLogos.accent(favicon)
+            }
+            val stationAccent = station?.let { logoAccent ?: Accent.usable(StationTile.colour(it.name)).first }
             val accent = animatedAccent(if (np.hasItem) np.coverArt else null, (accentChoice as? AccentChoice.Fixed)?.rgb ?: stationAccent)
             MarqueeTheme(accentRgb = accent, pureBlack = pureBlack) {
                 CompositionLocalProvider(LocalPlayer provides player) {

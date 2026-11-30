@@ -66,12 +66,12 @@ fn preset_rows(s: &crate::settings::Settings) -> (Vec<Option<String>>, Vec<Sound
     let mut rows = Vec::new();
     if now.is_none() {
         keys.push(None);
-        rows.push(SoundChoice { label: "Custom".into(), checked: true, curve: crate::eq::preset_curve(s, None).into(), ..Default::default() });
+        rows.push(SoundChoice { label: tr!("Custom").into(), checked: true, curve: crate::eq::preset_curve(s, None).into(), ..Default::default() });
     }
     let mut was_user = false;
     for (name, user) in crate::eq::preset_names(s) {
         rows.push(SoundChoice {
-            label: name.as_str().into(),
+            label: crate::eq::shown_name(&name).into(),
             checked: now.as_deref() == Some(name.as_str()),
             gap: user && !was_user,
             curve: crate::eq::preset_curve(s, Some(&name)).into(),
@@ -88,7 +88,7 @@ fn device_rows(s: &crate::settings::Settings) -> (Vec<Option<String>>, Vec<Sound
         .into_iter()
         .map(|c| {
             // The device the system default is now, quiet after it; or the chosen one is away.
-            let note = if c.away { Some("not connected".to_owned()) } else { c.device };
+            let note = if c.away { Some(tr!("not connected")) } else { c.device };
             let row = SoundChoice { label: c.label.into(), note: note.map(SharedString::from).unwrap_or_default(), checked: c.on, away: c.away, ..Default::default() };
             (c.id, row)
         })

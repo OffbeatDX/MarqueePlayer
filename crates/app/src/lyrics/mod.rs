@@ -76,14 +76,14 @@ thread_local! {
     static OFFSETS: RefCell<Option<Offsets>> = const { RefCell::new(None) };
 }
 
-pub const NONE: &str = "No lyrics for this track.";
+pub const NONE: &str = tr_noop!("No lyrics for this track.");
 /// The offer's first line; the tab says the rest (what would be sent) under it.
-const OFFER: &str = "No lyrics for this track.";
-const LOOKING: &str = "Looking up lyrics online\u{2026}";
-const NOT_FOUND: &str = "No lyrics for this track, here or on LRCLIB.";
+const OFFER: &str = tr_noop!("No lyrics for this track.");
+const LOOKING: &str = tr_noop!("Looking up lyrics online\u{2026}");
+const NOT_FOUND: &str = tr_noop!("No lyrics for this track, here or on LRCLIB.");
 const OFFLINE: &str = "LRCLIB could not be reached.";
-const REJECTED: &str = "You marked the online lyrics as wrong.";
-const INSTRUMENTAL: &str = "Instrumental: LRCLIB lists no words for this track.";
+const REJECTED: &str = tr_noop!("You marked the online lyrics as wrong.");
+const INSTRUMENTAL: &str = tr_noop!("Instrumental: LRCLIB lists no words for this track.");
 
 /// Start the lookup thread. Call once, with the settings loaded.
 pub fn install(st: &Rc<State>) {
@@ -262,7 +262,7 @@ fn delivered(st: &Rc<State>, g: u64, d: Delivery) {
         Delivery::Answer(Answer::NotFound) => set_state(st, "not-found", NOT_FOUND),
         Delivery::Answer(Answer::Rejected) => set_state(st, "rejected", REJECTED),
         Delivery::Offline(_) => set_state(st, "offline", OFFLINE),
-        Delivery::Failed(m) => set_state(st, "failed", &format!("Lyrics could not be looked up: {m}.")),
+        Delivery::Failed(m) => set_state(st, "failed", &tr!("Lyrics could not be looked up: {}.", m)),
         Delivery::Disabled => say_off(st),
     }
 }
@@ -318,7 +318,8 @@ fn set_state(st: &Rc<State>, online: &str, status: &str) {
     let Some(app) = st.app.upgrade() else { return };
     let s = app.global::<LyricsStore>();
     s.set_online(online.into());
-    s.set_status(status.into());
+    // The states' texts are marked where they are written (`tr_noop!`); the rest come translated.
+    s.set_status(marquee_i18n::tr_str(status).into());
 }
 
 fn show(st: &Rc<State>, l: Option<lyrics::Lyrics>) {
@@ -381,14 +382,14 @@ fn synced_shown() -> bool {
 pub fn nudge(st: &Rc<State>, steps: i32, say: bool) {
     if !synced_shown() {
         if say {
-            crate::views::flash(st, if SHOWN.with(|c| c.borrow().is_some()) { "These lyrics have no time stamps to move" } else { "No synced lyrics for this track" });
+            crate::views::flash(st, &if SHOWN.with(|c| c.borrow().is_some()) { tr!("These lyrics have no time stamps to move") } else { tr!("No synced lyrics for this track") });
         }
         return;
     }
     let now = lyrics::nudge(OFFSET.with(Cell::get), i64::from(steps) * lyrics::OFFSET_STEP_MS);
     set_offset(st, now);
     if say {
-        crate::views::flash(st, &format!("Lyrics timing {}", lyrics::offset_text(now)));
+        crate::views::flash(st, &tr!("Lyrics timing {}", lyrics::offset_text(now)));
     }
 }
 

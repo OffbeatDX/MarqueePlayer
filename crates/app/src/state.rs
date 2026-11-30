@@ -264,7 +264,7 @@ impl State {
             if !SAID.swap(true, std::sync::atomic::Ordering::Relaxed) {
                 let folder = self.paths.config.display().to_string();
                 crate::state::post(move |st| {
-                    crate::views::flash_long(st, &format!("Settings cannot be saved in {folder}: the folder is read-only or the disk is full"));
+                    crate::views::flash_long(st, &tr!("Settings cannot be saved in {}: the folder is read-only or the disk is full", folder));
                 });
             }
         }

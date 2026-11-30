@@ -1,5 +1,8 @@
 package com.offbeatdx.marquee.player.ui.components
 
+import androidx.compose.ui.res.stringResource
+import com.offbeatdx.marquee.player.R
+import com.offbeatdx.marquee.player.i18n.AppText
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.stateDescription
@@ -79,7 +82,7 @@ fun AlbumTile(
         modifier
             .alpha(if (dim) 0.45f else 1f)
             .clip(RoundedCornerShape(Tokens.RadiusCover))
-            .itemGestures(Item.OfAlbum(album), onClick = { onOpen(album.id) }, onClickLabel = "Open album", place = place)
+            .itemGestures(Item.OfAlbum(album), onClick = { onOpen(album.id) }, onClickLabel = stringResource(R.string.open_album), place = place)
             .padding(bottom = 6.dp),
     ) {
         CoverImage(
@@ -92,13 +95,14 @@ fun AlbumTile(
                 LevelGlyph(palette.accent, size = if (dense) 10.dp else 12.dp)
                 Spacer(Modifier.width(5.dp))
             }
+            val playingText = stringResource(R.string.playing)
             Text(
                 album.name,
                 style = if (dense) MaterialTheme.typography.labelMedium else MaterialTheme.typography.titleSmall,
                 color = if (playing) palette.accent else palette.text,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = if (playing) Modifier.semantics { stateDescription = "Playing" } else Modifier,
+                modifier = if (playing) Modifier.semantics { stateDescription = playingText } else Modifier,
             )
         }
         val sub = if (withYear) listOfNotNull(album.artist?.takeIf { it.isNotBlank() }, album.year?.takeIf { it > 0 }?.toString()).joinToString(" · ") else album.artist.orEmpty()
@@ -163,8 +167,8 @@ fun SongRow(
             .alpha(if (playable) 1f else 0.38f)
             .itemGestures(
                 Item.OfSong(song),
-                onClick = if (playable) onClick else ({ Library.post("Not available offline") }),
-                onClickLabel = if (playable) "Play from here" else null,
+                onClick = if (playable) onClick else ({ Library.post(AppText.get(R.string.not_available_offline)) }),
+                onClickLabel = if (playable) stringResource(R.string.play_from_here) else null,
                 place = place,
             )
             .padding(horizontal = Tokens.PageMargin, vertical = if (dense) 4.dp else 6.dp),
@@ -174,7 +178,8 @@ fun SongRow(
         when (lead) {
             is SongLead.Number -> Box(Modifier.width(if (dense) 22.dp else 28.dp), contentAlignment = if (dense) Alignment.CenterEnd else Alignment.CenterStart) {
                 if (current) {
-                    LevelGlyph(palette.accent, Modifier.semantics { contentDescription = "Playing" })
+                    val playingText = stringResource(R.string.playing)
+                    LevelGlyph(palette.accent, Modifier.semantics { contentDescription = playingText })
                 } else {
                     Text(lead.n?.toString() ?: "·", color = palette.textFaint, style = if (dense) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium)
                 }
@@ -218,10 +223,10 @@ fun SongRow(
             }
         }
         if (current && lead == SongLead.Cover) {
-            Icon(Icons.Rounded.GraphicEq, contentDescription = "Playing", tint = palette.accent, modifier = Modifier.size(20.dp))
+            Icon(Icons.Rounded.GraphicEq, contentDescription = stringResource(R.string.playing), tint = palette.accent, modifier = Modifier.size(20.dp))
         }
         if (offline.isDownloaded(song.id)) {
-            Icon(Icons.Rounded.DownloadDone, contentDescription = "Downloaded", tint = palette.textDim, modifier = Modifier.size(16.dp))
+            Icon(Icons.Rounded.DownloadDone, contentDescription = stringResource(R.string.downloaded), tint = palette.textDim, modifier = Modifier.size(16.dp))
         }
         Text(formatTime((song.duration ?: 0) * 1000L), color = if (dense) palette.textFaint else palette.textDim, style = MaterialTheme.typography.bodySmall)
     }
@@ -235,7 +240,7 @@ fun ArtistRow(artist: Artist, onOpen: (String) -> Unit, modifier: Modifier = Mod
         modifier
             .fillMaxWidth()
             .heightIn(min = 60.dp)
-            .itemGestures(Item.OfArtist(artist), onClick = { onOpen(artist.id) }, onClickLabel = "Open artist")
+            .itemGestures(Item.OfArtist(artist), onClick = { onOpen(artist.id) }, onClickLabel = stringResource(R.string.open_artist))
             .padding(horizontal = Tokens.PageMargin, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -258,7 +263,7 @@ fun PlaylistRow(playlist: Playlist, onOpen: (String) -> Unit, modifier: Modifier
         modifier
             .fillMaxWidth()
             .heightIn(min = 72.dp)
-            .itemGestures(Item.OfPlaylist(playlist), onClick = { onOpen(playlist.id) }, onClickLabel = "Open playlist")
+            .itemGestures(Item.OfPlaylist(playlist), onClick = { onOpen(playlist.id) }, onClickLabel = stringResource(R.string.open_playlist))
             .padding(horizontal = Tokens.PageMargin, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),

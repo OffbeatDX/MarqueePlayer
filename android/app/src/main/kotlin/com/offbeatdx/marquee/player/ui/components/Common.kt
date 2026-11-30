@@ -1,5 +1,9 @@
 package com.offbeatdx.marquee.player.ui.components
 
+import androidx.compose.ui.res.stringResource
+import com.offbeatdx.marquee.core.text.Text
+import com.offbeatdx.marquee.player.R
+import com.offbeatdx.marquee.player.i18n.AppText
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -56,6 +60,22 @@ val LocalScreenTop = compositionLocalOf { 0.dp }
 /** Whether the window is wide (rail layout): screens put headers beside their lists. */
 val LocalWide = compositionLocalOf { false }
 
+/**
+ * The page glow's colour (0xRRGGBB) a page asks for instead of the playing cover's: an album page
+ * glows in its own cover's accent. Null: the accent. Set it with [PageGlow].
+ */
+val LocalPageGlow = compositionLocalOf<androidx.compose.runtime.MutableState<Int?>> { androidx.compose.runtime.mutableStateOf(null) }
+
+/** While this page shows, the glow at the top is [rgb]'s (null: the accent's). */
+@Composable
+fun PageGlow(rgb: Int?) {
+    val glow = LocalPageGlow.current
+    androidx.compose.runtime.DisposableEffect(glow, rgb) {
+        glow.value = rgb
+        onDispose { if (glow.value == rgb) glow.value = null }
+    }
+}
+
 /** A shelf's or section's header: its title (opening the full list when [onOpen] is set), extras, and "See all". */
 @Composable
 fun SectionHeader(
@@ -66,6 +86,7 @@ fun SectionHeader(
 ) {
     Row(modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            val seeAllOf = stringResource(R.string.see_all_of, title)
             Text(
                 title,
                 style = MaterialTheme.typography.titleLarge,
@@ -74,7 +95,7 @@ fun SectionHeader(
                 modifier = Modifier
                     .weight(1f, fill = false)
                     .semantics { heading() }
-                    .then(if (onOpen != null) Modifier.clickable(onClickLabel = "See all of $title", onClick = onOpen) else Modifier),
+                    .then(if (onOpen != null) Modifier.clickable(onClickLabel = seeAllOf, onClick = onOpen) else Modifier),
             )
             extra()
         }
@@ -85,7 +106,7 @@ fun SectionHeader(
 /** "See all": a small ghost pill, as on the desktop. */
 @Composable
 fun SeeAll(title: String, onClick: () -> Unit) {
-    Pill("See all", onClick, small = true, onClickLabel = "See all of $title", textColor = Palette.current.textDim)
+    Pill(stringResource(R.string.see_all), onClick, small = true, onClickLabel = stringResource(R.string.see_all_of, title), textColor = Palette.current.textDim)
 }
 
 /** The filled accent pill (Play). */
@@ -107,7 +128,7 @@ fun BackButton(onBack: () -> Unit, modifier: Modifier = Modifier) {
         onClick = onBack,
         modifier = modifier.size(48.dp).background(Palette.current.bg.copy(alpha = 0.35f), RoundedCornerShape(24.dp)),
     ) {
-        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.back))
     }
 }
 
@@ -115,7 +136,7 @@ fun BackButton(onBack: () -> Unit, modifier: Modifier = Modifier) {
 @Composable
 fun ReadOnlyBadge(testServer: Boolean, modifier: Modifier = Modifier) {
     Text(
-        if (testServer) "Read-only · test server" else "Read-only",
+        stringResource(if (testServer) R.string.read_only_test_server else R.string.read_only),
         style = MaterialTheme.typography.labelMedium,
         color = Palette.current.accent,
         maxLines = 1,
@@ -135,7 +156,7 @@ fun LoadingOrError(error: String?, onRetry: () -> Unit, modifier: Modifier = Mod
         } else {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-                TextButton(onClick = onRetry) { Text("Try again") }
+                TextButton(onClick = onRetry) { Text(stringResource(R.string.try_again)) }
             }
         }
     }
@@ -151,17 +172,21 @@ fun formatTime(ms: Long): String {
 }
 
 /** "1.2 GB", "340 MB", "12 KB" or "512 B". */
-fun formatBytes(bytes: Long): String = when {
-    bytes >= 1L shl 30 -> String.format(Locale.getDefault(), "%.1f GB", bytes / (1L shl 30).toDouble())
-    bytes >= 1L shl 20 -> "${bytes / (1L shl 20)} MB"
-    bytes >= 1L shl 10 -> "${bytes / (1L shl 10)} KB"
-    else -> "$bytes B"
+fun formatBytes(bytes: Long): String {
+    val words = AppText.words
+    return when {
+        bytes >= 1L shl 30 -> AppText.get(R.string.size_gb, words.decimal(bytes / (1L shl 30).toDouble(), maxDigits = 1, minDigits = 1))
+        bytes >= 1L shl 20 -> AppText.get(R.string.size_mb, words.number(bytes / (1L shl 20)))
+        bytes >= 1L shl 10 -> AppText.get(R.string.size_kb, words.number(bytes / (1L shl 10)))
+        else -> AppText.get(R.string.size_b, words.number(bytes))
+    }
 }
 
 /** "58 min" or "1 h 12 min" from seconds. */
 fun formatLength(seconds: Int): String {
     val minutes = (seconds + 30) / 60
-    return if (minutes >= 60) "${minutes / 60} h ${minutes % 60} min" else "$minutes min"
+    val words = AppText.words
+    return if (minutes >= 60) words[Text.DurationHMin, minutes / 60, minutes % 60] else words[Text.DurationMin, minutes]
 }
 
 /** A fixed-width space for album tiles in a row. */

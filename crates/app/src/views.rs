@@ -96,7 +96,7 @@ pub fn settings_filter(st: &Rc<State>, text: &str) {
     }
     let hits: Vec<SettingHit> = settings::nav::find(text)
         .into_iter()
-        .map(|h| SettingHit { label: h.label.into(), section: h.section as i32, section_name: settings::nav::SECTIONS[h.section].into() })
+        .map(|h| SettingHit { label: h.label.into(), section: h.section as i32, section_name: marquee_i18n::tr_static(settings::nav::SECTIONS[h.section]).into() })
         .collect();
     v.set_hits(ModelRc::new(VecModel::from(hits)));
     app.global::<Nav>().set_page_scroll(0.0);
@@ -144,7 +144,7 @@ fn step(st: &Rc<State>, back: bool) -> bool {
         if back { h.can_back() } else { h.can_forward() }
     };
     if !can {
-        flash(st, if back { "Nothing to go back to" } else { "Nothing to go forward to" });
+        flash(st, &if back { tr!("Nothing to go back to") } else { tr!("Nothing to go forward to") });
         return false;
     }
     loop {
@@ -185,7 +185,7 @@ pub fn flash_long(st: &Rc<State>, text: &str) {
 /// it.
 pub fn not_written(st: &Rc<State>, what: &str, e: &dyn std::fmt::Display) {
     log::warn!("{what}: {e}");
-    flash_long(st, &format!("{what}: the library cannot be written now"));
+    flash_long(st, &tr!("{}: the library cannot be written now", what));
 }
 
 /// A note that stays until replaced or cleared (`flash_clear`): a server track loading.
@@ -222,6 +222,7 @@ fn flash_for(st: &Rc<State>, text: &str, ms: u64) {
     });
 }
 
+/// The back and forward buttons and the page's name in the title bar, for where it is now.
 fn sync_nav(st: &Rc<State>) {
     let Some(app) = st.app.upgrade() else { return };
     let h = st.history.borrow();
@@ -229,6 +230,17 @@ fn sync_nav(st: &Rc<State>) {
     nav.set_can_back(h.can_back());
     nav.set_can_forward(h.can_forward());
     nav.set_title(h.current.title().into());
+}
+
+/// The language changed: the page's name in the title bar and, on a shelf's page, its heading
+/// (the other pages' text is Slint's own, or written again by `refresh_words`).
+pub fn language_changed(st: &Rc<State>) {
+    sync_nav(st);
+    let Some(app) = st.app.upgrade() else { return };
+    let current = st.history.borrow().current.clone();
+    if matches!(current, Route::Shelf { .. }) && app.global::<Nav>().get_page() == Page::Shelf {
+        app.global::<ShelfPage>().set_title(current.title().into());
+    }
 }
 
 /// Fill the page for `route` and show it, scrolled to `scroll`. False if it no longer
@@ -272,8 +284,8 @@ fn show(st: &Rc<State>, route: &Route, scroll: f32) -> bool {
             }
             Page::SmartEdit
         }
-        Route::Shelf { query, title, seed } => {
-            fill_shelf(st, query, title, *seed);
+        Route::Shelf { query, seed, .. } => {
+            fill_shelf(st, query, &route.title(), *seed);
             Page::Shelf
         }
         Route::SearchAll { kind, query } => fill_search_all(st, *kind, query),
@@ -622,7 +634,7 @@ pub fn open_shelf(st: &Rc<State>, index: usize) {
         return;
     }
     let seed = if s.query == ShelfQuery::Random { shelf_seed(st, index) } else { 0 };
-    navigate(st, Route::Shelf { title: s.title(), query: s.query, seed });
+    navigate(st, Route::Shelf { title: s.title, query: s.query, seed });
 }
 
 fn fill_shelf(st: &Rc<State>, q: &ShelfQuery, title: &str, seed: i64) {
@@ -796,9 +808,9 @@ fn group_albums(groups: Vec<Group>) -> Vec<Album> {
         .map(|(i, g)| Album {
             id: i as i64,
             artist: match g.albums {
-                0 => "On tracks".to_owned(),
-                1 => "1 album".to_owned(),
-                n => format!("{n} albums"),
+                0 => tr!("On tracks"),
+                n => tr!("{n} album" | "{n} albums" % n),
+
             },
             title: g.name,
             date: None,
@@ -831,7 +843,7 @@ fn show_artists(st: &Rc<State>, title: &str, groups: Vec<Group>) {
 
 fn fill_artists(st: &Rc<State>) {
     let groups = query::album_artists(&st.db).unwrap_or_default();
-    show_artists(st, "Artists", groups);
+    show_artists(st, &tr!("Artists"), groups);
 }
 
 fn remember_artists(groups: &[Group]) {
@@ -1066,7 +1078,7 @@ pub fn scan_finished(st: &Rc<State>) {
 pub fn open_group(st: &Rc<State>, name: &str) {
     let labels = st.app.upgrade().is_some_and(|app| app.global::<Nav>().get_page() == Page::Labels);
     let query = if labels { ShelfQuery::Label { name: name.to_owned() } } else { ShelfQuery::Genre { name: name.to_owned() } };
-    navigate(st, Route::Shelf { query, title: name.to_owned(), seed: 0 });
+    navigate(st, Route::Shelf { query, title: Some(name.to_owned()), seed: 0 });
 }
 
 // ---- search sections in full --------------------------------------------------------
@@ -1190,7 +1202,8 @@ fn fill_search_all(st: &Rc<State>, kind: SearchKind, q: &str) -> Page {
             st.lists.tracks.set_playing(playing_track_id(st));
             let p = app.global::<TrackPage>();
             p.set_title(title.into());
-            p.set_info(if waiting { "Searching\u{2026}".to_owned() } else { format!("{n} {} · {}", if n == 1 { "track" } else { "tracks" }, duration_text(total)) }.into());
+            p.set_info(if waiting { tr!("Searching\u{2026}") } else { tr!("{n} track · {}" | "{n} tracks · {}" % n, duration_text(total))
+ }.into());
             p.set_tracks(ModelRc::from(st.lists.tracks.clone()));
             Page::Tracks
         }
@@ -1199,9 +1212,9 @@ fn fill_search_all(st: &Rc<State>, kind: SearchKind, q: &str) -> Page {
 
 pub(crate) fn duration_text(total: f64) -> String {
     if total >= 3600.0 {
-        format!("{} h {} min", (total / 3600.0) as u64, ((total % 3600.0) / 60.0) as u64)
+        tr!("{} h {} min", (total / 3600.0) as u64, ((total % 3600.0) / 60.0) as u64)
     } else {
-        format!("{} min", (total / 60.0).round() as u64)
+        tr!("{} min", (total / 60.0).round() as u64)
     }
 }
 
@@ -1273,7 +1286,7 @@ fn fill_album(st: &Rc<State>, id: i64) -> bool {
     if let Some(d) = &album.date {
         info.push(d.clone());
     }
-    info.push(format!("{} {}", tracks.len(), if tracks.len() == 1 { "track" } else { "tracks" }));
+    info.push(tr!("{n} track" | "{n} tracks" % tracks.len()));
     info.push(duration_text(total));
     // The album's genres (every genre of its tracks, the most carried first), a few.
     let genres = query::album_genre_names(&st.db, id).unwrap_or_default();
@@ -1333,7 +1346,7 @@ pub fn open_artist(st: &Rc<State>, key_or_name: &str) {
     });
     match found {
         Some(a) => navigate(st, Route::Artist(a.key)),
-        None => flash(st, "Not in the library"),
+        None => flash(st, &tr!("Not in the library")),
     }
 }
 
@@ -1406,7 +1419,7 @@ fn fill_artist(st: &Rc<State>, key: &str) {
     st.models.artist_albums.set(own);
     st.models.artist_appears.set(appears);
     let p = app.global::<ArtistPage>();
-    p.set_name(artist.map_or_else(|| "Not in the library".to_owned(), |a| a.name).into());
+    p.set_name(artist.map_or_else(|| tr!("Not in the library"), |a| a.name).into());
     p.set_albums(ModelRc::from(st.models.artist_albums.clone()));
     p.set_appears(ModelRc::from(st.models.artist_appears.clone()));
     p.set_top(ModelRc::from(st.lists.artist.clone()));
@@ -1438,7 +1451,7 @@ pub fn show_search(st: &Rc<State>, id: u64, r: library::SearchResults) {
     s.set_more_artists(r.more_artists);
     s.set_more_tracks(r.more_tracks);
     s.set_operators(r.operators);
-    s.set_hint(if r.notes.is_empty() { "".into() } else { format!("Searched as text: {}", r.notes.join(" \u{b7} ")).into() });
+    s.set_hint(if r.notes.is_empty() { "".into() } else { tr!("Searched as text: {}", r.notes.join(" \u{b7} ")).into() });
 }
 
 // ---- playlists ------------------------------------------------------------------
@@ -1459,9 +1472,9 @@ pub fn used_by(st: &Rc<State>, id: i64) -> String {
     let q = |n: &String| format!("\u{201c}{n}\u{201d}");
     match names.as_slice() {
         [] => String::new(),
-        [a] => format!("{} uses it", q(a)),
-        [a, b] => format!("{} and {} use it", q(a), q(b)),
-        [a, rest @ ..] => format!("{} and {} more use it", q(a), rest.len()),
+        [a] => tr!("{} uses it", q(a)),
+        [a, b] => tr!("{} and {} use it", q(a), q(b)),
+        [a, rest @ ..] => tr!("{} and {} more use it", q(a), rest.len()),
     }
 }
 
@@ -1527,8 +1540,8 @@ pub fn move_in_playlist(st: &Rc<State>, from: usize, at: usize) {
     }
     match query::rewrite_playlist(&st.db, id, &shown, &new) {
         Ok(true) => {}
-        Ok(false) => flash(st, "The playlist changed meanwhile: nothing was moved"),
-        Err(e) => return not_written(st, "Could not reorder the playlist", &e),
+        Ok(false) => flash(st, &tr!("The playlist changed meanwhile: nothing was moved")),
+        Err(e) => return not_written(st, &tr!("Could not reorder the playlist"), &e),
     }
     reload_playlist(st, id);
 }
@@ -1547,12 +1560,7 @@ fn fill_playlist(st: &Rc<State>, id: i64) -> bool {
     g.set_current_name(name.into());
     g.set_used_by(used_by(st, id).into());
     g.set_current_info(
-        format!(
-            "{n} {} · {}",
-            if n == 1 { "track" } else { "tracks" },
-            duration_text(total)
-        )
-        .into(),
+        tr!("{n} track · {}" | "{n} tracks · {}" % n, duration_text(total)).into(),
     );
     g.set_tracks(ModelRc::from(st.lists.playlist.clone()));
     st.open_playlist.set(Some(id));
@@ -1570,20 +1578,22 @@ fn shelf_title(st: &State, s: &crate::settings::ShelfConfig) -> String {
     {
         return p.name;
     }
-    s.title()
+    // The default shelves' titles are kept in settings.json in English (`tr_noop!`): shown in
+    // the language in use; a title the user wrote is shown as written.
+    marquee_i18n::tr_str(&s.title())
 }
 
 fn describe(q: &ShelfQuery, st: &State) -> String {
     match q {
-        ShelfQuery::Genre { name } => format!("Genre: {name}"),
-        ShelfQuery::Label { name } => format!("Label: {name}"),
+        ShelfQuery::Genre { name } => tr!("Genre: {}", name),
+        ShelfQuery::Label { name } => tr!("Label: {}", name),
         ShelfQuery::Playlist { id } => {
             let p = query::playlists(&st.db).unwrap_or_default().into_iter().find(|p| p.id == *id);
             let smart = p.as_ref().is_some_and(query::Playlist::smart);
-            let name = p.map_or_else(|| "missing".to_owned(), |p| p.name);
-            format!("{}: {name}", if smart { "Smart playlist" } else { "Playlist" })
+            let name = p.map_or_else(|| tr!("missing"), |p| p.name);
+            if smart { tr!("Smart playlist: {}", name) } else { tr!("Playlist: {}", name) }
         }
-        other => other.default_title(),
+        other => marquee_i18n::tr_str(&other.default_title()),
     }
 }
 

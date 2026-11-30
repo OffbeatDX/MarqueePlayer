@@ -22,8 +22,8 @@ component StripSeek inherits Rectangle {
     private property <bool> thick: root.lit || ta.pressed || fs.has-focus;
     height: 10px;
     accessible-role: slider;
-    accessible-label: "Seek";
-    accessible-value: Player.position-text + " of " + Player.duration-text;
+    accessible-label: @tr("Seek");
+    accessible-value: @tr("{} of {}", Player.position-text, Player.duration-text);
     accessible-value-minimum: 0;
     accessible-value-maximum: 1;
     accessible-enabled: root.can;
@@ -136,7 +136,7 @@ export component MiniStrip inherits Rectangle {
     background: Theme.bg;
     clip: true;
     accessible-role: groupbox;
-    accessible-label: Player.has-track ? "Mini player: " + Player.title + ", " + Player.artist : "Mini player";
+    accessible-label: Player.has-track ? @tr("Mini player: {}, {}", Player.title, Player.artist) : @tr("Mini player");
 
     // The blurred cover behind (pre-blurred and small, stretched as behind the pages), tinted.
     Image {
@@ -188,7 +188,7 @@ export component MiniStrip inherits Rectangle {
             spacing: 1px;
             title := MarqueeText {
                 height: 20px;
-                text: Player.has-track ? Player.title : "Nothing playing";
+                text: Player.has-track ? Player.title : @tr("Nothing playing");
                 font-size: Theme.font-body;
                 font-weight: 600;
                 text-color: Theme.text;
@@ -226,7 +226,7 @@ export component MiniStrip inherits Rectangle {
                 size: 30px;
                 icon-size: 18px;
                 zone: "mini";
-                label: Keys.with-key("Previous track", Keys.previous);
+                label: Keys.with-key(@tr("Previous track"), Keys.previous);
                 clicked => { Actions.previous(); }
             }
             play := IconButton {
@@ -236,7 +236,7 @@ export component MiniStrip inherits Rectangle {
                 size: 38px;
                 icon-size: 22px;
                 zone: "mini";
-                label: (Player.buffering ? "Loading from the server. " : "") + Keys.with-key(Player.playing ? "Pause" : "Play", Keys.play-pause);
+                label: (Player.buffering ? @tr("Loading from the server. ") : "") + Keys.with-key(Player.playing ? @tr("Pause") : @tr("Play"), Keys.play-pause);
                 clicked => { Actions.toggle-play(); }
             }
             next := IconButton {
@@ -245,7 +245,7 @@ export component MiniStrip inherits Rectangle {
                 size: 30px;
                 icon-size: 18px;
                 zone: "mini";
-                label: Keys.with-key("Next track", Keys.next);
+                label: Keys.with-key(@tr("Next track"), Keys.next);
                 clicked => { Actions.next(); }
             }
         }
@@ -261,7 +261,7 @@ export component MiniStrip inherits Rectangle {
             animate opacity { duration: 160ms; }
             expand := StripButton {
                 glyph: Icons.open-full;
-                label: Keys.with-key("Back to the full window", Keys.mini-player);
+                label: Keys.with-key(@tr("Back to the full window"), Keys.mini-player);
                 clicked => { Chrome.mini-toggle(); }
             }
             // Not where the system keeps no window on top for an app (Wayland).
@@ -270,13 +270,13 @@ export component MiniStrip inherits Rectangle {
                 width: Chrome.on-top-offered ? 26px : 0px;
                 glyph: Icons.pin;
                 active: Chrome.on-top;
-                label: Chrome.on-top ? "Keep on top: on" : "Keep on top: off";
+                label: Chrome.on-top ? @tr("Keep on top: on") : @tr("Keep on top: off");
                 clicked => { Chrome.toggle-on-top(); }
             }
             close := StripButton {
                 glyph: Icons.close;
                 danger: true;
-                label: Player.close-quits || Player.no-tray ? "Quit" : "Close to the tray";
+                label: Player.close-quits || Player.no-tray ? @tr("Quit") : @tr("Close to the tray");
                 clicked => { Chrome.close(); }
             }
         }

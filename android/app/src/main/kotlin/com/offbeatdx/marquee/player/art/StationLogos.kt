@@ -5,13 +5,16 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.LruCache
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import com.offbeatdx.marquee.core.art.Accent
 import com.offbeatdx.marquee.core.radio.StationLogo
 import com.offbeatdx.marquee.player.AppScope
 import com.offbeatdx.marquee.player.data.StationDirectory
 import com.offbeatdx.marquee.player.diag.AppLog
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.async
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -40,6 +43,28 @@ object StationLogos {
 
     fun init(context: Context) {
         dir = File(context.applicationContext.cacheDir, "stations")
+    }
+
+    private val accents = java.util.concurrent.ConcurrentHashMap<String, Int>()
+    private const val NO_ACCENT = -1
+    private const val ACCENT_PX = 48
+
+    /**
+     * The accent from this station's logo (0xRRGGBB): its strongest colour, made usable as the cover
+     * accent is ([Accent.forPixels]'s rules), or null without a logo or for a grey one (the tile's
+     * colour then). Transparent pixels don't count. Worked out once per logo.
+     */
+    suspend fun accent(favicon: String?): Int? {
+        val url = StationLogo.fetchUrl(favicon) ?: return null
+        accents[url]?.let { return it.takeIf { it != NO_ACCENT } }
+        val logo = load(favicon) ?: return null
+        val rgb = withContext(Dispatchers.Default) {
+            val small = Bitmap.createScaledBitmap(logo.asAndroidBitmap(), ACCENT_PX, ACCENT_PX, true)
+            val pixels = IntArray(ACCENT_PX * ACCENT_PX).also { small.getPixels(it, 0, ACCENT_PX, 0, 0, ACCENT_PX, ACCENT_PX) }
+            Accent.extract(pixels.filter { (it ushr 24) >= 128 }.toIntArray())?.let { Accent.usable(it).first }
+        }
+        accents[url] = rgb ?: NO_ACCENT
+        return rgb
     }
 
     /** The logo already in memory for this favicon, or null (not yet, or none). */

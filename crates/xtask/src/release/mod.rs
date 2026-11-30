@@ -59,8 +59,8 @@ Environment:
                       the newest Visual Studio's Redist folder
   MP_PIPEWIRE_PREFIX  Linux: the PipeWire to build against (default
                       ~/.local/share/mp-build/pipewire-0.3.65, packaging/linux/pipewire-sdk.sh)
-  MP_APPIMAGE_TOOLS   Linux: where appimagetool and the AppImage runtime are downloaded
-                      (default ~/.local/share/mp-build/appimage-tools)
+  MP_APPIMAGE_TOOLS   Linux: where appimagetool, the AppImage runtime and Noto Sans CJK are
+                      downloaded (default ~/.local/share/mp-build/appimage-tools)
   MP_CODESIGN_IDENTITY  macOS: a Developer ID Application identity in the keychain to sign
                       with (hardened runtime, timestamp) instead of the ad-hoc signature;
                       notarising is not done (docs/macos.md, \"The package\")

@@ -28,6 +28,7 @@ mod reference;
 #[cfg(test)]
 mod tests;
 
+use marquee_i18n::{tr, tr_noop};
 use serde_json::{Map, Value as Json, json};
 
 pub use sql::{Outcome, album_selection, count, evaluate, evaluate_ids, playlist_rules, references, would_cycle};
@@ -153,33 +154,33 @@ impl Field {
 
     /// As the editor names it.
     pub fn label(self) -> &'static str {
-        match self {
-            Field::Title => "Title",
-            Field::Artist => "Artist",
-            Field::AlbumArtist => "Album artist",
-            Field::Album => "Album",
-            Field::Genre => "Genre",
-            Field::Label => "Label",
-            Field::Year => "Year",
-            Field::Added => "Date added",
-            Field::LastPlayed => "Last played",
-            Field::Plays => "Play count",
-            Field::PlaysIn => "Plays in the last",
-            Field::Played => "Played",
-            Field::Favourite => "Favourite",
-            Field::AlbumFavourite => "Favourite album",
-            Field::Duration => "Length",
-            Field::Format => "Format",
-            Field::Lossless => "Lossless",
-            Field::Remote => "From the server",
-            Field::Bitrate => "Bitrate",
-            Field::SampleRate => "Sample rate",
-            Field::BitDepth => "Bit depth",
-            Field::Disc => "Disc number",
-            Field::TrackNo => "Track number",
-            Field::Path => "File path",
-            Field::Playlist => "Playlist",
-        }
+        marquee_i18n::tr_static(match self {
+            Field::Title => tr_noop!("Title"),
+            Field::Artist => tr_noop!("Artist"),
+            Field::AlbumArtist => tr_noop!("Album artist"),
+            Field::Album => tr_noop!("Album"),
+            Field::Genre => tr_noop!("Genre"),
+            Field::Label => tr_noop!("Label"),
+            Field::Year => tr_noop!("Year"),
+            Field::Added => tr_noop!("Date added"),
+            Field::LastPlayed => tr_noop!("Last played"),
+            Field::Plays => tr_noop!("Play count"),
+            Field::PlaysIn => tr_noop!("Plays in the last"),
+            Field::Played => tr_noop!("Played"),
+            Field::Favourite => tr_noop!("Favourite"),
+            Field::AlbumFavourite => tr_noop!("Favourite album"),
+            Field::Duration => tr_noop!("Length"),
+            Field::Format => tr_noop!("Format"),
+            Field::Lossless => tr_noop!("Lossless"),
+            Field::Remote => tr_noop!("From the server"),
+            Field::Bitrate => tr_noop!("Bitrate"),
+            Field::SampleRate => tr_noop!("Sample rate"),
+            Field::BitDepth => tr_noop!("Bit depth"),
+            Field::Disc => tr_noop!("Disc number"),
+            Field::TrackNo => tr_noop!("Track number"),
+            Field::Path => tr_noop!("File path"),
+            Field::Playlist => tr_noop!("Playlist"),
+        })
     }
 
     pub fn kind(self) -> Kind {
@@ -218,16 +219,16 @@ impl Field {
 
     /// The operator as the editor words it for this field.
     pub fn op_label(self, op: Op) -> &'static str {
-        match (self, op) {
-            (Field::Played, Op::Yes) => "at least once",
-            (Field::Played, Op::No) => "never",
-            (Field::Lossless, Op::No) => "no (lossy)",
-            (Field::Remote, Op::No) => "no (a file here)",
-            (_, Op::Yes) => "yes",
-            (_, Op::No) => "no",
-            (Field::Duration, Op::AtLeast) => "is at least",
+        marquee_i18n::tr_static(match (self, op) {
+            (Field::Played, Op::Yes) => tr_noop!("at least once"),
+            (Field::Played, Op::No) => tr_noop!("never"),
+            (Field::Lossless, Op::No) => tr_noop!("no (lossy)"),
+            (Field::Remote, Op::No) => tr_noop!("no (a file here)"),
+            (_, Op::Yes) => tr_noop!("yes"),
+            (_, Op::No) => tr_noop!("no"),
+            (Field::Duration, Op::AtLeast) => tr_noop!("is at least"),
             (_, op) => op.label(),
-        }
+        })
     }
 
     /// The operator a new condition on this field starts with.
@@ -308,24 +309,24 @@ impl Op {
     }
 
     pub fn label(self) -> &'static str {
-        match self {
-            Op::Is => "is",
-            Op::IsNot => "is not",
-            Op::Contains => "contains",
-            Op::NotContains => "does not contain",
-            Op::StartsWith => "starts with",
-            Op::AtLeast => "is at least",
-            Op::AtMost => "is at most",
-            Op::Between => "is between",
-            Op::Before => "is before",
-            Op::After => "is after",
-            Op::InLast => "is in the last",
-            Op::NotInLast => "is not in the last",
-            Op::Yes => "yes",
-            Op::No => "no",
-            Op::In => "is in",
-            Op::NotIn => "is not in",
-        }
+        marquee_i18n::tr_static(match self {
+            Op::Is => tr_noop!("is"),
+            Op::IsNot => tr_noop!("is not"),
+            Op::Contains => tr_noop!("contains"),
+            Op::NotContains => tr_noop!("does not contain"),
+            Op::StartsWith => tr_noop!("starts with"),
+            Op::AtLeast => tr_noop!("is at least"),
+            Op::AtMost => tr_noop!("is at most"),
+            Op::Between => tr_noop!("is between"),
+            Op::Before => tr_noop!("is before"),
+            Op::After => tr_noop!("is after"),
+            Op::InLast => tr_noop!("is in the last"),
+            Op::NotInLast => tr_noop!("is not in the last"),
+            Op::Yes => tr_noop!("yes"),
+            Op::No => tr_noop!("no"),
+            Op::In => tr_noop!("is in"),
+            Op::NotIn => tr_noop!("is not in"),
+        })
     }
 
     /// The negative operators of a multi-valued field hold when no value matches.
@@ -487,19 +488,19 @@ impl SortKey {
     }
 
     pub fn label(self) -> &'static str {
-        match self {
-            SortKey::ArtistAlbum => "Artist and album",
-            SortKey::Title => "Title",
-            SortKey::Artist => "Artist",
-            SortKey::Album => "Album",
-            SortKey::Year => "Year",
-            SortKey::Added => "Date added",
-            SortKey::LastPlayed => "Last played",
-            SortKey::Plays => "Play count",
-            SortKey::PlaysIn(..) => "Plays in the last",
-            SortKey::Duration => "Length",
-            SortKey::Random => "Random",
-        }
+        marquee_i18n::tr_static(match self {
+            SortKey::ArtistAlbum => tr_noop!("Artist and album"),
+            SortKey::Title => tr_noop!("Title"),
+            SortKey::Artist => tr_noop!("Artist"),
+            SortKey::Album => tr_noop!("Album"),
+            SortKey::Year => tr_noop!("Year"),
+            SortKey::Added => tr_noop!("Date added"),
+            SortKey::LastPlayed => tr_noop!("Last played"),
+            SortKey::Plays => tr_noop!("Play count"),
+            SortKey::PlaysIn(..) => tr_noop!("Plays in the last"),
+            SortKey::Duration => tr_noop!("Length"),
+            SortKey::Random => tr_noop!("Random"),
+        })
     }
 
     /// Names A to Z, everything else most / newest first.
@@ -548,14 +549,12 @@ impl LimitUnit {
         LimitUnit::ALL.into_iter().find(|u| u.key() == s)
     }
 
-    pub fn words(self, n: u32) -> &'static str {
-        match (self, n == 1) {
-            (LimitUnit::Tracks, true) => "track",
-            (LimitUnit::Tracks, false) => "tracks",
-            (LimitUnit::Minutes, true) => "minute",
-            (LimitUnit::Minutes, false) => "minutes",
-            (LimitUnit::Hours, true) => "hour",
-            (LimitUnit::Hours, false) => "hours",
+    /// "tracks", or "track" for one, in the language in use (its plural form for `n`).
+    pub fn words(self, n: u32) -> String {
+        match self {
+            LimitUnit::Tracks => tr!("track" | "tracks" % n),
+            LimitUnit::Minutes => tr!("minute" | "minutes" % n),
+            LimitUnit::Hours => tr!("hour" | "hours" % n),
         }
     }
 }

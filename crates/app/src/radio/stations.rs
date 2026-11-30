@@ -64,9 +64,9 @@ impl Station {
         let codec = self.codec.trim();
         match (codec.is_empty(), self.bitrate) {
             (true, 0) => String::new(),
-            (true, br) => format!("{br} kbps"),
+            (true, br) => format!("{} kbps", br),
             (false, 0) => codec.to_owned(),
-            (false, br) => format!("{codec} \u{b7} {br} kbps"),
+            (false, br) => tr!("{} \u{b7} {} kbps", codec, br),
         }
     }
 

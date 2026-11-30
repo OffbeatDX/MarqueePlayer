@@ -53,16 +53,16 @@ pub fn start(st: &Rc<State>) {
     });
     s.set_error("".into());
     s.set_signing_in(true);
-    s.set_plex_auth_status("Opening Plex in your browser…".into());
+    s.set_plex_auth_status(tr!("Opening Plex in your browser…").into());
     spawn(st, attempt, move || {
         let pin = Pin::start(&client_id)?;
         let url = pin.browser_url();
         state::post(move |st| {
             if current(attempt) && let Some(app) = st.app.upgrade() {
                 if crate::platform::shell::open_url(&url) {
-                    app.global::<crate::Server>().set_plex_auth_status("Finish signing in in your browser.".into());
+                    app.global::<crate::Server>().set_plex_auth_status(tr!("Finish signing in in your browser.").into());
                 } else {
-                    failed(st, attempt, "Could not open your browser. Check your default browser and try again.");
+                    failed(st, attempt, &tr!("Could not open your browser. Check your default browser and try again."));
                 }
             }
         });
@@ -86,12 +86,12 @@ fn discovered(st: &Rc<State>, attempt: u64, mut servers: Vec<Resource>) {
     let refresh = with(|c| c.plex_login.as_ref().and_then(|login| login.refresh.clone()));
     if let Some(client) = refresh {
         let Some(server) = servers.into_iter().find_map(|s| s.for_existing(&client)) else {
-            failed(st, attempt, "This Plex account could not find the connected server. Check that it is online and shared with this account.");
+            failed(st, attempt, &tr!("This Plex account could not find the connected server. Check that it is online and shared with this account."));
             return;
         };
         servers = vec![server];
     } else if servers.is_empty() {
-        failed(st, attempt, "Plex found no server for this account. Is it running and shared with it?");
+        failed(st, attempt, &tr!("Plex found no server for this account. Is it running and shared with it?"));
         return;
     }
     let only_one = servers.len() == 1;
@@ -131,7 +131,7 @@ pub fn select(st: &Rc<State>, index: i32) {
     s.set_plex_servers(ModelRc::default());
     s.set_signing_in(true);
     s.set_error("".into());
-    s.set_plex_auth_status(format!("Connecting to {}…", resource.name).into());
+    s.set_plex_auth_status(tr!("Connecting to {}…", resource.name).into());
     spawn(st, attempt, move || {
         let (client, info, token) = resource.connect(&cancelled)?;
         state::post(move |st| {
@@ -145,9 +145,9 @@ pub fn select(st: &Rc<State>, index: i32) {
                     });
                     super::show(st);
                     match saved {
-                        Some(true) => crate::views::flash(st, "Plex server addresses refreshed"),
-                        Some(false) => crate::views::flash_long(st, "Plex server addresses refreshed for this session, but could not be saved"),
-                        None => crate::views::flash_long(st, "The connected server changed during address refresh. Try again."),
+                        Some(true) => crate::views::flash(st, &tr!("Plex server addresses refreshed")),
+                        Some(false) => crate::views::flash_long(st, &tr!("Plex server addresses refreshed for this session, but could not be saved")),
+                        None => crate::views::flash_long(st, &tr!("The connected server changed during address refresh. Try again.")),
                     }
                 } else {
                     super::start_session(st, account::plex_session(client, info), &token);
@@ -165,7 +165,7 @@ fn spawn(st: &Rc<State>, attempt: u64, work: impl FnOnce() -> Result<(), &'stati
         }
     });
     if thread.is_err() {
-        failed(st, attempt, "Could not start Plex sign-in. Try again.");
+        failed(st, attempt, &tr!("Could not start Plex sign-in. Try again."));
     }
 }
 
@@ -174,6 +174,8 @@ fn current(attempt: u64) -> bool {
 }
 
 fn failed(st: &Rc<State>, attempt: u64, message: &str) {
+    // Plex's errors are marked where they are written (`tr_noop!`), the others come translated.
+    let message = &marquee_i18n::tr_str(message);
     if !current(attempt) {
         return;
     }

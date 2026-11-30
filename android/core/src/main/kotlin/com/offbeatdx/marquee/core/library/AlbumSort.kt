@@ -8,13 +8,13 @@ import java.text.Normalizer
  * The Library's album sorts, as `getAlbumList2` types. Every sort but [Random] pages by offset in a
  * fixed order, so the grid can jump to any page; [Random] answers a fresh random page each time.
  */
-enum class AlbumSort(val title: String, val type: AlbumListType) {
-    RecentlyAdded("Recently added", AlbumListType.Newest),
-    Name("Name", AlbumListType.AlphabeticalByName),
-    Artist("Artist", AlbumListType.AlphabeticalByArtist),
-    Year("Year", AlbumListType.ByYear),
-    MostPlayed("Most played", AlbumListType.Frequent),
-    Random("Random", AlbumListType.Random),
+enum class AlbumSort(val type: AlbumListType) {
+    RecentlyAdded(AlbumListType.Newest),
+    Name(AlbumListType.AlphabeticalByName),
+    Artist(AlbumListType.AlphabeticalByArtist),
+    Year(AlbumListType.ByYear),
+    MostPlayed(AlbumListType.Frequent),
+    Random(AlbumListType.Random),
     ;
 
     /** A stable name for saved settings and the disk cache. */

@@ -7,16 +7,16 @@ import com.offbeatdx.marquee.core.subsonic.AlbumListType
  * desktop's default order (README "Home shelves"). Showing, hiding and reordering them
  * only changes the list handed to Home.
  */
-enum class ShelfId(val title: String, val type: AlbumListType) {
+enum class ShelfId(val type: AlbumListType) {
     /** The hero card: its first album large, the next ones in a strip inside the card. */
-    RecentlyAdded("Recently added", AlbumListType.Newest),
-    RecentlyPlayed("Recently played", AlbumListType.Recent),
+    RecentlyAdded(AlbumListType.Newest),
+    RecentlyPlayed(AlbumListType.Recent),
     /** Kept in its order until reshuffled. */
-    Random("Random albums", AlbumListType.Random),
-    MostPlayed("Most played", AlbumListType.Frequent),
+    Random(AlbumListType.Random),
+    MostPlayed(AlbumListType.Frequent),
     /** Newest release first: Navidrome sorts byYear descending when fromYear > toYear. */
-    RecentlyReleased("Recently released", AlbumListType.ByYear),
-    Favourites("Favourite albums", AlbumListType.Starred),
+    RecentlyReleased(AlbumListType.ByYear),
+    Favourites(AlbumListType.Starred),
     ;
 
     val isHero: Boolean get() = this == RecentlyAdded

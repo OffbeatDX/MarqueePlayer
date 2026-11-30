@@ -27,7 +27,7 @@ pub fn classify(msg: u32, wparam: usize, lparam: isize) -> Option<(String, Optio
     match msg {
         WM_XBUTTONDOWN | WM_XBUTTONDBLCLK => {
             let b = hi(wparam);
-            Some((format!("XBUTTON{b} down (acts on release)"), None))
+            Some((format!("XBUTTON{} down (acts on release)", b), None))
         }
         WM_XBUTTONUP => {
             let b = hi(wparam);
@@ -36,7 +36,7 @@ pub fn classify(msg: u32, wparam: usize, lparam: isize) -> Option<(String, Optio
                 2 => Some(NavInput::Forward),
                 _ => None,
             };
-            Some((format!("XBUTTON{b} up"), nav))
+            Some((format!("XBUTTON{} up", b), nav))
         }
         WM_APPCOMMAND => {
             let cmd = hi(lparam as usize) & !0xF000;
@@ -50,7 +50,7 @@ pub fn classify(msg: u32, wparam: usize, lparam: isize) -> Option<(String, Optio
                 2 => Some(NavInput::Forward),
                 _ => return None,
             };
-            Some((format!("APPCOMMAND {cmd} from {device}"), nav))
+            Some((format!("APPCOMMAND {} from {}", cmd, device), nav))
         }
         // VK_BROWSER_BACK/FORWARD keys are left to DefWindowProc, which turns them into
         // the keyboard APPCOMMAND above; handling both would navigate twice.

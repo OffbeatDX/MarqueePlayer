@@ -54,7 +54,7 @@ export component LivePill inherits Rectangle {
     border-radius: self.height / 2;
     background: #ff5a5f;
     accessible-role: text;
-    accessible-label: "Live";
+    accessible-label: @tr("Live");
     row := HorizontalLayout {
         padding-left: 8px;
         padding-right: 9px;
@@ -69,7 +69,7 @@ export component LivePill inherits Rectangle {
             opacity: root.moving ? 1 : 0.45;
         }
         Text {
-            text: "LIVE";
+            text: @tr("LIVE");
             color: #ffffff;
             font-size: 10px;
             font-weight: 800;
@@ -114,11 +114,11 @@ export component LiveCard inherits Rectangle {
         HorizontalLayout {
             alignment: start;
             TextButton {
-                text: Radio.queue-place != "" ? "Back to the queue · " + Radio.queue-place : "Leave the station";
+                text: Radio.queue-place != "" ? @tr("Back to the queue · {}", Radio.queue-place) : @tr("Leave the station");
                 glyph: Icons.queue;
                 tabbable: root.tabbable;
                 zone: root.zone;
-                label: Radio.queue-place != "" ? "Stop the station and go back to the queue, at " + Radio.queue-place : "Stop the station";
+                label: Radio.queue-place != "" ? @tr("Stop the station and go back to the queue, at {}", Radio.queue-place) : @tr("Stop the station");
                 clicked => { Radio.back-to-queue(); }
             }
         }

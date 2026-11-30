@@ -12,7 +12,9 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -115,6 +117,21 @@ private val typography = Typography().run {
     )
 }
 
+/**
+ * Korean wraps between words (at spaces), as Korean text is set, not between any two syllables:
+ * "삭제해요" stays whole. Android 13+ does it (WordBreak.Phrase); before, it is ignored.
+ */
+private val koreanTypography = typography.run {
+    fun TextStyle.keepWords() = copy(lineBreak = LineBreak.Paragraph.copy(wordBreak = LineBreak.WordBreak.Phrase))
+    copy(
+        displayLarge = displayLarge.keepWords(), displayMedium = displayMedium.keepWords(), displaySmall = displaySmall.keepWords(),
+        headlineLarge = headlineLarge.keepWords(), headlineMedium = headlineMedium.keepWords(), headlineSmall = headlineSmall.keepWords(),
+        titleLarge = titleLarge.keepWords(), titleMedium = titleMedium.keepWords(), titleSmall = titleSmall.keepWords(),
+        bodyLarge = bodyLarge.keepWords(), bodyMedium = bodyMedium.keepWords(), bodySmall = bodySmall.keepWords(),
+        labelLarge = labelLarge.keepWords(), labelMedium = labelMedium.keepWords(), labelSmall = labelSmall.keepWords(),
+    )
+}
+
 private val shapes = Shapes(
     extraSmall = RoundedCornerShape(Tokens.RadiusControl),
     small = RoundedCornerShape(Tokens.RadiusControl),
@@ -160,6 +177,7 @@ fun MarqueeTheme(accentRgb: Int = Accent.FALLBACK, pureBlack: Boolean = false, c
         )
     }
     CompositionLocalProvider(LocalPalette provides palette) {
-        MaterialTheme(colorScheme = colors, shapes = shapes, typography = typography, content = content)
+        val korean = LocalConfiguration.current.locales[0].language == "ko"
+        MaterialTheme(colorScheme = colors, shapes = shapes, typography = if (korean) koreanTypography else typography, content = content)
     }
 }

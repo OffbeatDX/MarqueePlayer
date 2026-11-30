@@ -1,5 +1,7 @@
 package com.offbeatdx.marquee.core.diag
 
+import com.offbeatdx.marquee.core.text.TestWords
+import com.offbeatdx.marquee.core.text.Text
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -57,12 +59,12 @@ class DiagnosticsTest {
 
     @Test
     fun theAccountLineIsTheAddressAndTheServerVersion() {
-        assertEquals("music.example.com · Navidrome 0.64.2", accountSummary("https://music.example.com", "Navidrome 0.64.2"))
-        assertEquals("example.com:8443/navidrome", accountSummary("https://example.com:8443/navidrome", null))
-        assertEquals("Navidrome 0.64.2", accountSummary("not a url", "Navidrome 0.64.2"))
-        assertEquals("Signed in", accountSummary("", " "))
+        assertEquals("music.example.com · Navidrome 0.64.2", accountSummary("https://music.example.com", "Navidrome 0.64.2", TestWords))
+        assertEquals("example.com:8443/navidrome", accountSummary("https://example.com:8443/navidrome", null, TestWords))
+        assertEquals("Navidrome 0.64.2", accountSummary("not a url", "Navidrome 0.64.2", TestWords))
+        assertEquals("Signed in", accountSummary("", " ", TestWords))
         // Never the token or salt, even if a URL carrying them was saved.
-        val line = accountSummary("https://music.example.com/?u=$user&t=$token&s=$salt", "Navidrome 0.64.2")
+        val line = accountSummary("https://music.example.com/?u=$user&t=$token&s=$salt", "Navidrome 0.64.2", TestWords)
         assertFalse(line.contains(token) || line.contains(salt) || line.contains(user))
     }
 

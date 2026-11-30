@@ -57,7 +57,7 @@ pub fn check_name(input: &str, playlists: &[(i64, String)]) -> NameCheck {
 
 /// "Added 12 tracks to “Name”", the pill's note after adding to a playlist.
 pub fn added_note(n: usize, name: &str) -> String {
-    format!("Added {} to \u{201c}{name}\u{201d}", if n == 1 { "1 track".to_owned() } else { format!("{n} tracks") })
+    tr!("Added {} to \u{201c}{}\u{201d}", tr!("{n} track" | "{n} tracks" % n), name)
 }
 
 struct Pending {
@@ -78,10 +78,10 @@ pub fn open(st: &Rc<State>, target: Target, prefill: &str, x: f32, y: f32) {
         return;
     }
     PENDING.with(|p| *p.borrow_mut() = Some(Pending { target, existing: None }));
-    d.set_prompt_title("New playlist".into());
+    d.set_prompt_title(tr!("New playlist").into());
     d.set_prompt_text(prefill.into());
     d.set_prompt_note("".into());
-    d.set_prompt_confirm("Create".into());
+    d.set_prompt_confirm(tr!("Create").into());
     d.set_x(x);
     d.set_y(y);
     d.set_returns(false);
@@ -119,7 +119,7 @@ pub fn open_from_drop(st: &Rc<State>, payload: crate::dnd::Payload, x: f32, y: f
             let ids: Vec<i64> = tracks.iter().map(|t| t.id).filter(|id| *id > 0).collect();
             match (tracks.is_empty(), ids.is_empty()) {
                 (true, _) => {}
-                (false, true) => views::flash(st, "Not in the library"),
+                (false, true) => views::flash(st, &tr!("Not in the library")),
                 (false, false) => open(st, Target::Tracks(ids), "", x, y),
             }
         }
@@ -143,7 +143,7 @@ pub fn edited(st: &Rc<State>, text: &str) {
     });
     if was_offer || (!text.trim().is_empty() && d.get_prompt_note() != "") {
         d.set_prompt_note("".into());
-        d.set_prompt_confirm("Create".into());
+        d.set_prompt_confirm(tr!("Create").into());
     }
 }
 
@@ -170,12 +170,12 @@ pub fn confirm(st: &Rc<State>, text: &str) {
     match check_name(text, &playlists) {
         // A smart playlist of that name: it cannot be added to (its tracks come from its rules).
         NameCheck::Exists(id, name) if all.iter().any(|p| p.id == id && p.smart()) => {
-            d.set_prompt_note(format!("A smart playlist is called \u{201c}{name}\u{201d}. Type another name.").into());
-            d.set_prompt_confirm("Create".into());
+            d.set_prompt_note(tr!("A smart playlist is called \u{201c}{}\u{201d}. Type another name.", name).into());
+            d.set_prompt_confirm(tr!("Create").into());
         }
         NameCheck::Empty => {
-            d.set_prompt_note("Type a name for the playlist.".into());
-            d.set_prompt_confirm("Create".into());
+            d.set_prompt_note(tr!("Type a name for the playlist.").into());
+            d.set_prompt_confirm(tr!("Create").into());
         }
         NameCheck::Exists(id, name) => {
             PENDING.with(|p| {
@@ -183,8 +183,8 @@ pub fn confirm(st: &Rc<State>, text: &str) {
                     p.existing = Some((id, name.clone()));
                 }
             });
-            d.set_prompt_note(format!("There is already a playlist called \u{201c}{name}\u{201d}. Add to it, or type another name.").into());
-            d.set_prompt_confirm("Add to existing".into());
+            d.set_prompt_note(tr!("There is already a playlist called \u{201c}{}\u{201d}. Add to it, or type another name.", name).into());
+            d.set_prompt_confirm(tr!("Add to existing").into());
         }
         NameCheck::New(name) => {
             close(st);
@@ -196,7 +196,7 @@ pub fn confirm(st: &Rc<State>, text: &str) {
                 }
                 Err(e) => {
                     log::warn!("creating playlist {name:?}: {e}");
-                    views::flash(st, "Could not create the playlist");
+                    views::flash(st, &tr!("Could not create the playlist"));
                 }
             }
         }
@@ -206,7 +206,7 @@ pub fn confirm(st: &Rc<State>, text: &str) {
 fn add_to_existing(st: &Rc<State>, id: i64, name: &str, ids: &[i64]) {
     if let Err(e) = query::add_to_playlist(&st.db, id, ids) {
         log::warn!("adding to playlist {id}: {e}");
-        views::flash(st, "Could not add to the playlist");
+        views::flash(st, &tr!("Could not add to the playlist"));
         return;
     }
     views::playlists_changed(st);

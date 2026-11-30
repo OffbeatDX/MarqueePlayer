@@ -8,6 +8,7 @@
 mod about;
 mod activity;
 mod autoscroll;
+mod cjk_fonts;
 // The scripted bench and measurement harness (`MP_BENCH`), only with the `bench` feature.
 #[cfg(feature = "bench")]
 mod bench;
@@ -15,11 +16,13 @@ mod connections;
 mod covers;
 mod crash;
 mod crossfade;
+mod dates;
 mod dnd;
 mod edition;
 mod eq;
 mod explorer;
 mod keys;
+mod language;
 mod logging;
 mod lyrics;
 mod media;
@@ -56,6 +59,10 @@ mod visualizer;
 mod wakes;
 mod zoom;
 
+// `tr!` and `tr_noop!` (crates/i18n), everywhere in the app.
+#[macro_use]
+extern crate marquee_i18n;
+
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -80,7 +87,7 @@ fn main() {
     // the hook, `crash`) is shown: not from inside the hook, whose message box would run a
     // modal loop in the middle of a window callback.
     if std::panic::catch_unwind(run).is_err() {
-        let message = crash::pending().unwrap_or_else(|| crash::message("Marquee Player ran into an internal error while starting."));
+        let message = crash::pending().unwrap_or_else(|| crash::message(&tr!("Marquee Player ran into an internal error while starting.")));
         crash::show(&message);
         crash::die(101);
     }
@@ -158,6 +165,11 @@ fn run() {
     if let Some(v) = std::env::var("MP_VOLUME").ok().and_then(|v| v.parse().ok()) {
         settings.volume = v;
     }
+    // The benches' language (MP_LANG=pseudo, fr, ...; docs/testing.md), as if chosen.
+    if let Ok(v) = std::env::var("MP_LANG") {
+        settings.language = v;
+    }
+    language::init(&settings.language);
     let (keymap, problems) = keys::map::Keymap::from_overrides(&settings.shortcuts);
     for p in problems {
         log::warn!("settings.json shortcuts: {p}; ignored");
@@ -176,11 +188,13 @@ fn run() {
 
     let glass = select_renderer();
     let app = AppWindow::new().unwrap_or_else(|e| {
-        crash::fatal_at_start(&format!(
-            "Marquee Player could not open its window ({e}).\n\nThis is usually the graphics driver: updating it, or restarting the computer, often helps. The details are in the log:\n{}",
+        crash::fatal_at_start(&tr!(
+            "Marquee Player could not open its window ({}).\n\nThis is usually the graphics driver: updating it, or restarting the computer, often helps. The details are in the log:\n{}",
+            e,
             paths.log().display()
         ))
     });
+    language::apply_to_window(&app, &settings.language);
     app.global::<Theme>().set_glass_supported(glass);
     app.global::<Theme>().set_reduced_motion(visualizer::reduced());
     // Linux: no decorations from the system (Slint asks again for them whenever the window's
@@ -274,8 +288,8 @@ fn run() {
         // Said once the window is up: what was reset, and that the old file is kept.
         let what = settings_problems.join("; ");
         state::post(move |st| {
-            let kept = if settings_replaceable { "The old file is kept as settings.json.bad." } else { "The file is left as it is, and settings changed now are not saved until the app is started again." };
-            views::flash_long(st, &format!("Settings: {what}. {kept}"));
+            let kept = if settings_replaceable { tr!("The old file is kept as settings.json.bad.") } else { tr!("The file is left as it is, and settings changed now are not saved until the app is started again.") };
+            views::flash_long(st, &tr!("Settings: {}. {}", what, kept));
         });
     }
     playlists::smart::install(&st);
@@ -356,8 +370,9 @@ fn run() {
     let saved = st.settings.borrow().window;
     placement::before_show(&app, saved);
     if let Err(e) = app.show() {
-        crash::fatal_at_start(&format!(
-            "Marquee Player could not show its window ({e}).\n\nThis is usually the graphics driver: updating it, or restarting the computer, often helps."
+        crash::fatal_at_start(&tr!(
+            "Marquee Player could not show its window ({}).\n\nThis is usually the graphics driver: updating it, or restarting the computer, often helps.",
+            e
         ));
     }
     // "Start with Windows" starts it in the tray: the window is made (so a second launch
@@ -462,7 +477,7 @@ fn open_database(path: &std::path::Path) -> Option<rusqlite::Connection> {
     let file = path.display();
     let backups = library::db::backups(path);
     let backup_note = match backups.first() {
-        Some(b) => format!("\n\nA copy from before the last update is kept as {}.", b.display()),
+        Some(b) => tr!("\n\nA copy from before the last update is kept as {}.", b.display()),
         None => String::new(),
     };
     let text = match library::db::problem(&e) {
@@ -479,7 +494,7 @@ fn open_database(path: &std::path::Path) -> Option<rusqlite::Connection> {
             "Marquee Player cannot write to its library database ({why}):\n{file}\n\n\
              Check that the file and its folder are not read-only and that you may change them, then start Marquee Player again."
         ),
-        OpenProblem::Full => format!("The disk holding Marquee Player's library is full:\n{file}\n\nMake some room on it and start Marquee Player again."),
+        OpenProblem::Full => tr!("The disk holding Marquee Player's library is full:\n{}\n\nMake some room on it and start Marquee Player again.", file),
         OpenProblem::Damaged(why) => {
             let ask = format!(
                 "The library database is damaged and cannot be read ({why}):\n{file}\n\n\
@@ -506,15 +521,15 @@ fn open_database(path: &std::path::Path) -> Option<rusqlite::Connection> {
                         log::warn!("the damaged library database is kept as {}; starting a new one", aside.display());
                         match library::db::open(path) {
                             Ok(c) => return Some(c),
-                            Err(e) => crash::show(&format!("A new library database could not be made either ({e}):\n{file}")),
+                            Err(e) => crash::show(&tr!("A new library database could not be made either ({}):\n{}", e, file)),
                         }
                     }
-                    Err(e) => crash::show(&format!("The damaged library database could not be renamed ({e}):\n{file}\n\nQuit any program using it and try again.")),
+                    Err(e) => crash::show(&tr!("The damaged library database could not be renamed ({}):\n{}\n\nQuit any program using it and try again.", e, file)),
                 }
             }
             return None;
         }
-        OpenProblem::Other(why) => format!("Marquee Player cannot open its library database ({why}):\n{file}"),
+        OpenProblem::Other(why) => tr!("Marquee Player cannot open its library database ({}):\n{}", why, file),
     };
     crash::show(&text);
     None
@@ -626,7 +641,7 @@ fn selector() -> slint::BackendSelector {
 
 /// The UI's words that name the system ("Show in Explorer", "Exclusive mode"), from the
 /// platform (`platform::Words`).
-fn set_platform_words(app: &AppWindow) {
+pub fn set_platform_words(app: &AppWindow) {
     let w = platform::system::words();
     let p = app.global::<PlatformWords>();
     p.set_show_in(w.show_in.into());
@@ -641,6 +656,21 @@ fn set_platform_words(app: &AppWindow) {
     p.set_tray_place(w.tray_place.into());
     p.set_output_more(w.output_more.into());
     p.set_autostart(w.autostart.into());
+}
+
+/// What Rust wrote into the window, written again in a new language (`language.rs`): the
+/// settings' and the player's lines, the sidebar, the output, the library's pages.
+pub fn refresh_words(st: &Rc<State>) {
+    keys::edit::refresh(st);
+    views::refresh_player_settings(st);
+    sidebar::refresh(st);
+    output::refresh(st);
+    // The equalizer's preset name, note and rate line; the Now playing lines (output, levelling).
+    eq::refresh(st);
+    playback::refresh_now_playing(st);
+    views::refresh_folders(st);
+    views::refresh_all(st);
+    sync_tray();
 }
 
 /// Ctrl+B / Ctrl+Q: pin or unpin a sidebar, the same as its pin button (same state,
@@ -677,7 +707,7 @@ fn on_nav_input(what: String, nav: Option<platform::NavInput>) {
             }
             None => "",
         };
-        let line = if action.is_empty() { what.clone() } else { format!("{what} → {action}") };
+        let line = if action.is_empty() { what.clone() } else { format!("{} → {}", what, action) };
         log::info!("input: {line}");
         if let Some(app) = st.app.upgrade() {
             app.global::<Nav>().set_input_readout(line.into());
@@ -864,7 +894,7 @@ fn wire(app: &AppWindow) {
     chrome.on_mini_volume(|steps| {
         state::with(|st| {
             let v = playback::nudge_volume(st, steps);
-            views::flash(st, &format!("Volume {}%", (v * 100.0).round()));
+            views::flash(st, &tr!("Volume {}%", (v * 100.0).round()));
         });
     });
     let nav = app.global::<Nav>();
@@ -936,7 +966,7 @@ fn wire(app: &AppWindow) {
         state::with(|st| {
             let ids: Vec<i64> = query::album_tracks(&st.db, i64::from(album)).unwrap_or_default().iter().map(|t| t.id).collect();
             if let Err(e) = query::add_to_playlist(&st.db, i64::from(pid), &ids) {
-                return views::not_written(st, "Could not add to the playlist", &e);
+                return views::not_written(st, &tr!("Could not add to the playlist"), &e);
             }
             views::playlists_changed(st);
         });
@@ -945,7 +975,7 @@ fn wire(app: &AppWindow) {
         state::with(|st| {
             let fav = match query::toggle_favourite_album(&st.db, i64::from(id)) {
                 Ok(fav) => fav,
-                Err(e) => return views::not_written(st, "Could not change the favourite", &e),
+                Err(e) => return views::not_written(st, &tr!("Could not change the favourite"), &e),
             };
             playlists::smart::changed(st);
             if let Some(app) = st.app.upgrade() {
@@ -980,7 +1010,7 @@ fn wire(app: &AppWindow) {
             let Some(t) = st.lists.by_ctx(&ctx).and_then(|l| l.get(index as usize)) else { return };
             let fav = match query::toggle_favourite_track(&st.db, t.id) {
                 Ok(fav) => fav,
-                Err(e) => return views::not_written(st, "Could not change the favourite", &e),
+                Err(e) => return views::not_written(st, &tr!("Could not change the favourite"), &e),
             };
             // The lists, the player bar and the server (server/write.rs) in step.
             selected::favourites_written(st, &[t.id], fav);
@@ -1007,7 +1037,7 @@ fn wire(app: &AppWindow) {
         state::with(|st| {
             let Some(t) = st.lists.by_ctx(&ctx).and_then(|l| l.get(index as usize)) else { return };
             if let Err(e) = query::add_to_playlist(&st.db, i64::from(pid), &[t.id]) {
-                return views::not_written(st, "Could not add to the playlist", &e);
+                return views::not_written(st, &tr!("Could not add to the playlist"), &e);
             }
             views::playlists_changed(st);
         });
@@ -1096,6 +1126,9 @@ fn wire(app: &AppWindow) {
         });
     });
     a.on_output_menu(output::open_menu);
+    a.on_language_menu(|x, y| {
+        state::with(|st| language::open_menu(st, x, y));
+    });
     a.on_lastfm_connect(|key, secret| connections::scrobble::connect(&key, &secret));
     a.on_lastfm_cancel(connections::scrobble::cancel);
     a.on_lastfm_disconnect(|| {
@@ -1538,7 +1571,7 @@ fn wire(app: &AppWindow) {
                 let n = tracks.len();
                 playback::queue_insert(st, at, tracks);
                 if n > 1 {
-                    views::flash(st, &format!("Added {} to the queue", selected::tracks_word(n)));
+                    views::flash(st, &tr!("Added {} to the queue", selected::tracks_word(n)));
                 }
             }
             dnd::Payload::QueueRow(from) => selected::reorder_queue(st, from, at),
@@ -1671,7 +1704,7 @@ fn wire(app: &AppWindow) {
                 Ok(()) => log::info!("start with the system: {}", if on { "on" } else { "off" }),
                 Err(e) => {
                     log::warn!("start with the system: {e}");
-                    views::flash(st, &format!("Could not change it: {e}"));
+                    views::flash(st, &tr!("Could not change it: {}", e));
                 }
             }
             views::refresh_player_settings(st);
@@ -1680,7 +1713,7 @@ fn wire(app: &AppWindow) {
     a.on_choose_default_apps(|| {
         state::with(|st| {
             if !platform::integration::open_default_apps(edition::get()) {
-                views::flash(st, "Could not open Windows' Default apps settings");
+                views::flash(st, &tr!("Could not open Windows' Default apps settings"));
             }
         });
     });
@@ -1725,7 +1758,7 @@ fn wire(app: &AppWindow) {
         state::with(|st| {
             // Not deleted: it stays open.
             if let Err(e) = query::delete_playlist(&st.db, i64::from(id)) {
-                return views::not_written(st, "Could not delete the playlist", &e);
+                return views::not_written(st, &tr!("Could not delete the playlist"), &e);
             }
             views::playlists_changed(st);
             views::go(st, Page::Playlists);
@@ -1851,7 +1884,9 @@ fn wire(app: &AppWindow) {
         state::with(|st| {
             if let Some(s) = st.settings.borrow_mut().shelves.get_mut(i as usize) {
                 let t = title.trim();
-                s.title = (!t.is_empty() && t != s.query.default_title()).then(|| t.to_owned());
+                // The default title, in English or as shown in the language in use, stays the default.
+                let default = s.query.default_title();
+                s.title = (!t.is_empty() && t != default && t != marquee_i18n::tr_str(&default)).then(|| t.to_owned());
             }
             views::shelves_changed(st);
         });

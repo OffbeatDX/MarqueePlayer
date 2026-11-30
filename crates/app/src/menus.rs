@@ -35,6 +35,8 @@ pub enum Act {
     SortAlbums(AlbumSort),
     /// Settings > Playback: a device by id, or the system default.
     SetOutput(Option<String>),
+    /// Settings > Interface > Language: a language's code, "" for System.
+    SetLanguage(String),
     /// Save a playlist as M3U8; true: paths relative to the file.
     ExportPlaylist(i64, bool),
     /// A playlist (by id), ordinary or smart: play it shuffled. A smart one: edit its rules,
@@ -101,7 +103,7 @@ pub enum SubChoice {
 /// The submenu's entries: "New playlist…", then, after a separator, the playlists. With
 /// no playlists yet it is "New playlist…" alone.
 pub fn sub_labels(playlists: &[(String, i64)]) -> Vec<Option<String>> {
-    let mut v = vec![Some("New playlist\u{2026}".to_owned())];
+    let mut v = vec![Some(tr!("New playlist\u{2026}"))];
     if !playlists.is_empty() {
         v.push(None);
         v.extend(playlists.iter().map(|(n, _)| Some(n.clone())));
@@ -303,8 +305,8 @@ fn item(label: &str, act: Act) -> Entry {
 fn go_to_artists(artists: &[(String, String)]) -> Vec<Entry> {
     match artists {
         [] => Vec::new(),
-        [(key, _)] => vec![item("Go to artist", Act::OpenArtist(key.clone()))],
-        many => many.iter().take(4).map(|(key, name)| item(&format!("Go to {name}"), Act::OpenArtist(key.clone()))).collect(),
+        [(key, _)] => vec![item(&tr!("Go to artist"), Act::OpenArtist(key.clone()))],
+        many => many.iter().take(4).map(|(key, name)| item(&tr!("Go to {}", name), Act::OpenArtist(key.clone()))).collect(),
     }
 }
 
@@ -314,11 +316,11 @@ pub fn build(kind: &str, ctx: &str, index: i32, id: i32, track: Option<TrackInfo
         "album" => {
             let a = album.unwrap_or_default();
             let mut v = vec![
-                item("Play", Act::PlayAlbum(id)),
-                item("Shuffle", Act::ShuffleAlbum(id)),
-                item("Play next", Act::EnqueueAlbum(id, true)),
-                item("Add to queue", Act::EnqueueAlbum(id, false)),
-                Entry::Playlists { label: "Add to playlist".into() },
+                item(&tr!("Play"), Act::PlayAlbum(id)),
+                item(&tr!("Shuffle"), Act::ShuffleAlbum(id)),
+                item(&tr!("Play next"), Act::EnqueueAlbum(id, true)),
+                item(&tr!("Add to queue"), Act::EnqueueAlbum(id, false)),
+                Entry::Playlists { label: tr!("Add to playlist") },
                 Entry::Separator,
             ];
             v.extend(go_to_artists(&a.artists));
@@ -326,68 +328,68 @@ pub fn build(kind: &str, ctx: &str, index: i32, id: i32, track: Option<TrackInfo
             if !library::remote::is_remote(&a.folder) {
                 v.push(item(crate::platform::system::words().show_in, Act::ShowInExplorer(a.folder)));
             }
-            v.push(item("View metadata", Act::AlbumMetadata(id)));
+            v.push(item(&tr!("View metadata"), Act::AlbumMetadata(id)));
             v
         }
         "track" => {
             let t = track.unwrap_or_default();
             let mut v = vec![
-                item("Play", Act::PlayIn(ctx.into(), index)),
-                item("Play next", Act::EnqueueIn(ctx.into(), index, true)),
-                item("Add to queue", Act::EnqueueIn(ctx.into(), index, false)),
-                Entry::Playlists { label: "Add to playlist".into() },
+                item(&tr!("Play"), Act::PlayIn(ctx.into(), index)),
+                item(&tr!("Play next"), Act::EnqueueIn(ctx.into(), index, true)),
+                item(&tr!("Add to queue"), Act::EnqueueIn(ctx.into(), index, false)),
+                Entry::Playlists { label: tr!("Add to playlist") },
             ];
             if ctx == "playlist" {
-                v.push(item("Remove from playlist", Act::RemoveFromPlaylist(index)));
+                v.push(item(&tr!("Remove from playlist"), Act::RemoveFromPlaylist(index)));
             }
             v.extend([
                 Entry::Separator,
-                item(if t.favourite { "Remove from favourites" } else { "Add to favourites" }, Act::FavouriteIn(ctx.into(), index)),
-                item("Go to album", Act::OpenAlbum(t.album)),
+                item(&if t.favourite { tr!("Remove from favourites") } else { tr!("Add to favourites") }, Act::FavouriteIn(ctx.into(), index)),
+                item(&tr!("Go to album"), Act::OpenAlbum(t.album)),
             ]);
             v.extend(go_to_artists(&t.artists));
             // A track only the server has has no file here to show.
             if !library::remote::is_remote(&t.path) {
                 v.push(item(crate::platform::system::words().show_in, Act::ShowInExplorer(t.path)));
             }
-            v.push(item("View metadata", Act::Metadata(ctx.into(), index)));
+            v.push(item(&tr!("View metadata"), Act::Metadata(ctx.into(), index)));
             v
         }
         "queue" => {
             let q = queue.unwrap_or_default();
             let mut v = vec![
-                item("Play", Act::QueuePlay(index)),
-                item("Remove from queue", Act::QueueRemove(index)),
+                item(&tr!("Play"), Act::QueuePlay(index)),
+                item(&tr!("Remove from queue"), Act::QueueRemove(index)),
                 Entry::Separator,
-                item("Go to album", Act::OpenAlbum(q.album)),
+                item(&tr!("Go to album"), Act::OpenAlbum(q.album)),
             ];
             v.extend(go_to_artists(&q.artists));
             // A track only the server has has no file here to show.
             if !library::remote::is_remote(&q.path) {
                 v.push(item(crate::platform::system::words().show_in, Act::ShowInExplorer(q.path)));
             }
-            v.push(item("View metadata", Act::QueueMetadata(index)));
+            v.push(item(&tr!("View metadata"), Act::QueueMetadata(index)));
             v
         }
         "playlist" if ctx == "smart" => {
             let mut v = vec![
-                item("Play", Act::PlayPlaylist(i64::from(id))),
-                item("Shuffle", Act::ShufflePlaylist(i64::from(id))),
-                item("Add to queue", Act::EnqueuePlaylist(i64::from(id))),
+                item(&tr!("Play"), Act::PlayPlaylist(i64::from(id))),
+                item(&tr!("Shuffle"), Act::ShufflePlaylist(i64::from(id))),
+                item(&tr!("Add to queue"), Act::EnqueuePlaylist(i64::from(id))),
                 Entry::Separator,
-                item("Open", Act::OpenPlaylist(id)),
-                item("Edit rules\u{2026}", Act::EditSmart(i64::from(id))),
+                item(&tr!("Open"), Act::OpenPlaylist(id)),
+                item(&tr!("Edit rules\u{2026}"), Act::EditSmart(i64::from(id))),
             ];
             v.extend(export_entries(i64::from(id)));
             v
         }
         "playlist" => {
             let mut v = vec![
-                item("Play", Act::PlayPlaylist(i64::from(id))),
-                item("Shuffle", Act::ShufflePlaylist(i64::from(id))),
-                item("Add to queue", Act::EnqueuePlaylist(i64::from(id))),
+                item(&tr!("Play"), Act::PlayPlaylist(i64::from(id))),
+                item(&tr!("Shuffle"), Act::ShufflePlaylist(i64::from(id))),
+                item(&tr!("Add to queue"), Act::EnqueuePlaylist(i64::from(id))),
                 Entry::Separator,
-                item("Open", Act::OpenPlaylist(id)),
+                item(&tr!("Open"), Act::OpenPlaylist(id)),
             ];
             v.extend(export_entries(i64::from(id)));
             v
@@ -402,22 +404,22 @@ pub fn build(kind: &str, ctx: &str, index: i32, id: i32, track: Option<TrackInfo
 pub fn build_many(ctx: &str, n: usize, all_favourite: bool) -> Vec<Entry> {
     use crate::selected::{Many, QUEUE};
     let queue = ctx == QUEUE;
-    let mut v = vec![Entry::Heading { label: crate::selected::tracks_word(n) }, item("Play", Act::Many(Many::Play))];
+    let mut v = vec![Entry::Heading { label: crate::selected::tracks_word(n) }, item(&tr!("Play"), Act::Many(Many::Play))];
     if !queue {
-        v.push(item("Play next", Act::Many(Many::Enqueue { next: true })));
-        v.push(item("Add to queue", Act::Many(Many::Enqueue { next: false })));
+        v.push(item(&tr!("Play next"), Act::Many(Many::Enqueue { next: true })));
+        v.push(item(&tr!("Add to queue"), Act::Many(Many::Enqueue { next: false })));
     }
-    v.push(Entry::Playlists { label: "Add to playlist".into() });
+    v.push(Entry::Playlists { label: tr!("Add to playlist") });
     if ctx == "playlist" {
-        v.push(item("Remove from playlist", Act::Many(Many::RemoveFromPlaylist)));
+        v.push(item(&tr!("Remove from playlist"), Act::Many(Many::RemoveFromPlaylist)));
     }
     if queue {
-        v.push(item("Remove from queue", Act::Many(Many::QueueRemove)));
+        v.push(item(&tr!("Remove from queue"), Act::Many(Many::QueueRemove)));
     }
     v.extend([
         Entry::Separator,
-        item(if all_favourite { "Remove from favourites" } else { "Add to favourites" }, Act::Many(Many::Favourite(!all_favourite))),
-        Entry::Disabled { label: "View metadata".into() },
+        item(&if all_favourite { tr!("Remove from favourites") } else { tr!("Add to favourites") }, Act::Many(Many::Favourite(!all_favourite))),
+        Entry::Disabled { label: tr!("View metadata") },
     ]);
     v
 }
@@ -426,8 +428,8 @@ pub fn build_many(ctx: &str, n: usize, all_favourite: bool) -> Vec<Entry> {
 pub fn export_entries(id: i64) -> Vec<Entry> {
     vec![
         Entry::Separator,
-        item("Export as M3U8\u{2026}", Act::ExportPlaylist(id, false)),
-        item("Export with relative paths\u{2026}", Act::ExportPlaylist(id, true)),
+        item(&tr!("Export as M3U8\u{2026}"), Act::ExportPlaylist(id, false)),
+        item(&tr!("Export with relative paths\u{2026}"), Act::ExportPlaylist(id, true)),
     ]
 }
 
@@ -439,9 +441,9 @@ pub fn request_export(st: &Rc<State>, id: i64, x: f32, y: f32) {
 /// The smart playlist page's "⋯": rename, duplicate, save as an ordinary playlist, export.
 pub fn smart_page_entries(id: i64) -> Vec<Entry> {
     let mut v = vec![
-        item("Rename", Act::RenameSmart),
-        item("Duplicate\u{2026}", Act::DuplicateSmart(id)),
-        item("Save as ordinary playlist\u{2026}", Act::FreezeSmart(id)),
+        item(&tr!("Rename"), Act::RenameSmart),
+        item(&tr!("Duplicate\u{2026}"), Act::DuplicateSmart(id)),
+        item(&tr!("Save as ordinary playlist\u{2026}"), Act::FreezeSmart(id)),
     ];
     v.extend(export_entries(id));
     v
@@ -660,7 +662,7 @@ pub fn activate(st: &Rc<State>, i: i32, sub: i32) {
                     Some(act) => Some(Entry::Item { label, act }),
                     None => {
                         close(&app);
-                        views::flash(st, "That track is no longer in this list");
+                        views::flash(st, &tr!("That track is no longer in this list"));
                         return;
                     }
                 },
@@ -695,7 +697,7 @@ pub fn activate(st: &Rc<State>, i: i32, sub: i32) {
     };
     close(&app);
     let Some(act) = reanchored(st, act) else {
-        views::flash(st, "That track is no longer in this list");
+        views::flash(st, &tr!("That track is no longer in this list"));
         return;
     };
     let a = app.global::<Actions>();
@@ -725,11 +727,12 @@ pub fn activate(st: &Rc<State>, i: i32, sub: i32) {
         Act::OpenPlaylist(id) => views::open_playlist(st, i64::from(id)),
         Act::ShowInExplorer(path) => {
             if path.is_empty() || !crate::explorer::show(&path) {
-                views::flash(st, "Not found on disk");
+                views::flash(st, &tr!("Not found on disk"));
             }
         }
         Act::SortAlbums(sort) => views::sort_grid(st, sort),
         Act::SetOutput(id) => crate::output::choose(st, id),
+        Act::SetLanguage(code) => crate::language::choose(st, code),
         Act::ExportPlaylist(id, relative) => crate::playlists::file::export_dialog(st, id, relative),
         Act::Metadata(ctx, i) => {
             if let Some(t) = st.lists.by_ctx(&ctx).and_then(|l| l.get(i.max(0) as usize)) {
@@ -753,7 +756,7 @@ pub fn activate(st: &Rc<State>, i: i32, sub: i32) {
         Act::EqBandKind(i, k) => crate::eq::set_kind(st, i, k as i32),
         Act::VizToggle => {
             crate::toggle_visualizer(st);
-            views::flash(st, if st.settings.borrow().visualizer { "Visualizer on" } else { "Visualizer off" });
+            views::flash(st, &if st.settings.borrow().visualizer { tr!("Visualizer on") } else { tr!("Visualizer off") });
         }
         Act::VizPreset(i) => {
             crate::visualizer::choose_preset(st, i);

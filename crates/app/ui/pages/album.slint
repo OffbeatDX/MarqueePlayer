@@ -51,7 +51,7 @@ export component AlbumPageView inherits Rectangle {
                     HorizontalLayout {
                         alignment: start;
                         spacing: 8px;
-                        Text { text: "ALBUM"; font-size: Theme.font-small; font-weight: 700; color: Theme.text-dim; letter-spacing: 1.5px; }
+                        Text { text: @tr("ALBUM"); font-size: Theme.font-small; font-weight: 700; color: Theme.text-dim; letter-spacing: 1.5px; }
                         if AlbumPage.album.remote: RemoteMark { size: 15px; tint: Theme.text-dim; }
                     }
                     Text { text: AlbumPage.album.title; font-size: Theme.font-display; font-weight: 800; color: Theme.text; wrap: word-wrap; }
@@ -69,21 +69,21 @@ export component AlbumPageView inherits Rectangle {
                         padding-top: 14px;
                         spacing: 10px;
                         alignment: start;
-                        TextButton { text: "Play"; glyph: Icons.play; primary: true; clicked => { Actions.play-album(AlbumPage.album.id); } }
-                        TextButton { text: "Shuffle"; glyph: Icons.shuffle; clicked => { Actions.shuffle-album(AlbumPage.album.id); } }
-                        if root.all-buttons: TextButton { text: "Play next"; glyph: Icons.plus; clicked => { Actions.enqueue-album(AlbumPage.album.id, true); } }
-                        if root.all-buttons: TextButton { text: "Add to queue"; glyph: Icons.queue; clicked => { Actions.enqueue-album(AlbumPage.album.id, false); } }
+                        TextButton { text: @tr("Play"); glyph: Icons.play; primary: true; clicked => { Actions.play-album(AlbumPage.album.id); } }
+                        TextButton { text: @tr("Shuffle"); glyph: Icons.shuffle; clicked => { Actions.shuffle-album(AlbumPage.album.id); } }
+                        if root.all-buttons: TextButton { text: @tr("Play next"); glyph: Icons.plus; clicked => { Actions.enqueue-album(AlbumPage.album.id, true); } }
+                        if root.all-buttons: TextButton { text: @tr("Add to queue"); glyph: Icons.queue; clicked => { Actions.enqueue-album(AlbumPage.album.id, false); } }
                         IconButton {
                             glyph: AlbumPage.favourite ? Icons.heart : Icons.heart-outline;
                             active: AlbumPage.favourite;
-                            label: AlbumPage.favourite ? "Remove the album from favourites" : "Add the album to favourites";
+                            label: AlbumPage.favourite ? @tr("Remove the album from favourites") : @tr("Add the album to favourites");
                             clicked => { Actions.toggle-favourite-album(AlbumPage.album.id); }
                         }
                         // The album's menu (Add to playlist, Show in Explorer, View metadata).
                         IconButton {
                             glyph: Icons.more;
-                            tooltip: root.all-buttons ? "More" : "Play next, add to queue and more";
-                            label: root.all-buttons ? "More for the album" : "Play next, add to queue and more for the album";
+                            tooltip: root.all-buttons ? @tr("More") : @tr("Play next, add to queue and more");
+                            label: root.all-buttons ? @tr("More for the album") : @tr("Play next, add to queue and more for the album");
                             clicked => { Actions.menu-request("album", "", 0, AlbumPage.album.id, self.absolute-position.x, self.absolute-position.y + self.height + 6px); }
                         }
                     }

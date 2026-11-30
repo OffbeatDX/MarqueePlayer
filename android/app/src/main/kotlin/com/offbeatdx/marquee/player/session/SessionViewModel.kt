@@ -1,5 +1,7 @@
 package com.offbeatdx.marquee.player.session
 
+import com.offbeatdx.marquee.player.R
+import com.offbeatdx.marquee.player.i18n.AppText
 import com.offbeatdx.marquee.player.data.Stations
 import com.offbeatdx.marquee.player.data.PlayHistory
 import android.app.Application
@@ -82,7 +84,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         if (f.busy) return
         val (normalized, validationError) = validateSignIn(f)
         if (validationError != null || normalized == null) {
-            _form.update { it.copy(error = validationError) }
+            _form.update { it.copy(error = validationError?.text()) }
             return
         }
         // The address and user are hidden from the log from now on, before the server answers.
@@ -104,7 +106,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
                 } catch (e: Exception) {
                     // The Keystore can refuse (some devices, after a Keystore reset): say so, don't crash.
                     AppLog.w("Session", "sign-in: the credentials could not be saved", e)
-                    _form.update { it.copy(busy = false, password = "", error = "Couldn't save the sign-in on this phone.") }
+                    _form.update { it.copy(busy = false, password = "", error = AppText.get(R.string.error_sign_in_not_saved)) }
                     return@launch
                 }
                 _form.value = SignInForm(url = f.url, user = f.user) // the password is dropped here
@@ -160,11 +162,11 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
 }
 
 /** Validates the sign-in form locally; returns the normalised server URL or an error for the screen. */
-internal fun validateSignIn(f: SignInForm): Pair<HttpUrl?, String?> {
-    if (f.url.isBlank()) return null to "Enter the server address."
-    if (SubsonicClient.hasUrlCredentials(f.url)) return null to errorMessage(SubsonicError.InvalidUrl(hasCredentials = true))
-    if (f.user.isBlank()) return null to "Enter your username."
-    if (f.password.isEmpty()) return null to "Enter your password."
-    val normalized = SubsonicClient.normalizeUrl(f.url) ?: return null to errorMessage(SubsonicError.InvalidUrl())
+internal fun validateSignIn(f: SignInForm): Pair<HttpUrl?, Message?> {
+    if (f.url.isBlank()) return null to Message(R.string.error_enter_address)
+    if (SubsonicClient.hasUrlCredentials(f.url)) return null to errorText(SubsonicError.InvalidUrl(hasCredentials = true))
+    if (f.user.isBlank()) return null to Message(R.string.error_enter_username)
+    if (f.password.isEmpty()) return null to Message(R.string.error_enter_password)
+    val normalized = SubsonicClient.normalizeUrl(f.url) ?: return null to errorText(SubsonicError.InvalidUrl())
     return normalized to null
 }

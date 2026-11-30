@@ -1,5 +1,19 @@
 package com.offbeatdx.marquee.player.ui.settings
 
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
+import androidx.compose.ui.semantics.Role
+import android.content.Context
+import androidx.annotation.StringRes
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import com.offbeatdx.marquee.player.R
+import com.offbeatdx.marquee.player.i18n.ACCENT_NAMES
+import com.offbeatdx.marquee.player.i18n.AppLanguage
+import com.offbeatdx.marquee.player.i18n.rememberWords
+import com.offbeatdx.marquee.player.i18n.titleRes
 import com.offbeatdx.marquee.core.settings.LibraryGrid
 
 import com.offbeatdx.marquee.core.settings.NavTab
@@ -36,6 +50,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.offbeatdx.marquee.core.playback.ReplayGainMode
@@ -72,14 +87,14 @@ import com.offbeatdx.marquee.player.ui.components.rememberKeptScrollState
 private const val TAG = "MarqueeSettings"
 
 /** The server as Settings names it: "Navidrome 0.64.2", or the API version for another server. */
-fun describeServer(info: ServerInfo): String {
+fun describeServer(info: ServerInfo, context: Context): String {
     val type = info.type?.takeIf { it.isNotBlank() }?.replaceFirstChar { it.uppercase() }
     // Navidrome says "0.64.2 (10114574)": the build in brackets is left out.
     val version = info.serverVersion?.substringBefore(" (")?.trim()
     return when {
         type != null && !version.isNullOrBlank() -> "$type $version"
         type != null -> type
-        else -> "Subsonic API ${info.version}"
+        else -> context.getString(R.string.settings_subsonic_api, info.version)
     }
 }
 
@@ -99,11 +114,12 @@ fun SettingsScreen(
     onOpenLicences: () -> Unit,
 ) {
     val server by UiSettings.server.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     LaunchedEffect(Unit) {
         if (!NetworkMonitor.online) return@LaunchedEffect
         val c = AppSession.current ?: return@LaunchedEffect
         try {
-            UiSettings.setServer(describeServer(c.ping()))
+            UiSettings.setServer(describeServer(c.ping(), context))
         } catch (e: SubsonicError) {
             AppLog.i(TAG, "ping for the server version failed (${e::class.simpleName})")
         }
@@ -119,28 +135,29 @@ fun SettingsScreen(
             Row(Modifier.padding(start = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 BackButton(onBack)
                 Text(
-                    "Settings",
+                    stringResource(R.string.settings_title),
                     style = MaterialTheme.typography.headlineSmall,
                     modifier = Modifier.padding(start = 12.dp).semantics { heading() },
                 )
             }
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(SectionGap + 8.dp)) {
-                SettingsSection("Library") {
+                SettingsSection(stringResource(R.string.settings_section_library)) {
                     AccountSection(session, server, onSignOut)
                     StreamingSection()
                     DownloadsSection(onOpenDownloads)
                     CacheSection()
                     HistorySection()
                 }
-                SettingsSection("Playback") {
+                SettingsSection(stringResource(R.string.settings_section_playback)) {
                     PlaybackSection()
                     EqualizerSection(onOpenEqualizer)
                 }
-                SettingsSection("Now playing") {
+                SettingsSection(stringResource(R.string.settings_section_now_playing)) {
                     LyricsSection()
                     DetailsSection()
                 }
-                SettingsSection("Interface") {
+                SettingsSection(stringResource(R.string.settings_section_interface)) {
+                    LanguageSection()
                     AppearanceSection()
                     HomeSection(onOpenShelves)
                     LibrarySection()
@@ -157,7 +174,7 @@ private fun AccountSection(session: SessionState.SignedIn, server: String?, onSi
     var confirm by rememberSaveable { mutableStateOf(false) }
     val stored by Downloads.stored.collectAsStateWithLifecycle()
     val scrobbling by PlaybackSettings.scrobblingFlow.collectAsStateWithLifecycle()
-    SettingCard("Your server") {
+    SettingCard(stringResource(R.string.settings_your_server)) {
         // The release build names the account (the user and the server's address); debug and
         // benchmark builds, the test builds that get run and screenshotted, never do: READ_ONLY is a
         // build-time constant, so R8 drops this branch from them.
@@ -165,36 +182,40 @@ private fun AccountSection(session: SessionState.SignedIn, server: String?, onSi
             ReleaseAccountRow(server)
         } else {
             SettingRow(
-                name = server?.let { "Signed in to $it" } ?: "Signed in",
-                hint = if (session.readOnly) "Read-only: nothing is written to the server" else null,
+                name = server?.let { stringResource(R.string.settings_signed_in_to, it) } ?: stringResource(R.string.core_signed_in),
+                hint = if (session.readOnly) stringResource(R.string.settings_read_only) else null,
             )
         }
         RowDivider()
         SwitchSettingRow(
-            name = "Report plays to the server",
-            hint = if (BuildConfig.READ_ONLY && session.readOnly) "Read-only test build: never sent" else "Play counts, and Last.fm if the server scrobbles",
+            name = stringResource(R.string.settings_report_plays),
+            hint = stringResource(if (BuildConfig.READ_ONLY && session.readOnly) R.string.settings_report_plays_test else R.string.settings_report_plays_hint),
             checked = scrobbling,
             onToggle = { PlaybackSettings.scrobbling = it },
         )
         RowDivider()
         SettingRow(
-            name = "Sign out",
-            hint = "Deletes downloads and caches from this phone",
+            name = stringResource(R.string.settings_sign_out),
+            hint = stringResource(R.string.settings_sign_out_hint),
             trailing = {
-                OutlinedButton(onClick = { confirm = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Sign out") }
+                OutlinedButton(onClick = { confirm = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.settings_sign_out)) }
             },
         )
     }
     if (confirm) {
-        val downloads = if (stored.complete.isEmpty()) "" else " (${stored.complete.size} songs, ${formatBytes(stored.totalBytes)})"
+        val text = if (stored.complete.isEmpty()) {
+            stringResource(R.string.settings_sign_out_confirm)
+        } else {
+            pluralStringResource(R.plurals.settings_sign_out_confirm_downloads, stored.complete.size, stored.complete.size, formatBytes(stored.totalBytes))
+        }
         AlertDialog(
             onDismissRequest = { confirm = false },
-            title = { Text("Sign out?") },
-            text = { Text("Deletes your downloads$downloads, the cache, and saved covers and lyrics from this phone.") },
+            title = { Text(stringResource(R.string.settings_sign_out_title)) },
+            text = { Text(text) },
             confirmButton = {
-                TextButton(onClick = { confirm = false; onSignOut() }) { Text("Sign out", color = Palette.current.accent) }
+                TextButton(onClick = { confirm = false; onSignOut() }) { Text(stringResource(R.string.settings_sign_out), color = Palette.current.accent) }
             },
-            dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel", color = Palette.current.text) } },
+            dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.cancel), color = Palette.current.text) } },
             containerColor = Palette.current.surfaceHi,
         )
     }
@@ -206,33 +227,34 @@ private fun ReleaseAccountRow(server: String?) {
     val client by AppSession.client.collectAsStateWithLifecycle()
     val creds = client?.credentials
     if (creds == null) {
-        SettingRow(name = server?.let { "Signed in to $it" } ?: "Signed in", hint = null)
+        SettingRow(name = server?.let { stringResource(R.string.settings_signed_in_to, it) } ?: stringResource(R.string.core_signed_in), hint = null)
         return
     }
-    SettingRow(name = "Signed in as ${creds.user}", hint = accountSummary(creds.url, server))
+    SettingRow(name = stringResource(R.string.settings_signed_in_as, creds.user), hint = accountSummary(creds.url, server, rememberWords()))
 }
 
 @Composable
 private fun StreamingSection() {
     val quality by PlaybackSettings.qualityFlow.collectAsStateWithLifecycle()
-    SettingCard("Streaming quality") {
+    val words = rememberWords()
+    SettingCard(stringResource(R.string.settings_streaming_quality)) {
         SegmentedSettingRow(
-            name = "On Wi-Fi",
+            name = stringResource(R.string.settings_on_wifi),
             hint = null,
             options = QualityChoices.OFFERED,
             selected = QualityChoices.nearestOffered(quality.unmetered),
-            label = QualityChoices::shortLabel,
-            describe = QualityChoices::label,
+            label = { QualityChoices.shortLabel(it, words) },
+            describe = { QualityChoices.label(it, words) },
             onSelect = { PlaybackSettings.quality = quality.copy(unmetered = it) },
         )
         RowDivider()
         SegmentedSettingRow(
-            name = "On mobile data",
+            name = stringResource(R.string.settings_on_mobile_data),
             hint = null,
             options = QualityChoices.OFFERED,
             selected = QualityChoices.nearestOffered(quality.metered),
-            label = QualityChoices::shortLabel,
-            describe = QualityChoices::label,
+            label = { QualityChoices.shortLabel(it, words) },
+            describe = { QualityChoices.label(it, words) },
             onSelect = { PlaybackSettings.quality = quality.copy(metered = it) },
         )
     }
@@ -243,27 +265,28 @@ private fun DownloadsSection(onOpenDownloads: () -> Unit) {
     val stored by Downloads.stored.collectAsStateWithLifecycle()
     val quality by Downloads.quality.collectAsStateWithLifecycle()
     val wifiOnly by Downloads.wifiOnly.collectAsStateWithLifecycle()
-    SettingCard("Downloads") {
+    val words = rememberWords()
+    SettingCard(stringResource(R.string.settings_downloads)) {
         SegmentedSettingRow(
-            name = "Quality",
-            hint = "For new downloads",
+            name = stringResource(R.string.settings_download_quality),
+            hint = stringResource(R.string.settings_download_quality_hint),
             options = Downloads.QUALITIES,
             selected = QualityChoices.nearestOffered(quality),
-            label = QualityChoices::shortLabel,
-            describe = QualityChoices::label,
+            label = { QualityChoices.shortLabel(it, words) },
+            describe = { QualityChoices.label(it, words) },
             onSelect = Downloads::setQuality,
         )
         RowDivider()
         SwitchSettingRow(
-            name = "Wi-Fi only",
+            name = stringResource(R.string.settings_wifi_only),
             hint = null,
             checked = wifiOnly,
             onToggle = Downloads::setWifiOnly,
         )
         RowDivider()
-        InfoRow("Space used", "${formatBytes(stored.totalBytes)} · ${stored.complete.size} songs")
+        InfoRow(stringResource(R.string.settings_space_used), pluralStringResource(R.plurals.settings_downloads_used, stored.complete.size, formatBytes(stored.totalBytes), stored.complete.size))
         RowDivider()
-        NavSettingRow("Manage downloads", null, onOpenDownloads)
+        NavSettingRow(stringResource(R.string.settings_manage_downloads), null, onOpenDownloads)
     }
 }
 
@@ -273,15 +296,16 @@ private fun CacheSection() {
     val scope = rememberCoroutineScope()
     val cap by PlaybackSettings.cacheCapFlow.collectAsStateWithLifecycle()
     val prefetch by PlaybackSettings.prefetchFlow.collectAsStateWithLifecycle()
+    val words = rememberWords()
     var used by remember { mutableStateOf<Long?>(null) }
     LaunchedEffect(cap) { used = withContext(Dispatchers.IO) { MediaStores.cache(context).cacheSpace } }
-    SettingCard("Cache") {
+    SettingCard(stringResource(R.string.settings_cache)) {
         SegmentedSettingRow(
-            name = "Size",
-            hint = "Recent and upcoming tracks, not downloads",
+            name = stringResource(R.string.settings_cache_size),
+            hint = stringResource(R.string.settings_cache_size_hint),
             options = CacheCap.CHOICES_GB,
             selected = CacheCap.gbOf(cap),
-            label = { "$it GB" },
+            label = { context.getString(R.string.settings_gb, it) },
             onSelect = { gb ->
                 val bytes = CacheCap.bytes(gb)
                 PlaybackSettings.cacheCapBytes = bytes
@@ -296,8 +320,8 @@ private fun CacheSection() {
         )
         RowDivider()
         SettingRow(
-            name = "Space used",
-            hint = used?.let { "${formatBytes(it)} of ${CacheCap.gbOf(cap)} GB" } ?: "…",
+            name = stringResource(R.string.settings_space_used),
+            hint = used?.let { stringResource(R.string.settings_cache_used, formatBytes(it), CacheCap.gbOf(cap)) } ?: "…",
             trailing = {
                 OutlinedButton(
                     onClick = {
@@ -305,21 +329,21 @@ private fun CacheSection() {
                             val freed = withContext(Dispatchers.IO) { MediaStores.clearCache(context) }
                             withContext(Dispatchers.IO) { Availability.refreshCached() }
                             used = withContext(Dispatchers.IO) { MediaStores.cache(context).cacheSpace }
-                            Library.post("Cache cleared: ${formatBytes(freed)} freed")
+                            Library.post(context.getString(R.string.settings_cache_cleared, formatBytes(freed)))
                         }
                     },
                     modifier = Modifier.heightIn(min = 48.dp),
-                ) { Text("Clear") }
+                ) { Text(stringResource(R.string.settings_clear)) }
             },
         )
         RowDivider()
         SegmentedSettingRow(
-            name = "Prefetch ahead",
-            hint = "Upcoming tracks fetched in full",
+            name = stringResource(R.string.settings_prefetch),
+            hint = stringResource(R.string.settings_prefetch_hint),
             options = PrefetchAhead.RANGE.toList(),
             selected = prefetch,
-            label = { "$it" },
-            describe = { if (it == 1) "1 track" else "$it tracks" },
+            label = { words.number(it.toLong()) },
+            describe = { context.resources.getQuantityString(R.plurals.settings_prefetch_tracks, it, it) },
             onSelect = { PlaybackSettings.prefetchCount = it },
         )
     }
@@ -332,24 +356,24 @@ private fun HistorySection() {
     var plays by remember { mutableStateOf<Int?>(null) }
     var confirm by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(changed) { plays = PlayHistory.load().size }
-    SettingCard("Listening history") {
+    SettingCard(stringResource(R.string.settings_history)) {
         SettingRow(
-            name = "Plays on this phone",
-            hint = plays?.let { n -> "${if (n == 1) "1 play" else "$n plays"} · never sent" } ?: "…",
+            name = stringResource(R.string.settings_history_plays),
+            hint = plays?.let { n -> pluralStringResource(R.plurals.settings_history_plays_hint, n, n) } ?: "…",
             trailing = {
-                OutlinedButton(onClick = { confirm = true }, enabled = (plays ?: 0) > 0, modifier = Modifier.heightIn(min = 48.dp)) { Text("Clear") }
+                OutlinedButton(onClick = { confirm = true }, enabled = (plays ?: 0) > 0, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.settings_clear)) }
             },
         )
     }
     if (confirm) {
         AlertDialog(
             onDismissRequest = { confirm = false },
-            title = { Text("Clear the listening history?") },
-            text = { Text("The Listening page starts from zero. The server's play counts stay.") },
+            title = { Text(stringResource(R.string.settings_history_clear_title)) },
+            text = { Text(stringResource(R.string.settings_history_clear_text)) },
             confirmButton = {
-                TextButton(onClick = { confirm = false; scope.launch { PlayHistory.clear() } }) { Text("Clear", color = Palette.current.accent) }
+                TextButton(onClick = { confirm = false; scope.launch { PlayHistory.clear() } }) { Text(stringResource(R.string.settings_clear), color = Palette.current.accent) }
             },
-            dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel", color = Palette.current.text) } },
+            dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.cancel), color = Palette.current.text) } },
             containerColor = Palette.current.surfaceHi,
         )
     }
@@ -358,35 +382,79 @@ private fun HistorySection() {
 @Composable
 private fun PlaybackSection() {
     val replayGain by PlaybackSettings.replayGainFlow.collectAsStateWithLifecycle()
-    SettingCard("Volume levelling") {
+    val context = LocalContext.current
+    SettingCard(stringResource(R.string.settings_levelling)) {
         SegmentedSettingRow(
-            name = "Volume levelling",
-            hint = levellingHint(replayGain),
+            name = stringResource(R.string.settings_levelling),
+            hint = stringResource(levellingHint(replayGain)),
             options = ReplayGainMode.entries,
             selected = replayGain,
-            label = { it.name },
+            label = { context.getString(replayGainLabel(it)) },
             onSelect = { PlaybackSettings.replayGain = it },
         )
     }
 }
 
 /** The desktop's one short line for each levelling mode (ReplayGain, as player volume). */
-fun levellingHint(mode: ReplayGainMode): String = when (mode) {
-    ReplayGainMode.Off -> "Songs play as mastered"
-    ReplayGainMode.Track -> "Every song at the same loudness (ReplayGain)"
-    ReplayGainMode.Album -> "Albums keep their own dynamics (ReplayGain)"
+@StringRes
+fun levellingHint(mode: ReplayGainMode): Int = when (mode) {
+    ReplayGainMode.Off -> R.string.levelling_off_hint
+    ReplayGainMode.Track -> R.string.levelling_track_hint
+    ReplayGainMode.Album -> R.string.levelling_album_hint
+}
+
+/** "Off", "Track", "Album". */
+@StringRes
+fun replayGainLabel(mode: ReplayGainMode): Int = when (mode) {
+    ReplayGainMode.Off -> R.string.levelling_off
+    ReplayGainMode.Track -> R.string.levelling_track
+    ReplayGainMode.Album -> R.string.levelling_album
 }
 
 @Composable
 private fun EqualizerSection(onOpenEqualizer: () -> Unit) {
     val palette = Palette.current
     val eq by EqStore.setting.collectAsStateWithLifecycle()
-    SettingCard("Equalizer") {
+    SettingCard(stringResource(R.string.settings_equalizer)) {
         NavSettingRow(
-            name = "Equalizer",
-            hint = if (eq.enabled) eq.label else "Off",
+            name = stringResource(R.string.settings_equalizer),
+            hint = if (eq.enabled) eq.label(rememberWords()) else stringResource(R.string.off),
             hintColor = if (eq.enabled) palette.accent else palette.textDim,
             onClick = onOpenEqualizer,
+        )
+    }
+}
+
+/** The app's language: the system's, or one of locales_config's, each by its own name. */
+@Composable
+private fun LanguageSection() {
+    val context = LocalContext.current
+    val chosen by AppLanguage.chosen.collectAsStateWithLifecycle()
+    val offered = remember { AppLanguage.offered(context) }
+    // A language set some other way (a pseudo-locale from adb) is listed too, so it shows as chosen.
+    val tags = remember(chosen) { offered + listOfNotNull(chosen?.takeIf { c -> offered.none { it.equals(c, ignoreCase = true) } }) }
+    val names = remember(tags) { tags.associateWith { AppLanguage.nativeName(context, it) } }
+    val current = chosen?.let { c -> tags.firstOrNull { it.equals(c, ignoreCase = true) } }
+    var open by rememberSaveable { mutableStateOf(false) }
+    // "System default (Français)": the language the system's own setting gives here.
+    val system = stringResource(R.string.settings_language_system) + " (" + remember(chosen) { AppLanguage.systemName(context) } + ")"
+    SettingCard(stringResource(R.string.settings_language)) {
+        NavSettingRow(
+            name = stringResource(R.string.settings_language),
+            hint = current?.let { names[it] } ?: system,
+            onClick = { open = true },
+        )
+    }
+    if (open) {
+        LanguageDialog(
+            options = listOf<String?>(null) + tags,
+            selected = current,
+            name = { it?.let { t -> names[t] } ?: system },
+            onSelect = { tag ->
+                open = false
+                AppLanguage.choose(tag)
+            },
+            onDismiss = { open = false },
         )
     }
 }
@@ -397,24 +465,25 @@ private fun AppearanceSection() {
     val pureBlack by UiSettings.pureBlack.collectAsStateWithLifecycle()
     // The last fixed colour, kept while "From the cover" is chosen so switching back finds it.
     var lastFixed by rememberSaveable { mutableStateOf((accent as? AccentChoice.Fixed)?.rgb ?: AccentChoice.SWATCHES.first()) }
-    SettingCard("Look") {
+    val context = LocalContext.current
+    SettingCard(stringResource(R.string.settings_look)) {
         SettingRow(
-            name = "Accent",
+            name = stringResource(R.string.settings_accent),
             hint = null,
             below = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Segmented(
-                        name = "Accent",
+                        name = stringResource(R.string.settings_accent),
                         options = listOf(false, true),
                         selected = accent is AccentChoice.Fixed,
-                        label = { if (it) "Fixed" else "From the cover" },
+                        label = { context.getString(if (it) R.string.settings_accent_fixed else R.string.settings_accent_cover) },
                         onSelect = { fixed -> UiSettings.setAccent(if (fixed) AccentChoice.Fixed(lastFixed) else AccentChoice.FromCover) },
                     )
                     val fixed = accent as? AccentChoice.Fixed
                     if (fixed != null) {
                         SwatchPicker(
                             colors = AccentChoice.SWATCHES.map { Color(0xFF000000 or it.toLong()) },
-                            names = AccentChoice.NAMES,
+                            names = ACCENT_NAMES.map { stringResource(it) },
                             selected = AccentChoice.SWATCHES.indexOf(fixed.rgb),
                             onSelect = { i ->
                                 lastFixed = AccentChoice.SWATCHES[i]
@@ -427,8 +496,8 @@ private fun AppearanceSection() {
         )
         RowDivider()
         SwitchSettingRow(
-            name = "Pure black",
-            hint = "For OLED screens",
+            name = stringResource(R.string.settings_pure_black),
+            hint = stringResource(R.string.settings_pure_black_hint),
             checked = pureBlack,
             onToggle = UiSettings::setPureBlack,
         )
@@ -440,13 +509,13 @@ private fun HomeSection(onOpenShelves: () -> Unit) {
     val layout by UiSettings.shelves.collectAsStateWithLifecycle()
     val shown = layout.visible.size
     val total = layout.order.size
-    SettingCard("Home") {
+    SettingCard(stringResource(R.string.settings_home)) {
         NavSettingRow(
-            name = "Home shelves",
+            name = stringResource(R.string.settings_home_shelves),
             hint = when {
-                layout.isDefault -> "All $total shelves"
-                shown == total -> "All $total, reordered"
-                else -> "$shown of $total shelves shown"
+                layout.isDefault -> pluralStringResource(R.plurals.settings_shelves_all, total, total)
+                shown == total -> pluralStringResource(R.plurals.settings_shelves_reordered, total, total)
+                else -> pluralStringResource(R.plurals.settings_shelves_shown, total, shown, total)
             },
             onClick = onOpenShelves,
         )
@@ -458,14 +527,16 @@ private fun LyricsSection() {
     val lyricsOnline by UiSettings.lyricsOnline.collectAsStateWithLifecycle()
     // Test builds have no LRCLIB: the switch is kept (and stored) but nothing is ever sent.
     val inThisBuild = LyricsRepo.online() != OnlineLyrics.OffInThisBuild
-    SettingCard("Lyrics") {
+    SettingCard(stringResource(R.string.settings_lyrics)) {
         SwitchSettingRow(
-            name = "Look up lyrics online",
-            hint = when {
-                !inThisBuild -> "Off in test builds"
-                LyricsRepo.usesTestStandIn -> "Test build: a local stand-in, never lrclib.net"
-                else -> "When your server has none, sends artist, title, album and length to LRCLIB (lrclib.net)"
-            },
+            name = stringResource(R.string.settings_lyrics_online),
+            hint = stringResource(
+                when {
+                    !inThisBuild -> R.string.settings_lyrics_online_test
+                    LyricsRepo.usesTestStandIn -> R.string.settings_lyrics_online_stand_in
+                    else -> R.string.settings_lyrics_online_hint
+                },
+            ),
             checked = lyricsOnline && inThisBuild,
             enabled = inThisBuild,
             onToggle = UiSettings::setLyricsOnline,
@@ -477,15 +548,16 @@ private fun LyricsSection() {
 @Composable
 private fun LibrarySection() {
     val grid by UiSettings.libraryGrid.collectAsStateWithLifecycle()
-    SettingCard("Library") {
+    val context = LocalContext.current
+    SettingCard(stringResource(R.string.settings_library)) {
         SegmentedSettingRow(
-            name = "Cover size",
-            hint = "Small fits 3 a row, Large 2",
+            name = stringResource(R.string.settings_cover_size),
+            hint = stringResource(R.string.settings_cover_size_hint),
             options = LibraryGrid.entries,
             selected = grid,
-            label = { it.title },
+            label = { context.getString(it.titleRes) },
             onSelect = UiSettings::setLibraryGrid,
-            describe = { "${it.title} covers" },
+            describe = { context.getString(R.string.settings_covers, context.getString(it.titleRes)) },
         )
     }
 }
@@ -493,12 +565,12 @@ private fun LibrarySection() {
 @Composable
 private fun BottomBarSection() {
     val tabs by UiSettings.bottomBar.collectAsStateWithLifecycle()
-    SettingCard("Bottom bar") {
-        SettingRow(name = "Home and Library", hint = "Always shown")
+    SettingCard(stringResource(R.string.settings_bottom_bar)) {
+        SettingRow(name = stringResource(R.string.settings_home_and_library), hint = stringResource(R.string.settings_always_shown))
         for (tab in NavTab.entries) {
             RowDivider()
             SwitchSettingRow(
-                name = tab.title,
+                name = stringResource(tab.titleRes),
                 hint = null,
                 checked = tabs.shows(tab),
                 onToggle = { UiSettings.setTabShown(tab, it) },
@@ -510,10 +582,10 @@ private fun BottomBarSection() {
 @Composable
 private fun DetailsSection() {
     val on by UiSettings.technicalDetails.collectAsStateWithLifecycle()
-    SettingCard("Technical details") {
+    SettingCard(stringResource(R.string.settings_technical)) {
         SwitchSettingRow(
-            name = "Show technical details",
-            hint = "Format and quality in Now Playing",
+            name = stringResource(R.string.settings_technical_show),
+            hint = stringResource(R.string.settings_technical_hint),
             checked = on,
             onToggle = UiSettings::setTechnicalDetails,
         )
@@ -522,15 +594,15 @@ private fun DetailsSection() {
 
 @Composable
 private fun AboutSection(session: SessionState.SignedIn, server: String?, onOpenLicences: () -> Unit) {
-    SettingCard("About") {
-        InfoRow("Marquee Player", "${BuildConfig.VERSION_NAME.removeSuffix("-" + BuildConfig.BUILD_TYPE)} · ${BuildConfig.BUILD_TYPE} build")
+    SettingCard(stringResource(R.string.settings_about)) {
+        InfoRow(stringResource(R.string.app_name), stringResource(R.string.settings_version, BuildConfig.VERSION_NAME.removeSuffix("-" + BuildConfig.BUILD_TYPE), BuildConfig.BUILD_TYPE))
         RowDivider()
-        InfoRow("Server", server ?: "Not known yet")
+        InfoRow(stringResource(R.string.settings_server), server ?: stringResource(R.string.settings_server_unknown))
         if (BuildConfig.READ_ONLY && session.readOnly) {
             RowDivider()
             SettingRow(
-                name = "Read-only test build",
-                hint = if (session.testServer) "Test server; nothing is written to it" else "Nothing is written to the server",
+                name = stringResource(R.string.settings_read_only_build),
+                hint = stringResource(if (session.testServer) R.string.settings_read_only_test_server else R.string.settings_read_only_server),
                 hintColor = Palette.current.textDim,
             )
         }
@@ -538,16 +610,16 @@ private fun AboutSection(session: SessionState.SignedIn, server: String?, onOpen
         ShareDiagnosticsRow()
         RowDivider()
         SettingRow(
-            name = "Licence",
-            hint = "© 2026 Offbeat · GPL-3.0-or-later, no warranty",
+            name = stringResource(R.string.settings_licence),
+            hint = stringResource(R.string.settings_licence_hint),
         )
         if (BuildConfig.SOURCE_URL.isNotEmpty()) {
             val uriHandler = LocalUriHandler.current
             RowDivider()
-            NavSettingRow("Source code", BuildConfig.SOURCE_URL, { runCatching { uriHandler.openUri(BuildConfig.SOURCE_URL) } })
+            NavSettingRow(stringResource(R.string.settings_source_code), BuildConfig.SOURCE_URL, { runCatching { uriHandler.openUri(BuildConfig.SOURCE_URL) } })
         }
         RowDivider()
-        NavSettingRow("Open-source licences", null, onOpenLicences)
+        NavSettingRow(stringResource(R.string.settings_licences), null, onOpenLicences)
     }
 }
 
@@ -558,8 +630,8 @@ private fun ShareDiagnosticsRow() {
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     SettingRow(
-        name = "Share diagnostics",
-        hint = "Phone, settings, storage, last crash and log. No sign-in or server address",
+        name = stringResource(R.string.settings_diagnostics),
+        hint = stringResource(R.string.settings_diagnostics_hint),
         trailing = {
             OutlinedButton(
                 onClick = {
@@ -571,7 +643,7 @@ private fun ShareDiagnosticsRow() {
                             context.startActivity(intent)
                         } catch (e: Exception) {
                             AppLog.w(TAG, "diagnostics not shared (${e.javaClass.simpleName})")
-                            Library.post("Couldn't build the diagnostics file")
+                            Library.post(context.getString(R.string.settings_diagnostics_failed))
                         } finally {
                             busy = false
                         }
@@ -579,7 +651,50 @@ private fun ShareDiagnosticsRow() {
                 },
                 enabled = !busy,
                 modifier = Modifier.heightIn(min = 48.dp),
-            ) { Text("Share") }
+            ) { Text(stringResource(R.string.settings_share)) }
         },
+    )
+}
+
+/** The language list: one row each, a radio button, scrolling when it is longer than the screen. */
+@Composable
+private fun LanguageDialog(
+    options: List<String?>,
+    selected: String?,
+    name: (String?) -> String,
+    onSelect: (String?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val palette = Palette.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.settings_language)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()).selectableGroup()) {
+                for (tag in options) {
+                    val isSelected = tag == selected
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .selectable(selected = isSelected, onClick = { onSelect(tag) }, role = Role.RadioButton),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(
+                            selected = isSelected,
+                            onClick = null,
+                            colors = RadioButtonDefaults.colors(selectedColor = palette.accent, unselectedColor = palette.textDim),
+                        )
+                        // Each name in its own language's letterforms: 日本語 in Japanese shapes, 繁體中文 in
+                        // Traditional ones, whatever language the dialog itself is in.
+                        val style = MaterialTheme.typography.bodyLarge.let { if (tag != null) it.copy(localeList = LocaleList(tag)) else it }
+                        Text(name(tag), style = style, color = palette.text, modifier = Modifier.padding(start = 16.dp))
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel), color = palette.text) } },
+        containerColor = palette.surfaceHi,
     )
 }

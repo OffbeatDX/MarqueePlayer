@@ -42,7 +42,7 @@ component StationTile inherits Rectangle {
     height: lay.preferred-height;
     private property <bool> hovered: ta.has-hover || remove.has-hover;
     accessible-role: button;
-    accessible-label: root.s.name + (root.s.on-air ? ", on air" : "") + ". Play";
+    accessible-label: root.s.on-air ? @tr("{}, on air. Play", root.s.name) : @tr("{}. Play", root.s.name);
     accessible-action-default => { Radio.play-station(root.s.id); }
     fs := FocusTarget { activated => { Radio.play-station(root.s.id); } }
     ta := TouchArea {
@@ -82,8 +82,8 @@ component StationTile inherits Rectangle {
                 size: 28px;
                 icon-size: 16px;
                 tabbable: false;
-                label: "Remove " + root.s.name + " from your stations";
-                tooltip: "Remove from your stations";
+                label: @tr("Remove {} from your stations", root.s.name);
+                tooltip: @tr("Remove from your stations");
                 clicked => { Radio.remove-station(root.s.id); }
             }
         }
@@ -100,7 +100,7 @@ component ResultRow inherits Rectangle {
     border-radius: Theme.radius-control;
     background: root.s.on-air ? Theme.accent.with-alpha(0.12) : ta.has-hover ? Theme.hover : transparent;
     accessible-role: list-item;
-    accessible-label: root.s.name + ", " + root.s.tags + ", " + root.s.format + (root.s.unplayable != "" ? ", cannot be played here" : "");
+    accessible-label: root.s.name + ", " + root.s.tags + ", " + root.s.format + (root.s.unplayable != "" ? @tr(", cannot be played here") : "");
     ta := TouchArea {
         mouse-cursor: root.s.unplayable == "" ? pointer : default;
         double-clicked => { if root.s.unplayable == "" { Radio.play-result(root.s.index); } }
@@ -115,7 +115,7 @@ component ResultRow inherits Rectangle {
             horizontal-stretch: 3;
             spacing: 2px;
             Text { text: root.s.name; font-size: Theme.font-body; font-weight: 600; color: Theme.text; overflow: elide; }
-            Text { text: root.s.on-air ? "Playing" : root.s.tags; font-size: Theme.font-small; color: root.s.on-air ? Theme.accent : Theme.text-faint; overflow: elide; }
+            Text { text: root.s.on-air ? @tr("Playing") : root.s.tags; font-size: Theme.font-small; color: root.s.on-air ? Theme.accent : Theme.text-faint; overflow: elide; }
         }
         // The stream, marked when this app cannot play it.
         Rectangle {
@@ -131,7 +131,7 @@ component ResultRow inherits Rectangle {
                 border-width: 1px;
                 border-color: root.s.unplayable != "" ? #f0a58a70 : Theme.border;
                 fmt := Text {
-                    text: root.s.unplayable != "" ? root.s.format + " · can\u{2019}t play" : root.s.format;
+                    text: root.s.unplayable != "" ? @tr("{} · can\u{2019}t play", root.s.format) : root.s.format;
                     font-size: 12px;
                     font-weight: 600;
                     color: root.s.unplayable != "" ? #f0a58a : Theme.text-dim;
@@ -150,8 +150,8 @@ component ResultRow inherits Rectangle {
             enabled: root.s.unplayable == "";
             size: 36px;
             icon-size: 20px;
-            label: root.s.unplayable != "" ? root.s.name + ": this app can\u{2019}t play its format (" + root.s.unplayable + ")" : "Play " + root.s.name;
-            tooltip: root.s.unplayable != "" ? root.s.unplayable + ": this app can\u{2019}t play this station\u{2019}s format" : "Play";
+            label: root.s.unplayable != "" ? @tr("{}: this app can\u{2019}t play its format ({})", root.s.name, root.s.unplayable) : @tr("Play {}", root.s.name);
+            tooltip: root.s.unplayable != "" ? @tr("{}: this app can\u{2019}t play this station\u{2019}s format", root.s.unplayable) : @tr("Play");
             clicked => { Radio.play-result(root.s.index); }
         }
         IconButton {
@@ -160,8 +160,8 @@ component ResultRow inherits Rectangle {
             active: root.s.saved;
             size: 36px;
             icon-size: 18px;
-            label: root.s.saved ? "Remove " + root.s.name + " from your stations" : "Add " + root.s.name + " to your stations";
-            tooltip: root.s.saved ? "Remove from your stations" : "Add to your stations";
+            label: root.s.saved ? @tr("Remove {} from your stations", root.s.name) : @tr("Add {} to your stations", root.s.name);
+            tooltip: root.s.saved ? @tr("Remove from your stations") : @tr("Add to your stations");
             clicked => { Radio.save-result(root.s.index); }
         }
     }
@@ -178,12 +178,12 @@ component AddStream inherits Rectangle {
         padding: 18px;
         spacing: 12px;
         HorizontalLayout {
-            Text { text: "Add a stream"; font-size: Theme.font-title; font-weight: 700; color: Theme.text; vertical-alignment: center; }
+            Text { text: @tr("Add a stream"); font-size: Theme.font-title; font-weight: 700; color: Theme.text; vertical-alignment: center; }
             Rectangle { }
-            IconButton { glyph: Icons.close; size: 32px; icon-size: 16px; label: "Close"; clicked => { Radio.add-open = false; } }
+            IconButton { glyph: Icons.close; size: 32px; icon-size: 16px; label: @tr("Close"); clicked => { Radio.add-open = false; } }
         }
         Text {
-            text: "MP3, AAC, Ogg, Opus or FLAC, or a .pls or .m3u playlist.";
+            text: @tr("MP3, AAC, Ogg, Opus or FLAC, or a .pls or .m3u playlist.");
             font-size: Theme.font-small;
             color: Theme.text-dim;
             wrap: word-wrap;
@@ -192,15 +192,15 @@ component AddStream inherits Rectangle {
             spacing: 10px;
             LineField {
                 text <=> Radio.add-url;
-                placeholder: "Stream URL";
-                label: "Stream URL";
+                placeholder: @tr("Stream URL");
+                label: @tr("Stream URL");
                 accepted(t) => { Radio.check(t); }
             }
             TextButton {
                 horizontal-stretch: 0;
-                text: Radio.add-checking ? "Checking\u{2026}" : "Check";
+                text: Radio.add-checking ? @tr("Checking\u{2026}") : @tr("Check");
                 glyph: Icons.refresh;
-                label: "Check the stream";
+                label: @tr("Check the stream");
                 clicked => { Radio.check(Radio.add-url); }
             }
         }
@@ -223,15 +223,15 @@ component AddStream inherits Rectangle {
         }
         HorizontalLayout {
             spacing: 10px;
-            LineField { text <=> Radio.add-name; placeholder: "Name"; label: "Name"; }
-            LineField { width: 200px; text <=> Radio.add-tags; placeholder: "Tags (lofi, chill)"; label: "Tags"; }
+            LineField { text <=> Radio.add-name; placeholder: @tr("Name"); label: @tr("Name"); }
+            LineField { width: 200px; text <=> Radio.add-tags; placeholder: @tr("Tags (lofi, chill)"); label: @tr("Tags"); }
         }
         HorizontalLayout {
             alignment: end;
             spacing: 8px;
-            TextButton { text: "Cancel"; clicked => { Radio.add-open = false; } }
+            TextButton { text: @tr("Cancel"); clicked => { Radio.add-open = false; } }
             TextButton {
-                text: "Add to your stations";
+                text: @tr("Add to your stations");
                 glyph: Icons.heart;
                 primary: true;
                 clicked => { Radio.add(Radio.add-url, Radio.add-name, Radio.add-tags); }
@@ -251,29 +251,29 @@ export component RadioPage inherits Rectangle {
             spacing: 18px;
             HorizontalLayout {
                 spacing: 14px;
-                Text { text: "Radio"; font-size: Theme.font-display; font-weight: 800; color: Theme.text; vertical-alignment: center; horizontal-stretch: 0; }
+                Text { text: @tr("Radio"); font-size: Theme.font-display; font-weight: 800; color: Theme.text; vertical-alignment: center; horizontal-stretch: 0; }
                 Rectangle { horizontal-stretch: 1; }
                 search := SearchField {
                     y: (parent.height - self.height) / 2;
                     width: 360px;
                     horizontal-stretch: 0;
                     text <=> Radio.query;
-                    placeholder: "Search stations";
+                    placeholder: @tr("Search stations");
                     accepted(t) => { Radio.search(); }
                     escape => { Radio.query = ""; Radio.search(); }
                 }
                 TextButton {
                     y: (parent.height - self.height) / 2;
                     horizontal-stretch: 0;
-                    text: "Stream URL";
+                    text: @tr("Stream URL");
                     glyph: Icons.plus;
-                    label: "Add a stream by its URL";
+                    label: @tr("Add a stream by its URL");
                     clicked => { Radio.open-add(); }
                 }
             }
             // Said once, where search lives.
             Text {
-                text: "Searches go to radio-browser.info; logos come from the stations\u{2019} own sites.";
+                text: @tr("Searches go to radio-browser.info; logos come from the stations\u{2019} own sites.");
                 font-size: Theme.font-small;
                 color: Theme.text-faint;
                 wrap: word-wrap;
@@ -282,13 +282,13 @@ export component RadioPage inherits Rectangle {
             HorizontalLayout {
                 spacing: 8px;
                 alignment: start;
-                Chip { text: "Playable only"; glyph: Radio.playable-only ? Icons.check : ""; on: Radio.playable-only; clicked => { Radio.set-playable-only(!Radio.playable-only); } }
+                Chip { text: @tr("Playable only"); glyph: Radio.playable-only ? Icons.check : ""; on: Radio.playable-only; clicked => { Radio.set-playable-only(!Radio.playable-only); } }
                 Rectangle { width: 6px; }
                 for t in Radio.tags: Chip { text: t; on: Radio.tag == t; clicked => { Radio.pick-tag(t); } }
             }
-            Text { text: "Your stations"; font-size: Theme.font-heading; font-weight: 700; color: Theme.text; }
+            Text { text: @tr("Your stations"); font-size: Theme.font-heading; font-weight: 700; color: Theme.text; }
             if Radio.stations.length == 0: Text {
-                text: "No stations yet. Press a station\u{2019}s heart to keep it here.";
+                text: @tr("No stations yet. Press a station\u{2019}s heart to keep it here.");
                 font-size: Theme.font-body;
                 color: Theme.text-dim;
                 wrap: word-wrap;
@@ -306,7 +306,7 @@ export component RadioPage inherits Rectangle {
             HorizontalLayout {
                 spacing: 12px;
                 Text {
-                    text: Radio.query != "" ? "Stations for \u{201c}" + Radio.query + "\u{201d}" + (Radio.tag != "" ? " · " + Radio.tag : "") : Radio.tag != "" ? "Popular · " + Radio.tag : "Popular";
+                    text: Radio.query != "" ? (Radio.tag != "" ? @tr("Stations for \u{201c}{}\u{201d} · {}", Radio.query, Radio.tag) : @tr("Stations for \u{201c}{}\u{201d}", Radio.query)) : Radio.tag != "" ? @tr("Popular · {}", Radio.tag) : @tr("Popular");
                     font-size: Theme.font-heading;
                     font-weight: 700;
                     color: Theme.text;
@@ -314,7 +314,7 @@ export component RadioPage inherits Rectangle {
                 }
                 Rectangle { }
                 Text {
-                    text: Radio.searching ? "Searching\u{2026}" : Radio.results-note;
+                    text: Radio.searching ? @tr("Searching\u{2026}") : Radio.results-note;
                     font-size: Theme.font-small;
                     color: Theme.text-faint;
                     vertical-alignment: center;
@@ -326,10 +326,10 @@ export component RadioPage inherits Rectangle {
                 padding-right: 6px;
                 spacing: 14px;
                 Rectangle { width: 40px; horizontal-stretch: 0; }
-                Text { text: "Station"; horizontal-stretch: 3; font-size: Theme.font-small; color: Theme.text-faint; }
-                Text { text: "Stream"; width: 190px; horizontal-stretch: 0; font-size: Theme.font-small; color: Theme.text-faint; }
-                Text { text: "Votes"; width: 70px; horizontal-stretch: 0; horizontal-alignment: right; font-size: Theme.font-small; color: Theme.text-faint; }
-                Text { text: "Plays today"; width: 84px; horizontal-stretch: 0; horizontal-alignment: right; font-size: Theme.font-small; color: Theme.text-faint; }
+                Text { text: @tr("Station"); horizontal-stretch: 3; font-size: Theme.font-small; color: Theme.text-faint; }
+                Text { text: @tr("Stream"); width: 190px; horizontal-stretch: 0; font-size: Theme.font-small; color: Theme.text-faint; }
+                Text { text: @tr("Votes"); width: 70px; horizontal-stretch: 0; horizontal-alignment: right; font-size: Theme.font-small; color: Theme.text-faint; }
+                Text { text: @tr("Plays today"); width: 84px; horizontal-stretch: 0; horizontal-alignment: right; font-size: Theme.font-small; color: Theme.text-faint; }
                 Rectangle { width: 76px; horizontal-stretch: 0; }
             }
             VerticalLayout {

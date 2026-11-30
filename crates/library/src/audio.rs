@@ -146,10 +146,10 @@ pub fn kbps_text(kbps: u32) -> String {
 pub fn channels_text(channels: u8) -> Option<String> {
     match channels {
         0 | 2 => None,
-        1 => Some("mono".into()),
+        1 => Some(marquee_i18n::tr!("mono")),
         6 => Some("5.1".into()),
         8 => Some("7.1".into()),
-        n => Some(format!("{n} channels")),
+        n => Some(marquee_i18n::tr!("{n} channel" | "{n} channels" % n)),
     }
 }
 
@@ -162,12 +162,16 @@ pub fn unplayable_format(info: &AudioInfo, engine: Option<&str>) -> Option<Strin
     let aac = info.codec == Codec::Aac;
     let refused = engine.is_some_and(|m| m.to_ascii_lowercase().contains("too complex"));
     match info.channels {
-        Some(n) if aac && n > 2 => Some(format!(
-            "AAC with {} channels{}: the app's AAC decoder plays only mono and stereo AAC. The file itself is fine",
-            n,
-            channels_text(n).filter(|t| !t.ends_with("channels")).map(|t| format!(" ({t})")).unwrap_or_default()
-        )),
-        _ if aac && refused => Some("this AAC profile (HE-AAC or another beyond AAC-LC): the app's AAC decoder plays only AAC-LC. The file itself is fine".into()),
+        Some(n) if aac && n > 2 => {
+            // The layouts with a name ("5.1"), in brackets.
+            let named = if matches!(n, 6 | 8) { channels_text(n).map(|t| format!(" ({t})")).unwrap_or_default() } else { String::new() };
+            Some(marquee_i18n::tr!(
+                "AAC with {n} channel{}: the app's AAC decoder plays only mono and stereo AAC. The file itself is fine"
+                    | "AAC with {n} channels{}: the app's AAC decoder plays only mono and stereo AAC. The file itself is fine" % n,
+                named
+            ))
+        }
+        _ if aac && refused => Some(marquee_i18n::tr!("this AAC profile (HE-AAC or another beyond AAC-LC): the app's AAC decoder plays only AAC-LC. The file itself is fine")),
         _ => None,
     }
 }
@@ -340,9 +344,9 @@ pub fn album_summary(tracks: &[(AudioInfo, f64)]) -> AlbumSummary {
     let (key, members) = (*largest[0].0, largest[0].1);
     if members.len() * 2 > known.len() {
         let mostly = uniform(members);
-        AlbumSummary { line: format!("Mixed formats, mostly {}", mostly.line), column: Column::Except(key) }
+        AlbumSummary { line: marquee_i18n::tr!("Mixed formats, mostly {}", mostly.line), column: Column::Except(key) }
     } else {
-        AlbumSummary { line: "Mixed formats".into(), column: Column::Shown }
+        AlbumSummary { line: marquee_i18n::tr!("Mixed formats"), column: Column::Shown }
     }
 }
 

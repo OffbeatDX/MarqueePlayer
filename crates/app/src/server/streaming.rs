@@ -107,12 +107,12 @@ impl std::fmt::Display for Refusal {
 pub fn words(e: &subsonic::Error) -> String {
     use subsonic::Error as E;
     match e {
-        E::Network(_) => "the server cannot be reached".to_owned(),
-        E::NotFound(_) => "the file is no longer on the server".to_owned(),
-        E::WrongCredentials { .. } => "the server refused the sign-in (sign in again in Settings > Library)".to_owned(),
-        E::NotPermitted(_) => "the server does not let this account play it".to_owned(),
-        E::Server { http_status: Some(s), .. } => format!("the server failed (HTTP {s})"),
-        E::Server { code: Some(c), message, .. } if !message.is_empty() => format!("the server failed (error {c}: {message})"),
+        E::Network(_) => tr!("the server cannot be reached"),
+        E::NotFound(_) => tr!("the file is no longer on the server"),
+        E::WrongCredentials { .. } => tr!("the server refused the sign-in (sign in again in Settings > Library)"),
+        E::NotPermitted(_) => tr!("the server does not let this account play it"),
+        E::Server { http_status: Some(s), .. } => tr!("the server failed (HTTP {})", s),
+        E::Server { code: Some(c), message, .. } if !message.is_empty() => tr!("the server failed (error {}: {})", c, message),
         other => other.to_string(),
     }
 }
@@ -680,7 +680,7 @@ impl Streamer {
         match spawned {
             Ok(h) => *d.thread.lock().unwrap_or_else(|e| e.into_inner()) = Some(h),
             Err(e) => {
-                d.feed.fail(format!("the download could not start ({e})"));
+                d.feed.fail(tr!("the download could not start ({})", e));
                 d.ended.store(true, Ordering::Release);
                 self.running.fetch_sub(1, Ordering::SeqCst);
             }
@@ -732,7 +732,7 @@ impl Streamer {
             Ok(disk) => disk,
             Err(e) => {
                 log::warn!("stream cache: cannot write {}: {e}", d.file.path.display());
-                d.feed.fail(format!("the stream cache cannot be written ({e})"));
+                d.feed.fail(tr!("the stream cache cannot be written ({})", e));
                 return;
             }
         };
@@ -759,7 +759,7 @@ impl Streamer {
                         d.feed.complete();
                         log::info!("stream: {} whole in {:.1} s ({ranges} ranges asked)", d.file.key, started.elapsed().as_secs_f64());
                     }
-                    Err(e) => d.feed.fail(format!("the stream cache cannot be written ({e})")),
+                    Err(e) => d.feed.fail(tr!("the stream cache cannot be written ({})", e)),
                 }
                 return;
             }
@@ -796,7 +796,7 @@ impl Streamer {
             }
             if let Some(e) = io_err {
                 log::warn!("stream cache: writing {}: {e}", d.file.path.display());
-                d.feed.fail(format!("the stream cache cannot be written ({e})"));
+                d.feed.fail(tr!("the stream cache cannot be written ({})", e));
                 return;
             }
             if let Some(m) = ended.as_ref().and_then(|e| if let Ended::Failed(m) = e { Some(m.clone()) } else { None }) {
@@ -808,8 +808,8 @@ impl Streamer {
             // server answering empty would be asked again and again).
             let r = match r {
                 Ok(done) if generated && !done.stopped && (pos == 0 || disk.total.is_some_and(|len| len != pos)) =>
-                    Err(subsonic::Error::BadResponse("the server returned an incomplete MP3".into())),
-                Ok(_) if wrote == 0 && disk.total.is_some() && !disk.whole() => Err(subsonic::Error::Network("the server sent none of the file".into())),
+                    Err(subsonic::Error::BadResponse(tr!("the server returned an incomplete MP3"))),
+                Ok(_) if wrote == 0 && disk.total.is_some() && !disk.whole() => Err(subsonic::Error::Network(tr!("the server sent none of the file"))),
                 r => r,
             };
             match r {
@@ -1082,7 +1082,7 @@ impl Sink<'_> {
         match (disk.validator.as_deref(), head.validator.as_deref()) {
             (Some(a), Some(b)) if a != b => {
                 log::warn!("stream: {} changed on the server while it downloaded", self.d.file.key);
-                self.ended = Some(Ended::Failed("the file changed on the server while it downloaded: play it again".to_owned()));
+                self.ended = Some(Ended::Failed(tr!("the file changed on the server while it downloaded: play it again")));
             }
             (None, Some(b)) => {
                 disk.validator = Some(b.to_owned());
@@ -1128,7 +1128,7 @@ impl StreamSink for Sink<'_> {
             }
             (Some(a), Some(b)) if a != b => {
                 log::warn!("stream: {} is {b} bytes on the server now, not {a}", self.d.file.key);
-                self.ended = Some(Ended::Failed("the file changed on the server while it downloaded: play it again".to_owned()));
+                self.ended = Some(Ended::Failed(tr!("the file changed on the server while it downloaded: play it again")));
                 return ControlFlow::Break(());
             }
             _ => {}
@@ -1349,7 +1349,7 @@ fn info_of(st: &crate::state::State, track: &library::Track) -> Option<StreamInf
 /// The engine's request for a server-only track (`playback::request`), or why it cannot be
 /// played now, in words for the pill.
 pub fn track_request(st: &crate::state::State, token: u64, track: &library::Track) -> Result<TrackRequest, String> {
-    let Some(info) = info_of(st, track) else { return Err("it is no longer on the server".to_owned()) };
+    let Some(info) = info_of(st, track) else { return Err(tr!("it is no longer on the server")) };
     request(token, &info).map_err(|r| r.to_string())
 }
 
@@ -1392,15 +1392,15 @@ pub fn cap_step(mb: u64, d: i32) -> u64 {
 
 /// "512 MB", "2 GB".
 pub fn cap_text(mb: u64) -> String {
-    if mb >= 1024 { format!("{} GB", mb / 1024) } else { format!("{mb} MB") }
+    if mb >= 1024 { format!("{} GB", mb / 1024) } else { format!("{} MB", mb) }
 }
 
 /// "Empty", "340 MB used", "1.2 GB used".
 pub fn used_text(bytes: u64) -> String {
     let mb = bytes as f64 / MB as f64;
     match mb {
-        _ if bytes == 0 => "Empty".to_owned(),
-        m if m < 1.0 => "Less than 1 MB used".to_owned(),
+        _ if bytes == 0 => tr!("Empty"),
+        m if m < 1.0 => tr!("Less than 1 MB used"),
         m if m < 1024.0 => format!("{m:.0} MB used"),
         m => format!("{:.1} GB used", m / 1024.0),
     }
@@ -1459,7 +1459,7 @@ fn show(st: &std::rc::Rc<crate::state::State>, used: u64) {
     p.set_stream_used(used_text(used).into());
     p.set_stream_cap(cap_text(st.settings.borrow().stream_cache_mb).into());
     let quality = quality_step(st.settings.borrow().stream_bitrate_kbps, 0);
-    p.set_stream_quality(quality.map_or_else(|| "Original".into(), |rate| format!("{rate} kbps").into()));
+    p.set_stream_quality(quality.map_or_else(|| tr!("Original").into(), |rate| format!("{} kbps", rate).into()));
 }
 
 /// Settings > Playback: the cap one step up or down.

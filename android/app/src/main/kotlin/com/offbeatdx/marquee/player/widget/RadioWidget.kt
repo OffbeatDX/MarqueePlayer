@@ -136,8 +136,8 @@ private fun Content(d: RadioData) {
                 Icon(R.drawable.widget_radio, d.look.accentColor, 24.dp)
                 Spacer(GlanceModifier.width(10.dp))
                 Column(GlanceModifier.defaultWeight()) {
-                    TitleText("No stations yet", size = 13.5.sp)
-                    DimText("Open Radio to add some", size = 11.5.sp)
+                    TitleText(widgetText().getString(R.string.widget_no_stations), size = 13.5.sp)
+                    DimText(widgetText().getString(R.string.widget_open_radio), size = 11.5.sp)
                 }
             }
             return@WidgetCard
@@ -160,7 +160,7 @@ private fun Content(d: RadioData) {
         Column(GlanceModifier.fillMaxSize()) {
             Row(GlanceModifier.fillMaxWidth().height(WidgetLayouts.HEADER_DP.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (d.onAir == null) {
-                    Box(GlanceModifier.defaultWeight()) { AccentLabel("Your stations", d.look, 13.sp) }
+                    Box(GlanceModifier.defaultWeight()) { AccentLabel(widgetText().getString(R.string.radio_your_stations), d.look, 13.sp) }
                 } else {
                     Box(GlanceModifier.defaultWeight()) { OnAir(d.onAir, d) }
                 }
@@ -195,7 +195,7 @@ private fun OnAir(s: Station, d: RadioData) {
             Spacer(GlanceModifier.height(2.dp))
             DimText(s.name, size = 12.sp, color = Tokens.Text)
         }
-        IconButton(R.drawable.widget_stop, "Stop ${s.name}", WidgetButtonReceiver.action(context, WidgetButtonReceiver.ACTION_STOP), Tokens.Text)
+        IconButton(R.drawable.widget_stop, widgetText().getString(R.string.widget_stop_named, s.name), WidgetButtonReceiver.action(context, WidgetButtonReceiver.ACTION_STOP), Tokens.Text)
     }
 }
 
@@ -205,7 +205,7 @@ private fun Tile(s: Station, d: RadioData, size: Dp) {
     val context = LocalContext.current
     val onAir = s.mediaId == d.onAir?.mediaId
     val logo = d.logos[s.mediaId]
-    val label = if (onAir) "${s.name}, on air" else "Play ${s.name}"
+    val label = widgetText().getString(if (onAir) R.string.widget_on_air_named else R.string.radio_play_named, s.name)
     var m = GlanceModifier.size(size).cornerRadius(10.dp)
         .clickable(WidgetButtonReceiver.playStation(context, s))
         .semantics { contentDescription = label }

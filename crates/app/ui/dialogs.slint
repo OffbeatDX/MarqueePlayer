@@ -108,7 +108,7 @@ export component NamePrompt inherits Rectangle {
                     alignment: end;
                     spacing: 8px;
                     padding-top: 2px;
-                    cancel := TextButton { text: "Cancel"; zone: "dialog"; clicked => { Actions.prompt-cancel(); } }
+                    cancel := TextButton { text: @tr("Cancel"); zone: "dialog"; clicked => { Actions.prompt-cancel(); } }
                     ok := TextButton { text: Dialog.prompt-confirm; primary: true; zone: "dialog"; clicked => { Actions.prompt-confirm(Dialog.prompt-text); } }
                 }
             }
@@ -254,23 +254,23 @@ export component ClashPrompt inherits Rectangle {
                     spacing: 10px;
                     same := ClashSwitch {
                         shown: root.rest-shown;
-                        label: Dialog.clash-rest == 1 ? "Do the same for the next clash" : "Do the same for the next " + Dialog.clash-rest + " clashes";
+                        label: @tr("Do the same for the next clash" | "Do the same for the next {n} clashes" % Dialog.clash-rest);
                     }
                 }
                 HorizontalLayout {
                     alignment: end;
                     spacing: 8px;
                     padding-top: 4px;
-                    cancel := TextButton { text: "Cancel"; zone: "dialog"; clicked => { Actions.clash-choose(0, Dialog.clash-same); } }
+                    cancel := TextButton { text: @tr("Cancel"); zone: "dialog"; clicked => { Actions.clash-choose(0, Dialog.clash-same); } }
                     replace := TextButton {
                         visible: Dialog.clash-can-replace;
                         width: Dialog.clash-can-replace ? self.min-width : 0px;
                         tabbable: Dialog.clash-can-replace;
-                        text: "Replace";
+                        text: @tr("Replace");
                         zone: "dialog";
                         clicked => { Actions.clash-choose(1, Dialog.clash-same); }
                     }
-                    keep := TextButton { text: "Keep both"; primary: true; zone: "dialog"; clicked => { Actions.clash-choose(2, Dialog.clash-same); } }
+                    keep := TextButton { text: @tr("Keep both"); primary: true; zone: "dialog"; clicked => { Actions.clash-choose(2, Dialog.clash-same); } }
                 }
             }
         }

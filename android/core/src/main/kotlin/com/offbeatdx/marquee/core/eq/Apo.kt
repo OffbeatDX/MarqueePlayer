@@ -1,5 +1,8 @@
 package com.offbeatdx.marquee.core.eq
 
+import com.offbeatdx.marquee.core.text.Text
+import com.offbeatdx.marquee.core.text.Words
+import com.offbeatdx.marquee.core.text.Plural
 import kotlin.math.abs
 import kotlin.math.pow
 
@@ -38,8 +41,8 @@ object Apo {
     /** A number is read from at most this many characters (keeps a run of digits from being slow). */
     private const val MAX_NUMBER = 64
 
-    fun read(text: String): Result {
-        if (text.length > MAX_CHARS) return Result.Error(null, "This is too long for an equalizer profile (over 256 KB).")
+    fun read(text: String, words: Words): Result {
+        if (text.length > MAX_CHARS) return Result.Error(null, words[Text.ApoTooLong])
         val bands = ArrayList<Band>()
         val notes = ArrayList<String>()
         var preamp: Double? = null
@@ -63,32 +66,32 @@ object Apo {
                 lc == "preamp" -> {
                     understood = true
                     val v = floatPrefix(args.replace(',', '.').trim())
-                        ?: return Result.Error(no, "Line $no: the preamp is not a number (“${line}”).")
-                    if (elsewhere != null) notes += "Line $no: a preamp for $elsewhere: left out (both channels are treated alike)."
+                        ?: return Result.Error(no, words[Text.ApoPreampNotNumber, no, line])
+                    if (elsewhere != null) notes += words[Text.ApoPreampElsewhere, no, elsewhere]
                     else preamp = (preamp ?: 0.0) + v
                 }
-                lc == "channel" -> { understood = true; channelElsewhere = channelScope(args) }
+                lc == "channel" -> { understood = true; channelElsewhere = channelScope(args, words) }
                 lc == "device" -> {
                     understood = true
-                    deviceElsewhere = if (args.split(';').any { it.trim().equals("all", ignoreCase = true) }) null else "the device “${args.trim()}” only"
+                    deviceElsewhere = if (args.split(';').any { it.trim().equals("all", ignoreCase = true) }) null else words[Text.ApoDeviceOnly, args.trim()]
                 }
-                lc == "graphiceq" -> { understood = true; graphicSkipped = true; notes += "Line $no: a GraphicEQ curve is not read here: left out (import AutoEq’s ParametricEQ.txt instead)." }
-                lc == "include" -> return Result.Error(no, "Line $no includes another file (“${args.trim()}”), which is not in this text: import that file instead.")
-                lc == "convolution" -> return Result.Error(no, "Line $no is a convolution with an impulse response file, which this equalizer can’t play: use AutoEq’s ParametricEQ.txt.")
-                lc in setOf("if", "elseif", "else", "endif", "eval") -> return Result.Error(no, "Line $no is an expression (“$cmd:”), worked out by Equalizer APO as it runs; this equalizer can’t follow it.")
-                lc == "copy" -> { understood = true; notes += "Line $no: channel mixing (“Copy:”) has no equivalent here: left out." }
-                lc == "delay" -> { understood = true; notes += "Line $no: a delay has no equivalent here: left out." }
-                lc == "loudnesscorrection" -> { understood = true; notes += "Line $no: Equalizer APO’s loudness correction has no equivalent here: left out." }
+                lc == "graphiceq" -> { understood = true; graphicSkipped = true; notes += words[Text.ApoGraphicSkipped, no] }
+                lc == "include" -> return Result.Error(no, words[Text.ApoInclude, no, args.trim()])
+                lc == "convolution" -> return Result.Error(no, words[Text.ApoConvolution, no])
+                lc in setOf("if", "elseif", "else", "endif", "eval") -> return Result.Error(no, words[Text.ApoExpression, no, cmd])
+                lc == "copy" -> { understood = true; notes += words[Text.ApoCopy, no] }
+                lc == "delay" -> { understood = true; notes += words[Text.ApoDelay, no] }
+                lc == "loudnesscorrection" -> { understood = true; notes += words[Text.ApoLoudness, no] }
                 lc == "stage" -> understood = true
                 lc.startsWith("filter") -> {
                     understood = true
-                    if ('`' in args) return Result.Error(no, "Line $no has an inline expression (`…`), worked out by Equalizer APO as it runs; this equalizer can’t follow it.")
-                    when (val f = filterLine(no, line, args)) {
+                    if ('`' in args) return Result.Error(no, words[Text.ApoInline, no])
+                    when (val f = filterLine(no, line, args, words)) {
                         is FilterLine.Ok -> {
-                            if (elsewhere != null) notes += "Line $no: a filter for $elsewhere: left out (both channels are treated alike)."
+                            if (elsewhere != null) notes += words[Text.ApoFilterElsewhere, no, elsewhere]
                             else { bands += f.band; notes += f.notes }
                         }
-                        is FilterLine.Off -> { offFilters++; notes += "Line $no: an OFF filter, which plays nothing." }
+                        is FilterLine.Off -> { offFilters++; notes += words[Text.ApoOffFilter, no] }
                         FilterLine.None -> Unit
                         is FilterLine.Skip -> notes += f.why
                         is FilterLine.Broken -> return Result.Error(no, f.why)
@@ -98,18 +101,18 @@ object Apo {
                 else -> Unit
             }
         }
-        if (!understood) return Result.Error(null, "This text has no equalizer settings in it (no “Preamp:” or “Filter:” lines).")
+        if (!understood) return Result.Error(null, words[Text.ApoNoSettings])
         if (bands.isEmpty()) {
             val why = when {
-                offFilters > 0 -> "All $offFilters of its filters are OFF: there is nothing to play."
-                graphicSkipped -> "It holds only a GraphicEQ curve, which isn’t read here: import AutoEq’s ParametricEQ.txt instead."
-                else -> "No filters in this text."
+                offFilters > 0 -> words.plural(Plural.ApoAllOff, offFilters)
+                graphicSkipped -> words[Text.ApoOnlyGraphic]
+                else -> words[Text.ApoNoFilters]
             }
             return Result.Error(null, why)
         }
-        if (bands.size > MAX_BANDS) return Result.Error(null, "It has ${bands.size} filters; this equalizer plays up to $MAX_BANDS.")
+        if (bands.size > MAX_BANDS) return Result.Error(null, words.plural(Plural.ApoTooManyFilters, bands.size, bands.size, MAX_BANDS))
         val held = preamp?.coerceIn(PREAMP_MIN, PREAMP_MAX)
-        if (held != preamp) notes += "The preamp is held within the equalizer’s range (−30 dB to +12 dB)."
+        if (held != preamp) notes += words[Text.ApoPreampHeld]
         return Result.Ok(Profile(bands, held, notes))
     }
 
@@ -145,7 +148,7 @@ object Apo {
         else -> null
     }
 
-    private fun filterLine(no: Int, raw: String, argsIn: String): FilterLine {
+    private fun filterLine(no: Int, raw: String, argsIn: String, words: Words): FilterLine {
         val params = argsIn.replace(',', '.')
         val t = params.trimStart()
         val sp = t.indexOfFirst { it.isWhitespace() }.let { if (it < 0) t.length else it }
@@ -153,24 +156,24 @@ object Apo {
         when (state.uppercase()) {
             "ON" -> Unit
             "OFF" -> return FilterLine.Off()
-            else -> return FilterLine.Broken("Line $no: a filter starts with ON or OFF: “$raw”.")
+            else -> return FilterLine.Broken(words[Text.ApoOnOff, no, raw])
         }
         var rest = t.substring(sp).trimStart()
         val tyEnd = rest.indexOfFirst { !(it in 'a'..'z' || it in 'A'..'Z') }.let { if (it < 0) rest.length else it }
         val tyRaw = rest.substring(0, tyEnd)
         val ty = tyRaw.uppercase()
         rest = rest.substring(tyEnd)
-        if (ty.isEmpty()) return FilterLine.Broken("Line $no: no filter type: “$raw”.")
+        if (ty.isEmpty()) return FilterLine.Broken(words[Text.ApoNoType, no, raw])
         if (ty == "NONE") return FilterLine.None
-        if (ty == "IIR") return FilterLine.Skip("Line $no: a filter given by its coefficients (IIR), which are for one sample rate: left out.")
-        val kind = kindOf(ty) ?: return FilterLine.Skip("Line $no: “$tyRaw” is not a filter type this equalizer plays: left out.")
+        if (ty == "IIR") return FilterLine.Skip(words[Text.ApoIir, no])
+        val kind = kindOf(ty) ?: return FilterLine.Skip(words[Text.ApoUnknownType, no, tyRaw])
         val notes = ArrayList<String>()
         val (freq, thousands) = paramFreq(rest)
-            ?: return FilterLine.Broken("Line $no: the filter has no frequency (“Fc … Hz”): “$raw”.")
-        if (thousands) notes += "Line $no: the frequency is read as ${freq.toInt()} Hz, the point a thousands separator, as Equalizer APO reads it."
-        if (freq <= 0.0) return FilterLine.Broken("Line $no: the frequency is not above 0 Hz: “$raw”.")
+            ?: return FilterLine.Broken(words[Text.ApoNoFrequency, no, raw])
+        if (thousands) notes += words[Text.ApoThousands, no, freq.toInt()]
+        if (freq <= 0.0) return FilterLine.Broken(words[Text.ApoFrequencyZero, no, raw])
         val gain = if (kind.hasGain) {
-            paramGain(rest) ?: return FilterLine.Broken("Line $no: the filter has no gain (“Gain … dB”): “$raw”.")
+            paramGain(rest) ?: return FilterLine.Broken(words[Text.ApoNoGain, no, raw])
         } else 0.0
         // As Equalizer APO: a Q, then a bandwidth (not for shelves), then a shelf's slope.
         var value = paramQ(rest) ?: 0.0
@@ -180,7 +183,7 @@ object Apo {
         var corner = false
         if (value == 0.0) {
             when (kind) {
-                Kind.Peak, Kind.AllPass -> return FilterLine.Broken("Line $no: the filter has no Q or bandwidth: “$raw”.")
+                Kind.Peak, Kind.AllPass -> return FilterLine.Broken(words[Text.ApoNoQ, no, raw])
                 Kind.LowPass, Kind.HighPass, Kind.BandPass -> value = 0.7071067811865476
                 Kind.LowShelf, Kind.HighShelf -> { value = 0.9; width = Width.Slope }
                 Kind.Notch -> value = 30.0
@@ -189,38 +192,38 @@ object Apo {
             if (width == Width.Slope) value /= 12.0
             corner = !ty.endsWith("C")
         }
-        if (value < 0.0) return FilterLine.Broken("Line $no: a negative width: “$raw”.")
+        if (value < 0.0) return FilterLine.Broken(words[Text.ApoNegativeWidth, no, raw])
         var f = freq
         if (corner) {
             val a = 10.0.pow(gain / 40.0)
             val s = if (width == Width.Q) 1.0 / ((1.0 / (value * value) - 2.0) / (a + 1.0 / a) + 1.0) else value
             val factor = 10.0.pow(abs(gain) / 80.0 / s)
-            if (!factor.isFinite() || factor <= 0.0 || s <= 0.0) return FilterLine.Broken("Line $no: this shelf’s corner frequency and Q do not give a shelf: “$raw”.")
+            if (!factor.isFinite() || factor <= 0.0 || s <= 0.0) return FilterLine.Broken(words[Text.ApoShelfBad, no, raw])
             f = if (kind == Kind.LowShelf) freq * factor else freq / factor
-            notes += "Line $no: a shelf given by its corner frequency (${hz(freq)}), placed at its midpoint, ${hz(f)}, as Equalizer APO places it."
+            notes += words[Text.ApoShelfCorner, no, hz(freq, words), hz(f, words)]
         }
         if (width == Width.Slope) {
             val a = 10.0.pow(gain / 40.0)
-            if ((a + 1.0 / a) * (1.0 / value - 1.0) + 2.0 <= 0.0) return FilterLine.Broken("Line $no: this slope is steeper than a shelf of this gain can be: “$raw”.")
+            if ((a + 1.0 / a) * (1.0 / value - 1.0) + 2.0 <= 0.0) return FilterLine.Broken(words[Text.ApoSlopeSteep, no, raw])
         }
         val band = Band.of(kind, f, gain, value, width)
         fun off(x: Double, y: Double) = abs(x - y) > 1e-3 * maxOf(abs(x), 1.0)
         if (off(f, band.freq) || (kind.hasGain && off(gain, band.gainDb)) || off(value, band.q)) {
-            notes += "Line $no: held within the equalizer’s range (10 Hz to 24 kHz, ±24 dB)."
+            notes += words[Text.ApoHeld, no]
         }
         return FilterLine.Ok(band, notes)
     }
 
-    private fun channelScope(args: String): String? {
-        val words = args.split(Regex("\\s+")).filter { it.isNotEmpty() }.map { it.uppercase() }
-        if ("ALL" in words) return null
-        val left = words.any { it == "L" || it == "1" }
-        val right = words.any { it == "R" || it == "2" }
+    private fun channelScope(args: String, words: Words): String? {
+        val names = args.split(Regex("\\s+")).filter { it.isNotEmpty() }.map { it.uppercase() }
+        if ("ALL" in names) return null
+        val left = names.any { it == "L" || it == "1" }
+        val right = names.any { it == "R" || it == "2" }
         return when {
             left && right -> null
-            left -> "the left channel only"
-            right -> "the right channel only"
-            else -> "channels a stereo output does not have (${args.trim()})"
+            left -> words[Text.ApoLeftOnly]
+            right -> words[Text.ApoRightOnly]
+            else -> words[Text.ApoOtherChannels, args.trim()]
         }
     }
 
@@ -297,6 +300,6 @@ object Apo {
         return floatPrefix(run)
     }
 
-    private fun hz(f: Double): String = if (f >= 1000.0) "%.2f kHz".format(java.util.Locale.ROOT, f / 1000.0).replace(".00 ", " ") else "%.0f Hz".format(java.util.Locale.ROOT, f)
+    private fun hz(f: Double, words: Words): String = if (f >= 1000.0) words[Text.ApoKhz, (f / 1000.0).let { k -> if (Math.round(k * 100) % 100 == 0L) words.number(Math.round(k)) else words.decimal(k, maxDigits = 2, minDigits = 2) }] else words[Text.ApoHz, words.number(Math.round(f))]
 
 }

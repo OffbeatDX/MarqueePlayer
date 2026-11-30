@@ -43,6 +43,7 @@ import com.offbeatdx.marquee.core.widget.NowView
 import com.offbeatdx.marquee.core.widget.WidgetLayouts
 import com.offbeatdx.marquee.player.MainActivity
 import com.offbeatdx.marquee.player.R
+import com.offbeatdx.marquee.player.i18n.AndroidWords
 import com.offbeatdx.marquee.player.art.Art
 import com.offbeatdx.marquee.player.diag.AppLog
 import com.offbeatdx.marquee.player.session.AppSession
@@ -145,7 +146,8 @@ private fun Content(d: WidgetData) {
     val size = LocalSize.current
     val s = d.state
     val station = s.stationOrNull()
-    val v = NowView.of(s.hasItem, s.playing, s.title, s.artist, s.album, station = station != null, favourite = s.favourite)
+    val t = widgetText()
+    val v = NowView.of(s.hasItem, s.playing, s.title, s.artist, s.album, station = station != null, favourite = s.favourite, AndroidWords(t))
     val open = actionStartActivity(MainActivity.nowPlayingIntent(context))
     val a = NowActions(
         open = open,
@@ -156,8 +158,8 @@ private fun Content(d: WidgetData) {
     )
     val coverLabel = when {
         v.shuffleAll -> null
-        station != null -> "${station.name}, radio station. Open Now playing"
-        else -> "Cover of ${v.title}. Open Now playing"
+        station != null -> t.getString(R.string.widget_station_open, station.name)
+        else -> t.getString(R.string.widget_cover_open, v.title)
     }
     when (WidgetLayouts.nowShape(size.width.value, size.height.value)) {
         NowShape.Tile -> Tile(d, v, a, coverLabel)
@@ -197,8 +199,8 @@ private fun Tile(d: WidgetData, v: NowView, a: NowActions, coverLabel: String?) 
                 Spacer(GlanceModifier.defaultWeight())
                 Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
                     Column(GlanceModifier.defaultWeight()) {
-                        TitleText(if (v.shuffleAll) "Shuffle all" else v.title, size = 13.sp)
-                        DimText(if (v.shuffleAll) "Your whole library" else v.shortSubtitle, size = 11.sp)
+                        TitleText(if (v.shuffleAll) v.playLabel else v.title, size = 13.sp)
+                        DimText(if (v.shuffleAll) widgetText().getString(R.string.widget_whole_library) else v.shortSubtitle, size = 11.sp)
                     }
                     if (v.shuffleAll) {
                         IconButton(R.drawable.widget_shuffle, v.playLabel, a.play, d.look.onAccent, fill = d.look.accentColor)
@@ -251,12 +253,12 @@ private fun Strip(d: WidgetData, v: NowView, a: NowActions, coverLabel: String?,
                 DimText(v.shortSubtitle, size = 11.5.sp)
             }
             if (v.shuffleAll) {
-                Pill("Shuffle all", R.drawable.widget_shuffle, a.play, d.look, filled = true)
+                Pill(v.playLabel, R.drawable.widget_shuffle, a.play, d.look, filled = true)
                 return@Row
             }
             if (parts.heart) Heart(v, a, d.look)
             PlayButton(v, a, d.look, disc = 38.dp)
-            if (parts.next) IconButton(R.drawable.widget_next, if (v.station) "Next station" else "Next", a.next, Tokens.Text, target = 44.dp)
+            if (parts.next) IconButton(R.drawable.widget_next, nextLabel(v), a.next, Tokens.Text, target = 44.dp)
         }
     }
 }
@@ -314,16 +316,19 @@ private fun CardTitles(d: WidgetData, v: NowView, a: NowActions, roomy: Boolean)
 @Composable
 private fun CardControls(d: WidgetData, v: NowView, a: NowActions, target: Dp) {
     if (v.shuffleAll) {
-        Pill("Shuffle all", R.drawable.widget_shuffle, a.play, d.look, filled = true)
+        Pill(v.playLabel, R.drawable.widget_shuffle, a.play, d.look, filled = true)
         return
     }
     Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Heart(v, a, d.look, target)
         Spacer(GlanceModifier.defaultWeight())
-        IconButton(R.drawable.widget_previous, if (v.station) "Previous station" else "Previous", a.previous, Tokens.Text, target = target)
+        IconButton(R.drawable.widget_previous, widgetText().getString(if (v.station) R.string.widget_previous_station else R.string.np_previous), a.previous, Tokens.Text, target = target)
         Spacer(GlanceModifier.defaultWeight())
         PlayButton(v, a, d.look, disc = if (target < 48.dp) 38.dp else 44.dp)
         Spacer(GlanceModifier.defaultWeight())
-        IconButton(R.drawable.widget_next, if (v.station) "Next station" else "Next", a.next, Tokens.Text, target = target)
+        IconButton(R.drawable.widget_next, nextLabel(v), a.next, Tokens.Text, target = target)
     }
 }
+
+@Composable
+private fun nextLabel(v: NowView): String = widgetText().getString(if (v.station) R.string.widget_next_station else R.string.np_next)

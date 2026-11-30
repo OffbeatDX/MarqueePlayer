@@ -19,7 +19,7 @@ export component AboutSection inherits VerticalLayout {
     // A narrow column (sidebars pinned on a small window): "Open folder" is its icon alone.
     private property <bool> narrow: root.width < 520px;
     spacing: 16px;
-    SectionHead { title: "About"; }
+    SectionHead { title: @tr("About"); }
     SettingCard {
         accessible-label: AboutView.name;
         HorizontalLayout {
@@ -44,80 +44,80 @@ export component AboutSection inherits VerticalLayout {
             }
         }
         SettingRow {
-            label: "Version " + AboutView.version;
-            find-key: "Version";
-            hint: (AboutView.dev ? "Development build. " : "") + AboutView.system + "\n" + AboutView.edition;
+            label: @tr("Version {}", AboutView.version);
+            find-key: @tr("Version");
+            hint: (AboutView.dev ? @tr("Development build.") + " " : "") + AboutView.system + "\n" + AboutView.edition;
             TextButton {
-                text: "Copy";
+                text: @tr("Copy");
                 glyph: Icons.copy;
                 label: PlatformWords.copy-label;
                 clicked => { Actions.about-copy(); }
             }
         }
         SettingRow {
-            label: "Report a problem";
-            find-key: "Report a problem";
-            hint: "Paste them into an issue on the project's page.";
-            more: "The version, " + PlatformWords.copy-names + ", renderer, sound device, library size, some settings and recent logs, without your user name or home folder. Read them before you send them; the app sends nothing itself.";
+            label: @tr("Report a problem");
+            find-key: @tr("Report a problem");
+            hint: @tr("Paste them into an issue on the project's page.");
+            more: @tr("The version, {}, renderer, sound device, library size, some settings and recent logs, without your user name or home folder. Read them before you send them; the app sends nothing itself.", PlatformWords.copy-names);
             TextButton {
-                text: "Copy diagnostics";
+                text: @tr("Copy diagnostics");
                 glyph: Icons.copy;
-                label: "Copy diagnostics for a problem report";
+                label: @tr("Copy diagnostics for a problem report");
                 clicked => { Actions.about-diagnostics(); }
             }
         }
     }
     SettingCard {
-        title: "Where your files are";
-        note: "Quit Marquee Player before moving or deleting any of these.";
+        title: @tr("Where your files are");
+        note: @tr("Quit Marquee Player before moving or deleting any of these.");
         for f[i] in AboutView.files: SettingRow {
             label: f.what;
             hint: f.path + "\n" + f.detail;
             if !root.narrow: TextButton {
-                text: "Open folder";
+                text: @tr("Open folder");
                 glyph: Icons.folder;
-                label: "Open the folder of the " + f.what + PlatformWords.open-folder-in;
+                label: @tr("Open the folder of the {}{}", f.what, PlatformWords.open-folder-in);
                 clicked => { Actions.about-open(i); }
             }
             if root.narrow: IconButton {
                 glyph: Icons.folder;
                 size: 36px;
                 icon-size: 18px;
-                tooltip: "Open folder";
-                label: "Open the folder of the " + f.what + PlatformWords.open-folder-in;
+                tooltip: @tr("Open folder");
+                label: @tr("Open the folder of the {}{}", f.what, PlatformWords.open-folder-in);
                 clicked => { Actions.about-open(i); }
             }
         }
     }
     SettingCard {
-        title: "Your library";
-        note: AboutView.measuring ? "Counting\u{2026}" : "";
+        title: @tr("Your library");
+        note: AboutView.measuring ? @tr("Counting\u{2026}") : "";
         SettingRow {
-            label: "Albums";
+            label: @tr("Albums");
             AboutValue { text: AboutView.measuring ? "\u{2026}" : AboutView.albums; }
         }
         SettingRow {
-            label: "Tracks";
+            label: @tr("Tracks");
             AboutValue { text: AboutView.measuring ? "\u{2026}" : AboutView.tracks; }
         }
         SettingRow {
-            label: "Length";
+            label: @tr("Length");
             hint: "";
             AboutValue { text: AboutView.measuring ? "\u{2026}" : AboutView.length; }
         }
         SettingRow {
-            label: "Size of the music files";
+            label: @tr("Size of the music files");
             hint: "";
             AboutValue { text: AboutView.measuring ? "\u{2026}" : AboutView.size; }
         }
         if AboutView.sources != "": SettingRow {
-            label: "Where they are";
+            label: @tr("Where they are");
             hint: AboutView.measuring ? "\u{2026}" : AboutView.sources;
         }
     }
     SettingCard {
-        title: "Built with";
-        note: "Open-source software. Thank you to everyone who makes it.";
+        title: @tr("Built with");
+        note: @tr("Open-source software. Thank you to everyone who makes it.");
         HorizontalLayout {
             padding-left: 8px;
             padding-bottom: 4px;

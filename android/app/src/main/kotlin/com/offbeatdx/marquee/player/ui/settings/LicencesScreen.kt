@@ -1,5 +1,6 @@
 package com.offbeatdx.marquee.player.ui.settings
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -76,7 +77,7 @@ fun LicencesScreen(onBack: () -> Unit) {
                 Row(Modifier.padding(start = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     BackButton(onBack)
                     Text(
-                        "Open-source licences",
+                        stringResource(R.string.settings_licences),
                         style = MaterialTheme.typography.headlineSmall,
                         modifier = Modifier.padding(start = 12.dp).semantics { heading() },
                     )
@@ -84,32 +85,32 @@ fun LicencesScreen(onBack: () -> Unit) {
             }
             item {
                 Column(Modifier.padding(horizontal = 16.dp)) {
-                    SettingCard("This app") {
+                    SettingCard(stringResource(R.string.licences_this_app)) {
                         SettingRow(
-                            name = "Marquee Player",
-                            hint = "Offbeat · GPL-3.0-or-later",
+                            name = stringResource(R.string.app_name),
+                            hint = stringResource(R.string.licences_app_hint),
                         )
                     }
                 }
             }
             item {
                 Column(Modifier.padding(start = 16.dp, end = 16.dp, top = SectionGap)) {
-                    SettingCard("Libraries") {
+                    SettingCard(stringResource(R.string.licences_libraries)) {
                         LIBRARIES.forEachIndexed { i, lib ->
                             if (i > 0) RowDivider()
-                            SettingRow(name = lib.name, hint = "${lib.by} · ${lib.licence}")
+                            SettingRow(name = lib.name, hint = "${lib.by} · ${lib.licence}") // i18n: names of libraries, makers and licences
                         }
                     }
                 }
             }
             item {
                 Column(Modifier.padding(start = 16.dp, end = 16.dp, top = SectionGap)) {
-                    SettingCard("Licence texts") {
+                    SettingCard(stringResource(R.string.licences_texts)) {
                         LicenceText.entries.forEachIndexed { i, licence ->
                             if (i > 0) RowDivider()
                             NavSettingRow(
                                 name = licence.title,
-                                hint = if (shown == licence) "Tap to hide" else "Tap to read",
+                                hint = stringResource(if (shown == licence) R.string.licences_tap_to_hide else R.string.licences_tap_to_read),
                                 onClick = { shown = if (shown == licence) null else licence },
                             )
                         }

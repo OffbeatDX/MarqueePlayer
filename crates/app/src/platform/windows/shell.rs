@@ -113,7 +113,7 @@ pub fn paste_text(max_bytes: usize) -> Result<Option<String>, String> {
             return Ok(None);
         }
         if OpenClipboard(std::ptr::null_mut()) == 0 {
-            return Err("The clipboard is in use by another program: try again".into());
+            return Err(tr!("The clipboard is in use by another program: try again"));
         }
         let h = GetClipboardData(CF_UNICODETEXT);
         let out = if h.is_null() {
@@ -121,11 +121,12 @@ pub fn paste_text(max_bytes: usize) -> Result<Option<String>, String> {
         } else {
             let size = GlobalSize(h);
             if size > max_bytes.saturating_mul(2).saturating_add(2) {
-                Err(format!("The clipboard holds too much text to paste ({:.1} MB)", size as f64 / 2.0 / 1_048_576.0))
+                Err(tr!("The clipboard holds too much text to paste ({} MB)", marquee_i18n::dec(size as f64 / 2.0 / 1_048_576.0, 1)))
+
             } else {
                 let p = GlobalLock(h) as *const u16;
                 if p.is_null() {
-                    Err("Could not read the clipboard".into())
+                    Err(tr!("Could not read the clipboard"))
                 } else {
                     let all = std::slice::from_raw_parts(p, size / 2);
                     let end = all.iter().position(|&c| c == 0).unwrap_or(all.len());

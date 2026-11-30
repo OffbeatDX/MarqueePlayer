@@ -9,42 +9,51 @@ import { SectionHead } from "parts.slint";
 
 export component InterfaceSection inherits VerticalLayout {
     spacing: 16px;
-    SectionHead { title: "Interface"; }
+    SectionHead { title: @tr("Interface"); }
     SettingCard {
-        title: "Display";
+        title: @tr("Display");
         SettingRow {
             divider: false;
-            label: "Interface size";
+            label: @tr("Interface size");
             HorizontalLayout {
                 spacing: 8px;
                 alignment: end;
                 Stepper {
-                    label: "Interface size";
+                    label: @tr("Interface size");
                     value: Chrome.zoom-text;
                     step(d) => { Actions.zoom-step(d); }
                 }
                 TextButton {
-                    text: "Reset";
-                    label: "Interface size back to 100%";
+                    text: @tr("Reset");
+                    label: @tr("Interface size back to 100%");
                     clicked => { Actions.zoom-step(0); }
                 }
             }
         }
+        SettingRow {
+            label: @tr("Language");
+            TextButton {
+                text: Chrome.language-label;
+                glyph: Icons.collapse;
+                label: @tr("Language: {}. Choose another", Chrome.language-label);
+                clicked => { Actions.language-menu(self.absolute-position.x, self.absolute-position.y + self.height + 6px); }
+            }
+        }
         SwitchRow {
-            label: "Show technical details";
-            hint: "Format, bit depth, sample rate and bitrate.";
+            label: @tr("Show technical details");
+            hint: @tr("Format, bit depth, sample rate and bitrate.");
             checked: Player.show-details;
             toggled => { Actions.toggle-details(); }
         }
         SwitchRow {
-            label: "Hide the player bar while playing";
-            hint: "Point at the bottom of the window to bring it back.";
+            label: @tr("Hide the player bar while playing");
+            hint: @tr("Point at the bottom of the window to bring it back.");
             checked: Player.bar-autohide;
             toggled => { Actions.toggle-bar-autohide(); }
         }
         SwitchRow {
-            label: "Middle-click scrolling";
-            hint: "Scroll by moving the pointer, as in web browsers.";
+            label: @tr("Middle-click scrolling");
+            hint: @tr("Scroll by moving the pointer, as in web browsers.");
             checked: Autoscroll.enabled;
             toggled => { Actions.toggle-autoscroll(); }
         }
@@ -52,15 +61,15 @@ export component InterfaceSection inherits VerticalLayout {
     SettingCard {
         SettingRow {
             divider: false;
-            label: "Home shelves";
-            TextButton { text: "Edit shelves"; glyph: Icons.chevron-right; label: "Edit the home shelves"; clicked => { Nav.go(Page.shelves); } }
+            label: @tr("Home shelves");
+            TextButton { text: @tr("Edit shelves"); glyph: Icons.chevron-right; label: @tr("Edit the home shelves"); clicked => { Nav.go(Page.shelves); } }
         }
     }
     SettingCard {
         SettingRow {
             divider: false;
-            label: "Sidebar";
-            hint: "The pages it lists.";
+            label: @tr("Sidebar");
+            hint: @tr("The pages it lists.");
         }
         for e in SidebarEntries.all: SwitchRow {
             label: e.text;
@@ -70,14 +79,14 @@ export component InterfaceSection inherits VerticalLayout {
             toggled => { Actions.sidebar-toggle(e.id); }
         }
         SwitchRow {
-            label: "Your playlists";
-            hint: "Listed under the pages.";
+            label: @tr("Your playlists");
+            hint: @tr("Listed under the pages.");
             checked: SidebarEntries.playlists-list;
             toggled => { Actions.sidebar-toggle("playlists_list"); }
         }
         SwitchRow {
-            label: "Your stations";
-            hint: "Listed under the playlists.";
+            label: @tr("Your stations");
+            hint: @tr("Listed under the playlists.");
             checked: SidebarEntries.stations-list;
             toggled => { Actions.sidebar-toggle("stations_list"); }
         }

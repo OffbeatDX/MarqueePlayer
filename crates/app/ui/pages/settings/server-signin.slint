@@ -8,11 +8,11 @@ import { FocusRing, Icons, LineField, Segmented, SettingCard, SettingRow, TextBu
 // starting sign-in, just as clicking its tab does.
 component PlexMethodTabs inherits FocusScope {
     callback choose-manual(bool);
-    private property <[string]> methods: ["Sign in with Plex", "Connect manually"];
+    private property <[string]> methods: [@tr("Sign in with Plex"), @tr("Connect manually")];
     height: 34px;
     focus-on-click: false;
     accessible-role: tab-list;
-    accessible-label: "Plex connection method";
+    accessible-label: @tr("Plex connection method");
     accessible-value: root.methods[Server.plex-manual ? 1 : 0];
     accessible-enabled: root.enabled;
     focus-gained(reason) => {
@@ -73,26 +73,26 @@ component CredentialsForm inherits VerticalLayout {
     }
     address := LineField {
         text <=> Server.address;
-        placeholder: Server.plex ? "Address, e.g. http://192.168.1.10:32400" : "Address, e.g. https://music.example.org";
-        label: "Server address";
+        placeholder: Server.plex ? @tr("Address, e.g. http://192.168.1.10:32400") : @tr("Address, e.g. https://music.example.org");
+        label: @tr("Server address");
         edited(t) => { Actions.server-address-edited(t); }
         accepted => { root.connect(); }
     }
     if !Server.plex: LineField {
         text <=> Server.user;
-        placeholder: "User name";
-        label: "User name on the server";
+        placeholder: @tr("User name");
+        label: @tr("User name on the server");
         accepted => { root.connect(); }
     }
     LineField {
         text <=> Server.password;
-        placeholder: Server.plex ? "Plex access token" : "Password";
-        label: Server.plex ? "Plex access token" : "Password on the server";
+        placeholder: Server.plex ? @tr("Plex access token") : @tr("Password");
+        label: Server.plex ? @tr("Plex access token") : @tr("Password on the server");
         input-type: InputType.password;
         accepted => { root.connect(); }
     }
     if Server.plain-http: Text {
-        text: "Plain http is not encrypted. Use https over the internet.";
+        text: @tr("Plain http is not encrypted. Use https over the internet.");
         font-size: Theme.font-small;
         color: Theme.text-faint;
         wrap: word-wrap;
@@ -101,9 +101,9 @@ component CredentialsForm inherits VerticalLayout {
         alignment: start;
         spacing: 8px;
         TextButton {
-            text: Server.signing-in ? "Connecting\u{2026}" : "Connect";
+            text: Server.signing-in ? @tr("Connecting\u{2026}") : @tr("Connect");
             primary: !Server.signing-in && Server.address != "" && (Server.plex || Server.user != "") && Server.password != "";
-            label: "Sign in to the server";
+            label: @tr("Sign in to the server");
             clicked => { root.connect(); }
         }
     }
@@ -113,7 +113,7 @@ export component ServerSignIn inherits SettingCard {
     private property <bool> browser: Server.plex && !Server.plex-manual;
     private property <bool> authorising: Server.plex-auth-status != "" || Server.plex-servers.length > 0;
 
-    title: "Sign in";
+    title: @tr("Sign in");
     note: Server.leftover;
 
     function reveal() {
@@ -152,8 +152,8 @@ export component ServerSignIn inherits SettingCard {
         HorizontalLayout {
             alignment: start;
             Segmented {
-                label: "Server type";
-                options: ["Navidrome / Subsonic", "Plex"];
+                label: @tr("Server type");
+                options: [@tr("Navidrome / Subsonic"), @tr("Plex")];
                 selected: Server.plex ? 1 : 0;
                 chosen(i) => { root.change-provider(i == 1); }
             }
@@ -165,12 +165,12 @@ export component ServerSignIn inherits SettingCard {
         }
         if Server.plex: VerticalLayout {
             accessible-role: tab-panel;
-            accessible-label: Server.plex-manual ? "Connect manually" : "Sign in with Plex";
+            accessible-label: Server.plex-manual ? @tr("Connect manually") : @tr("Sign in with Plex");
             spacing: 10px;
             if !root.authorising: Text {
                 text: Server.plex-manual
-                    ? "In Plex Web: a track's Get Info > View XML, then copy X-Plex-Token from the URL."
-                    : "Sign in through your browser.";
+                    ? @tr("In Plex Web: a track's Get Info > View XML, then copy X-Plex-Token from the URL.")
+                    : @tr("Sign in through your browser.");
                 font-size: Theme.font-small;
                 color: Theme.text-faint;
                 wrap: word-wrap;
@@ -184,7 +184,7 @@ export component ServerSignIn inherits SettingCard {
                     triggered => { root.reveal(); browser-action.focus-button(); }
                 }
                 if root.authorising: Text {
-                    text: Server.plex-servers.length > 0 ? "Choose a Plex server" : Server.plex-auth-status;
+                    text: Server.plex-servers.length > 0 ? @tr("Choose a Plex server") : Server.plex-auth-status;
                     accessible-role: text;
                     accessible-live-region: AccessibleLiveness.polite;
                     font-size: Theme.font-body;
@@ -195,8 +195,8 @@ export component ServerSignIn inherits SettingCard {
                     alignment: start;
                     spacing: 8px;
                     browser-action := TextButton {
-                        text: root.authorising ? "Cancel" : "Continue in browser";
-                        label: root.authorising ? "Cancel Plex sign-in" : "Continue in browser";
+                        text: root.authorising ? @tr("Cancel") : @tr("Continue in browser");
+                        label: root.authorising ? @tr("Cancel Plex sign-in") : @tr("Continue in browser");
                         primary: !root.authorising;
                         clicked => { if root.authorising { Actions.plex-cancel(); } else { Actions.plex-sign-in(); } }
                     }
@@ -214,8 +214,8 @@ export component ServerSignIn inherits SettingCard {
         if Server.leftover != "": HorizontalLayout {
             alignment: start;
             TextButton {
-                text: "Remove its music";
-                label: "Remove the server's music from the library";
+                text: @tr("Remove its music");
+                label: @tr("Remove the server's music from the library");
                 clicked => { Actions.server-sign-out(); }
             }
         }
@@ -224,9 +224,9 @@ export component ServerSignIn inherits SettingCard {
         for name[i] in Server.plex-servers: SettingRow {
             label: name;
             TextButton {
-                text: "Connect";
+                text: @tr("Connect");
                 glyph: Icons.cloud;
-                label: "Connect to " + name;
+                label: @tr("Connect to {}", name);
                 clicked => { Actions.plex-select-server(i); }
             }
         }

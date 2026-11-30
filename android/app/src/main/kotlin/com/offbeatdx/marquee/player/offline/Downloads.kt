@@ -1,5 +1,7 @@
 package com.offbeatdx.marquee.player.offline
 
+import com.offbeatdx.marquee.player.R
+import com.offbeatdx.marquee.player.i18n.AppText
 import android.content.Context
 import com.offbeatdx.marquee.player.diag.AppLog
 import androidx.annotation.OptIn
@@ -79,11 +81,11 @@ data class PinProgress(
     val complete: Boolean get() = state == State.Done
 
     val label: String get() = when (state) {
-        State.Done -> if (failed > 0) "Downloaded, $failed couldn't be" else "Downloaded"
-        State.Downloading -> "Downloading $done of $total"
-        State.WaitingForWifi -> "Waiting for Wi-Fi"
-        State.WaitingForNetwork -> "Waiting for a connection"
-        State.Queued -> "Queued"
+        State.Done -> if (failed > 0) AppText.plural(R.plurals.download_done_failed, failed, failed) else AppText.get(R.string.downloaded)
+        State.Downloading -> AppText.plural(R.plurals.download_downloading, total, done, total)
+        State.WaitingForWifi -> AppText.get(R.string.download_waiting_wifi)
+        State.WaitingForNetwork -> AppText.get(R.string.download_waiting_network)
+        State.Queued -> AppText.get(R.string.download_queued)
     }
 }
 
@@ -259,7 +261,7 @@ object Downloads {
             return false
         }
         if (pin.songs.isEmpty()) {
-            Library.post("Nothing to download")
+            Library.post(AppText.get(R.string.nothing_to_download))
             return false
         }
         val change = mutate { it.with(pin) }
@@ -273,9 +275,9 @@ object Downloads {
         scope.launch { CoverStore.sync(_pins.value, fetch = true); refresh() }
         Library.post(
             when {
-                !NetworkMonitor.online -> "${pin.name} will download when you're back online"
-                _wifiOnly.value && !NetworkMonitor.unmetered -> "${pin.name} will download on Wi-Fi"
-                else -> "Downloading ${pin.name}"
+                !NetworkMonitor.online -> AppText.get(R.string.download_when_online, pin.name)
+                _wifiOnly.value && !NetworkMonitor.unmetered -> AppText.get(R.string.download_on_wifi, pin.name)
+                else -> AppText.get(R.string.downloading_named, pin.name)
             },
         )
         return true
@@ -289,7 +291,7 @@ object Downloads {
         CoverStore.sync(_pins.value, fetch = false)
         AppLog.i(TAG, "removed $key: ${change.release.size} songs deleted")
         afterRemoval()
-        name?.let { Library.post("Removed the download of $it") }
+        name?.let { Library.post(AppText.get(R.string.download_removed_named, it)) }
     }
 
     suspend fun removeAll() {

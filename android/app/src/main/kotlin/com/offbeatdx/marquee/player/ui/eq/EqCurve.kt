@@ -1,5 +1,7 @@
 package com.offbeatdx.marquee.player.ui.eq
 
+import androidx.compose.ui.res.stringResource
+import com.offbeatdx.marquee.player.R
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -44,7 +46,7 @@ fun EqCurve(bands: List<Band>, on: Boolean, modifier: Modifier = Modifier, label
     val labelStyle = TextStyle(color = palette.textFaint, fontSize = 10.sp)
     val lo = values.minOrNull() ?: 0.0
     val hi = values.maxOrNull() ?: 0.0
-    val description = if (hi - lo < 0.05) "Response curve: flat" else "Response curve, from ${fmt(lo)} to ${fmt(hi)} dB"
+    val description = if (hi - lo < 0.05) stringResource(R.string.eq_curve_flat) else stringResource(R.string.eq_curve_range, dbLabel(lo), dbLabel(hi))
     val line = if (on) palette.accent else palette.textDim
     Canvas(modifier.semantics { contentDescription = description }) {
         val w = size.width
@@ -82,15 +84,11 @@ fun EqCurve(bands: List<Band>, on: Boolean, modifier: Modifier = Modifier, label
     }
 }
 
-private fun fmt(db: Double): String {
-    val r = (db * 10).roundToInt() / 10.0
-    return if (r > 0) "+$r" else if (r < 0) "−${-r}" else "0"
-}
-
 /** "+3.5", "−2", "0" (a true minus sign). */
 fun dbLabel(db: Double, decimals: Boolean = true): String {
     val r = (db * 10).roundToInt() / 10.0
-    val body = if (decimals || r != r.roundToInt().toDouble()) "%.1f".format(java.util.Locale.ROOT, kotlin.math.abs(r)).removeSuffix(".0") else "${kotlin.math.abs(r).roundToInt()}"
+    // The decimal sign as the app's language writes it (Locale.getDefault() is the app's language).
+    val body = if (r == r.roundToInt().toDouble()) "${kotlin.math.abs(r).roundToInt()}" else "%.1f".format(java.util.Locale.getDefault(), kotlin.math.abs(r))
     return when {
         r > 0 -> "+$body"
         r < 0 -> "−$body"

@@ -128,6 +128,13 @@ android {
         compose = true
         buildConfig = true
     }
+    // Every language in every install (an app bundle would otherwise ship only the phone's), so
+    // Settings > Language can switch to any of them.
+    bundle {
+        language {
+            enableSplit = false
+        }
+    }
     lint {
         // The issues Lint found when CI was added (mostly Media3's @UnstableApi, used on purpose)
         // are recorded here, so only new ones fail. Regenerate: ./gradlew :app:updateLintBaseline
@@ -138,6 +145,32 @@ android {
             excludes += setOf("META-INF/{AL2.0,LGPL2.1}", "META-INF/LICENSE*", "META-INF/NOTICE*")
         }
     }
+}
+
+// English outside the US is the source text, res/values (English (UK)). Android resolves en-GB,
+// en-AU, en-IN… to the closest regional folder it has, which would be values-en-rUS (American
+// spelling), not the default one; so the source is also given as en-001 ("world English", their
+// common parent), generated at build time rather than kept twice.
+abstract class WorldEnglishStrings : DefaultTask() {
+    @get:InputFile
+    abstract val source: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val output: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        val dir = output.get().dir("values-b+en+001").asFile.apply { mkdirs() }
+        source.get().asFile.copyTo(File(dir, "strings.xml"), overwrite = true)
+    }
+}
+
+val worldEnglish = tasks.register<WorldEnglishStrings>("worldEnglishStrings") {
+    source.set(layout.projectDirectory.file("src/main/res/values/strings.xml"))
+}
+
+androidComponents {
+    onVariants { variant -> variant.sources.res?.addGeneratedSourceDirectory(worldEnglish, WorldEnglishStrings::output) }
 }
 
 dependencies {
@@ -165,6 +198,8 @@ dependencies {
     implementation(libs.androidx.media3.exoplayer.hls)
     implementation(libs.androidx.work.runtime)
     implementation(libs.androidx.glance.appwidget)
+    // The per-app language (Settings > Interface > Language) on Android 12 as on 13+.
+    implementation(libs.androidx.appcompat)
 
     testImplementation(libs.junit)
     testImplementation(libs.okhttp.mockwebserver)

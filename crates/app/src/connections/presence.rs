@@ -100,12 +100,12 @@ pub fn needs_attention(s: &DcState) -> bool {
 /// (title, status line)
 pub fn describe(s: &DcState) -> (String, String) {
     match s {
-        DcState::Off => ("Off".into(), String::new()),
-        DcState::NoId => ("Needs an application ID".into(), "Paste your Discord application's ID below.".into()),
-        DcState::Waiting => ("Waiting for Discord".into(), "Discord is not running, or not answering.".into()),
-        DcState::Connected { user } if user.is_empty() => ("Connected to Discord".into(), "Your profile shows the track while it plays.".into()),
-        DcState::Connected { user } => (format!("Connected as {user}"), "Your profile shows the track while it plays.".into()),
-        DcState::Refused(why) => ("Not shown on Discord".into(), why.clone()),
+        DcState::Off => (tr!("Off"), String::new()),
+        DcState::NoId => (tr!("Needs an application ID"), tr!("Paste your Discord application's ID below.")),
+        DcState::Waiting => (tr!("Waiting for Discord"), tr!("Discord is not running, or not answering.")),
+        DcState::Connected { user } if user.is_empty() => (tr!("Connected to Discord"), tr!("Your profile shows the track while it plays.")),
+        DcState::Connected { user } => (tr!("Connected as {}", user), tr!("Your profile shows the track while it plays.")),
+        DcState::Refused(why) => (tr!("Not shown on Discord"), why.clone()),
     }
 }
 

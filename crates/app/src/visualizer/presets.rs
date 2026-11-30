@@ -77,7 +77,7 @@ fn look_now(st: &State) -> Option<(String, Look)> {
     let name = match s.current(&t, &us) {
         Some(Pick::BuiltIn(p)) => p.label().to_owned(),
         Some(Pick::User(i)) => us[i].name.clone(),
-        None => "Custom".to_owned(),
+        None => tr!("Custom"),
     };
     Some((name, s.effective(&t)))
 }
@@ -87,20 +87,20 @@ fn look_now(st: &State) -> Option<(String, Look)> {
 /// Settings > Now playing's preset menu: what can be done with the presets.
 pub fn menu_entries(st: &State) -> Vec<crate::menus::Entry> {
     use crate::menus::{Act, Entry};
-    let mut v = vec![Entry::Item { label: "Save as preset\u{2026}".into(), act: Act::VizSave }];
+    let mut v = vec![Entry::Item { label: tr!("Save as preset\u{2026}"), act: Act::VizSave }];
     if let Some((name, same)) = current_user(st) {
         if !same {
-            v.push(Entry::Item { label: format!("Update \u{201c}{name}\u{201d} to this look"), act: Act::VizUpdate });
+            v.push(Entry::Item { label: tr!("Update \u{201c}{}\u{201d} to this look", name), act: Act::VizUpdate });
         }
-        v.push(Entry::Item { label: format!("Rename \u{201c}{name}\u{201d}\u{2026}"), act: Act::VizRename });
-        v.push(Entry::Item { label: format!("Delete \u{201c}{name}\u{201d}"), act: Act::VizDelete });
+        v.push(Entry::Item { label: tr!("Rename \u{201c}{}\u{201d}\u{2026}", name), act: Act::VizRename });
+        v.push(Entry::Item { label: tr!("Delete \u{201c}{}\u{201d}", name), act: Act::VizDelete });
     }
     v.push(Entry::Separator);
-    v.push(Entry::Item { label: "Copy this look as text".into(), act: Act::VizCopy });
-    v.push(Entry::Item { label: "Paste a preset\u{2026}".into(), act: Act::VizPaste });
+    v.push(Entry::Item { label: tr!("Copy this look as text"), act: Act::VizCopy });
+    v.push(Entry::Item { label: tr!("Paste a preset\u{2026}"), act: Act::VizPaste });
     v.push(Entry::Separator);
-    v.push(Entry::Item { label: "Export as a file\u{2026}".into(), act: Act::VizExport });
-    v.push(Entry::Item { label: "Import a file\u{2026}".into(), act: Act::VizImport });
+    v.push(Entry::Item { label: tr!("Export as a file\u{2026}"), act: Act::VizExport });
+    v.push(Entry::Item { label: tr!("Import a file\u{2026}"), act: Act::VizImport });
     v
 }
 
@@ -123,7 +123,7 @@ fn open_prompt(st: &Rc<State>, purpose: PromptFor, title: &str, prefill: &str, c
     d.set_prompt_text(prefill.into());
     d.set_prompt_note("".into());
     d.set_prompt_confirm(confirm.into());
-    d.set_prompt_placeholder("Preset name".into());
+    d.set_prompt_placeholder(tr!("Preset name").into());
     d.set_x(x);
     d.set_y(y);
     d.set_returns(false);
@@ -134,15 +134,15 @@ fn open_prompt(st: &Rc<State>, purpose: PromptFor, title: &str, prefill: &str, c
 pub fn save_prompt(st: &Rc<State>) {
     let prefill = match (current_user(st), look_now(st)) {
         (Some((name, _)), _) => name,
-        (None, Some((name, _))) if name != "Custom" => format!("{name} (mine)"),
-        _ => "My look".to_owned(),
+        (None, Some((name, _))) if name != "Custom" => tr!("{} (mine)", name),
+        _ => tr!("My look"),
     };
-    open_prompt(st, PromptFor::Save { replace: None }, "Save the look as a preset", &prefill, "Save");
+    open_prompt(st, PromptFor::Save { replace: None }, &tr!("Save the look as a preset"), &prefill, &tr!("Save"));
 }
 
 pub fn rename_prompt(st: &Rc<State>) {
     let Some((name, _)) = current_user(st) else { return };
-    open_prompt(st, PromptFor::Rename(name.clone()), "Rename preset", &name, "Rename");
+    open_prompt(st, PromptFor::Rename(name.clone()), &tr!("Rename preset"), &name, &tr!("Rename"));
 }
 
 /// The name prompt is for a visualizer preset.
@@ -159,7 +159,7 @@ pub fn prompt_edited(st: &Rc<State>, text: &str) {
         let d = app.global::<Dialog>();
         if offer || d.get_prompt_note() != "" {
             d.set_prompt_note("".into());
-            d.set_prompt_confirm(if matches!(PROMPT.with(|p| p.borrow().clone()), Some(PromptFor::Rename(_))) { "Rename" } else { "Save" }.into());
+            d.set_prompt_confirm(if matches!(PROMPT.with(|p| p.borrow().clone()), Some(PromptFor::Rename(_))) { tr!("Rename") } else { tr!("Save") }.into());
         }
     }
 }
@@ -172,20 +172,20 @@ pub fn prompt_confirm(st: &Rc<State>, text: &str) {
     let note = |t: &str| d.set_prompt_note(t.into());
     let p = presets(st);
     if name.is_empty() {
-        note("Type a name for the preset.");
+        note(&tr!("Type a name for the preset."));
         return;
     }
     if let Some(b) = Preset::ALL.iter().find(|b| look::same_name(b.label(), &name)) {
-        note(&format!("\u{201c}{}\u{201d} is a built-in preset. Type another name.", b.label()));
+        note(&tr!("\u{201c}{}\u{201d} is a built-in preset. Type another name.", b.label()));
         return;
     }
     let taken = p.find(&name).map(|i| p.list[i].name.clone());
     match (&purpose, taken) {
-        (PromptFor::Rename(old), Some(n)) if !look::same_name(old, &n) => note(&format!("Another preset is called \u{201c}{n}\u{201d}. Type another name.")),
+        (PromptFor::Rename(old), Some(n)) if !look::same_name(old, &n) => note(&tr!("Another preset is called \u{201c}{}\u{201d}. Type another name.", n)),
         (PromptFor::Save { replace }, Some(n)) if replace.as_deref() != Some(n.as_str()) => {
             PROMPT.with(|p| *p.borrow_mut() = Some(PromptFor::Save { replace: Some(n.clone()) }));
-            note(&format!("There is a preset called \u{201c}{n}\u{201d} already. Replace it, or type another name."));
-            d.set_prompt_confirm("Replace".into());
+            note(&tr!("There is a preset called \u{201c}{}\u{201d} already. Replace it, or type another name.", n));
+            d.set_prompt_confirm(tr!("Replace").into());
         }
         (PromptFor::Save { .. }, _) => {
             close_prompt(st);
@@ -208,7 +208,7 @@ fn close_prompt(st: &Rc<State>) {
     if let Some(app) = st.app.upgrade() {
         let d = app.global::<Dialog>();
         d.set_prompt_open(false);
-        d.set_prompt_placeholder("Playlist name".into());
+        d.set_prompt_placeholder(tr!("Playlist name").into());
     }
 }
 
@@ -217,7 +217,7 @@ fn close_prompt(st: &Rc<State>) {
 pub fn save_as(st: &Rc<State>, name: &str) {
     let Some((_, look)) = look_now(st) else { return };
     add(st, name, look, true);
-    views::flash(st, &format!("Saved \u{201c}{name}\u{201d}"));
+    views::flash(st, &tr!("Saved \u{201c}{}\u{201d}", name));
 }
 
 /// Add (or replace) a preset and choose it.
@@ -241,14 +241,14 @@ pub fn rename(st: &Rc<State>, old: &str, new: &str) {
     if renamed {
         crate::visualizer::update(st, |s, _| s.based_on = Some(new.to_owned()));
     }
-    views::flash(st, &format!("Renamed to \u{201c}{new}\u{201d}"));
+    views::flash(st, &tr!("Renamed to \u{201c}{}\u{201d}", new));
 }
 
 /// "Update": the user's preset the look came from takes the look as it is now.
 pub fn update(st: &Rc<State>) {
     let (Some((name, _)), Some((_, look))) = (current_user(st), look_now(st)) else { return };
     add(st, &name, look, true);
-    views::flash(st, &format!("Updated \u{201c}{name}\u{201d}"));
+    views::flash(st, &tr!("Updated \u{201c}{}\u{201d}", name));
 }
 
 /// Delete the user's preset the look is (or came from). The look stays, as Custom.
@@ -258,7 +258,7 @@ pub fn delete(st: &Rc<State>) {
     p.list.retain(|u| u.name != name);
     save(st, p);
     crate::visualizer::update(st, |s, _| s.based_on = None);
-    views::flash(st, &format!("Deleted \u{201c}{name}\u{201d}"));
+    views::flash(st, &tr!("Deleted \u{201c}{}\u{201d}", name));
 }
 
 // ---- Copy and paste --------------------------------------------------------------------------
@@ -273,9 +273,9 @@ pub fn copy_text(st: &State) -> Option<String> {
 pub fn copy(st: &Rc<State>) {
     let Some(text) = copy_text(st) else { return };
     if crate::explorer::copy_text(&text) {
-        views::flash(st, "Look copied as text");
+        views::flash(st, &tr!("Look copied as text"));
     } else {
-        views::flash(st, "Could not use the clipboard");
+        views::flash(st, &tr!("Could not use the clipboard"));
     }
 }
 
@@ -283,8 +283,8 @@ pub fn copy(st: &Rc<State>) {
 pub fn paste(st: &Rc<State>) {
     match crate::explorer::paste_text() {
         Err(e) => views::flash_long(st, &e),
-        Ok(None) => views::flash_long(st, "Nothing to paste: the clipboard has no text"),
-        Ok(Some(t)) if t.trim().is_empty() => views::flash_long(st, "Nothing to paste: the clipboard has no text"),
+        Ok(None) => views::flash_long(st, &tr!("Nothing to paste: the clipboard has no text")),
+        Ok(Some(t)) if t.trim().is_empty() => views::flash_long(st, &tr!("Nothing to paste: the clipboard has no text")),
         Ok(Some(t)) => read(st, &t, None),
     }
 }
@@ -293,11 +293,11 @@ pub fn paste(st: &Rc<State>) {
 /// Errors that stop it before reading (missing, far too large) are returned.
 pub fn import_file(st: &Rc<State>, path: &Path) -> Result<(), String> {
     let file = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    let size = std::fs::metadata(path).map_err(|e| format!("Could not read {}: {e}", path.display()))?.len();
+    let size = std::fs::metadata(path).map_err(|e| tr!("Could not read {}: {}", path.display(), e))?.len();
     if size > (share::MAX_BYTES * 4) as u64 {
         return Err(format!("\u{201c}{file}\u{201d} is too large to be a visualizer preset ({:.1} MB)", size as f64 / 1_048_576.0));
     }
-    let bytes = std::fs::read(path).map_err(|e| format!("Could not read {}: {e}", path.display()))?;
+    let bytes = std::fs::read(path).map_err(|e| tr!("Could not read {}: {}", path.display(), e))?;
     let text = String::from_utf8_lossy(&bytes);
     read(st, &text, Some(file));
     Ok(())
@@ -308,15 +308,15 @@ fn read(st: &Rc<State>, text: &str, file: Option<String>) {
         Err(Refusal::NotAPreset) => views::flash_long(
             st,
             &match &file {
-                Some(f) => format!("\u{201c}{f}\u{201d} is not a visualizer preset"),
-                None => "Nothing to paste: no visualizer preset on the clipboard".to_owned(),
+                Some(f) => tr!("\u{201c}{}\u{201d} is not a visualizer preset", f),
+                None => tr!("Nothing to paste: no visualizer preset on the clipboard"),
             },
         ),
         Err(Refusal::Unreadable(why)) => views::flash_long(
             st,
             &match &file {
-                Some(f) => format!("Cannot import \u{201c}{f}\u{201d}: {why}"),
-                None => format!("Cannot paste this preset: {why}"),
+                Some(f) => tr!("Cannot import \u{201c}{}\u{201d}: {}", f, why),
+                None => tr!("Cannot paste this preset: {}", why),
             },
         ),
         Ok(shared) => {
@@ -332,12 +332,12 @@ fn read(st: &Rc<State>, text: &str, file: Option<String>) {
 fn start_trial(st: &Rc<State>, shared: share::Shared, file: Option<String>) {
     let Some(app) = st.app.upgrade() else { return };
     let p = presets(st);
-    let base = shared.name.clone().unwrap_or_else(|| if file.is_some() { "Imported look".to_owned() } else { "Pasted look".to_owned() });
+    let base = shared.name.clone().unwrap_or_else(|| if file.is_some() { tr!("Imported look") } else { tr!("Pasted look") });
     // A built-in preset's name is never taken over: the shared one is kept beside it.
     let base = if Preset::ALL.iter().any(|b| look::same_name(b.label(), &base)) { look::unique_name(&base, |n| p.taken(n)) } else { base };
     let taken = p.find(&base).map(|i| p.list[i].name.clone());
     let identical = p.find(&base).is_some_and(|i| p.list[i].look.same(&shared.look));
-    let trial = Trial { look: shared.look, name: base, taken, identical, from: file.clone().map_or_else(|| "the clipboard".to_owned(), |f| format!("\u{201c}{f}\u{201d}")), notes: shared.notes };
+    let trial = Trial { look: shared.look, name: base, taken, identical, from: file.clone().map_or_else(|| tr!("the clipboard"), |f| format!("\u{201c}{f}\u{201d}")), notes: shared.notes };
     let g = app.global::<Visualizer>();
     g.set_trial(true);
     g.set_trial_name(trial.name.clone().into());
@@ -353,13 +353,13 @@ fn start_trial(st: &Rc<State>, shared: share::Shared, file: Option<String>) {
 /// What the preview says about a preset waiting there.
 fn trial_words(t: &Trial) -> String {
     let what = if t.identical {
-        format!("\u{201c}{}\u{201d} from {}: you have this preset already", t.name, t.from)
+        tr!("\u{201c}{}\u{201d} from {}: you have this preset already", t.name, t.from)
     } else if t.taken.is_some() {
-        format!("\u{201c}{}\u{201d} from {}: you have a preset of that name. Replace it, or keep both?", t.name, t.from)
+        tr!("\u{201c}{}\u{201d} from {}: you have a preset of that name. Replace it, or keep both?", t.name, t.from)
     } else {
-        format!("\u{201c}{}\u{201d} from {}, shown here: add it?", t.name, t.from)
+        tr!("\u{201c}{}\u{201d} from {}, shown here: add it?", t.name, t.from)
     };
-    if t.notes.is_empty() { what } else { format!("{what} ({})", t.notes.join("; ")) }
+    if t.notes.is_empty() { what } else { format!("{} ({})", what, t.notes.join("; ")) }
 }
 
 /// The look a preset waiting in the preview has (the preview draws it).
@@ -380,13 +380,13 @@ pub fn trial_answer(st: &Rc<State>, answer: &str) {
     match answer {
         "add" | "replace" => {
             add(st, &t.name, t.look, true);
-            views::flash(st, &if t.taken.is_some() && !t.identical { format!("Replaced \u{201c}{}\u{201d}", t.name) } else { format!("Added \u{201c}{}\u{201d}", t.name) });
+            views::flash(st, &if t.taken.is_some() && !t.identical { tr!("Replaced \u{201c}{}\u{201d}", t.name) } else { tr!("Added \u{201c}{}\u{201d}", t.name) });
         }
         "keep" => {
             let p = presets(st);
             let name = look::unique_name(&t.name, |n| p.taken(n));
             add(st, &name, t.look, false);
-            views::flash(st, &format!("Added \u{201c}{name}\u{201d}"));
+            views::flash(st, &tr!("Added \u{201c}{}\u{201d}", name));
         }
         "use" => {
             if let Some(u) = presets(st).find(&t.name).map(|i| presets(st).list[i].clone()) {
@@ -421,18 +421,18 @@ pub fn drop_trial(st: &Rc<State>) {
 pub fn file_name(name: &str) -> String {
     let base: String = name.chars().map(|c| if r#"\/:*?"<>|"#.contains(c) || c.is_control() { '_' } else { c }).collect();
     let base = base.trim().trim_end_matches('.').to_owned();
-    format!("{}.mpviz", if base.is_empty() { "Visualizer look".to_owned() } else { base })
+    format!("{}.mpviz", if base.is_empty() { tr!("Visualizer look") } else { base })
 }
 
 pub fn export_file(st: &Rc<State>, path: &Path) -> bool {
     let Some((name, look)) = look_now(st) else { return false };
     match std::fs::write(path, share::to_file(&name, &look)) {
         Ok(()) => {
-            views::flash(st, &format!("Exported to {}", path.file_name().map(|n| n.to_string_lossy()).unwrap_or_default()));
+            views::flash(st, &tr!("Exported to {}", path.file_name().map(|n| n.to_string_lossy()).unwrap_or_default()));
             true
         }
         Err(e) => {
-            views::flash_long(st, &format!("Could not write {}: {e}", path.display()));
+            views::flash_long(st, &tr!("Could not write {}: {}", path.display(), e));
             false
         }
     }

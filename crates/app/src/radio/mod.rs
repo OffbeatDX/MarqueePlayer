@@ -304,8 +304,8 @@ pub fn play(st: &Rc<State>, station: Station, counted: bool) {
     // What it cannot play is said before anything is (the directory said so).
     if let Some(format) = station.unplayable() {
         let name = station.name.clone();
-        let why = format!("this app can\u{2019}t play this station\u{2019}s format ({format})");
-        views::flash_long(st, &format!("Can\u{2019}t play \u{201c}{name}\u{201d}: {why}"));
+        let why = tr!("this app can\u{2019}t play this station\u{2019}s format ({})", format);
+        views::flash_long(st, &tr!("Can\u{2019}t play \u{201c}{}\u{201d}: {}", name, why));
         return;
     }
     let was_on_air = on_air();
@@ -427,7 +427,7 @@ pub fn step(st: &Rc<State>, by: i32) {
     .flatten();
     match next {
         Some(s) => play(st, s, true),
-        None => views::flash(st, "No stations yet: press a station\u{2019}s heart"),
+        None => views::flash(st, &tr!("No stations yet: press a station\u{2019}s heart")),
     }
 }
 
@@ -533,7 +533,7 @@ pub fn event(st: &Rc<State>, ev: &Event) -> bool {
                     a.air = Air::Failed(why.clone());
                 }
             });
-            views::flash_long(st, &format!("Can\u{2019}t play \u{201c}{name}\u{201d}: {why}"));
+            views::flash_long(st, &tr!("Can\u{2019}t play \u{201c}{}\u{201d}: {}", name, why));
             show(st);
             true
         }
@@ -599,7 +599,7 @@ fn note(st: &Rc<State>, generation: u64, n: Note) {
             show(st);
         }
         Note::Unplayable(format) => {
-            let why = format!("this app can\u{2019}t play this station\u{2019}s format ({format})");
+            let why = tr!("this app can\u{2019}t play this station\u{2019}s format ({})", format);
             with(|r| {
                 if let Some(a) = r.on_air.as_mut() {
                     a.air = Air::Failed(why.clone());
@@ -623,8 +623,8 @@ fn titles_due(st: &Rc<State>) -> bool {
             if t != a.title {
                 if let Some((artist, title)) = &t {
                     let line = match artist {
-                        Some(ar) => format!("{}  {title} \u{b7} {ar}", clock()),
-                        None => format!("{}  {title}", clock()),
+                        Some(ar) => format!("{}  {} \u{b7} {}", clock(), title, ar),
+                        None => format!("{}  {}", clock(), title),
                     };
                     a.heard.insert(0, line);
                     a.heard.truncate(50);
@@ -672,7 +672,8 @@ pub fn tick(st: &Rc<State>) {
 /// "Listening for 12:34", "Listening for 1:02:03".
 fn listening_text(d: Duration) -> String {
     let s = d.as_secs();
-    if s >= 3600 { format!("Listening for {}:{:02}:{:02}", s / 3600, s % 3600 / 60, s % 60) } else { format!("Listening for {}:{:02}", s / 60, s % 60) }
+    let time = if s >= 3600 { format!("{}:{:02}:{:02}", s / 3600, s % 3600 / 60, s % 60) } else { format!("{}:{:02}", s / 60, s % 60) };
+    tr!("Listening for {}", time)
 }
 
 /// What the media controls and Discord show of the station: (title, artist, station, logo).
@@ -696,9 +697,9 @@ pub fn presence() -> Option<(u64, String, String, i64)> {
             return None;
         }
         let (details, state) = match &a.title {
-            Some((Some(artist), t)) => (t.clone(), format!("{artist} \u{b7} {}", a.station.name)),
+            Some((Some(artist), t)) => (t.clone(), format!("{} \u{b7} {}", artist, a.station.name)),
             Some((None, t)) => (t.clone(), a.station.name.clone()),
-            None => (a.station.name.clone(), "Live radio".to_owned()),
+            None => (a.station.name.clone(), tr!("Live radio")),
         };
         let key = details.bytes().chain(state.bytes()).fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0000_0100_0000_01b3)) | (1 << 63);
         Some((key, details, state, a.started_ms))
@@ -771,11 +772,11 @@ pub fn show(st: &Rc<State>) {
     r_ui.set_title(t.as_str().into());
     r_ui.set_artist(artist.as_str().into());
     let (state_text, failed) = match &air {
-        Air::Connecting => ("Connecting\u{2026}".to_owned(), false),
-        Air::Buffering => ("Buffering\u{2026}".to_owned(), false),
-        Air::Reconnecting => ("Reconnecting\u{2026}".to_owned(), false),
+        Air::Connecting => (tr!("Connecting\u{2026}"), false),
+        Air::Buffering => (tr!("Buffering\u{2026}"), false),
+        Air::Reconnecting => (tr!("Reconnecting\u{2026}"), false),
         Air::Playing => (String::new(), false),
-        Air::Stopped => ("Stopped".to_owned(), false),
+        Air::Stopped => (tr!("Stopped"), false),
         Air::Failed(why) => (capitalized(why), true),
     };
     r_ui.set_state(state_text.into());
@@ -855,7 +856,7 @@ fn row_of(r: &Radio, s: &Station, index: usize) -> StationRow {
         index: index as i32,
         name: s.name.as_str().into(),
         tags: tags.into(),
-        format: if s.format().is_empty() { "Stream".into() } else { s.format().into() },
+        format: if s.format().is_empty() { tr!("Stream").into() } else { s.format().into() },
         unplayable: s.unplayable().unwrap_or("").into(),
         votes: count(s.votes).into(),
         clicks: count(s.clicks).into(),
@@ -913,9 +914,9 @@ fn results_note(r: &Radio) -> String {
     let n = r.results.len();
     let hidden = n - r.shown.len();
     match (n, hidden) {
-        (0, _) => "Nothing found".to_owned(),
-        (n, 0) => format!("from radio-browser.info \u{b7} {n} {}", if n == 1 { "station" } else { "stations" }),
-        (n, h) => format!("from radio-browser.info \u{b7} {n} stations, {h} unplayable hidden"),
+        (0, _) => tr!("Nothing found"),
+        (n, 0) => tr!("from radio-browser.info \u{b7} {n} station" | "from radio-browser.info \u{b7} {n} stations" % n),
+        (n, h) => tr!("from radio-browser.info \u{b7} {n} station, {} unplayable hidden" | "from radio-browser.info \u{b7} {n} stations, {} unplayable hidden" % n, h),
     }
 }
 
@@ -1022,7 +1023,7 @@ fn check(st: &Rc<State>, url: &str) {
     let ui = app.global::<RadioStore>();
     if !(url.starts_with("http://") || url.starts_with("https://")) {
         ui.set_add_ok(false);
-        ui.set_add_result("A stream\u{2019}s address starts with http:// or https://".into());
+        ui.set_add_result(tr!("A stream\u{2019}s address starts with http:// or https://").into());
         return;
     }
     ui.set_add_checking(true);
@@ -1054,17 +1055,17 @@ fn checked(st: &Rc<State>, seq: u64, url: &str, found: Result<connect::Checked, 
                 parts.push(codec.clone());
             }
             if let Some(br) = c.info.bitrate {
-                parts.push(format!("{br} kbps"));
+                parts.push(format!("{} kbps", br));
             }
             if c.sample_rate > 0 {
                 parts.push(format!("{:.1} kHz", f64::from(c.sample_rate) / 1000.0).replace(".0 ", " "));
             }
-            let mut line = format!("Connected \u{b7} plays: {}", parts.join(" \u{b7} "));
+            let mut line = tr!("Connected \u{b7} plays: {}", parts.join(" \u{b7} "));
             if let Some(n) = &c.info.name {
                 line.push_str(&format!(" \u{b7} \u{201c}{n}\u{201d}"));
             }
             if c.info.url != url {
-                line.push_str(&format!(". From the playlist: {}", c.info.url));
+                line.push_str(&tr!(". From the playlist: {}", c.info.url));
             }
             ui.set_add_ok(true);
             ui.set_add_result(line.into());
@@ -1081,7 +1082,7 @@ fn checked(st: &Rc<State>, seq: u64, url: &str, found: Result<connect::Checked, 
         }
         Err(why) => {
             ui.set_add_ok(false);
-            ui.set_add_result(format!("Can\u{2019}t play it: {why}").into());
+            ui.set_add_result(tr!("Can\u{2019}t play it: {}", why).into());
         }
     }
 }
@@ -1092,7 +1093,7 @@ fn add(st: &Rc<State>, url: &str, name: &str, tags: &str) {
     let ui = app.global::<RadioStore>();
     if !(url.starts_with("http://") || url.starts_with("https://")) {
         ui.set_add_ok(false);
-        ui.set_add_result("A stream\u{2019}s address starts with http:// or https://".into());
+        ui.set_add_result(tr!("A stream\u{2019}s address starts with http:// or https://").into());
         return;
     }
     let name = if name.is_empty() { url.split("://").nth(1).and_then(|h| h.split(['/', ':']).next()).unwrap_or(url).to_owned() } else { name.to_owned() };
@@ -1109,7 +1110,7 @@ fn add(st: &Rc<State>, url: &str, name: &str, tags: &str) {
     .unwrap_or(false);
     if exists {
         ui.set_add_ok(false);
-        ui.set_add_result("Already one of your stations".into());
+        ui.set_add_result(tr!("Already one of your stations").into());
         return;
     }
     ui.set_add_open(false);
@@ -1120,7 +1121,7 @@ fn add(st: &Rc<State>, url: &str, name: &str, tags: &str) {
     refresh_stations(st);
     refresh_results(st);
     show(st);
-    views::flash(st, "Added to your stations");
+    views::flash(st, &tr!("Added to your stations"));
 }
 
 // ---- for the bench --------------------------------------------------------------------------
@@ -1136,7 +1137,7 @@ pub fn bench_state() -> Option<(String, String, String, bool)> {
             Air::Buffering => "buffering".to_owned(),
             Air::Reconnecting => "reconnecting".to_owned(),
             Air::Stopped => "stopped".to_owned(),
-            Air::Failed(w) => format!("failed: {w}"),
+            Air::Failed(w) => tr!("failed: {}", w),
         };
         let (artist, title) = a.title.clone().map(|(a, t)| (a.unwrap_or_default(), t)).unwrap_or_default();
         Some((air, title, artist, a.token.is_some()))

@@ -174,8 +174,8 @@ fn words(app: &AppWindow, job: Job) -> (String, String, f32) {
             let l = app.global::<Library>();
             let title = match l.get_status_title().as_str() {
                 // Removing a folder from the library (it has no title of its own).
-                "" => "Updating the library".to_owned(),
-                "Scanning" => "Scanning your folders".to_owned(),
+                "" => tr!("Updating the library"),
+                "Scanning" => tr!("Scanning your folders"),
                 t => t.to_owned(),
             };
             let detail = l.get_status_detail();

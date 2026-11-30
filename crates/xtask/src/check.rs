@@ -22,6 +22,8 @@ The checks to pass before a push, in order, stopping at the first failure:
     before a tab, leftover conflict markers), android/ left out;
   - formatting (`cargo fmt --check`): reported, but failing the run only with
     --strict-format or MP_CHECK_FMT=strict, as the tree is not rustfmt-formatted;
+  - the translations (`cargo xtask i18n --check`): the template and every catalog up to
+    date with the source's messages, placeholders matching (untranslated ones a warning);
   - clippy over the workspace with -D warnings, without and with the bench harness
     (--features marquee-player/bench);
   - the workspace's tests.
@@ -102,6 +104,7 @@ pub fn run(args: Vec<String>) -> Result<(), Fail> {
     }
 
     formatting(&ws, strict)?;
+    report::step("translations (cargo xtask i18n --check)", || Ok(if crate::i18n::verify(&ws.root)? == 0 { 0 } else { 1 }))?;
     let fast = ["--profile", "fast"];
     let clippy = |extra: &[&str]| {
         let mut a = vec!["clippy", "--workspace", "--all-targets"];

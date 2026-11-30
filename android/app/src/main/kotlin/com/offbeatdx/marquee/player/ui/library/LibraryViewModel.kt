@@ -1,5 +1,7 @@
 package com.offbeatdx.marquee.player.ui.library
 
+import com.offbeatdx.marquee.player.R
+import androidx.annotation.StringRes
 import com.offbeatdx.marquee.player.diag.AppLog
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
@@ -269,4 +271,4 @@ class LibraryViewModel : ViewModel() {
     }
 }
 
-enum class LibraryTab(val title: String) { Albums("Albums"), Artists("Artists"), Playlists("Playlists"), Genres("Genres") }
+enum class LibraryTab(@StringRes val title: Int) { Albums(R.string.library_albums), Artists(R.string.library_artists), Playlists(R.string.library_playlists), Genres(R.string.library_genres) }

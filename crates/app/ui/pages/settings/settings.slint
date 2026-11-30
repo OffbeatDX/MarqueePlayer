@@ -38,15 +38,15 @@ global SettingsLayout {
     out property <length> eq-pin-width: 900px;
     // The sections, in SettingsView.section order (settings::nav::SECTIONS has the names).
     out property <[{name: string, glyph: string}]> sections: [
-        { name: "Library", glyph: Icons.folder },
-        { name: "Playback", glyph: Icons.play },
-        { name: "Equalizer", glyph: Icons.graphic-eq },
-        { name: "Now playing", glyph: Icons.expand },
-        { name: "Interface", glyph: Icons.desktop },
-        { name: "System", glyph: Icons.settings },
-        { name: "Connections", glyph: Icons.link },
-        { name: "Keys", glyph: Icons.keyboard },
-        { name: "About", glyph: Icons.info },
+        { name: @tr("Library"), glyph: Icons.folder },
+        { name: @tr("Playback"), glyph: Icons.play },
+        { name: @tr("Equalizer"), glyph: Icons.graphic-eq },
+        { name: @tr("Now playing"), glyph: Icons.expand },
+        { name: @tr("Interface"), glyph: Icons.desktop },
+        { name: @tr("System"), glyph: Icons.settings },
+        { name: @tr("Connections"), glyph: Icons.link },
+        { name: @tr("Keys"), glyph: Icons.keyboard },
+        { name: @tr("About"), glyph: Icons.info },
     ];
     // A section with something to act on carries a dot in the list: missing tracks held
     // back (Library), not playing where chosen (Playback), Last.fm needing a reconnect or
@@ -55,7 +55,7 @@ global SettingsLayout {
         return (i == 0 && (Library.held != "" || Server.held != "" || Server.attention)) || (i == 1 && Output.attention) || (i == 6 && (LastFm.attention || ListenBrainz.attention || Discord.attention));
     }
     public pure function mark-text(i: int) -> string {
-        return i == 0 ? (Library.held != "" || Server.held != "" ? "missing tracks held back" : "the server needs you to sign in again") : i == 1 ? "not playing on the chosen device" : "needs attention";
+        return i == 0 ? (Library.held != "" || Server.held != "" ? @tr("missing tracks held back") : @tr("the server needs you to sign in again")) : i == 1 ? @tr("not playing on the chosen device") : @tr("needs attention");
     }
     public function step(by: int) {
         Actions.settings-section(clamp(SettingsView.section + by, 0, self.sections.length - 1));
@@ -126,7 +126,7 @@ component SectionTab inherits Rectangle {
 component SectionList inherits Rectangle {
     in property <bool> strip;
     accessible-role: tab-list;
-    accessible-label: "Settings sections";
+    accessible-label: @tr("Settings sections");
     accessible-value: SettingsLayout.sections[SettingsView.section].name;
     fs := FocusScope {
         focus-on-click: false;
@@ -224,8 +224,8 @@ component SectionList inherits Rectangle {
 component FilterResults inherits VerticalLayout {
     spacing: 16px;
     SectionHead {
-        title: "Find a setting";
-        blurb: SettingsView.hits.length == 0 ? "Nothing matches \u{201c}" + SettingsView.filter + "\u{201d}." : SettingsView.hits.length == 1 ? "1 setting matches. Enter goes to it." : SettingsView.hits.length + " settings match. Enter goes to the first.";
+        title: @tr("Find a setting");
+        blurb: SettingsView.hits.length == 0 ? @tr("Nothing matches \u{201c}{}\u{201d}.", SettingsView.filter) : @tr("{n} setting matches. Enter goes to it." | "{n} settings match. Enter goes to the first." % SettingsView.hits.length);
     }
     if SettingsView.hits.length > 0: SettingCard {
         VerticalLayout {
@@ -233,7 +233,7 @@ component FilterResults inherits VerticalLayout {
             for h[i] in SettingsView.hits: Rectangle {
                 height: 52px;
                 accessible-role: button;
-                accessible-label: h.label + ", in " + h.section-name;
+                accessible-label: @tr("{}, in {}", h.label, h.section-name);
                 accessible-action-default => { Actions.settings-jump(h.section, h.label); }
                 if i > 0: Hairline { y: 0; width: parent.width; }
                 Rectangle {
@@ -311,7 +311,7 @@ export component SettingsPage inherits Rectangle {
     title := Text {
         x: root.margin;
         y: Theme.page-top;
-        text: "Settings";
+        text: @tr("Settings");
         font-size: Theme.font-display;
         font-weight: 800;
         color: Theme.text;
@@ -321,7 +321,7 @@ export component SettingsPage inherits Rectangle {
         y: Theme.page-top + (title.preferred-height - self.height) / 2;
         width: root.find-width;
         height: 40px;
-        placeholder: "Find a setting";
+        placeholder: @tr("Find a setting");
         text <=> SettingsView.filter;
         edited(t) => { Actions.settings-filter(t); }
         accepted => {

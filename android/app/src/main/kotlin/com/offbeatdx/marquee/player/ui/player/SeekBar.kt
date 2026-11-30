@@ -1,5 +1,7 @@
 package com.offbeatdx.marquee.player.ui.player
 
+import androidx.compose.ui.res.stringResource
+import com.offbeatdx.marquee.player.R
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -65,6 +67,7 @@ fun SeekBar(np: NowPlaying, onSeek: (Long) -> Unit, modifier: Modifier = Modifie
         derivedStateOf { (if (dragging) (dragFraction * duration).toLong() else current.positionAt(clock.value)) / 1000 }
     }
     val shown = shownSeconds * 1000
+    val positionText = stringResource(if (np.seekPending) R.string.np_position_pending else R.string.np_position, formatTime(shown), formatTime(np.durationMs))
     Column(modifier) {
         Box(
             Modifier
@@ -88,8 +91,7 @@ fun SeekBar(np: NowPlaying, onSeek: (Long) -> Unit, modifier: Modifier = Modifie
                     }
                 }
                 .semantics {
-                    stateDescription = "${formatTime(shown)} of ${formatTime(np.durationMs)}" +
-                        if (np.seekPending) ", seeking once the track has loaded" else ""
+                    stateDescription = positionText
                     progressBarRangeInfo = ProgressBarRangeInfo(shown.toFloat() / duration, 0f..1f)
                     setProgress { f -> seek((f.coerceIn(0f, 1f) * current.durationMs).toLong()); true }
                 }
@@ -108,7 +110,7 @@ fun SeekBar(np: NowPlaying, onSeek: (Long) -> Unit, modifier: Modifier = Modifie
             Text(formatTime(shown), style = MaterialTheme.typography.bodySmall, color = if (dragging) palette.accent else palette.textDim)
             Spacer(Modifier.weight(1f))
             if (np.seekPending && !dragging) {
-                Text("Seeking once loaded", style = MaterialTheme.typography.bodySmall, color = palette.accent)
+                Text(stringResource(R.string.np_seeking_once_loaded), style = MaterialTheme.typography.bodySmall, color = palette.accent)
             } else {
                 Text("-" + formatTime((np.durationMs - shown).coerceAtLeast(0)), style = MaterialTheme.typography.bodySmall, color = palette.textDim)
             }

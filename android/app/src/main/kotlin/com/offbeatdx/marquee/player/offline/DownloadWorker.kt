@@ -1,5 +1,7 @@
 package com.offbeatdx.marquee.player.offline
 
+import com.offbeatdx.marquee.player.R
+import com.offbeatdx.marquee.player.i18n.AppText
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -200,13 +202,14 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
             .setSilent(true)
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
             .setContentIntent(openApp(ctx))
-            .setContentTitle(pin?.let { "Downloading ${it.name}" } ?: "Downloading")
+            .setContentTitle(pin?.let { AppText.get(R.string.downloading_named, it.name) } ?: AppText.get(R.string.downloading))
         if (pin != null) {
             val p = Downloads.progressOf(pin, Downloads.stored.value, Downloads.activity.value, NetworkMonitor.state.value, false)
-            b.setContentText("${p.done} of ${p.total} songs" + if (missing > 0) " · $missing to go in all" else "")
+            val done = AppText.plural(R.plurals.download_songs_done, p.total, p.done, p.total)
+            b.setContentText(if (missing > 0) AppText.get(R.string.download_to_go, done, AppText.plural(R.plurals.download_to_go_all, missing)) else done)
             b.setProgress(1000, (p.fraction * 1000).toInt(), false)
         } else {
-            b.setContentText(if (missing == 1) "1 song" else "$missing songs").setProgress(0, 0, true)
+            b.setContentText(AppText.plural(R.plurals.songs, missing)).setProgress(0, 0, true)
         }
         return b.build()
     }
@@ -215,8 +218,8 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
         val ctx = applicationContext
         val n = NotificationCompat.Builder(ctx, CHANNEL)
             .setSmallIcon(android.R.drawable.stat_sys_download_done)
-            .setContentTitle("Downloads finished")
-            .setContentText(if (count == 1) "1 song downloaded" else "$count songs downloaded")
+            .setContentTitle(AppText.get(R.string.downloads_finished))
+            .setContentText(AppText.plural(R.plurals.songs_downloaded, count))
             .setSilent(true)
             .setAutoCancel(true)
             .setTimeoutAfter(15_000)
@@ -240,11 +243,11 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
         const val DONE_NOTIFICATION_ID = 4102
 
         fun ensureChannel(ctx: Context) {
+            // Made again each time: an existing channel takes the new name (the language changed).
             val nm = ctx.getSystemService(NotificationManager::class.java)
-            if (nm.getNotificationChannel(CHANNEL) != null) return
             nm.createNotificationChannel(
-                NotificationChannel(CHANNEL, "Downloads", NotificationManager.IMPORTANCE_LOW).apply {
-                    description = "Album and playlist downloads"
+                NotificationChannel(CHANNEL, AppText.get(R.string.settings_downloads), NotificationManager.IMPORTANCE_LOW).apply {
+                    description = AppText.get(R.string.downloads_channel_description)
                 },
             )
         }

@@ -1,5 +1,7 @@
 package com.offbeatdx.marquee.player.ui.home
 
+import com.offbeatdx.marquee.player.R
+import com.offbeatdx.marquee.player.i18n.AppText
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -107,7 +109,7 @@ class HomeViewModel : ViewModel() {
                     when {
                         // Offline the banner says so; the saved shelves are shown without more.
                         e is SubsonicError.Network && !s.empty && !NetworkMonitor.online -> null
-                        e is SubsonicError.Network && !s.empty -> "Can't reach the server. Showing what was saved."
+                        e is SubsonicError.Network && !s.empty -> AppText.get(R.string.home_unreachable_saved)
                         else -> errorMessage(e)
                     }
                 }

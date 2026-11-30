@@ -75,7 +75,7 @@ component PresetPicker inherits Rectangle {
     }
     height: ceil((root.slot(Visualizer.presets.length - 1) + 1) / root.cols) * (36px + root.gap) - root.gap;
     accessible-role: radio-group;
-    accessible-label: "Presets";
+    accessible-label: @tr("Presets");
     accessible-value: Visualizer.look-name;
     function pick(i: int) {
         if i >= 0 && i < Visualizer.presets.length { Actions.viz-preset(i); }
@@ -102,7 +102,7 @@ component PresetPicker inherits Rectangle {
         y: floor(root.slot(i) / root.cols) * (36px + root.gap);
         width: root.cell;
         text: p.name;
-        hint: p.user ? "Your preset: " + p.hint : p.hint;
+        hint: p.user ? @tr("Your preset: {}", p.hint) : p.hint;
         user: p.user;
         current: i == Visualizer.preset;
         cursor: i == root.at;
@@ -118,9 +118,9 @@ component SwatchPicker inherits Rectangle {
     width: Visualizer.schemes.length * (root.size + root.gap) - root.gap + 6px;
     height: root.size + 6px;
     accessible-role: radio-group;
-    accessible-label: "Colours";
+    accessible-label: @tr("Colours");
     accessible-value: Visualizer.schemes[Visualizer.colours].name;
-    accessible-description: "Left and Right choose";
+    accessible-description: @tr("Left and Right choose");
     accessible-action-increment => { root.pick(Visualizer.colours + 1); }
     accessible-action-decrement => { root.pick(Visualizer.colours - 1); }
     function pick(i: int) {
@@ -161,7 +161,7 @@ component SwatchPicker inherits Rectangle {
             clicked => { root.pick(i); }
         }
         // The custom one: three dots, its colours.
-        if c.name == "Custom" && Visualizer.colours != i: Text { text: "\u{2026}"; color: Theme.text; font-size: Theme.font-body; accessible-role: none; }
+        if i == Visualizer.schemes.length - 1 && Visualizer.colours != i: Text { text: "\u{2026}"; color: Theme.text; font-size: Theme.font-body; accessible-role: none; }
         if fs.has-focus && i == Visualizer.colours: Rectangle {
             x: -3px;
             y: -3px;
@@ -205,7 +205,7 @@ component ColourStepper inherits Rectangle {
     lay := HorizontalLayout {
         padding: 2px;
         spacing: 6px;
-        IconButton { glyph: Icons.chevron-left; size: 28px; icon-size: 16px; tabbable: false; label: root.label + ": previous colour"; clicked => { Actions.viz-custom(root.slot, -1); } }
+        IconButton { glyph: Icons.chevron-left; size: 28px; icon-size: 16px; tabbable: false; label: @tr("{}: previous colour", root.label); clicked => { Actions.viz-custom(root.slot, -1); } }
         Rectangle {
             y: (parent.height - self.height) / 2;
             width: 16px;
@@ -224,7 +224,7 @@ component ColourStepper inherits Rectangle {
             color: Theme.text;
             accessible-role: none;
         }
-        IconButton { glyph: Icons.chevron-right; size: 28px; icon-size: 16px; tabbable: false; label: root.label + ": next colour"; clicked => { Actions.viz-custom(root.slot, 1); } }
+        IconButton { glyph: Icons.chevron-right; size: 28px; icon-size: 16px; tabbable: false; label: @tr("{}: next colour", root.label); clicked => { Actions.viz-custom(root.slot, 1); } }
     }
     FocusRing { shown: fs.has-focus; radius: root.height / 2; }
 }
@@ -243,7 +243,7 @@ export component VizPreview inherits Rectangle {
     border-color: Visualizer.trial ? Theme.accent.with-alpha(0.6) : Theme.border;
     clip: true;
     accessible-role: groupbox;
-    accessible-label: "Preview of the visualizer: " + (Visualizer.trial ? Visualizer.trial-text : Visualizer.look-name + ", " + Visualizer.styles[Visualizer.style] + (Visualizer.still ? ". A still frame; it moves while music plays" : ", moving with the music"));
+    accessible-label: Visualizer.trial ? @tr("Preview of the visualizer: {}", Visualizer.trial-text) : Visualizer.still ? @tr("Preview of the visualizer: {}, {}. A still frame; it moves while music plays", Visualizer.look-name, Visualizer.styles[Visualizer.style]) : @tr("Preview of the visualizer: {}, {}, moving with the music", Visualizer.look-name, Visualizer.styles[Visualizer.style]);
     VisualizerStage {
         x: 16px;
         y: root.compact ? 10px : 14px;
@@ -255,7 +255,7 @@ export component VizPreview inherits Rectangle {
         x: 18px;
         y: parent.height - 24px;
         width: parent.width - 36px;
-        text: Visualizer.look-name + (Visualizer.still ? "  \u{00b7}  Still until music plays" : "  \u{00b7}  Live");
+        text: Visualizer.still ? @tr("{}  \u{00b7}  Still until music plays", Visualizer.look-name) : @tr("{}  \u{00b7}  Live", Visualizer.look-name);
         font-size: Theme.font-small;
         color: Theme.text-faint;
         overflow: elide;
@@ -295,22 +295,22 @@ export component VizPreview inherits Rectangle {
                 horizontal-stretch: 0;
                 primary: true;
                 zone: "preview";
-                text: Visualizer.trial-identical ? "Use it" : Visualizer.trial-taken ? "Replace" : "Add preset";
-                label: Visualizer.trial-identical ? "Use your preset " + Visualizer.trial-name : Visualizer.trial-taken ? "Replace your preset " + Visualizer.trial-name + " with this one" : "Add the preset " + Visualizer.trial-name + " and use it";
+                text: Visualizer.trial-identical ? @tr("Use it") : Visualizer.trial-taken ? @tr("Replace") : @tr("Add preset");
+                label: Visualizer.trial-identical ? @tr("Use your preset {}", Visualizer.trial-name) : Visualizer.trial-taken ? @tr("Replace your preset {} with this one", Visualizer.trial-name) : @tr("Add the preset {} and use it", Visualizer.trial-name);
                 clicked => { Actions.viz-trial(Visualizer.trial-identical ? "use" : Visualizer.trial-taken ? "replace" : "add"); }
             }
             if Visualizer.trial-taken: TextButton {
                 horizontal-stretch: 0;
                 zone: "preview";
-                text: "Keep both";
-                label: "Keep both: add this one under another name";
+                text: @tr("Keep both");
+                label: @tr("Keep both: add this one under another name");
                 clicked => { Actions.viz-trial("keep"); }
             }
             TextButton {
                 horizontal-stretch: 0;
                 zone: "preview";
-                text: "Cancel";
-                label: "Cancel: nothing is added";
+                text: @tr("Cancel");
+                label: @tr("Cancel: nothing is added");
                 clicked => { Actions.viz-trial("cancel"); }
             }
         }
@@ -320,20 +320,20 @@ export component VizPreview inherits Rectangle {
 
 export component NowPlayingSection inherits VerticalLayout {
     spacing: 16px;
-    SectionHead { title: "Now playing"; }
+    SectionHead { title: @tr("Now playing"); }
     SettingCard {
-        title: "Lyrics";
+        title: @tr("Lyrics");
         SwitchRow {
             divider: false;
-            label: "Look up lyrics online";
-            hint: "Sends artist, title, album and length to lrclib.net, for tracks without lyrics.";
+            label: @tr("Look up lyrics online");
+            hint: @tr("Sends artist, title, album and length to lrclib.net, for tracks without lyrics.");
             checked: Player.lyrics-online;
             toggled => { Actions.toggle-lyrics-online(); }
         }
     }
     viz-head := VerticalLayout {
         padding-top: 12px;
-        ServiceHead { title: "Visualizer"; }
+        ServiceHead { title: @tr("Visualizer"); }
     }
     // The preview's place, under the visualizer's heading: SettingsPage draws it there (held
     // at the top while the rest scrolls) or, on a wide page, beside the column (no room kept
@@ -348,30 +348,30 @@ export component NowPlayingSection inherits VerticalLayout {
     SettingCard {
         SwitchRow {
             divider: false;
-            label: "Visualizer";
-            hint: Keys.visualizer == "" ? "" : Keys.visualizer + " turns it on and off.";
+            label: @tr("Visualizer");
+            hint: Keys.visualizer == "" ? "" : @tr("{} turns it on and off.", Keys.visualizer);
             checked: Player.visualizer;
             toggled => { Actions.toggle-visualizer(); }
         }
         SettingRow {
-            label: "Where it shows";
-            hint: Keys.visualizer-place == "" ? "" : Keys.visualizer-place + " moves it on.";
+            label: @tr("Where it shows");
+            hint: Keys.visualizer-place == "" ? "" : @tr("{} moves it on.", Keys.visualizer-place);
             Segmented {
-                label: "Where it shows";
-                options: ["Behind", "In the panel", "Full page"];
+                label: @tr("Where it shows");
+                options: [@tr("Behind"), @tr("In the panel"), @tr("Full page")];
                 selected: Visualizer.placement;
                 chosen(i) => { Actions.viz-choose("placement", i); }
             }
         }
         SettingRow {
-            label: "Opacity";
-            hint: "Behind the page " + Visualizer.opacity-behind + ", elsewhere " + Visualizer.opacity-elsewhere + ".";
-            Stepper { label: "Opacity"; value: Visualizer.opacity; step(d) => { Actions.viz-step("opacity", d); } }
+            label: @tr("Opacity");
+            hint: @tr("Behind the page {}, elsewhere {}.", Visualizer.opacity-behind, Visualizer.opacity-elsewhere);
+            Stepper { label: @tr("Opacity"); value: Visualizer.opacity; step(d) => { Actions.viz-step("opacity", d); } }
         }
     }
     SettingCard {
-        title: "Presets";
-        note: Visualizer.preset >= 0 ? (Visualizer.presets[Visualizer.preset].user ? "Your preset: " : "") + Visualizer.presets[Visualizer.preset].hint + "." : Visualizer.user-based != "" ? "Custom: changed from your preset \u{201c}" + Visualizer.user-based + "\u{201d}." : "Custom.";
+        title: @tr("Presets");
+        note: Visualizer.preset >= 0 ? (Visualizer.presets[Visualizer.preset].user ? @tr("Your preset: {}.", Visualizer.presets[Visualizer.preset].hint) : Visualizer.presets[Visualizer.preset].hint + ".") : Visualizer.user-based != "" ? @tr("Custom: changed from your preset \u{201c}{}\u{201d}.", Visualizer.user-based) : @tr("Custom.");
         Rectangle {
             height: picker.height + 18px;
             picker := PresetPicker {
@@ -381,138 +381,138 @@ export component NowPlayingSection inherits VerticalLayout {
             }
         }
         SettingRow {
-            label: "Your presets";
-            hint: Visualizer.user-current == "" && Visualizer.user-based != "" ? "Update saves the change to \u{201c}" + Visualizer.user-based + "\u{201d}." : "";
+            label: @tr("Your presets");
+            hint: Visualizer.user-current == "" && Visualizer.user-based != "" ? @tr("Update saves the change to \u{201c}{}\u{201d}.", Visualizer.user-based) : "";
             TextButton {
-                text: "Presets";
+                text: @tr("Presets");
                 glyph: Icons.collapse;
-                label: "Your presets: save as, rename, update, delete, copy as text, paste, export, import";
+                label: @tr("Your presets: save as, rename, update, delete, copy as text, paste, export, import");
                 clicked => { Actions.viz-presets-menu(self.absolute-position.x, self.absolute-position.y + self.height + 6px); }
             }
         }
         SettingRow {
-            label: "Reset the visualizer";
-            hint: "Your presets stay.";
-            TextButton { text: "Reset"; glyph: Icons.refresh; label: "Reset the visualizer to its defaults"; clicked => { Actions.viz-reset(); } }
+            label: @tr("Reset the visualizer");
+            hint: @tr("Your presets stay.");
+            TextButton { text: @tr("Reset"); glyph: Icons.refresh; label: @tr("Reset the visualizer to its defaults"); clicked => { Actions.viz-reset(); } }
         }
     }
     SettingCard {
-        title: "Look";
+        title: @tr("Look");
         SettingRow {
             divider: false;
-            label: "Style";
+            label: @tr("Style");
             Segmented {
-                label: "Style";
+                label: @tr("Style");
                 options: Visualizer.styles;
                 selected: Visualizer.style;
                 chosen(i) => { Actions.viz-choose("style", i); }
             }
         }
         if Visualizer.style == 2: SettingRow {
-            label: "Around the cover";
+            label: @tr("Around the cover");
             Segmented {
-                label: "Around the cover";
-                options: ["Ripples", "Saturn", "Eclipse"];
+                label: @tr("Around the cover");
+                options: [@tr("Ripples"), @tr("Saturn"), @tr("Eclipse")];
                 selected: Visualizer.ring-kind;
                 chosen(i) => { Actions.viz-choose("ring", i); }
             }
         }
         if Visualizer.style == 2: SwitchRow {
-            label: "Pulse the cover";
-            hint: "The cover grows a little on each beat.";
+            label: @tr("Pulse the cover");
+            hint: @tr("The cover grows a little on each beat.");
             checked: Visualizer.cover-pulse;
             toggled => { Actions.viz-toggle("cover_pulse"); }
         }
         SettingRow {
-            label: "Colours";
+            label: @tr("Colours");
             hint: Visualizer.schemes[Visualizer.colours].hint + ".";
             SwatchPicker { }
         }
         if Visualizer.colours == 8: SettingRow {
-            label: "Custom colours";
-            hint: "Foot, middle and top.";
+            label: @tr("Custom colours");
+            hint: @tr("Foot, middle and top.");
             HorizontalLayout {
                 spacing: 6px;
-                ColourStepper { slot: 0; label: "Foot colour"; }
-                ColourStepper { slot: 1; label: "Middle colour"; }
-                ColourStepper { slot: 2; label: "Top colour"; }
+                ColourStepper { slot: 0; label: @tr("Foot colour"); }
+                ColourStepper { slot: 1; label: @tr("Middle colour"); }
+                ColourStepper { slot: 2; label: @tr("Top colour"); }
             }
         }
         if Visualizer.colours != 0: SettingRow {
-            label: "Colour by";
+            label: @tr("Colour by");
             Segmented {
-                label: "Colour by";
-                options: ["Height", "Frequency"];
+                label: @tr("Colour by");
+                options: [@tr("Height"), @tr("Frequency")];
                 selected: Visualizer.colour-by;
                 chosen(i) => { Actions.viz-choose("colour_by", i); }
             }
         }
         SettingRow {
-            label: "Detail";
+            label: @tr("Detail");
             Segmented {
-                label: "Detail";
-                options: ["Fine", "Medium", "Coarse"];
+                label: @tr("Detail");
+                options: [@tr("Fine"), @tr("Medium"), @tr("Coarse")];
                 selected: Visualizer.detail;
                 chosen(i) => { Actions.viz-choose("detail", i); }
             }
         }
         if Visualizer.can-mirror: SwitchRow {
-            label: "Mirror";
-            hint: "Low notes in the middle.";
+            label: @tr("Mirror");
+            hint: @tr("Low notes in the middle.");
             checked: Visualizer.mirror;
             toggled => { Actions.viz-toggle("mirror"); }
         }
         if Visualizer.has-peaks: SwitchRow {
-            label: "Peak caps";
+            label: @tr("Peak caps");
             checked: Visualizer.peaks;
             toggled => { Actions.viz-toggle("peaks"); }
         }
     }
     if Visualizer.reflects: SettingCard {
-        title: "Reflection";
+        title: @tr("Reflection");
         SwitchRow {
             divider: false;
-            label: "Reflection";
-            hint: "A mirror image under the bars.";
+            label: @tr("Reflection");
+            hint: @tr("A mirror image under the bars.");
             checked: Visualizer.reflection;
             toggled => { Actions.viz-toggle("reflection"); }
         }
         if Visualizer.reflection: SettingRow {
-            label: "Reflection height";
-            Stepper { label: "Reflection height"; value: Visualizer.refl-size; step(d) => { Actions.viz-step("size", d); } }
+            label: @tr("Reflection height");
+            Stepper { label: @tr("Reflection height"); value: Visualizer.refl-size; step(d) => { Actions.viz-step("size", d); } }
         }
         if Visualizer.reflection: SettingRow {
-            label: "Reflection strength";
-            Stepper { label: "Reflection strength"; value: Visualizer.refl-strength; step(d) => { Actions.viz-step("strength", d); } }
+            label: @tr("Reflection strength");
+            Stepper { label: @tr("Reflection strength"); value: Visualizer.refl-strength; step(d) => { Actions.viz-step("strength", d); } }
         }
     }
     SettingCard {
-        title: "Motion";
+        title: @tr("Motion");
         SettingRow {
             divider: false;
-            label: "Speed";
+            label: @tr("Speed");
             Segmented {
-                label: "Speed";
-                options: ["Smooth", "Normal", "Snappy"];
+                label: @tr("Speed");
+                options: [@tr("Smooth"), @tr("Normal"), @tr("Snappy")];
                 selected: Visualizer.motion;
                 chosen(i) => { Actions.viz-choose("motion", i); }
             }
         }
         SettingRow {
-            label: "Sensitivity";
-            hint: "Raise it for quiet recordings.";
-            Stepper { label: "Sensitivity"; value: Visualizer.sensitivity; step(d) => { Actions.viz-step("sensitivity", d); } }
+            label: @tr("Sensitivity");
+            hint: @tr("Raise it for quiet recordings.");
+            Stepper { label: @tr("Sensitivity"); value: Visualizer.sensitivity; step(d) => { Actions.viz-step("sensitivity", d); } }
         }
         if Visualizer.ring-kind == 0: SettingRow {
-            label: "Intensity";
-            Stepper { label: "Intensity"; value: Visualizer.intensity; step(d) => { Actions.viz-step("intensity", d); } }
+            label: @tr("Intensity");
+            Stepper { label: @tr("Intensity"); value: Visualizer.intensity; step(d) => { Actions.viz-step("intensity", d); } }
         }
         SettingRow {
-            label: "Frame rate";
-            hint: Visualizer.fps-auto && Visualizer.fps == 0 ? "Auto: " + Visualizer.fps-auto-now : "30 saves power.";
+            label: @tr("Frame rate");
+            hint: Visualizer.fps-auto && Visualizer.fps == 0 ? @tr("Auto: {}", Visualizer.fps-auto-now) : @tr("30 saves power.");
             Segmented {
-                label: "Frame rate";
-                options: Visualizer.fps-auto ? ["Auto", "Up to 60", "30"] : ["Up to 60", "30"];
+                label: @tr("Frame rate");
+                options: Visualizer.fps-auto ? [@tr("Auto"), @tr("Up to 60"), "30"] : [@tr("Up to 60"), "30"];
                 selected: Visualizer.fps;
                 chosen(i) => { Actions.viz-choose("fps", i); }
             }

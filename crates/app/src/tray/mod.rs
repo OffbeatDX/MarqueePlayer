@@ -141,7 +141,7 @@ impl Wheel {
 /// The tooltip: the volume just set (if any), then what plays, or the app and its version
 /// while nothing is loaded.
 pub fn tooltip_text(note: &str, now_playing: &str, version: &str) -> String {
-    let base = if now_playing.is_empty() { format!("Marquee Player {version}").trim_end().to_owned() } else { now_playing.to_owned() };
+    let base = if now_playing.is_empty() { tr!("Marquee Player {}", version).trim_end().to_owned() } else { now_playing.to_owned() };
     if note.is_empty() { base } else { format!("{note}\n{base}") }
 }
 
@@ -343,7 +343,7 @@ fn wheel(delta: i32) {
         return;
     }
     let Some(v) = state::with(|st| playback::nudge_volume(st, steps)) else { return };
-    NOTE.with(|n| *n.borrow_mut() = format!("Volume {}%", (v * 100.0).round()));
+    NOTE.with(|n| *n.borrow_mut() = tr!("Volume {}%", (v * 100.0).round()));
     sync();
     NOTE_TIMER.with(|t| {
         t.start(TimerMode::SingleShot, NOTE_FOR, || {

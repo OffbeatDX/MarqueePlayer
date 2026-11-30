@@ -1,5 +1,7 @@
 package com.offbeatdx.marquee.player.ui.components
 
+import androidx.compose.ui.res.stringResource
+import com.offbeatdx.marquee.player.R
 import com.offbeatdx.marquee.player.AppScope
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -60,11 +62,11 @@ fun DownloadButton(item: Item, kind: PinKind, id: String, name: String) {
     val scope = AppScope
     var confirm by remember { mutableStateOf(false) }
     val description = when {
-        pin == null -> "Download"
-        progress == null -> "Downloaded"
-        progress.complete -> "Downloaded. Tap to remove the download"
-        progress.state == PinProgress.State.Downloading -> "Downloading, ${(progress.fraction * 100).toInt()}%. Tap to remove the download"
-        else -> "${progress.label}. Tap to remove the download"
+        pin == null -> stringResource(R.string.action_download)
+        progress == null -> stringResource(R.string.downloaded)
+        progress.complete -> stringResource(R.string.download_done_remove)
+        progress.state == PinProgress.State.Downloading -> stringResource(R.string.download_progress_remove, (progress.fraction * 100).toInt())
+        else -> stringResource(R.string.download_state_remove, progress.label)
     }
     IconButton(
         onClick = { if (pin == null) scope.launch { Downloads.pin(item) } else confirm = true },
@@ -95,12 +97,12 @@ fun DownloadButton(item: Item, kind: PinKind, id: String, name: String) {
     if (confirm && pin != null) {
         AlertDialog(
             onDismissRequest = { confirm = false },
-            title = { Text("Remove the download?") },
-            text = { Text("$name will need the network again.") },
+            title = { Text(stringResource(R.string.download_remove_title)) },
+            text = { Text(stringResource(R.string.download_remove_text, name)) },
             confirmButton = {
-                TextButton(onClick = { confirm = false; scope.launch { Downloads.unpin(pin.key) } }) { Text("Remove") }
+                TextButton(onClick = { confirm = false; scope.launch { Downloads.unpin(pin.key) } }) { Text(stringResource(R.string.remove)) }
             },
-            dismissButton = { TextButton(onClick = { confirm = false }) { Text("Keep") } },
+            dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.keep)) } },
             containerColor = palette.surface,
         )
     }

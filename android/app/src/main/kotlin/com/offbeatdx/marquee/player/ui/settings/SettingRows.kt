@@ -1,5 +1,7 @@
 package com.offbeatdx.marquee.player.ui.settings
 
+import androidx.compose.ui.res.stringResource
+import com.offbeatdx.marquee.player.R
 import com.offbeatdx.marquee.player.ui.components.SegmentedSwitch
 
 import androidx.compose.foundation.BorderStroke
@@ -203,7 +205,7 @@ fun SwatchPicker(colors: List<Color>, names: List<String>, selected: Int, onSele
                     .weight(1f)
                     .height(48.dp)
                     .clip(RoundedCornerShape(24.dp))
-                    .clickable(role = Role.RadioButton, onClickLabel = "Use ${names[i]}") { onSelect(i) }
+                    .clickable(role = Role.RadioButton, onClickLabel = stringResource(R.string.use_named, names[i])) { onSelect(i) }
                     .semantics {
                         contentDescription = names[i]
                         this.selected = chosen

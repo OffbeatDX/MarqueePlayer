@@ -5,6 +5,9 @@ import com.offbeatdx.marquee.player.data.Stations
 import com.offbeatdx.marquee.player.art.StationLogos
 import com.offbeatdx.marquee.player.data.PlayHistory
 import android.app.Application
+import android.content.res.Configuration
+import com.offbeatdx.marquee.player.i18n.AppLanguage
+import com.offbeatdx.marquee.player.i18n.AppText
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
@@ -30,6 +33,9 @@ class MarqueeApp : Application(), SingletonImageLoader.Factory {
         super.onCreate()
         // First: the crash handler and the on-phone log ("Share diagnostics").
         AppLog.init(this)
+        // Before anything shows text: the language chosen in Settings (Android 12 keeps it here).
+        AppLanguage.init(this)
+        AppText.init(this)
         UiSettings.init(this)
         PlaybackSettings.init(this)
         MediaButtons.init(this)
@@ -50,6 +56,13 @@ class MarqueeApp : Application(), SingletonImageLoader.Factory {
         // The widgets follow the look, the shelves, the downloads, Your stations and the plays
         // (each redrawn only when what it shows changes).
         WidgetFollow.start(this)
+        // In another language than last time (changed while the app wasn't running): redrawn in it.
+        AppLanguage.configurationChanged()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        AppLanguage.configurationChanged()
     }
 
     /** Coil, on the session's OkHttp client (read-only guard included in debug builds). */

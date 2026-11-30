@@ -49,7 +49,7 @@ pub fn autostart(_edition: &Edition) -> Option<bool> {
 }
 
 pub fn set_autostart(_edition: &Edition, _on: bool) -> Result<(), String> {
-    Err("the desktop's Autostart settings start apps on Linux".into())
+    Err(tr!("the desktop's Autostart settings start apps on Linux"))
 }
 
 pub fn default_apps_available(_edition: &Edition) -> bool {

@@ -1,5 +1,7 @@
 package com.offbeatdx.marquee.core.lyrics
 
+import com.offbeatdx.marquee.core.text.TestWords
+import com.offbeatdx.marquee.core.text.Text
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Test
@@ -23,13 +25,13 @@ class LyricsTimingTest {
 
     @Test
     fun saysTheOffsetAsTheDesktopDoes() {
-        assertEquals("+0.3 s", LyricsTiming.text(300))
-        assertEquals("−1.2 s", LyricsTiming.text(-1_200))
-        assertEquals("0.0 s", LyricsTiming.text(0))
-        assertEquals("+12.0 s", LyricsTiming.text(12_000))
-        assertEquals("1.2 seconds earlier", LyricsTiming.spoken(-1_200))
-        assertEquals("0.3 seconds later", LyricsTiming.spoken(300))
-        assertEquals("as the lyrics say", LyricsTiming.spoken(0))
+        assertEquals("+0.3 s", LyricsTiming.text(300, TestWords))
+        assertEquals("−1.2 s", LyricsTiming.text(-1_200, TestWords))
+        assertEquals("0.0 s", LyricsTiming.text(0, TestWords))
+        assertEquals("+12.0 s", LyricsTiming.text(12_000, TestWords))
+        assertEquals("1.2 seconds earlier", LyricsTiming.spoken(-1_200, TestWords))
+        assertEquals("0.3 seconds later", LyricsTiming.spoken(300, TestWords))
+        assertEquals("as the lyrics say", LyricsTiming.spoken(0, TestWords))
     }
 
     @Test

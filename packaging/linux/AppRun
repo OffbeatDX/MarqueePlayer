@@ -7,9 +7,9 @@
 # and ALSA, fontconfig and freetype, Wayland and X11, EGL, OpenGL and Vulkan with the GPU
 # driver (docs/releases.md, "Linux AppImage").
 #
-# A fallback font: fontconfig reads the system's configuration and, after it, the DejaVu
-# fonts in the AppImage, so text shows even on a system with no fonts; the system's fonts
-# and its preferences come first.
+# Fallback fonts: fontconfig reads the system's configuration and, after it, the DejaVu and
+# Noto Sans CJK fonts in the AppImage, so text shows even on a system with no fonts (or no
+# CJK font); the system's fonts and its preferences come first.
 HERE="$(dirname "$(readlink -f "$0")")"
 BIN="$HERE/usr/bin/MarqueePlayer"
 if [ -z "$FONTCONFIG_FILE" ] && [ -f "$HERE/usr/share/marquee-player/fonts.conf" ]; then

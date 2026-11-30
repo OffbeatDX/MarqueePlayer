@@ -75,9 +75,9 @@ fn generic_names() -> bool {
 fn generic_name(list: &[DeviceInfo], id: &str) -> String {
     let others = list.iter().filter(|d| !d.default).position(|d| d.id == id);
     match others {
-        Some(0) => "Headphones".to_owned(),
-        Some(n) => format!("Output {}", n + 2),
-        None => "Speakers".to_owned(),
+        Some(0) => tr!("Headphones"),
+        Some(n) => tr!("Output {}", n + 2),
+        None => tr!("Speakers"),
     }
 }
 
@@ -87,7 +87,7 @@ pub fn on_info(st: &Rc<State>, info: OutputInfo) {
     let info = {
         let mut info = info;
         if generic_names() {
-            info.device = DEVICES.with(|d| d.borrow().as_deref().map(|l| generic_name(l, &info.id))).unwrap_or_else(|| "Speakers".to_owned());
+            info.device = DEVICES.with(|d| d.borrow().as_deref().map(|l| generic_name(l, &info.id))).unwrap_or_else(|| tr!("Speakers"));
         }
         info
     };
@@ -95,10 +95,10 @@ pub fn on_info(st: &Rc<State>, info: OutputInfo) {
     // A reopen for another sample rate reports again with the same note: said once.
     let old_note = INFO.with(|i| i.borrow().as_ref().and_then(|i| i.note.clone()));
     if info.missing && !was_missing {
-        let name = st.settings.borrow().output_device_name.clone().unwrap_or_else(|| "The chosen device".into());
-        views::flash_long(st, &format!("{name} is not connected: playing on {}", info.device));
+        let name = st.settings.borrow().output_device_name.clone().unwrap_or_else(|| tr!("The chosen device"));
+        views::flash_long(st, &tr!("{} is not connected: playing on {}", name, info.device));
     } else if was_missing && !info.missing {
-        views::flash(st, &format!("Back on {}", info.device));
+        views::flash(st, &tr!("Back on {}", info.device));
     }
     if let Some(note) = &info.note
         && old_note.as_ref() != Some(note)
@@ -123,11 +123,11 @@ pub fn on_no_output(st: &Rc<State>, why: Option<String>) {
     match &why {
         Some(w) => {
             log::warn!("no sound output: {w}");
-            views::flash_long(st, &format!("No sound: the output device cannot be opened ({w}). Are speakers or headphones connected?"));
+            views::flash_long(st, &tr!("No sound: the output device cannot be opened ({}). Are speakers or headphones connected?", w));
         }
         None => {
             if NO_OUTPUT.with(|n| n.borrow().is_some()) {
-                views::flash(st, "Sound is back");
+                views::flash(st, &tr!("Sound is back"));
             }
         }
     }
@@ -194,29 +194,29 @@ fn list_then(f: impl FnOnce(&Rc<State>, &[DeviceInfo]) + Send + 'static) {
 
 /// The status line and the button's label.
 pub fn status(s: &Settings, info: Option<&OutputInfo>, devices: Option<&[DeviceInfo]>) -> (String, String) {
-    let chosen_name = s.output_device_name.clone().unwrap_or_else(|| "The chosen device".into());
+    let chosen_name = s.output_device_name.clone().unwrap_or_else(|| tr!("The chosen device"));
     let label = match &s.output_device {
-        None => "System default".to_owned(),
+        None => tr!("System default"),
         Some(id) => devices.and_then(|d| d.iter().find(|d| &d.id == id)).map(|d| d.name.clone()).unwrap_or_else(|| chosen_name.clone()),
     };
     let present = |id: &str| devices.is_none_or(|d| d.iter().any(|d| d.id == id));
     let text = match info {
-        Some(i) if i.missing => format!("{chosen_name} is not connected: playing on {}.", i.device),
+        Some(i) if i.missing => tr!("{} is not connected: playing on {}.", chosen_name, i.device),
         Some(i) => {
-            let mut t = format!("Playing on {}", i.device);
+            let mut t = tr!("Playing on {}", i.device);
             match (i.server, &i.exclusive, &i.note) {
-                (None, Some(f), _) => t.push_str(&format!(", exclusive, {f}.")),
-                (None, None, Some(n)) => t.push_str(&format!(", shared. {n}.")),
+                (None, Some(f), _) => t.push_str(&tr!(", exclusive, {}.", f)),
+                (None, None, Some(n)) => t.push_str(&tr!(", shared. {}.", n)),
                 (None, None, None) => t.push('.'),
                 // Through a sound server (Linux): its bit-perfect request granted, or why not.
-                (Some(server), Some(f), _) => t.push_str(&format!(" through {server}, {f}.")),
-                (Some(server), None, Some(n)) => t.push_str(&format!(" through {server}. {n}.")),
-                (Some(server), None, None) => t.push_str(&format!(" through {server}.")),
+                (Some(server), Some(f), _) => t.push_str(&tr!(" through {}, {}.", server, f)),
+                (Some(server), None, Some(n)) => t.push_str(&tr!(" through {}. {}.", server, n)),
+                (Some(server), None, None) => t.push_str(&tr!(" through {}.", server)),
             }
             t
         }
         None => match &s.output_device {
-            Some(id) if !present(id) => format!("{chosen_name} is not connected: the system default plays."),
+            Some(id) if !present(id) => tr!("{} is not connected: the system default plays.", chosen_name),
             _ => crate::platform::system::words().default_output.into(),
         },
     };
@@ -244,7 +244,7 @@ pub fn refresh(st: &Rc<State>) {
     });
     let failing = NO_OUTPUT.with(|n| n.borrow().clone());
     let (text, attention) = match failing {
-        Some(why) => (format!("No sound: the output device cannot be opened ({why})."), true),
+        Some(why) => (tr!("No sound: the output device cannot be opened ({}).", why), true),
         None => (text, attention),
     };
     let o = app.global::<Output>();
@@ -277,14 +277,14 @@ pub struct Choice {
 pub fn choices(s: &Settings, devices: Option<&[DeviceInfo]>) -> Vec<Choice> {
     let list = devices.unwrap_or_default();
     let device = list.iter().find(|d| d.default).map(|d| d.name.clone());
-    let mut v = vec![Choice { label: "System default".into(), device, id: None, on: s.output_device.is_none(), away: false }];
+    let mut v = vec![Choice { label: tr!("System default"), device, id: None, on: s.output_device.is_none(), away: false }];
     for d in list {
         v.push(Choice { label: d.name.clone(), device: None, id: Some(d.id.clone()), on: s.output_device.as_deref() == Some(d.id.as_str()), away: false });
     }
     if let Some(id) = &s.output_device
         && !list.iter().any(|d| &d.id == id)
     {
-        let label = s.output_device_name.clone().unwrap_or_else(|| "Chosen device".into());
+        let label = s.output_device_name.clone().unwrap_or_else(|| tr!("Chosen device"));
         v.push(Choice { label, device: None, id: Some(id.clone()), on: true, away: devices.is_some() });
     }
     v
@@ -296,7 +296,7 @@ pub fn entries(s: &Settings, devices: &[DeviceInfo]) -> Vec<Entry> {
     for (i, c) in choices(s, Some(devices)).into_iter().enumerate() {
         let label = match (&c.device, c.away) {
             (Some(d), _) => format!("{} ({d})", c.label),
-            (None, true) => format!("{} (not connected)", c.label),
+            (None, true) => tr!("{} (not connected)", c.label),
             (None, false) => c.label,
         };
         let act = Act::SetOutput(c.id);

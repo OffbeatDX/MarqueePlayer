@@ -1,5 +1,7 @@
 package com.offbeatdx.marquee.player.diag
 
+import com.offbeatdx.marquee.player.i18n.ACCENT_NAMES
+import com.offbeatdx.marquee.player.i18n.AppText
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
@@ -127,18 +129,20 @@ object Diagnostics {
         val eq = EqStore.setting.value
         val accent = when (val a = UiSettings.accent.value) {
             AccentChoice.FromCover -> "from the cover"
-            is AccentChoice.Fixed -> AccentChoice.NAMES.getOrNull(AccentChoice.SWATCHES.indexOf(a.rgb)) ?: "fixed #%06X".format(a.rgb and 0xFFFFFF)
+            is AccentChoice.Fixed -> ACCENT_NAMES.getOrNull(AccentChoice.SWATCHES.indexOf(a.rgb))?.let { AppText.english.context.getString(it) } ?: "fixed #%06X".format(a.rgb and 0xFFFFFF)
         }
         val shelves = UiSettings.shelves.value
+        // The report is for whoever reads the bug, in English whatever the app's language.
+        val english = AppText.english
         return listOf(
-            "Streaming on Wi-Fi" to QualityChoices.label(q.unmetered),
-            "Streaming on mobile data" to QualityChoices.label(q.metered),
-            "Download quality" to QualityChoices.label(Downloads.quality.value),
+            "Streaming on Wi-Fi" to QualityChoices.label(q.unmetered, english),
+            "Streaming on mobile data" to QualityChoices.label(q.metered, english),
+            "Download quality" to QualityChoices.label(Downloads.quality.value, english),
             "Downloads Wi-Fi only" to onOff(Downloads.wifiOnly.value),
             "Cache size" to "${CacheCap.gbOf(PlaybackSettings.cacheCapFlow.value)} GB",
             "Prefetch ahead" to "${PlaybackSettings.prefetchFlow.value} tracks",
             "ReplayGain" to PlaybackSettings.replayGainFlow.value.name,
-            "Equalizer" to if (eq.enabled) "on, ${eq.mode.name.lowercase()}, ${eq.label}" else "off",
+            "Equalizer" to if (eq.enabled) "on, ${eq.mode.name.lowercase()}, ${eq.label(english)}" else "off",
             "Audio offload" to onOff(PlaybackSettings.audioOffload) + if (eq.enabled) " (not used while the equalizer is on)" else "",
             "Scrobbling" to onOff(PlaybackSettings.scrobblingFlow.value),
             "Accent" to accent,
@@ -147,8 +151,8 @@ object Diagnostics {
             "Lyrics: look up online" to onOff(UiSettings.lyricsOnline.value) + if (UiSettings.lyricsOfferDismissed.value) " (offer dismissed)" else "",
             "Bottom bar left out" to UiSettings.bottomBar.value.encode().ifEmpty { "nothing" },
             "Technical details" to onOff(UiSettings.technicalDetails.value),
-            "Library cover size" to UiSettings.libraryGrid.value.title,
-            "Library sort" to LibraryPrefs.sort.value.title,
+            "Library cover size" to UiSettings.libraryGrid.value.key,
+            "Library sort" to LibraryPrefs.sort.value.key,
         )
     }
 

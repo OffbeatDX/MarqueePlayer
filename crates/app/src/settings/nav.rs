@@ -11,7 +11,17 @@ use slint::ComponentHandle;
 use crate::keys::map::Action;
 
 /// The sections, in the order the page lists them (pages/settings/settings.slint, `SettingsLayout`).
-pub const SECTIONS: [&str; 9] = ["Library", "Playback", "Equalizer", "Now playing", "Interface", "System", "Connections", "Keys", "About"];
+pub const SECTIONS: [&str; 9] = [
+    tr_noop!("Library"),
+    tr_noop!("Playback"),
+    tr_noop!("Equalizer"),
+    tr_noop!("Now playing"),
+    tr_noop!("Interface"),
+    tr_noop!("System"),
+    tr_noop!("Connections"),
+    tr_noop!("Keys"),
+    tr_noop!("About"),
+];
 
 /// The music folders, the server and what is streamed from it, tag editing.
 pub const LIBRARY: usize = 0;
@@ -33,90 +43,90 @@ pub const ABOUT: usize = 8;
 /// row can be outlined when the filter goes to it), its section, and other words someone
 /// might look for it by.
 const SETTINGS: &[(&str, usize, &str)] = &[
-    ("Add folder", LIBRARY, "music folders library directory location path remove folder"),
-    ("Rescan", LIBRARY, "scan scanning refresh update library status progress unreadable files skipped broken"),
-    ("Remove missing tracks", LIBRARY, "held back missing deleted guard prune clean"),
-    ("Server", LIBRARY, "plex token navidrome subsonic opensubsonic server remote network nas home sign in sign out log in connect address url user password account sync catalog streaming"),
-    ("Music library", LIBRARY, "plex server library section music choose select use library sync"),
-    ("Sync favourites with the server", LIBRARY, "plex navidrome subsonic server five-star rating favourite favorite heart hearts star starred two-way both ways write back"),
-    ("Report plays to the server", LIBRARY, "plex navidrome subsonic server plays play count counts history dashboard timeline now playing scrobble scrobbling"),
-    ("Scrobble server tracks from this app", LIBRARY, "plex navidrome subsonic server last.fm lastfm last fm listenbrainz listen brainz listens scrobbling twice double duplicate"),
-    ("Allow tag editing", LIBRARY, "edit tags tag editing editor write change modify fix metadata title artist album cover art picture retag tagger"),
-    ("Undo history", LIBRARY, "tag editing undo revert journal edits saves clear disk space size"),
-    ("Volume levelling", PLAYBACK, "replaygain replay gain volume levelling leveling loudness normalize normalise gain track album r128 lufs"),
-    ("Levelling preamp", PLAYBACK, "preamp gain db decibel louder quieter replaygain volume levelling"),
-    ("Clipping protection", PLAYBACK, "peak clip clipping distortion replaygain"),
-    ("Limit loud peaks", PLAYBACK, "limiter crackle distortion clipping loud mastering"),
-    ("Crossfade", PLAYBACK, "cross fade fading blend mix overlap transition dj between tracks gap gapless"),
-    ("Crossfade length", PLAYBACK, "cross fade seconds duration overlap how long"),
-    ("Keep albums gapless", PLAYBACK, "gapless album live mix continuous cross fade"),
-    ("Crossfade when skipping", PLAYBACK, "skip next previous manual cross fade"),
-    ("Streaming quality", LIBRARY, "playback plex navidrome subsonic server music bitrate kbps mp3 bandwidth remote mobile data hotspot"),
-    ("Keep downloaded tracks", LIBRARY, "playback plex navidrome subsonic server music from the server streaming stream cache downloads downloaded offline disk space size limit cap"),
-    ("Downloaded tracks", LIBRARY, "playback plex navidrome subsonic server music from the server streaming stream cache downloads clear delete free disk space size"),
-    ("Equalizer", EQUALIZER, "eq equaliser equalization equalisation sound tone bass treble presets graphic parametric sliders bands autoeq headphones correction"),
-    ("Equalizer preamp", EQUALIZER, "eq equaliser headroom clipping gain auto"),
-    ("Separate setting for this device", EQUALIZER, "eq equaliser headphones speakers per device output device own preset"),
-    ("Copy equalizer settings", EQUALIZER, "eq equaliser clipboard copy share send export equalizer apo autoeq peace graphiceq wavelet easyeffects text"),
-    ("Paste equalizer settings", EQUALIZER, "eq equaliser clipboard paste import equalizer apo autoeq parametriceq fixedbandeq graphiceq wavelet room eq wizard rew easyeffects pulseeffects peace headphone correction preset file"),
-    ("Output device", PLAYBACK, "output speakers headphones dac sound card audio device default wasapi"),
-    ("Exclusive mode", PLAYBACK, "output exclusive bit-perfect bitperfect wasapi sample rate mixer audiophile"),
-    ("Look up lyrics online", NOW_PLAYING, "lyrics lrclib internet network online privacy lyrics synced now playing"),
-    ("Visualizer", NOW_PLAYING, "spectrum bars now playing frequency animation analyser analyzer on off"),
-    ("Presets", NOW_PLAYING, "visualizer look preset classic prism skyline calm bonfire halo saturn eclipse reset"),
-    ("Your presets", NOW_PLAYING, "visualizer look preset save mine own rename update delete share send copy paste clipboard chat export import file mpviz"),
-    ("Style", NOW_PLAYING, "visualizer bars line ring radial circle halo cover jacket ripples sparks embers bonfire fire saturn dust orbit eclipse flare variant kind"),
-    ("Where it shows", NOW_PLAYING, "visualizer where placement behind panel tab full page fullscreen full screen position mode shift+v"),
-    ("Colours", NOW_PLAYING, "visualizer colors colours gradient palette accent cover rainbow prism classic custom"),
-    ("Custom colours", NOW_PLAYING, "visualizer custom colors colours gradient foot middle top own pick"),
-    ("Colour by", NOW_PLAYING, "visualizer color by colour by height frequency gradient across up"),
-    ("Reflection", NOW_PLAYING, "visualizer mirror reflection reflex"),
-    ("Reflection height", NOW_PLAYING, "visualizer reflection reflex size tall short"),
-    ("Reflection strength", NOW_PLAYING, "visualizer reflection reflex bright brightness faint strong"),
-    ("Mirror", NOW_PLAYING, "visualizer symmetric symmetrical middle centre center both sides"),
-    ("Detail", NOW_PLAYING, "visualizer bars resolution width count fine coarse"),
-    ("Peak caps", NOW_PLAYING, "visualizer peaks caps hold"),
-    ("Speed", NOW_PLAYING, "visualizer motion smoothing smooth snappy fast slow decay"),
-    ("Sensitivity", NOW_PLAYING, "visualizer gain level db range height loud quiet"),
-    ("Around the cover", NOW_PLAYING, "visualizer ring kind variant ripples saturn eclipse halo circle"),
-    ("Pulse the cover", NOW_PLAYING, "visualizer ring cover jacket artwork zoom pulse beat kick bounce"),
-    ("Intensity", NOW_PLAYING, "visualizer ring halo swing peaks motion movement bigger smaller ripples"),
-    ("Opacity", NOW_PLAYING, "visualizer prominence opacity faint strong strength transparency transparent see-through dim behind the page"),
-    ("Frame rate", NOW_PLAYING, "visualizer fps frames 30 60 auto automatic battery laptop cpu low power mode"),
-    ("Reset the visualizer", NOW_PLAYING, "visualizer defaults default reset restore classic presets start over"),
-    ("Home shelves", INTERFACE, "home page shelves edit order hide recently added random explore favourites"),
-    ("Sidebar", INTERFACE, "home sidebar navigation menu left entries items pages links show hide remove albums artists genres labels search playlists now playing radio"),
-    ("Your playlists", INTERFACE, "home sidebar playlists list under the entries show hide drop drag"),
-    ("Your stations", INTERFACE, "home sidebar radio stations internet radio streams list under the playlists show hide"),
-    ("Interface size", INTERFACE, "window zoom zoom in zoom out scale scaling bigger smaller larger text size font size magnify ui dpi display pinch ctrl plus minus 100% accessibility"),
-    ("Closing the window", SYSTEM, "window close button hide to tray keep playing quit exit minimize close window background"),
-    ("Clicking the tray icon", SYSTEM, "window click on the tray icon tray notification area taskbar icon click double click play pause show hide window middle wheel scroll volume next"),
+    (tr_noop!("Add folder"), LIBRARY, "music folders library directory location path remove folder"),
+    (tr_noop!("Rescan"), LIBRARY, "scan scanning refresh update library status progress unreadable files skipped broken"),
+    (tr_noop!("Remove missing tracks"), LIBRARY, "held back missing deleted guard prune clean"),
+    (tr_noop!("Server"), LIBRARY, "plex token navidrome subsonic opensubsonic server remote network nas home sign in sign out log in connect address url user password account sync catalog streaming"),
+    (tr_noop!("Music library"), LIBRARY, "plex server library section music choose select use library sync"),
+    (tr_noop!("Sync favourites with the server"), LIBRARY, "plex navidrome subsonic server five-star rating favourite favorite heart hearts star starred two-way both ways write back"),
+    (tr_noop!("Report plays to the server"), LIBRARY, "plex navidrome subsonic server plays play count counts history dashboard timeline now playing scrobble scrobbling"),
+    (tr_noop!("Scrobble server tracks from this app"), LIBRARY, "plex navidrome subsonic server last.fm lastfm last fm listenbrainz listen brainz listens scrobbling twice double duplicate"),
+    (tr_noop!("Allow tag editing"), LIBRARY, "edit tags tag editing editor write change modify fix metadata title artist album cover art picture retag tagger"),
+    (tr_noop!("Undo history"), LIBRARY, "tag editing undo revert journal edits saves clear disk space size"),
+    (tr_noop!("Volume levelling"), PLAYBACK, "replaygain replay gain volume levelling leveling loudness normalize normalise gain track album r128 lufs"),
+    (tr_noop!("Levelling preamp"), PLAYBACK, "preamp gain db decibel louder quieter replaygain volume levelling"),
+    (tr_noop!("Clipping protection"), PLAYBACK, "peak clip clipping distortion replaygain"),
+    (tr_noop!("Limit loud peaks"), PLAYBACK, "limiter crackle distortion clipping loud mastering"),
+    (tr_noop!("Crossfade"), PLAYBACK, "cross fade fading blend mix overlap transition dj between tracks gap gapless"),
+    (tr_noop!("Crossfade length"), PLAYBACK, "cross fade seconds duration overlap how long"),
+    (tr_noop!("Keep albums gapless"), PLAYBACK, "gapless album live mix continuous cross fade"),
+    (tr_noop!("Crossfade when skipping"), PLAYBACK, "skip next previous manual cross fade"),
+    (tr_noop!("Streaming quality"), LIBRARY, "playback plex navidrome subsonic server music bitrate kbps mp3 bandwidth remote mobile data hotspot"),
+    (tr_noop!("Keep downloaded tracks"), LIBRARY, "playback plex navidrome subsonic server music from the server streaming stream cache downloads downloaded offline disk space size limit cap"),
+    (tr_noop!("Downloaded tracks"), LIBRARY, "playback plex navidrome subsonic server music from the server streaming stream cache downloads clear delete free disk space size"),
+    (tr_noop!("Equalizer"), EQUALIZER, "eq equaliser equalization equalisation sound tone bass treble presets graphic parametric sliders bands autoeq headphones correction"),
+    (tr_noop!("Equalizer preamp"), EQUALIZER, "eq equaliser headroom clipping gain auto"),
+    (tr_noop!("Separate setting for this device"), EQUALIZER, "eq equaliser headphones speakers per device output device own preset"),
+    (tr_noop!("Copy equalizer settings"), EQUALIZER, "eq equaliser clipboard copy share send export equalizer apo autoeq peace graphiceq wavelet easyeffects text"),
+    (tr_noop!("Paste equalizer settings"), EQUALIZER, "eq equaliser clipboard paste import equalizer apo autoeq parametriceq fixedbandeq graphiceq wavelet room eq wizard rew easyeffects pulseeffects peace headphone correction preset file"),
+    (tr_noop!("Output device"), PLAYBACK, "output speakers headphones dac sound card audio device default wasapi"),
+    (tr_noop!("Exclusive mode"), PLAYBACK, "output exclusive bit-perfect bitperfect wasapi sample rate mixer audiophile"),
+    (tr_noop!("Look up lyrics online"), NOW_PLAYING, "lyrics lrclib internet network online privacy lyrics synced now playing"),
+    (tr_noop!("Visualizer"), NOW_PLAYING, "spectrum bars now playing frequency animation analyser analyzer on off"),
+    (tr_noop!("Presets"), NOW_PLAYING, "visualizer look preset classic prism skyline calm bonfire halo saturn eclipse reset"),
+    (tr_noop!("Your presets"), NOW_PLAYING, "visualizer look preset save mine own rename update delete share send copy paste clipboard chat export import file mpviz"),
+    (tr_noop!("Style"), NOW_PLAYING, "visualizer bars line ring radial circle halo cover jacket ripples sparks embers bonfire fire saturn dust orbit eclipse flare variant kind"),
+    (tr_noop!("Where it shows"), NOW_PLAYING, "visualizer where placement behind panel tab full page fullscreen full screen position mode shift+v"),
+    (tr_noop!("Colours"), NOW_PLAYING, "visualizer colors colours gradient palette accent cover rainbow prism classic custom"),
+    (tr_noop!("Custom colours"), NOW_PLAYING, "visualizer custom colors colours gradient foot middle top own pick"),
+    (tr_noop!("Colour by"), NOW_PLAYING, "visualizer color by colour by height frequency gradient across up"),
+    (tr_noop!("Reflection"), NOW_PLAYING, "visualizer mirror reflection reflex"),
+    (tr_noop!("Reflection height"), NOW_PLAYING, "visualizer reflection reflex size tall short"),
+    (tr_noop!("Reflection strength"), NOW_PLAYING, "visualizer reflection reflex bright brightness faint strong"),
+    (tr_noop!("Mirror"), NOW_PLAYING, "visualizer symmetric symmetrical middle centre center both sides"),
+    (tr_noop!("Detail"), NOW_PLAYING, "visualizer bars resolution width count fine coarse"),
+    (tr_noop!("Peak caps"), NOW_PLAYING, "visualizer peaks caps hold"),
+    (tr_noop!("Speed"), NOW_PLAYING, "visualizer motion smoothing smooth snappy fast slow decay"),
+    (tr_noop!("Sensitivity"), NOW_PLAYING, "visualizer gain level db range height loud quiet"),
+    (tr_noop!("Around the cover"), NOW_PLAYING, "visualizer ring kind variant ripples saturn eclipse halo circle"),
+    (tr_noop!("Pulse the cover"), NOW_PLAYING, "visualizer ring cover jacket artwork zoom pulse beat kick bounce"),
+    (tr_noop!("Intensity"), NOW_PLAYING, "visualizer ring halo swing peaks motion movement bigger smaller ripples"),
+    (tr_noop!("Opacity"), NOW_PLAYING, "visualizer prominence opacity faint strong strength transparency transparent see-through dim behind the page"),
+    (tr_noop!("Frame rate"), NOW_PLAYING, "visualizer fps frames 30 60 auto automatic battery laptop cpu low power mode"),
+    (tr_noop!("Reset the visualizer"), NOW_PLAYING, "visualizer defaults default reset restore classic presets start over"),
+    (tr_noop!("Home shelves"), INTERFACE, "home page shelves edit order hide recently added random explore favourites"),
+    (tr_noop!("Sidebar"), INTERFACE, "home sidebar navigation menu left entries items pages links show hide remove albums artists genres labels search playlists now playing radio"),
+    (tr_noop!("Your playlists"), INTERFACE, "home sidebar playlists list under the entries show hide drop drag"),
+    (tr_noop!("Your stations"), INTERFACE, "home sidebar radio stations internet radio streams list under the playlists show hide"),
+    (tr_noop!("Interface size"), INTERFACE, "window zoom zoom in zoom out scale scaling bigger smaller larger text size font size magnify ui dpi display pinch ctrl plus minus 100% accessibility"),
+    (tr_noop!("Closing the window"), SYSTEM, "window close button hide to tray keep playing quit exit minimize close window background"),
+    (tr_noop!("Clicking the tray icon"), SYSTEM, "window click on the tray icon tray notification area taskbar icon click double click play pause show hide window middle wheel scroll volume next"),
     // Its name is the platform's (`find_in`'s `named`).
-    ("Start with Windows", SYSTEM, "window startup autostart auto start login sign in boot launch tray minimized"),
-    ("Default app for music files", SYSTEM, "window default apps associations file types open with mp3 flac register choose"),
-    ("Animated tray icon", SYSTEM, "window tray notification area taskbar icon animation moving bars"),
-    ("Hide the player bar while playing", INTERFACE, "window auto-hide autohide auto hide player bar controls bottom slide away"),
-    ("Show technical details", INTERFACE, "window format codec bitrate kbps sample rate khz bit depth 24-bit hi-res lossless flac mp3 channels quality audio properties info"),
-    ("Middle-click scrolling", INTERFACE, "window autoscroll auto scroll middle mouse button wheel click pan browser"),
-    ("Last.fm", CONNECTIONS, "scrobble scrobbling account api key secret connect disconnect lastfm last fm services accounts"),
-    ("ListenBrainz", CONNECTIONS, "listenbrainz listen brainz musicbrainz metabrainz listens scrobble scrobbling history account user token connect disconnect services accounts"),
-    ("ListenBrainz server address", CONNECTIONS, "listenbrainz self-hosted self hosted own server compatible maloja api url address http"),
-    ("Love favourites on ListenBrainz", CONNECTIONS, "listenbrainz love loved like liked feedback favourite favorite heart hearts musicbrainz recording"),
-    ("Show on Discord", CONNECTIONS, "discord rich presence rpc status activity listening to profile now playing services accounts"),
-    ("Application ID", CONNECTIONS, "discord rich presence rpc client id app developer portal own name custom"),
-    ("Reset all keys", KEYS, "shortcuts hotkeys keyboard remap bindings defaults"),
-    ("Version", ABOUT, "about version number build release update copy bug report system windows renderer edition portable installed copyright"),
-    ("Report a problem", ABOUT, "diagnostics copy diagnostics crash crashed closed problem bug report support help log send error"),
-    ("Settings", ABOUT, "where files data folder location appdata settings.json config configuration open folder"),
-    ("Theme", ABOUT, "where files theme.toml colours colors accent glass blur motion look appdata"),
-    ("Library database", ABOUT, "where files data folder location appdata library.db sqlite schema backup plays favourites playlists disk space size"),
-    ("Art cache", ABOUT, "where files cache covers artwork images thumbnails localappdata disk space size delete"),
-    ("Lyrics cache", ABOUT, "where files cache lrclib localappdata disk space size delete"),
-    ("Log", ABOUT, "where files marquee-player.log logging diagnostics problem bug report"),
-    ("Albums", ABOUT, "library statistics stats count tracks total length duration hours size how many"),
-    ("Tracks", ABOUT, "library statistics stats count songs files number total"),
-    ("Length", ABOUT, "library statistics stats total duration hours days playing time"),
-    ("Built with", ABOUT, "acknowledgements credits open source licences licenses third-party slint symphonia opus sqlite skia"),
+    (tr_noop!("Start with Windows"), SYSTEM, "window startup autostart auto start login sign in boot launch tray minimized"),
+    (tr_noop!("Default app for music files"), SYSTEM, "window default apps associations file types open with mp3 flac register choose"),
+    (tr_noop!("Animated tray icon"), SYSTEM, "window tray notification area taskbar icon animation moving bars"),
+    (tr_noop!("Hide the player bar while playing"), INTERFACE, "window auto-hide autohide auto hide player bar controls bottom slide away"),
+    (tr_noop!("Show technical details"), INTERFACE, "window format codec bitrate kbps sample rate khz bit depth 24-bit hi-res lossless flac mp3 channels quality audio properties info"),
+    (tr_noop!("Middle-click scrolling"), INTERFACE, "window autoscroll auto scroll middle mouse button wheel click pan browser"),
+    (tr_noop!("Last.fm"), CONNECTIONS, "scrobble scrobbling account api key secret connect disconnect lastfm last fm services accounts"),
+    (tr_noop!("ListenBrainz"), CONNECTIONS, "listenbrainz listen brainz musicbrainz metabrainz listens scrobble scrobbling history account user token connect disconnect services accounts"),
+    (tr_noop!("ListenBrainz server address"), CONNECTIONS, "listenbrainz self-hosted self hosted own server compatible maloja api url address http"),
+    (tr_noop!("Love favourites on ListenBrainz"), CONNECTIONS, "listenbrainz love loved like liked feedback favourite favorite heart hearts musicbrainz recording"),
+    (tr_noop!("Show on Discord"), CONNECTIONS, "discord rich presence rpc status activity listening to profile now playing services accounts"),
+    (tr_noop!("Application ID"), CONNECTIONS, "discord rich presence rpc client id app developer portal own name custom"),
+    (tr_noop!("Reset all keys"), KEYS, "shortcuts hotkeys keyboard remap bindings defaults"),
+    (tr_noop!("Version"), ABOUT, "about version number build release update copy bug report system windows renderer edition portable installed copyright"),
+    (tr_noop!("Report a problem"), ABOUT, "diagnostics copy diagnostics crash crashed closed problem bug report support help log send error"),
+    (tr_noop!("Settings"), ABOUT, "where files data folder location appdata settings.json config configuration open folder"),
+    (tr_noop!("Theme"), ABOUT, "where files theme.toml colours colors accent glass blur motion look appdata"),
+    (tr_noop!("Library database"), ABOUT, "where files data folder location appdata library.db sqlite schema backup plays favourites playlists disk space size"),
+    (tr_noop!("Art cache"), ABOUT, "where files cache covers artwork images thumbnails localappdata disk space size delete"),
+    (tr_noop!("Lyrics cache"), ABOUT, "where files cache lrclib localappdata disk space size delete"),
+    (tr_noop!("Log"), ABOUT, "where files marquee-player.log logging diagnostics problem bug report"),
+    (tr_noop!("Albums"), ABOUT, "library statistics stats count tracks total length duration hours size how many"),
+    (tr_noop!("Tracks"), ABOUT, "library statistics stats count songs files number total"),
+    (tr_noop!("Length"), ABOUT, "library statistics stats total duration hours days playing time"),
+    (tr_noop!("Built with"), ABOUT, "acknowledgements credits open source licences licenses third-party slint symphonia opus sqlite skia"),
 ];
 
 /// Settings shown only in some editions or on some systems (`platform::integration`).
@@ -163,6 +173,8 @@ fn find_in(query: &str, offered: impl Fn(&str) -> bool) -> Vec<Hit> {
         return Vec::new();
     }
     let actions = Action::ALL.iter().map(|a| (a.describe(), KEYS, "key shortcut"));
+    // Found by the name the page shows (the language in use) and by the source's, which the
+    // other words are in too; the hit is the shown name, as the page's row is labelled.
     // The exclusive setting's name is the platform's ("Bit-perfect playback" on Linux), and so
     // is starting with the system's ("Start with Windows", "Open at login" on macOS).
     let named = |(label, section, other): (&'static str, usize, &'static str)| {
@@ -178,12 +190,13 @@ fn find_in(query: &str, offered: impl Fn(&str) -> bool) -> Vec<Hit> {
     let mut by_name = Vec::new();
     let mut by_other = Vec::new();
     for (label, section, other) in all {
-        let name = fold(label);
-        let hay = format!("{name} {} {}", fold(SECTIONS[section]), fold(other));
+        let shown = marquee_i18n::tr_static(label);
+        let name = if shown == label { fold(label) } else { format!("{} {}", fold(shown), fold(label)) };
+        let hay = format!("{} {} {} {}", name, fold(marquee_i18n::tr_static(SECTIONS[section])), fold(SECTIONS[section]), fold(other));
         if !words.iter().all(|w| hay.contains(w.as_str())) {
             continue;
         }
-        let hit = Hit { label: label.to_owned(), section };
+        let hit = Hit { label: shown.to_owned(), section };
         if words.iter().all(|w| name.contains(w.as_str())) {
             by_name.push(hit);
         } else {

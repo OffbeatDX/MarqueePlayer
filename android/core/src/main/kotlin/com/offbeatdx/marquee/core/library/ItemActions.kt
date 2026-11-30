@@ -4,16 +4,16 @@ package com.offbeatdx.marquee.core.library
 enum class ItemKind { Album, Song, Artist, Playlist }
 
 /** The long-press sheet's actions, in the order the sheet lists them. */
-enum class ItemAction(val label: String) {
-    PlayNext("Play next"),
-    AddToQueue("Add to queue"),
-    Shuffle("Shuffle"),
-    GoToAlbum("Go to album"),
-    GoToArtist("Go to artist"),
-    Favourite("Favourite"),
-    AddToPlaylist("Add to playlist"),
-    Download("Download"),
-    RemoveFromQueue("Remove from queue"),
+enum class ItemAction {
+    PlayNext,
+    AddToQueue,
+    Shuffle,
+    GoToAlbum,
+    GoToArtist,
+    Favourite,
+    AddToPlaylist,
+    Download,
+    RemoveFromQueue,
 }
 
 /** Where the long press happened, for what the sheet leaves out. */

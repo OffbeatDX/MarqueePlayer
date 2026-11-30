@@ -1,5 +1,7 @@
 package com.offbeatdx.marquee.core.stats
 
+import com.offbeatdx.marquee.core.text.TestWords
+import com.offbeatdx.marquee.core.text.Text
 import com.offbeatdx.marquee.core.subsonic.Song
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -34,7 +36,7 @@ class ListeningFiguresTest {
             play(at(2026, 11, 15, 23), song("7", "Older")),          // the week before: not counted
             play(at(2026, 11, 26, 23), song("8", "Future")),         // later today: not yet
         )
-        val f = ListeningFigures.compute(plays, now, zone)
+        val f = ListeningFigures.compute(plays, now, zone, TestWords)
         assertEquals(52 * 60_000L, f.todayMs)
         assertEquals(30 * 60_000L, f.yesterdayMs)
         assertEquals((30 + 22 + 30 + 60) * 60_000L, f.weekMs)
@@ -44,24 +46,24 @@ class ListeningFiguresTest {
         // Wednesday, Thursday (Monday and Tuesday: Tuesday has none).
         assertEquals(2, f.streakDays)
         // The same week figure as the page.
-        assertEquals(ListeningStats.compute(plays, StatsPeriod.Week, now, zone).totals.heardMs, f.weekMs)
+        assertEquals(ListeningStats.compute(plays, StatsPeriod.Week, now, zone, TestWords).totals.heardMs, f.weekMs)
     }
 
     @Test
     fun theDayTurnsAtLocalMidnightAndTheFiguresFollowIt() {
         val plays = listOf(play(at(2026, 11, 26, 20), song("1")))
-        val before = ListeningFigures.compute(plays, at(2026, 11, 26, 23, 59), zone)
+        val before = ListeningFigures.compute(plays, at(2026, 11, 26, 23, 59), zone, TestWords)
         val turn = ListeningFigures.nextDayTurnMs(at(2026, 11, 26, 23, 59), zone)
         assertEquals(at(2026, 11, 27, 0, 1), turn)
-        val after = ListeningFigures.compute(plays, turn, zone)
+        val after = ListeningFigures.compute(plays, turn, zone, TestWords)
         assertEquals(before.todayMs, after.yesterdayMs)
         assertEquals(0L, after.todayMs)
         assertEquals(before.epochDay + 1, after.epochDay)
         // Nothing changed within the day: the same figures (so nothing is redrawn).
-        assertEquals(before, ListeningFigures.compute(plays, at(2026, 11, 26, 23, 0), zone).copy())
+        assertEquals(before, ListeningFigures.compute(plays, at(2026, 11, 26, 23, 0), zone, TestWords).copy())
         // A Sunday night turns into a new week: this week starts empty, last week has it all.
         val sunday = at(2026, 11, 29, 23)
-        val monday = ListeningFigures.compute(plays + play(at(2026, 11, 29, 12), song("2")), ListeningFigures.nextDayTurnMs(sunday, zone), zone)
+        val monday = ListeningFigures.compute(plays + play(at(2026, 11, 29, 12), song("2")), ListeningFigures.nextDayTurnMs(sunday, zone), zone, TestWords)
         assertEquals(0L, monday.weekMs)
         assertEquals(60 * 60_000L, monday.lastWeekMs)
     }
@@ -77,26 +79,26 @@ class ListeningFiguresTest {
 
     @Test
     fun emptyHistoryIsZeroesWithoutAChange() {
-        val f = ListeningFigures.compute(emptyList(), now, zone)
+        val f = ListeningFigures.compute(emptyList(), now, zone, TestWords)
         assertEquals(0L, f.todayMs)
         assertNull(f.topArtist)
         assertEquals(0, f.streakDays)
-        assertNull(ListeningFigures.change(f.todayMs, f.yesterdayMs))
-        assertEquals("0 min", ListeningFigures.duration(0))
-        assertEquals("0.0", ListeningFigures.hours(0))
+        assertNull(ListeningFigures.change(f.todayMs, f.yesterdayMs, TestWords))
+        assertEquals("0 min", ListeningFigures.duration(0, TestWords))
+        assertEquals("0.0", ListeningFigures.hours(0, TestWords))
     }
 
     @Test
     fun changesReadShortAndAloud() {
-        assertEquals("▲ 18 min", ListeningFigures.change(70 * 60_000L, 52 * 60_000L))
-        assertEquals("▼ 2.1 h", ListeningFigures.change(60 * 60_000L, (60 + 126) * 60_000L))
-        assertEquals("= the same", ListeningFigures.change(60 * 60_000L, 60 * 60_000L + 20_000))
-        assertEquals("▲ 1.9 h", ListeningFigures.change(112 * 60_000L, 0))
-        assertEquals("18 minutes more than yesterday", ListeningFigures.changeSpoken(70 * 60_000L, 52 * 60_000L, "yesterday"))
-        assertEquals("2.1 hours less than last week", ListeningFigures.changeSpoken(60 * 60_000L, (60 + 126) * 60_000L, "last week"))
-        assertEquals("1 h 52 min", ListeningFigures.duration(112 * 60_000L))
-        assertEquals("2 h", ListeningFigures.duration(120 * 60_000L))
-        assertEquals("11.4", ListeningFigures.hours((11 * 60 + 24) * 60_000L))
-        assertTrue(ListeningFigures.change(1, 0) != null)
+        assertEquals("▲ 18 min", ListeningFigures.change(70 * 60_000L, 52 * 60_000L, TestWords))
+        assertEquals("▼ 2.1 h", ListeningFigures.change(60 * 60_000L, (60 + 126) * 60_000L, TestWords))
+        assertEquals("= the same", ListeningFigures.change(60 * 60_000L, 60 * 60_000L + 20_000, TestWords))
+        assertEquals("▲ 1.9 h", ListeningFigures.change(112 * 60_000L, 0, TestWords))
+        assertEquals("18 minutes more than yesterday", ListeningFigures.changeSpoken(70 * 60_000L, 52 * 60_000L, ListeningFigures.Than.Yesterday, TestWords))
+        assertEquals("2.1 hours less than last week", ListeningFigures.changeSpoken(60 * 60_000L, (60 + 126) * 60_000L, ListeningFigures.Than.LastWeek, TestWords))
+        assertEquals("1 h 52 min", ListeningFigures.duration(112 * 60_000L, TestWords))
+        assertEquals("2 h", ListeningFigures.duration(120 * 60_000L, TestWords))
+        assertEquals("11.4", ListeningFigures.hours((11 * 60 + 24) * 60_000L, TestWords))
+        assertTrue(ListeningFigures.change(1, 0, TestWords) != null)
     }
 }

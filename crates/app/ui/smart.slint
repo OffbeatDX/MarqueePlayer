@@ -163,9 +163,9 @@ component RuleLine inherits Rectangle {
             }
             if root.line.kind == 1: TextButton {
                 horizontal-stretch: 0;
-                text: "Rule";
+                text: @tr("Rule");
                 glyph: Icons.plus;
-                label: "Add a rule to this group";
+                label: @tr("Add a rule to this group");
                 clicked => { SmartEdit.add-rule(root.key); }
             }
             Rectangle { horizontal-stretch: 1; min-width: 0px; }
@@ -177,7 +177,7 @@ component RuleLine inherits Rectangle {
                     size: 32px;
                     icon-size: 20px;
                     enabled: root.line.can-up;
-                    label: "Move up: " + root.line.label;
+                    label: @tr("Move up: {}", root.line.label);
                     clicked => { SmartEdit.move(root.key, -1); }
                 }
                 IconButton {
@@ -186,7 +186,7 @@ component RuleLine inherits Rectangle {
                     size: 32px;
                     icon-size: 20px;
                     enabled: root.line.can-down;
-                    label: "Move down: " + root.line.label;
+                    label: @tr("Move down: {}", root.line.label);
                     clicked => { SmartEdit.move(root.key, 1); }
                 }
                 IconButton {
@@ -194,7 +194,7 @@ component RuleLine inherits Rectangle {
                     glyph: Icons.close;
                     size: 32px;
                     icon-size: 16px;
-                    label: "Remove: " + root.line.label;
+                    label: @tr("Remove: {}", root.line.label);
                     clicked => { SmartEdit.remove(root.key); }
                 }
             }
@@ -237,12 +237,12 @@ export component SmartEditorPage inherits Rectangle {
                     spacing: 16px;
                     VerticalLayout {
                         spacing: 8px;
-                        Text { text: SmartEdit.is-new ? "NEW SMART PLAYLIST" : "EDIT SMART PLAYLIST"; font-size: Theme.font-small; font-weight: 700; color: Theme.text-dim; letter-spacing: 1.5px; }
+                        Text { text: SmartEdit.is-new ? @tr("NEW SMART PLAYLIST") : @tr("EDIT SMART PLAYLIST"); font-size: Theme.font-small; font-weight: 700; color: Theme.text-dim; letter-spacing: 1.5px; }
                         name := LineField {
                             width: 440px;
                             text <=> SmartEdit.name;
-                            placeholder: "Name the playlist";
-                            label: "Name of the smart playlist";
+                            placeholder: @tr("Name the playlist");
+                            label: @tr("Name of the smart playlist");
                             edited(t) => { SmartEdit.name-edited(t); }
                             accepted => { SmartEdit.save(); }
                         }
@@ -254,9 +254,9 @@ export component SmartEditorPage inherits Rectangle {
                         HorizontalLayout {
                             spacing: 10px;
                             alignment: end;
-                            TextButton { text: "Cancel"; label: "Cancel: leave without saving"; clicked => { SmartEdit.cancel(); } }
-                            if SmartEdit.can-duplicate: TextButton { text: "Duplicate"; label: "Duplicate: a new smart playlist from these rules"; clicked => { SmartEdit.duplicate(); } }
-                            TextButton { text: "Save"; glyph: Icons.check; primary: true; label: "Save the smart playlist"; clicked => { SmartEdit.save(); } }
+                            TextButton { text: @tr("Cancel"); label: @tr("Cancel: leave without saving"); clicked => { SmartEdit.cancel(); } }
+                            if SmartEdit.can-duplicate: TextButton { text: @tr("Duplicate"); label: @tr("Duplicate: a new smart playlist from these rules"); clicked => { SmartEdit.duplicate(); } }
+                            TextButton { text: @tr("Save"); glyph: Icons.check; primary: true; label: @tr("Save the smart playlist"); clicked => { SmartEdit.save(); } }
                         }
                     }
                 }
@@ -272,20 +272,20 @@ export component SmartEditorPage inherits Rectangle {
                 // Starting points, in two rows (they fit beside each other at the smallest window).
                 if SmartEdit.is-new && SmartEdit.templates.length > 0: VerticalLayout {
                     spacing: 8px;
-                    Text { text: "Start from one of these:"; font-size: Theme.font-small; color: Theme.text-dim; }
+                    Text { text: @tr("Start from one of these:"); font-size: Theme.font-small; color: Theme.text-dim; }
                     HorizontalLayout {
                         spacing: 8px;
                         alignment: start;
-                        for t[i] in SmartEdit.templates: TextButton { text: t; label: "Start from: " + t; clicked => { SmartEdit.template(i); } }
+                        for t[i] in SmartEdit.templates: TextButton { text: t; label: @tr("Start from: {}", t); clicked => { SmartEdit.template(i); } }
                     }
                     HorizontalLayout {
                         spacing: 8px;
                         alignment: start;
-                        for t[i] in SmartEdit.templates-more: TextButton { text: t; label: "Start from: " + t; clicked => { SmartEdit.template(SmartEdit.templates.length + i); } }
+                        for t[i] in SmartEdit.templates-more: TextButton { text: t; label: @tr("Start from: {}", t); clicked => { SmartEdit.template(SmartEdit.templates.length + i); } }
                     }
                 }
                 SettingCard {
-                    accessible-label: "Rules";
+                    accessible-label: @tr("Rules");
                     for r[i] in SmartEdit.rows: RuleLine { line: r; key: i; }
                     HorizontalLayout {
                         padding-left: 20px;
@@ -293,12 +293,12 @@ export component SmartEditorPage inherits Rectangle {
                         padding-bottom: 14px;
                         spacing: 10px;
                         alignment: start;
-                        TextButton { text: "Add rule"; glyph: Icons.plus; clicked => { SmartEdit.add-rule(-1); } }
-                        TextButton { text: "Add group"; glyph: Icons.plus; label: "Add a group: rules joined the other way"; clicked => { SmartEdit.add-group(); } }
+                        TextButton { text: @tr("Add rule"); glyph: Icons.plus; clicked => { SmartEdit.add-rule(-1); } }
+                        TextButton { text: @tr("Add group"); glyph: Icons.plus; label: @tr("Add a group: rules joined the other way"); clicked => { SmartEdit.add-group(); } }
                     }
                 }
                 SettingCard {
-                    accessible-label: "Order and limit";
+                    accessible-label: @tr("Order and limit");
                     VerticalLayout {
                         padding-top: 8px;
                         padding-bottom: 8px;
@@ -307,9 +307,9 @@ export component SmartEditorPage inherits Rectangle {
                 }
                 VerticalLayout {
                     spacing: 8px;
-                    SectionTitle { text: "Preview"; }
+                    SectionTitle { text: @tr("Preview"); }
                     if SmartEdit.preview-note != "": Text { text: SmartEdit.preview-note; font-size: Theme.font-small; color: Theme.text-dim; wrap: word-wrap; }
-                    TrackList { tracks: SmartEdit.preview; ctx: "preview"; show-cover: true; show-album: true; label: "Preview of the smart playlist"; }
+                    TrackList { tracks: SmartEdit.preview; ctx: "preview"; show-cover: true; show-album: true; label: @tr("Preview of the smart playlist"); }
                 }
             }
         }
@@ -343,13 +343,13 @@ export component SmartPlaylistPage inherits Rectangle {
             spacing: 8px;
             alignment: start;
             Icon { y: (parent.height - self.height) / 2; glyph: Icons.smart; width: 16px; height: 16px; color: Theme.text-dim; }
-            Text { text: "SMART PLAYLIST"; font-size: Theme.font-small; font-weight: 700; color: Theme.text-dim; letter-spacing: 1.5px; }
+            Text { text: @tr("SMART PLAYLIST"); font-size: Theme.font-small; font-weight: 700; color: Theme.text-dim; letter-spacing: 1.5px; }
         }
         if !root.renaming: Text { text: SmartList.name; font-size: Theme.font-display; font-weight: 800; color: Theme.text; wrap: word-wrap; }
         if root.renaming: LineField {
             width: 400px;
             text <=> root.draft;
-            label: "Playlist name";
+            label: @tr("Playlist name");
             init => { self.focus-field(); }
             accepted(t) => { SmartList.rename(t); root.renaming = false; }
             escape => { root.renaming = false; }
@@ -367,20 +367,20 @@ export component SmartPlaylistPage inherits Rectangle {
         HorizontalLayout {
             spacing: 10px;
             alignment: start;
-            TextButton { text: "Play"; glyph: Icons.play; primary: true; clicked => { SmartList.play(false); } }
-            TextButton { text: "Shuffle"; glyph: Icons.shuffle; clicked => { SmartList.play(true); } }
-            TextButton { text: "Edit rules"; glyph: Icons.edit; label: "Edit the rules of this smart playlist"; clicked => { SmartList.edit(); } }
-            if SmartList.random: TextButton { text: "Reshuffle"; glyph: Icons.refresh; label: "Reshuffle: a new random order"; clicked => { SmartList.reshuffle(); } }
+            TextButton { text: @tr("Play"); glyph: Icons.play; primary: true; clicked => { SmartList.play(false); } }
+            TextButton { text: @tr("Shuffle"); glyph: Icons.shuffle; clicked => { SmartList.play(true); } }
+            TextButton { text: @tr("Edit rules"); glyph: Icons.edit; label: @tr("Edit the rules of this smart playlist"); clicked => { SmartList.edit(); } }
+            if SmartList.random: TextButton { text: @tr("Reshuffle"); glyph: Icons.refresh; label: @tr("Reshuffle: a new random order"); clicked => { SmartList.reshuffle(); } }
             IconButton {
                 glyph: Icons.more;
-                tooltip: "More";
-                label: "More: rename, duplicate, save as an ordinary playlist, export";
+                tooltip: @tr("More");
+                label: @tr("More: rename, duplicate, save as an ordinary playlist, export");
                 clicked => { SmartList.more(self.absolute-position.x, self.absolute-position.y + self.height + 6px); }
             }
             TextButton {
-                text: root.confirm-delete ? (Playlists.used-by == "" ? "Click again to delete" : "Click again: " + Playlists.used-by) : "Delete";
+                text: root.confirm-delete ? (Playlists.used-by == "" ? @tr("Click again to delete") : @tr("Click again: {}", Playlists.used-by)) : @tr("Delete");
                 glyph: Icons.close;
-                label: root.confirm-delete ? "Delete the smart playlist: press again to confirm" + (Playlists.used-by == "" ? "" : ". " + Playlists.used-by + ": its rule about this playlist will then match nothing") : "Delete the smart playlist";
+                label: !root.confirm-delete ? @tr("Delete the smart playlist") : Playlists.used-by == "" ? @tr("Delete the smart playlist: press again to confirm") : @tr("Delete the smart playlist: press again to confirm. {}: its rule about this playlist will then match nothing", Playlists.used-by);
                 clicked => {
                     if root.confirm-delete {
                         root.confirm-delete = false;
@@ -406,7 +406,7 @@ component PickerRow inherits Rectangle {
     border-radius: Theme.radius-control - 2px;
     background: root.highlighted ? Theme.accent.with-alpha(0.22) : transparent;
     accessible-role: list-item;
-    accessible-label: root.text + (root.checked ? ", chosen" : "");
+    accessible-label: root.checked ? @tr("{}, chosen", root.text) : root.text;
     accessible-item-index: root.index;
     accessible-item-selected: root.checked;
     accessible-action-default => { root.chosen(); }
@@ -533,7 +533,7 @@ export component SmartPicker inherits Rectangle {
                         x: 12px;
                         width: parent.width - 24px;
                         height: 100%;
-                        text: "Type to filter";
+                        text: @tr("Type to filter");
                         vertical-alignment: center;
                         color: Theme.text-faint;
                         font-size: Theme.font-body;
@@ -549,7 +549,7 @@ export component SmartPicker inherits Rectangle {
                         color: Theme.text;
                         font-size: Theme.font-body;
                         selection-background-color: Theme.accent.with-alpha(0.4);
-                        accessible-label: "Filter: " + Picker.title;
+                        accessible-label: @tr("Filter: {}", Picker.title);
                         init => { self.focus(); }
                         edited => {
                             Picker.filter-edited(self.text);
@@ -581,7 +581,7 @@ export component SmartPicker inherits Rectangle {
                 y: lay.preferred-height - 40px;
                 height: 34px;
                 width: parent.width;
-                text: "Nothing matches";
+                text: @tr("Nothing matches");
                 vertical-alignment: center;
                 horizontal-alignment: center;
                 font-size: Theme.font-small;

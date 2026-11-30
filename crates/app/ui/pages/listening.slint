@@ -126,7 +126,7 @@ component Card inherits Rectangle {
                 horizontal-stretch: 0;
                 spacing: 4px;
                 accessible-role: none;
-                Text { text: "Fewer"; font-size: 12px; color: Theme.text-faint; vertical-alignment: center; }
+                Text { text: @tr("Fewer"); font-size: 12px; color: Theme.text-faint; vertical-alignment: center; }
                 for k in 5: Rectangle {
                     y: (parent.height - self.height) / 2;
                     width: 14px;
@@ -134,7 +134,7 @@ component Card inherits Rectangle {
                     border-radius: 3px;
                     background: HeatLook.color((k + 0.5) / 5);
                 }
-                Text { text: "More"; font-size: 12px; color: Theme.text-faint; vertical-alignment: center; }
+                Text { text: @tr("More"); font-size: 12px; color: Theme.text-faint; vertical-alignment: center; }
             }
             if root.action != "": SmallButton {
                 y: (parent.height - self.height) / 2;
@@ -161,7 +161,7 @@ component Tile inherits Rectangle {
     border-color: Theme.border;
     accessible-role: text;
     accessible-label: root.tile.label + ": " + root.tile.value + (root.tile.unit != "" ? " " + root.tile.unit : "")
-        + (root.tile.change != "" ? ", " + (root.tile.trend > 0 ? "up " : root.tile.trend < 0 ? "down " : "") + root.tile.change : "")
+        + (root.tile.change != "" ? ", " + (root.tile.trend > 0 ? @tr("up {}", root.tile.change) : root.tile.trend < 0 ? @tr("down {}", root.tile.change) : root.tile.change) : "")
         + (root.tile.note != "" ? ", " + root.tile.note : "") + (root.tile.tip != "" ? ". " + root.tile.tip : "");
     VerticalLayout {
         padding-left: 18px;
@@ -237,7 +237,7 @@ component OverTime inherits Rectangle {
     private property <int> ticks: ListenStats.ticks.length;
     height: 280px;
     accessible-role: image;
-    accessible-label: "Chart, " + ListenStats.bars-unit + ". Average " + ListenStats.average-text + ". Show as a table lists every bar.";
+    accessible-label: @tr("Chart, {}. Average {}. Show as a table lists every bar.", ListenStats.bars-unit, ListenStats.average-text);
     for t[i] in ListenStats.ticks: Rectangle {
         x: 0;
         y: root.pad-top + root.plot-h * (1 - i / max(1, root.ticks - 1));
@@ -269,7 +269,7 @@ component OverTime inherits Rectangle {
         opacity: root.hovered >= 0 && root.hovered != i ? 0.45 : 1;
         animate opacity { duration: Theme.dur-hover; }
         accessible-role: text;
-        accessible-label: b.full + ": " + (b.future ? "not yet" : b.hours + ", " + b.plays);
+        accessible-label: b.full + ": " + (b.future ? @tr("not yet") : b.hours + ", " + b.plays);
     }
     for b[i] in ListenStats.bars: Text {
         visible: b.show-label;
@@ -292,7 +292,8 @@ component OverTime inherits Rectangle {
         Text {
             x: parent.width + 8px;
             y: -16px;
-            text: "average";
+            text: @tr("average");
+
             font-size: 11px;
             color: Theme.text-dim;
             accessible-role: none;
@@ -334,7 +335,7 @@ component OverTime inherits Rectangle {
             padding-top: 6px;
             padding-bottom: 6px;
             Text { text: bar.full; font-size: Theme.font-small; font-weight: 700; color: Theme.text; }
-            Text { text: bar.future ? "Not yet" : bar.hours + " · " + bar.plays; font-size: 12px; color: Theme.text-dim; }
+            Text { text: bar.future ? @tr("Not yet") : bar.hours + " · " + bar.plays; font-size: 12px; color: Theme.text-dim; }
         }
     }
 }
@@ -343,12 +344,12 @@ component OverTime inherits Rectangle {
 component BarTable inherits VerticalLayout {
     spacing: 0px;
     accessible-role: table;
-    accessible-label: "When you listened, " + ListenStats.bars-unit;
+    accessible-label: @tr("When you listened, {}", ListenStats.bars-unit);
     HorizontalLayout {
         height: 24px;
-        Text { text: "Period"; font-size: 12px; font-weight: 700; color: Theme.text-dim; horizontal-stretch: 2; vertical-alignment: center; }
-        Text { text: "Hours"; font-size: 12px; font-weight: 700; color: Theme.text-dim; horizontal-stretch: 1; vertical-alignment: center; }
-        Text { text: "Plays"; font-size: 12px; font-weight: 700; color: Theme.text-dim; horizontal-stretch: 1; vertical-alignment: center; }
+        Text { text: @tr("Period"); font-size: 12px; font-weight: 700; color: Theme.text-dim; horizontal-stretch: 2; vertical-alignment: center; }
+        Text { text: @tr("Hours"); font-size: 12px; font-weight: 700; color: Theme.text-dim; horizontal-stretch: 1; vertical-alignment: center; }
+        Text { text: @tr("Plays"); font-size: 12px; font-weight: 700; color: Theme.text-dim; horizontal-stretch: 1; vertical-alignment: center; }
     }
     for b in ListenStats.bars: Rectangle {
         height: b.future ? 0px : 24px;
@@ -369,7 +370,7 @@ component TableLink inherits Rectangle {
     height: 22px;
     width: lay.preferred-width;
     accessible-role: button;
-    accessible-label: ListenStats.table-open ? "Hide the table" : "Show as a table";
+    accessible-label: ListenStats.table-open ? @tr("Hide the table") : @tr("Show as a table");
     accessible-action-default => { ListenStats.table-open = !ListenStats.table-open; }
     fs := FocusTarget { activated => { ListenStats.table-open = !ListenStats.table-open; } }
     ta := TouchArea {
@@ -380,7 +381,7 @@ component TableLink inherits Rectangle {
         spacing: 6px;
         Icon { y: (parent.height - self.height) / 2; glyph: Icons.queue; width: 14px; height: 14px; color: ta.has-hover || fs.has-focus ? Theme.text : Theme.text-faint; }
         Text {
-            text: ListenStats.table-open ? "Hide the table" : "Show as a table";
+            text: ListenStats.table-open ? @tr("Hide the table") : @tr("Show as a table");
             font-size: 12px;
             vertical-alignment: center;
             color: ta.has-hover || fs.has-focus ? Theme.text : Theme.text-faint;
@@ -531,7 +532,7 @@ component MiniRow inherits Rectangle {
     background: ta.has-hover ? Theme.hover : transparent;
     animate background { duration: Theme.dur-hover; }
     accessible-role: button;
-    accessible-label: root.item.title + (root.heart ? ", a favourite" : "") + ", " + root.item.sub;
+    accessible-label: (root.heart ? @tr("{}, a favourite", root.item.title) : root.item.title) + ", " + root.item.sub;
     accessible-action-default => { root.open(); }
     fs := FocusTarget { activated => { root.open(); } }
     ta := TouchArea {
@@ -569,8 +570,8 @@ component MiniRow inherits Rectangle {
             y: (parent.height - self.height) / 2;
             glyph: Icons.play;
             size: 36px;
-            tooltip: "Play";
-            label: "Play " + root.item.title;
+            tooltip: @tr("Play");
+            label: @tr("Play {}", root.item.title);
             clicked => { root.play(); }
         }
     }
@@ -587,7 +588,7 @@ component Clock inherits Rectangle {
     private property <int> hovered: -1;
     height: self.top + 7 * (self.cell-h + self.gap);
     accessible-role: table;
-    accessible-label: "Listening clock: plays by weekday and hour";
+    accessible-label: @tr("Listening clock: plays by weekday and hour");
     for h in 24: Text {
         visible: mod(h, 3) == 0;
         x: root.label-w + h * (root.cell + root.gap);
@@ -597,7 +598,7 @@ component Clock inherits Rectangle {
         color: Theme.text-faint;
         accessible-role: none;
     }
-    for d[i] in ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]: Text {
+    for d[i] in [@tr("Mon"), @tr("Tue"), @tr("Wed"), @tr("Thu"), @tr("Fri"), @tr("Sat"), @tr("Sun")]: Text {
         x: 0;
         y: root.top + i * (root.cell-h + root.gap) + (root.cell-h - self.height) / 2;
         text: d;
@@ -645,7 +646,7 @@ component GenreBar inherits HorizontalLayout {
     height: 26px;
     spacing: 12px;
     accessible-role: text;
-    accessible-label: root.genre.name + ", " + root.genre.text + " of plays";
+    accessible-label: @tr("{}, {} of plays", root.genre.name, root.genre.text);
     Text { width: 130px; text: root.genre.name; font-size: Theme.font-small; color: Theme.text; overflow: elide; vertical-alignment: center; accessible-role: none; }
     Rectangle {
         Rectangle {
@@ -725,7 +726,7 @@ component Hero inherits Rectangle {
                 width: self.s;
                 height: self.s;
                 accessible-role: button;
-                accessible-label: "Number " + c.rank + ", " + c.title + ", " + c.sub;
+                accessible-label: @tr("Number {}, {}, {}", c.rank, c.title, c.sub);
                 accessible-action-default => { Actions.open-album(c.id); }
                 Cover {
                     size: parent.s;
@@ -760,7 +761,8 @@ export component ListeningPage inherits Rectangle {
     private property <bool> wide: self.inner >= 1000px;
     private property <int> cols: self.inner >= 960px ? 6 : 3;
     private property <length> tile-w: (self.inner - (self.cols - 1) * 14px) / self.cols;
-    private property <string> unit: ["week", "month", "year", ""][max(0, min(3, ListenStats.range))];
+    private property <string> before-tip: [@tr("The week before"), @tr("The month before"), @tr("The year before"), ""][max(0, min(3, ListenStats.range))];
+    private property <string> after-tip: [@tr("The week after"), @tr("The month after"), @tr("The year after"), ""][max(0, min(3, ListenStats.range))];
     private property <int> artists-shown: ListenStats.artists-all ? ListenStats.artists.length : min(8, ListenStats.artists.length);
     private property <int> albums-shown: ListenStats.albums-all ? ListenStats.albums.length : min(6, ListenStats.albums.length);
     AutoFlickable {
@@ -774,9 +776,9 @@ export component ListeningPage inherits Rectangle {
             HorizontalLayout {
                 spacing: 20px;
                 alignment: start;
-                Text { text: "Listening"; font-size: Theme.font-display; font-weight: 800; color: Theme.text; }
+                Text { text: @tr("Listening"); font-size: Theme.font-display; font-weight: 800; color: Theme.text; }
                 Text {
-                    text: ListenStats.loading && ListenStats.subtitle == "" ? "Counting\u{2026}" : ListenStats.subtitle;
+                    text: ListenStats.loading && ListenStats.subtitle == "" ? @tr("Counting\u{2026}") : ListenStats.subtitle;
                     font-size: Theme.font-title;
                     color: Theme.text-dim;
                     vertical-alignment: bottom;
@@ -789,9 +791,9 @@ export component ListeningPage inherits Rectangle {
                 alignment: start;
                 Segmented {
                     y: (parent.height - self.height) / 2;
-                    options: ["Week", "Month", "Year", "All time"];
+                    options: [@tr("Week"), @tr("Month"), @tr("Year"), @tr("All time")];
                     selected: ListenStats.range;
-                    label: "Period";
+                    label: @tr("Period");
                     chosen(i) => { ListenStats.choose-range(i); }
                 }
                 if ListenStats.range != 3: HorizontalLayout {
@@ -801,7 +803,7 @@ export component ListeningPage inherits Rectangle {
                         glyph: Icons.chevron-left;
                         size: 32px;
                         enabled: ListenStats.can-back;
-                        tooltip: "The " + root.unit + " before";
+                        tooltip: root.before-tip;
                         clicked => { ListenStats.step(-1); }
                     }
                     Text {
@@ -818,7 +820,7 @@ export component ListeningPage inherits Rectangle {
                         glyph: Icons.chevron-right;
                         size: 32px;
                         enabled: ListenStats.can-forward;
-                        tooltip: "The " + root.unit + " after";
+                        tooltip: root.after-tip;
                         clicked => { ListenStats.step(1); }
                     }
                 }
@@ -851,7 +853,7 @@ export component ListeningPage inherits Rectangle {
                     y: 0;
                     width: root.wide ? (parent.width - Gap.card) * 0.574 : parent.width;
                     height: root.wide ? parent.height : self.natural;
-                    title: "When you listened";
+                    title: @tr("When you listened");
                     side: ListenStats.bars-unit;
                     OverTime { }
                     TableLink { }
@@ -862,9 +864,9 @@ export component ListeningPage inherits Rectangle {
                     y: root.wide ? 0px : over.height + Gap.card;
                     width: root.wide ? parent.width - over.width - Gap.card : parent.width;
                     height: root.wide ? parent.height : self.natural;
-                    title: "Top artists";
-                    action: ListenStats.artists.length > 8 ? (ListenStats.artists-all ? "Show fewer" : "See all") : "";
-                    action-label: ListenStats.artists-all ? "Show the first 8 artists" : "Show all " + ListenStats.artists.length + " top artists";
+                    title: @tr("Top artists");
+                    action: ListenStats.artists.length > 8 ? (ListenStats.artists-all ? @tr("Show fewer") : @tr("See all")) : "";
+                    action-label: ListenStats.artists-all ? @tr("Show the first 8 artists") : @tr("Show all {n} top artist" | "Show all {n} top artists" % ListenStats.artists.length);
                     act => { ListenStats.artists-all = !ListenStats.artists-all; }
                     VerticalLayout {
                         spacing: 0px;
@@ -889,9 +891,9 @@ export component ListeningPage inherits Rectangle {
                     y: 0;
                     width: root.wide ? (parent.width - Gap.card) / 2 : parent.width;
                     height: root.wide ? parent.height : self.natural;
-                    title: "Top albums";
-                    action: ListenStats.albums.length > 6 ? (ListenStats.albums-all ? "Show fewer" : "See all") : "";
-                    action-label: ListenStats.albums-all ? "Show the first 6 albums" : "Show all " + ListenStats.albums.length + " top albums";
+                    title: @tr("Top albums");
+                    action: ListenStats.albums.length > 6 ? (ListenStats.albums-all ? @tr("Show fewer") : @tr("See all")) : "";
+                    action-label: ListenStats.albums-all ? @tr("Show the first 6 albums") : @tr("Show all {n} top album" | "Show all {n} top albums" % ListenStats.albums.length);
                     act => { ListenStats.albums-all = !ListenStats.albums-all; }
                     Rectangle {
                         height: ceil(root.albums-shown / 3) * (albums.cell + 44px + 16px) - 16px;
@@ -910,8 +912,8 @@ export component ListeningPage inherits Rectangle {
                     y: root.wide ? 0px : albums.height + Gap.card;
                     width: root.wide ? parent.width - albums.width - Gap.card : parent.width;
                     height: root.wide ? parent.height : self.natural;
-                    title: "Top tracks";
-                    action: ListenStats.tracks.length > 0 ? "Play all" : "";
+                    title: @tr("Top tracks");
+                    action: ListenStats.tracks.length > 0 ? @tr("Play all") : "";
                     action-glyph: Icons.play;
                     action-label: ListenStats.top-label;
                     act => { ListenStats.play-top(0); }
@@ -934,15 +936,15 @@ export component ListeningPage inherits Rectangle {
                     y: 0;
                     width: root.wide ? (parent.width - Gap.card) * 0.574 : parent.width;
                     height: root.wide ? parent.height : self.natural;
-                    title: "Listening clock";
+                    title: @tr("Listening clock");
                     legend: true;
                     Clock { }
                     StyledText {
-                        text: @markdown("Busiest <font color='\{Theme.text}'>**\{ListenStats.insight[0]}**</font> · evenings <font color='\{Theme.text}'>**\{ListenStats.insight[1]}**</font> · weekends <font color='\{Theme.text}'>**\{ListenStats.insight[2]}**</font> · quietest <font color='\{Theme.text}'>**\{ListenStats.insight[3]}**</font>");
+                        text: @markdown("\{@tr("Busiest")} <font color='\{Theme.text}'>**\{ListenStats.insight[0]}**</font> · \{@tr("evenings")} <font color='\{Theme.text}'>**\{ListenStats.insight[1]}**</font> · \{@tr("weekends")} <font color='\{Theme.text}'>**\{ListenStats.insight[2]}**</font> · \{@tr("quietest")} <font color='\{Theme.text}'>**\{ListenStats.insight[3]}**</font>");
                         default-font-size: Theme.font-small;
                         default-color: Theme.text-dim;
                         accessible-role: text;
-                        accessible-label: "Busiest hour: " + ListenStats.insight[0] + ". Evenings, 18 to 24: " + ListenStats.insight[1] + " of plays. Weekends: " + ListenStats.insight[2] + ". Quietest hour: " + ListenStats.insight[3] + ".";
+                        accessible-label: @tr("Busiest hour: {}. Evenings, 18 to 24: {} of plays. Weekends: {}. Quietest hour: {}.", ListenStats.insight[0], ListenStats.insight[1], ListenStats.insight[2], ListenStats.insight[3]);
                     }
                 }
                 genres := Card {
@@ -950,14 +952,14 @@ export component ListeningPage inherits Rectangle {
                     y: root.wide ? 0px : clock.height + Gap.card;
                     width: root.wide ? parent.width - clock.width - Gap.card : parent.width;
                     height: root.wide ? parent.height : self.natural;
-                    title: "Genres";
-                    side: "share of plays";
+                    title: @tr("Genres");
+                    side: @tr("share of plays");
                     VerticalLayout {
                         spacing: 0px;
                         for g in ListenStats.genres: GenreBar { genre: g; }
                     }
                     if ListenStats.genres.length == 0: Text {
-                        text: "No genre tags.";
+                        text: @tr("No genre tags.");
                         font-size: 12px;
                         color: Theme.text-faint;
                         wrap: word-wrap;
@@ -973,7 +975,7 @@ export component ListeningPage inherits Rectangle {
                     y: 0;
                     width: root.wide ? (parent.width - Gap.card) / 2 : parent.width;
                     height: root.wide ? parent.height : self.natural;
-                    title: "First listened";
+                    title: @tr("First listened");
                     side: ListenStats.firsts-side;
                     VerticalLayout {
                         spacing: 0px;
@@ -990,10 +992,10 @@ export component ListeningPage inherits Rectangle {
                     y: root.wide ? 0px : firsts.height + Gap.card;
                     width: root.wide ? parent.width - firsts.width - Gap.card : parent.width;
                     height: root.wide ? parent.height : self.natural;
-                    title: "Forgotten favourites";
-                    action: ListenStats.forgotten.length > 0 ? "Play all" : "";
+                    title: @tr("Forgotten favourites");
+                    action: ListenStats.forgotten.length > 0 ? @tr("Play all") : "";
                     action-glyph: Icons.shuffle;
-                    action-label: "Play every forgotten favourite, shuffled";
+                    action-label: @tr("Play every forgotten favourite, shuffled");
                     act => { ListenStats.play-forgotten(-1); }
                     VerticalLayout {
                         spacing: 0px;
@@ -1005,7 +1007,7 @@ export component ListeningPage inherits Rectangle {
                         }
                     }
                     if ListenStats.forgotten.length == 0: Text {
-                        text: "Favourites unplayed for six months show here.";
+                        text: @tr("Favourites unplayed for six months show here.");
                         font-size: Theme.font-small;
                         color: Theme.text-dim;
                         wrap: word-wrap;

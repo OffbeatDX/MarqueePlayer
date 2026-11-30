@@ -50,8 +50,10 @@ graphics, sound or D-Bus libraries (libpipewire must be the system's).
   that raises it. Tag editing keeps permissions, owner and extended attributes, not the creation
   time, and refuses symbolic links.
 - **Drops** from a file manager work on X11 (they play), not on Wayland.
-- **Fonts**: the desktop's UI font unless `theme.toml`'s `font_family` names one. CJK titles need
-  a CJK font (such as Noto Sans CJK).
+- **Fonts**: the desktop's UI font unless `theme.toml`'s `font_family` names one. The Chinese,
+  Japanese and Korean interfaces, and CJK titles, need a CJK font: `fonts-noto-cjk` (Debian,
+  Ubuntu), `google-noto-sans-cjk-fonts` (Fedora), `noto-fonts-cjk` (Arch), `noto-sans-cjk-fonts`
+  (openSUSE). The AppImage carries Noto Sans CJK as a fallback.
 - **Not on Linux**: snap layouts, "Default apps" (the desktop file declares the formats), "Start
   with Windows" (use the desktop's Autostart).
 

@@ -1,5 +1,11 @@
 package com.offbeatdx.marquee.core.stats
 
+import com.offbeatdx.marquee.core.text.Text
+import com.offbeatdx.marquee.core.text.Words
+import com.offbeatdx.marquee.core.text.duration
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.time.format.TextStyle
 import com.offbeatdx.marquee.core.subsonic.Song
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -42,7 +48,7 @@ object PlayLog {
     }
 }
 
-enum class StatsPeriod(val title: String) { Week("Week"), Month("Month"), Year("Year"), All("All time") }
+enum class StatsPeriod { Week, Month, Year, All }
 
 data class Totals(val heardMs: Long, val plays: Int, val artists: Int, val albums: Int)
 
@@ -74,26 +80,25 @@ data class ListeningStats(
 ) {
     val empty: Boolean get() = totals.plays == 0
 
-    /** "12% more than last week", "the same as last month"; null with nothing to compare. */
-    fun change(now: Long, before: Long?, unit: String = periodUnit()): String? {
+    /** "12% more than last week", "the same as last month"; null with nothing to compare (or for all time). */
+    fun change(now: Long, before: Long?, words: Words): String? {
         if (before == null || before <= 0) return null
         val pct = ((now - before) * 100.0 / before).roundToInt()
+        val (same, more, less) = when (period) {
+            StatsPeriod.Week -> Triple(Text.StatsSameWeek, Text.StatsMoreWeek, Text.StatsLessWeek)
+            StatsPeriod.Month -> Triple(Text.StatsSameMonth, Text.StatsMoreMonth, Text.StatsLessMonth)
+            StatsPeriod.Year -> Triple(Text.StatsSameYear, Text.StatsMoreYear, Text.StatsLessYear)
+            StatsPeriod.All -> return null
+        }
         return when {
-            pct == 0 -> "the same as last $unit"
-            pct > 0 -> "$pct% more than last $unit"
-            else -> "${-pct}% less than last $unit"
+            pct == 0 -> words[same]
+            pct > 0 -> words[more, pct]
+            else -> words[less, -pct]
         }
     }
 
-    private fun periodUnit() = when (period) {
-        StatsPeriod.Week -> "week"
-        StatsPeriod.Month -> "month"
-        StatsPeriod.Year -> "year"
-        StatsPeriod.All -> "time"
-    }
-
     companion object {
-        fun compute(plays: List<Play>, period: StatsPeriod, nowMs: Long, zone: ZoneId): ListeningStats {
+        fun compute(plays: List<Play>, period: StatsPeriod, nowMs: Long, zone: ZoneId, words: Words): ListeningStats {
             val now = Instant.ofEpochMilli(nowMs).atZone(zone)
             val start = periodStart(period, now)
             val prevStart = start?.let { previousStart(period, it) }
@@ -121,14 +126,14 @@ data class ListeningStats(
             return ListeningStats(
                 period = period,
                 startMs = start?.toInstant()?.toEpochMilli(),
-                label = label(period, now),
+                label = label(period, now, words),
                 totals = totals(inPeriod),
                 previous = before?.let(::totals),
                 topArtists = rank(inPeriod, { it.artistId ?: it.artist }) { s, plays, heard ->
-                    Ranked(s.artistId, s.artist ?: "Unknown artist", null, s.coverArt, plays, heard)
+                    Ranked(s.artistId, s.artist ?: words[Text.UnknownArtist], null, s.coverArt, plays, heard)
                 },
                 topAlbums = rank(inPeriod, { it.albumId ?: it.album }) { s, plays, heard ->
-                    Ranked(s.albumId, s.album ?: "Unknown album", s.artist, s.coverArt, plays, heard)
+                    Ranked(s.albumId, s.album ?: words[Text.UnknownAlbum], s.artist, s.coverArt, plays, heard)
                 },
                 topTracks = rank(inPeriod, { it.id }) { s, plays, heard ->
                     Ranked(s.id, s.title, s.artist, s.coverArt, plays, heard, s)
@@ -177,20 +182,16 @@ data class ListeningStats(
             StatsPeriod.All -> start
         }
 
-        private val MONTHS = listOf("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
-
-        private fun label(period: StatsPeriod, now: ZonedDateTime) = when (period) {
-            StatsPeriod.Week -> "this week"
-            StatsPeriod.Month -> "in ${MONTHS[now.monthValue - 1]}"
-            StatsPeriod.Year -> "in ${now.year}"
-            StatsPeriod.All -> "in all"
+        private fun label(period: StatsPeriod, now: ZonedDateTime, words: Words) = when (period) {
+            StatsPeriod.Week -> words[Text.StatsThisWeek]
+            StatsPeriod.Month -> words[Text.StatsInMonth, now.month.getDisplayName(TextStyle.FULL, words.locale)]
+            StatsPeriod.Year -> words[Text.StatsInYear, now.year]
+            StatsPeriod.All -> words[Text.StatsInAll]
         }
 
-        /** "29 November 2026". */
-        fun dateLabel(ms: Long, zone: ZoneId): String {
-            val d = Instant.ofEpochMilli(ms).atZone(zone).toLocalDate()
-            return "${d.dayOfMonth} ${MONTHS[d.monthValue - 1]} ${d.year}"
-        }
+        /** "29 November 2026" ("November 29, 2026" in American English): the language's long date. */
+        fun dateLabel(ms: Long, zone: ZoneId, words: Words): String =
+            Instant.ofEpochMilli(ms).atZone(zone).toLocalDate().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(words.locale))
 
         fun currentStreak(days: Set<LocalDate>, today: LocalDate): Int {
             var d = if (today in days) today else today.minusDays(1)
@@ -215,14 +216,6 @@ data class ListeningStats(
         }
 
         /** "12 h 5 min", "45 min", "under a minute". */
-        fun hoursLabel(ms: Long): String {
-            val min = ms / 60_000
-            return when {
-                min < 1 -> "under a minute"
-                min < 60 -> "$min min"
-                min % 60 == 0L -> "${min / 60} h"
-                else -> "${min / 60} h ${min % 60} min"
-            }
-        }
+        fun hoursLabel(ms: Long, words: Words): String = words.duration(ms, underMinute = true)
     }
 }

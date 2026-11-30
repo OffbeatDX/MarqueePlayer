@@ -86,7 +86,7 @@ pub fn record_play(st: &Rc<State>, id: i64, listened_ms: i64) -> i64 {
     let destination = play_destination(&st.settings.borrow(), &st.db).ok().flatten();
     st.session.borrow_mut().plays.push_back((play, destination));
     if !save_plays(st, true) {
-        crate::views::flash(st, "Could not count the play: the library cannot be written now. It is tried again");
+        crate::views::flash(st, &tr!("Could not count the play: the library cannot be written now. It is tried again"));
     }
     at
 }

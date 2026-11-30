@@ -30,9 +30,9 @@ on the first failure, before packaging. Options: `--skip-checks` (no tests or cl
    0.3.65 or newer to build against (`MP_PIPEWIRE_PREFIX`, default
    `~/.local/share/mp-build/pipewire-0.3.65`, made by `packaging/linux/pipewire-sdk.sh`),
    pkg-config, desktop-file-utils, appstream, patchelf, binutils, curl, the fallback font and the
-   bundled libraries; it downloads appimagetool 1.9.1 and the AppImage runtime (pinned, SHA-256
-   checked) into `MP_APPIMAGE_TOOLS` (default `~/.local/share/mp-build/appimage-tools`). macOS: the
-   Xcode command line tools from `/usr/bin`.
+   bundled libraries; it downloads appimagetool 1.9.1, the AppImage runtime and Noto Sans CJK
+   2.004 Regular with its licence (pinned, SHA-256 checked) into `MP_APPIMAGE_TOOLS` (default
+   `~/.local/share/mp-build/appimage-tools`). macOS: the Xcode command line tools from `/usr/bin`.
 2. **Tests and clippy** (`cargo test --workspace --release`, `cargo clippy --workspace
    --all-targets -- -D warnings`), each without and with `--features marquee-player/bench`.
 3. **Builds** with `MP_RELEASE_BUILD=1` in the `dist` profile (release plus line tables, in
@@ -198,8 +198,9 @@ the launcher says so in a dialog. Runs on Ubuntu 22.10+, Debian 12+, Fedora 36+,
 Pop!_OS 22.04, openSUSE Tumbleweed, Arch and the like.
 
 It carries `usr/bin/MarqueePlayer` (RUNPATH `$ORIGIN/../lib`), libxkbcommon, libxkbcommon-x11 and
-libxcb-xkb, DejaVu Sans as a fallback font (`fonts.conf`, set by `AppRun` unless
-`FONTCONFIG_FILE` is), the desktop file, icons, metainfo, README, licence and notices. Everything
+libxcb-xkb, DejaVu Sans and Noto Sans CJK Regular as fallback fonts after the system's
+(`fonts.conf`, set by `AppRun` unless `FONTCONFIG_FILE` is; it gives each CJK language its
+regional face), the desktop file, icons, metainfo, README, licence and notices. Everything
 else comes from the system (glibc, libstdc++, PipeWire, ALSA, fontconfig, freetype, Wayland and
 X11, EGL, GL, Vulkan, D-Bus), following the AppImage project's exclusion list; the release refuses
 a binary that links anything else. The static type-2 runtime needs no libfuse2; without FUSE run

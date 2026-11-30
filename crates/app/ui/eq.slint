@@ -89,7 +89,7 @@ component EqCurve inherits Rectangle {
     border-color: Theme.border;
     clip: true;
     accessible-role: image;
-    accessible-label: "The equalizer's curve: " + Equalizer.preset + (Equalizer.on ? "" : ", off") + ", preamp " + Equalizer.preamp;
+    accessible-label: Equalizer.on ? @tr("The equalizer's curve: {}, preamp {}", Equalizer.preset, Equalizer.preamp) : @tr("The equalizer's curve: {}, off, preamp {}", Equalizer.preset, Equalizer.preamp);
     // dB lines (the curve spans +-15 dB).
     for db in [12, 6, 0, -6, -12]: Rectangle {
         y: (0.5 - db / 30) * root.height;
@@ -264,7 +264,7 @@ component EqCurve inherits Rectangle {
     if Equalizer.curve-total != "": Text {
         x: parent.width - self.width - 8px;
         y: 6px;
-        text: "\u{2014} with the preamp, " + Equalizer.preamp;
+        text: @tr("\u{2014} with the preamp, {}", Equalizer.preamp);
         font-size: 11px;
         color: Theme.text-faint;
         accessible-role: none;
@@ -395,8 +395,8 @@ component EqSliders inherits Rectangle {
         if root.chosen >= 0 { Actions.reveal(self.absolute-position.y, self.height); }
     }
     accessible-role: groupbox;
-    accessible-label: "Equalizer bands";
-    accessible-description: "Left and Right choose a band, Up and Down change it";
+    accessible-label: @tr("Equalizer bands");
+    accessible-description: @tr("Left and Right choose a band, Up and Down change it");
     function nudge(by: float) {
         Actions.eq-gain(root.cursor, Equalizer.gains[root.cursor] + by);
     }
@@ -480,7 +480,7 @@ component EqBandEditor inherits Rectangle {
                 horizontal-stretch: 0;
                 text: root.band.kind-name;
                 glyph: Icons.collapse;
-                label: "Band " + root.band.number + " kind: " + root.band.kind-name + ". Choose another";
+                label: @tr("Band {} kind: {}. Choose another", root.band.number, root.band.kind-name);
                 clicked => { Actions.eq-band-kind-menu(root.index, self.absolute-position.x, self.absolute-position.y + self.height + 6px); }
             }
             Rectangle { horizontal-stretch: 1; }
@@ -488,8 +488,8 @@ component EqBandEditor inherits Rectangle {
                 glyph: Icons.close;
                 size: 32px;
                 icon-size: 16px;
-                label: "Remove band " + root.band.number;
-                tooltip: "Remove this band";
+                label: @tr("Remove band {}", root.band.number);
+                tooltip: @tr("Remove this band");
                 clicked => { Actions.eq-band-remove(root.index); }
             }
         }
@@ -499,19 +499,19 @@ component EqBandEditor inherits Rectangle {
             alignment: start;
             HorizontalLayout {
                 spacing: 8px;
-                Text { text: "Frequency"; vertical-alignment: center; font-size: Theme.font-small; color: Theme.text-dim; }
-                Stepper { label: "Band " + root.band.number + " frequency"; value: root.band.freq; value-width: 72px; step(d) => { Actions.eq-band-step(root.index, "freq", d); } }
+                Text { text: @tr("Frequency"); vertical-alignment: center; font-size: Theme.font-small; color: Theme.text-dim; }
+                Stepper { label: @tr("Band {} frequency", root.band.number); value: root.band.freq; value-width: 72px; step(d) => { Actions.eq-band-step(root.index, "freq", d); } }
             }
             if root.band.has-gain: HorizontalLayout {
                 spacing: 8px;
-                Text { text: "Gain"; vertical-alignment: center; font-size: Theme.font-small; color: Theme.text-dim; }
-                Stepper { label: "Band " + root.band.number + " gain"; value: root.band.gain; value-width: 72px; step(d) => { Actions.eq-band-step(root.index, "gain", d); } }
+                Text { text: @tr("Gain"); vertical-alignment: center; font-size: Theme.font-small; color: Theme.text-dim; }
+                Stepper { label: @tr("Band {} gain", root.band.number); value: root.band.gain; value-width: 72px; step(d) => { Actions.eq-band-step(root.index, "gain", d); } }
             }
             HorizontalLayout {
                 spacing: 8px;
                 Text { text: root.band.width-label; vertical-alignment: center; font-size: Theme.font-small; color: Theme.text-dim; }
                 Stepper {
-                    label: "Band " + root.band.number + " " + root.band.width-label;
+                    label: @tr("Band {} {}", root.band.number, root.band.width-label);
                     value: root.band.q;
                     value-width: root.band.width-label == "Q" ? 48px : 92px;
                     step(d) => { Actions.eq-band-step(root.index, "q", d); }
@@ -548,9 +548,9 @@ export component EqualizerSection inherits VerticalLayout {
     head := VerticalLayout {
         spacing: 4px;
         padding-bottom: 4px;
-        Text { text: "Equalizer"; font-size: Theme.font-heading; font-weight: 700; color: Theme.text; accessible-role: none; }
+        Text { text: @tr("Equalizer"); font-size: Theme.font-heading; font-weight: 700; color: Theme.text; accessible-role: none; }
         Text {
-            text: "Copy and Paste work with Equalizer APO, AutoEq, Room EQ Wizard and EasyEffects.";
+            text: @tr("Copy and Paste work with Equalizer APO, AutoEq, Room EQ Wizard and EasyEffects.");
             font-size: Theme.font-small;
             color: Theme.text-faint;
             wrap: word-wrap;
@@ -563,8 +563,8 @@ export component EqualizerSection inherits VerticalLayout {
     SettingCard {
         SwitchRow {
             divider: false;
-            label: "Equalizer";
-            hint: Equalizer.on ? Equalizer.preset + (Equalizer.per-device ? ", for " + Equalizer.device : "") : "";
+            label: @tr("Equalizer");
+            hint: !Equalizer.on ? "" : Equalizer.per-device ? @tr("{}, for {}", Equalizer.preset, Equalizer.device) : Equalizer.preset;
             checked: Equalizer.on;
             toggled => { Actions.eq-toggle(); }
         }
@@ -582,7 +582,7 @@ export component EqualizerSection inherits VerticalLayout {
                     horizontal-stretch: 0;
                     text: Equalizer.preset;
                     glyph: Icons.collapse;
-                    label: "Preset: " + Equalizer.preset + ". Choose another, save, import or export";
+                    label: @tr("Preset: {}. Choose another, save, import or export", Equalizer.preset);
                     clicked => { Actions.eq-preset-menu(self.absolute-position.x, self.absolute-position.y + self.height + 6px); }
                 }
                 Rectangle { horizontal-stretch: 1; }
@@ -590,30 +590,30 @@ export component EqualizerSection inherits VerticalLayout {
                     horizontal-stretch: 0;
                     // Outlined for a moment when "Find a setting" leads here.
                     border-radius: Theme.radius-pill;
-                    border-width: SettingsView.highlight == "Copy equalizer settings" || SettingsView.highlight == "Paste equalizer settings" ? 2px : 0;
+                    border-width: SettingsView.highlight == @tr("Copy equalizer settings") || SettingsView.highlight == @tr("Paste equalizer settings") ? 2px : 0;
                     border-color: Theme.accent;
                     width: clip-lay.preferred-width;
                     clip-lay := HorizontalLayout {
                         spacing: 4px;
                         TextButton {
-                            text: "Copy";
+                            text: @tr("Copy");
                             glyph: Icons.copy;
-                            label: "Copy the equalizer as Equalizer APO text" + (Keys.eq-copy != "" ? " (" + Keys.eq-copy + ")" : "");
+                            label: @tr("Copy the equalizer as Equalizer APO text") + (Keys.eq-copy != "" ? " (" + Keys.eq-copy + ")" : "");
                             clicked => { Actions.eq-copy(); }
                         }
                         IconButton {
                             glyph: Icons.collapse;
                             size: 36px;
                             icon-size: 18px;
-                            label: "Copy as another format: a GraphicEQ curve or an EasyEffects preset";
-                            tooltip: "Copy as…";
+                            label: @tr("Copy as another format: a GraphicEQ curve or an EasyEffects preset");
+                            tooltip: @tr("Copy as…");
                             clicked => { Actions.eq-copy-menu(self.absolute-position.x, self.absolute-position.y + self.height + 6px); }
                         }
                         Rectangle { width: 4px; }
                         TextButton {
-                            text: EqPreview.reading ? "Reading…" : "Paste";
+                            text: EqPreview.reading ? @tr("Reading…") : @tr("Paste");
                             glyph: Icons.paste;
-                            label: "Paste equalizer settings from the clipboard (Equalizer APO, AutoEq, Room EQ Wizard, EasyEffects), shown before they apply" + (Keys.eq-paste != "" ? " (" + Keys.eq-paste + ")" : "");
+                            label: @tr("Paste equalizer settings from the clipboard (Equalizer APO, AutoEq, Room EQ Wizard, EasyEffects), shown before they apply") + (Keys.eq-paste != "" ? " (" + Keys.eq-paste + ")" : "");
                             clicked => { Actions.eq-paste(); }
                         }
                     }
@@ -624,17 +624,17 @@ export component EqualizerSection inherits VerticalLayout {
                 spacing: 10px;
                 Segmented {
                     y: (parent.height - self.height) / 2;
-                    label: "Equalizer view";
-                    options: ["Graphic", "Parametric"];
+                    label: @tr("Equalizer view");
+                    options: [@tr("Graphic"), @tr("Parametric")];
                     selected: Equalizer.graphic ? 0 : 1;
                     chosen(i) => { Actions.eq-mode(i); }
                 }
                 Rectangle { horizontal-stretch: 1; }
                 TextButton {
                     horizontal-stretch: 0;
-                    text: "Reset";
+                    text: @tr("Reset");
                     glyph: Icons.refresh;
-                    label: "Reset the equalizer to flat";
+                    label: @tr("Reset the equalizer to flat");
                     clicked => { Actions.eq-reset(); }
                 }
             }
@@ -660,24 +660,24 @@ export component EqualizerSection inherits VerticalLayout {
                     alignment: start;
                     spacing: 8px;
                     if Equalizer.can-add: TextButton {
-                        text: "Add band";
+                        text: @tr("Add band");
                         glyph: Icons.plus;
-                        label: "Add a band";
+                        label: @tr("Add a band");
                         clicked => { Actions.eq-band-add(); }
                     }
-                    if !Equalizer.can-add: Text { text: Equalizer.max-bands + " bands is the most."; font-size: Theme.font-small; color: Theme.text-faint; vertical-alignment: center; }
+                    if !Equalizer.can-add: Text { text: @tr("{n} band is the most." | "{n} bands is the most." % Equalizer.max-bands); font-size: Theme.font-small; color: Theme.text-faint; vertical-alignment: center; }
                 }
             }
             if Equalizer.rate-note != "": Text { text: Equalizer.rate-note; font-size: Theme.font-small; color: Theme.text-faint; }
         }
         SettingRow {
-            label: "Preamp";
-            find-key: "Equalizer preamp";
-            hint: Equalizer.auto-preamp ? "Lowered by the largest boost, so nothing clips." : "The peak limiter still catches clipping.";
+            label: @tr("Preamp");
+            find-key: @tr("Equalizer preamp");
+            hint: Equalizer.auto-preamp ? @tr("Lowered by the largest boost, so nothing clips.") : @tr("The peak limiter still catches clipping.");
             HorizontalLayout {
                 spacing: 10px;
                 if !Equalizer.auto-preamp: Stepper {
-                    label: "Equalizer preamp";
+                    label: @tr("Equalizer preamp");
                     value: Equalizer.preamp;
                     value-width: 72px;
                     step(d) => { Actions.eq-preamp-step(d); }
@@ -690,17 +690,17 @@ export component EqualizerSection inherits VerticalLayout {
                     color: Theme.text-dim;
                 }
                 Segmented {
-                    label: "Equalizer preamp";
-                    options: ["Auto", "Manual"];
+                    label: @tr("Equalizer preamp");
+                    options: [@tr("Auto"), @tr("Manual")];
                     selected: Equalizer.auto-preamp ? 0 : 1;
                     chosen(i) => { Actions.eq-preamp-mode(i); }
                 }
             }
         }
         if Equalizer.device != "": SwitchRow {
-            label: "Separate setting for " + Equalizer.device;
-            find-key: "Separate setting for this device";
-            hint: Equalizer.per-device ? "Other devices share another." : "";
+            label: @tr("Separate setting for {}", Equalizer.device);
+            find-key: @tr("Separate setting for this device");
+            hint: Equalizer.per-device ? @tr("Other devices share another.") : "";
             checked: Equalizer.per-device;
             toggled => { Actions.eq-per-device(); }
         }
@@ -720,7 +720,7 @@ component EqPreviewCurve inherits Rectangle {
     border-color: Theme.border;
     clip: true;
     accessible-role: image;
-    accessible-label: "The curve it would play, drawn over the one playing now" + (EqPreview.curve-target != "" ? ", with the GraphicEQ curve it follows" : "");
+    accessible-label: EqPreview.curve-target != "" ? @tr("The curve it would play, drawn over the one playing now, with the GraphicEQ curve it follows") : @tr("The curve it would play, drawn over the one playing now");
     for db in [12, 6, 0, -6, -12]: Rectangle {
         y: (0.5 - db / 30) * root.height;
         height: 1px;
@@ -806,7 +806,7 @@ component EqPreviewRow inherits Rectangle {
     in property <EqBandRow> band;
     height: 26px;
     accessible-role: text;
-    accessible-label: "Filter " + root.band.number + ": " + root.band.kind-name + ", " + root.band.freq + (root.band.has-gain ? ", " + root.band.gain : "") + ", " + root.band.width-label + " " + root.band.q;
+    accessible-label: root.band.has-gain ? @tr("Filter {}: {}, {}, {}, {} {}", root.band.number, root.band.kind-name, root.band.freq, root.band.gain, root.band.width-label, root.band.q) : @tr("Filter {}: {}, {}, {} {}", root.band.number, root.band.kind-name, root.band.freq, root.band.width-label, root.band.q);
     HorizontalLayout {
         spacing: 10px;
         Text { width: 26px; text: root.band.number; horizontal-alignment: right; vertical-alignment: center; font-size: Theme.font-small; color: Theme.text-faint; accessible-role: none; }
@@ -942,9 +942,9 @@ export component EqPreviewPanel inherits Rectangle {
                         EqPreviewCurve { }
                         HorizontalLayout {
                             spacing: 18px;
-                            LegendItem { colour: Theme.accent; text: "What it would play"; }
+                            LegendItem { colour: Theme.accent; text: @tr("What it would play"); }
                             LegendItem { colour: Theme.text-faint; thickness: 1.5px; text: EqPreview.now-label; }
-                            if EqPreview.curve-target != "": LegendItem { colour: Theme.text; thickness: 1px; text: "The GraphicEQ curve"; }
+                            if EqPreview.curve-target != "": LegendItem { colour: Theme.text; thickness: 1px; text: @tr("The GraphicEQ curve"); }
                             Rectangle { horizontal-stretch: 1; }
                         }
                         if EqPreview.notes.length > 0: VerticalLayout {
@@ -953,7 +953,7 @@ export component EqPreviewPanel inherits Rectangle {
                             for n in EqPreview.notes: HorizontalLayout {
                                 spacing: 8px;
                                 accessible-role: text;
-                                accessible-label: (n.kind == 2 ? "Left out: " : n.kind == 1 ? "Approximated: " : "") + n.text;
+                                accessible-label: (n.kind == 2 ? @tr("Left out: ") : n.kind == 1 ? @tr("Approximated: ") : "") + n.text;
                                 VerticalLayout {
                                     alignment: start;
                                     padding-top: 1px;
@@ -980,10 +980,10 @@ export component EqPreviewPanel inherits Rectangle {
                                 spacing: 10px;
                                 height: 22px;
                                 Text { width: 26px; text: "#"; horizontal-alignment: right; font-size: 12px; color: Theme.text-faint; accessible-role: none; }
-                                Text { width: 96px; text: "Type"; font-size: 12px; color: Theme.text-faint; accessible-role: none; }
-                                Text { width: 84px; text: "Frequency"; horizontal-alignment: right; font-size: 12px; color: Theme.text-faint; accessible-role: none; }
-                                Text { width: 76px; text: "Gain"; horizontal-alignment: right; font-size: 12px; color: Theme.text-faint; accessible-role: none; }
-                                Text { horizontal-stretch: 1; text: "Width"; font-size: 12px; color: Theme.text-faint; accessible-role: none; }
+                                Text { width: 96px; text: @tr("Type"); font-size: 12px; color: Theme.text-faint; accessible-role: none; }
+                                Text { width: 84px; text: @tr("Frequency"); horizontal-alignment: right; font-size: 12px; color: Theme.text-faint; accessible-role: none; }
+                                Text { width: 76px; text: @tr("Gain"); horizontal-alignment: right; font-size: 12px; color: Theme.text-faint; accessible-role: none; }
+                                Text { horizontal-stretch: 1; text: @tr("Width"); font-size: 12px; color: Theme.text-faint; accessible-role: none; }
                             }
                             Rectangle { height: 1px; background: Theme.border; }
                             for b in EqPreview.rows: EqPreviewRow { band: b; }
@@ -1004,7 +1004,7 @@ export component EqPreviewPanel inherits Rectangle {
                         width: EqPreview.refused ? self.min-width : 0px;
                         tabbable: EqPreview.refused;
                         horizontal-stretch: 0;
-                        text: "Close";
+                        text: @tr("Close");
                         primary: true;
                         zone: "dialog";
                         clicked => { Actions.eq-preview-cancel(); }
@@ -1014,9 +1014,9 @@ export component EqPreviewPanel inherits Rectangle {
                         width: EqPreview.refused ? 0px : self.min-width;
                         tabbable: !EqPreview.refused;
                         horizontal-stretch: 0;
-                        text: "Cancel";
+                        text: @tr("Cancel");
                         zone: "dialog";
-                        label: "Cancel: leave the equalizer as it is";
+                        label: @tr("Cancel: leave the equalizer as it is");
                         clicked => { Actions.eq-preview-cancel(); }
                     }
                     apply := TextButton {
@@ -1024,10 +1024,10 @@ export component EqPreviewPanel inherits Rectangle {
                         width: EqPreview.refused ? 0px : self.min-width;
                         tabbable: !EqPreview.refused;
                         horizontal-stretch: 0;
-                        text: "Apply";
+                        text: @tr("Apply");
                         primary: true;
                         zone: "dialog";
-                        label: "Apply: " + EqPreview.name-line;
+                        label: @tr("Apply: {}", EqPreview.name-line);
                         clicked => { Actions.eq-preview-accept(); }
                     }
                 }

@@ -135,7 +135,7 @@ pub fn to_text(name: &str, look: &Look) -> String {
 
 /// A file of one preset: a comment saying what it is, then the line.
 pub fn to_file(name: &str, look: &Look) -> String {
-    format!("# Marquee Player visualizer preset. Import it in Settings > Now playing, or paste this line there.\n{}\n", to_text(name, look))
+    tr!("# Marquee Player visualizer preset. Import it in Settings > Now playing, or paste this line there.\n{}\n", to_text(name, look))
 }
 
 /// The tokens of a line: `key=value`, the value quoted or not.
@@ -181,7 +181,7 @@ fn tokens(line: &str) -> Result<Vec<(String, String)>, String> {
                     }
                 }
                 if !closed {
-                    return Err(format!("the {key} has no closing quote"));
+                    return Err(tr!("the {} has no closing quote", key));
                 }
             }
             _ => {
@@ -203,11 +203,11 @@ fn tokens(line: &str) -> Result<Vec<(String, String)>, String> {
 fn number(key: &str, v: &str) -> Result<f64, String> {
     let t = v.trim().trim_end_matches('%').trim_end_matches("dB").trim_end_matches("db").trim();
     if t.len() > 32 {
-        return Err(format!("{key} is not a number"));
+        return Err(tr!("{} is not a number", key));
     }
     match t.parse::<f64>() {
         Ok(x) if x.is_finite() => Ok(x),
-        _ => Err(format!("{key} is not a number (\u{201c}{}\u{201d})", short(v))),
+        _ => Err(tr!("{} is not a number (\u{201c}{}\u{201d})", key, short(v))),
     }
 }
 
@@ -220,7 +220,7 @@ fn switch(key: &str, v: &str) -> Result<bool, String> {
     match v.to_ascii_lowercase().as_str() {
         "on" | "yes" | "true" | "1" => Ok(true),
         "off" | "no" | "false" | "0" => Ok(false),
-        _ => Err(format!("{key} must be on or off, not \u{201c}{}\u{201d}", short(v))),
+        _ => Err(tr!("{} must be on or off, not \u{201c}{}\u{201d}", key, short(v))),
     }
 }
 
@@ -230,7 +230,7 @@ fn fraction(key: &str, v: &str, lo: f32, hi: f32, notes: &mut Vec<String>) -> Re
     let f = (x / 100.0) as f32;
     let c = if f.is_finite() { f.clamp(lo, hi) } else { hi };
     if (f64::from(c) - x / 100.0).abs() > 0.0005 {
-        notes.push(format!("{key} {}% is out of range: {}% instead", short(&format_num(x)), (c * 100.0).round()));
+        notes.push(tr!("{} {}% is out of range: {}% instead", key, short(&format_num(x)), (c * 100.0).round()));
     }
     Ok(c)
 }
@@ -242,10 +242,10 @@ fn format_num(x: f64) -> String {
 /// Read a preset from text (the clipboard, a file, a chat message).
 pub fn parse(text: &str) -> Result<Shared, Refusal> {
     if text.len() > MAX_BYTES {
-        return Err(Refusal::Unreadable(format!("it is too long to be a visualizer preset ({} KB)", text.len() / 1024)));
+        return Err(Refusal::Unreadable(tr!("it is too long to be a visualizer preset ({} KB)", text.len() / 1024)));
     }
     if text.contains('\0') {
-        return Err(Refusal::Unreadable("it is not text".to_owned()));
+        return Err(Refusal::Unreadable(tr!("it is not text")));
     }
     let lower = text.to_ascii_lowercase();
     let Some(at) = lower.find(&MARK.to_ascii_lowercase()) else {
@@ -255,21 +255,21 @@ pub fn parse(text: &str) -> Result<Shared, Refusal> {
     let line = rest.lines().next().unwrap_or("");
     let digits: String = line.chars().take_while(char::is_ascii_digit).collect();
     if digits.is_empty() {
-        return Err(Refusal::Unreadable("it has no format number after \u{201c}MarqueeViz/\u{201d}".to_owned()));
+        return Err(Refusal::Unreadable(tr!("it has no format number after \u{201c}MarqueeViz/\u{201d}")));
     }
     let version: u32 = digits.parse().unwrap_or(u32::MAX);
     if version > VERSION {
         return Err(Refusal::Unreadable(format!("it is from a newer version of Marquee Player (format {}); this version reads format {VERSION}", if version == u32::MAX { digits.chars().take(12).collect() } else { version.to_string() })));
     }
     if version == 0 {
-        return Err(Refusal::Unreadable("its format number is 0, which no version wrote".to_owned()));
+        return Err(Refusal::Unreadable(tr!("its format number is 0, which no version wrote")));
     }
     let body = &line[digits.len()..];
     if !body.is_empty() && !body.starts_with(char::is_whitespace) {
-        return Err(Refusal::Unreadable("its format number is not followed by a space".to_owned()));
+        return Err(Refusal::Unreadable(tr!("its format number is not followed by a space")));
     }
     if body.chars().any(|c| c.is_control() && c != '\t' && c != '\r') {
-        return Err(Refusal::Unreadable("it is not text".to_owned()));
+        return Err(Refusal::Unreadable(tr!("it is not text")));
     }
     let toks = tokens(body).map_err(Refusal::Unreadable)?;
     let mut look = Look::classic(&ThemeViz::default());
@@ -279,16 +279,16 @@ pub fn parse(text: &str) -> Result<Shared, Refusal> {
     let mut unknown: Vec<String> = Vec::new();
     for (k, v) in toks {
         if seen.contains(&k) {
-            notes.push(format!("{} was given twice: the first is used", short(&k)));
+            notes.push(tr!("{} was given twice: the first is used", short(&k)));
             continue;
         }
         seen.push(k.clone());
-        let bad = |what: &str| Refusal::Unreadable(format!("it uses the {what} \u{201c}{}\u{201d}, which this version does not have", short(&v)));
+        let bad = |what: &str| Refusal::Unreadable(tr!("it uses the {} \u{201c}{}\u{201d}, which this version does not have", what, short(&v)));
         match k.as_str() {
             "name" => {
                 let n = look::clean_name(&v);
                 if v.chars().count() > look::NAME_MAX + 8 {
-                    notes.push(format!("its name was cut to {} characters", look::NAME_MAX));
+                    notes.push(tr!("its name was cut to {} characters", look::NAME_MAX));
                 }
                 name = (!n.is_empty()).then_some(n);
             }
@@ -305,7 +305,7 @@ pub fn parse(text: &str) -> Result<Shared, Refusal> {
                     // shows as Saturn, dust round the cover too, and says so.
                     old @ ("galaxy" | "swarm") => {
                         let was = if old == "galaxy" { "Galaxy" } else { "Swarm" };
-                        notes.push(format!("its look, {was}, is no longer in this version: Saturn is shown instead"));
+                        notes.push(tr!("its look, {}, is no longer in this version: Saturn is shown instead", was));
                         Style::Saturn
                     }
                     "eclipse" => Style::Eclipse,
@@ -344,12 +344,12 @@ pub fn parse(text: &str) -> Result<Shared, Refusal> {
             "custom" => {
                 let parts: Vec<&str> = v.split(',').map(str::trim).filter(|p| !p.is_empty()).collect();
                 if parts.is_empty() || parts.len() > 3 {
-                    return Err(Refusal::Unreadable("custom must be one to three colours, like 3c64ff,a050f0,ff6eaa".to_owned()));
+                    return Err(Refusal::Unreadable(tr!("custom must be one to three colours, like 3c64ff,a050f0,ff6eaa")));
                 }
                 let mut cs = Vec::new();
                 for p in parts {
                     let Some(rgb) = look::parse_hex(p) else {
-                        return Err(Refusal::Unreadable(format!("custom has \u{201c}{}\u{201d}, which is not a colour like 3c64ff", short(p))));
+                        return Err(Refusal::Unreadable(tr!("custom has \u{201c}{}\u{201d}, which is not a colour like 3c64ff", short(p))));
                     };
                     cs.push(look::hex(rgb));
                 }
@@ -363,7 +363,7 @@ pub fn parse(text: &str) -> Result<Shared, Refusal> {
         }
     }
     if !unknown.is_empty() {
-        notes.push(format!("left out what this version does not know: {}", unknown.join(", ")));
+        notes.push(tr!("left out what this version does not know: {}", unknown.join(", ")));
     }
     let look = look.clamped();
     Ok(Shared { name, look, notes })

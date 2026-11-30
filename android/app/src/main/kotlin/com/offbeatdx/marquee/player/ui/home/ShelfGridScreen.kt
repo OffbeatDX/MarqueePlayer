@@ -1,5 +1,8 @@
 package com.offbeatdx.marquee.player.ui.home
 
+import androidx.compose.ui.res.stringResource
+import com.offbeatdx.marquee.player.R
+import com.offbeatdx.marquee.player.i18n.titleRes
 import androidx.compose.runtime.Immutable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -127,7 +130,7 @@ fun ShelfGridScreen(shelf: ShelfId, onBack: () -> Unit, onOpenAlbum: (String) ->
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             BackButton(onBack)
             Text(
-                shelf.title,
+                stringResource(shelf.titleRes),
                 style = MaterialTheme.typography.headlineSmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -135,7 +138,7 @@ fun ShelfGridScreen(shelf: ShelfId, onBack: () -> Unit, onOpenAlbum: (String) ->
             )
             if (shelf.isRandom) {
                 IconButton(onClick = vm::reshuffle, modifier = Modifier.size(48.dp)) {
-                    Icon(Icons.Rounded.Shuffle, contentDescription = "Reshuffle", tint = Palette.current.textDim)
+                    Icon(Icons.Rounded.Shuffle, contentDescription = stringResource(R.string.reshuffle), tint = Palette.current.textDim)
                 }
             }
         }
@@ -189,7 +192,7 @@ fun PagedAlbumGrid(state: GridState, onLoadMore: () -> Unit, onOpenAlbum: (Strin
             }
         } else if (state.albums.isEmpty()) {
             item(key = "empty", span = { GridItemSpan(maxLineSpan) }, contentType = "status") {
-                Text("Nothing here yet.", color = Palette.current.textDim)
+                Text(stringResource(R.string.nothing_here), color = Palette.current.textDim)
             }
         }
     }

@@ -59,21 +59,21 @@ fn private_dir(dir: &Path, uid: u32) -> Result<(), String> {
     match std::fs::DirBuilder::new().mode(0o700).create(dir) {
         Ok(()) => {}
         Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
-        Err(e) => return Err(format!("cannot make {} ({e})", dir.display())),
+        Err(e) => return Err(tr!("cannot make {} ({})", dir.display(), e)),
     }
-    let look = || std::fs::symlink_metadata(dir).map_err(|e| format!("cannot read {} ({e})", dir.display()));
+    let look = || std::fs::symlink_metadata(dir).map_err(|e| tr!("cannot read {} ({})", dir.display(), e));
     let mut m = look()?;
     if !m.file_type().is_dir() {
-        return Err(format!("{} is not a folder (a link, or a file)", dir.display()));
+        return Err(tr!("{} is not a folder (a link, or a file)", dir.display()));
     }
     if m.uid() != uid {
-        return Err(format!("{} belongs to another user (uid {})", dir.display(), m.uid()));
+        return Err(tr!("{} belongs to another user (uid {})", dir.display(), m.uid()));
     }
     if m.mode() & 0o077 != 0 {
-        std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700)).map_err(|e| format!("cannot close {} to others ({e})", dir.display()))?;
+        std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700)).map_err(|e| tr!("cannot close {} to others ({})", dir.display(), e))?;
         m = look()?;
         if !m.file_type().is_dir() || m.uid() != uid || m.mode() & 0o077 != 0 {
-            return Err(format!("{} is still open to others", dir.display()));
+            return Err(tr!("{} is still open to others", dir.display()));
         }
     }
     Ok(())

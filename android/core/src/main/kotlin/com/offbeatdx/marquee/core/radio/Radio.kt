@@ -1,5 +1,8 @@
 package com.offbeatdx.marquee.core.radio
 
+import com.offbeatdx.marquee.core.text.Text
+import com.offbeatdx.marquee.core.text.Words
+import com.offbeatdx.marquee.core.text.Plural
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 import kotlinx.serialization.builtins.ListSerializer
@@ -50,10 +53,10 @@ data class Station(
     val tagLine: String get() = (tags.take(3) + listOfNotNull(country)).joinToString(" · ")
 
     /** "MP3 · 192 kbps", "AAC+", "" when nothing is known. */
-    val format: String get() = listOfNotNull(codec?.trim()?.takeIf { it.isNotEmpty() && !it.equals("unknown", true) }, bitrate.takeIf { it > 0 }?.let { "$it kbps" }).joinToString(" · ")
+    fun format(words: Words): String = listOfNotNull(codec?.trim()?.takeIf { it.isNotEmpty() && !it.equals("unknown", true) }, bitrate.takeIf { it > 0 }?.let { words[Text.QualityKbps, words.number(it.toLong())] }).joinToString(" · ")
 
     /** "MP3 · 192 kbps · 14k plays today". */
-    val detailLine: String get() = listOfNotNull(format.ifEmpty { null }, clicksToday.takeIf { it > 0 }?.let { "${shortCount(it)} ${if (it == 1L) "play" else "plays"} today" }).joinToString(" · ")
+    fun detailLine(words: Words): String = listOfNotNull(format(words).ifEmpty { null }, clicksToday.takeIf { it > 0 }?.let { words.plural(Plural.StationPlaysToday, it.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), shortCount(it)) }).joinToString(" · ")
 
     companion object {
         const val PREFIX = "station:"
@@ -77,16 +80,16 @@ data class Station(
 object StationUrl {
     data class Checked(val url: String?, val error: String?)
 
-    fun check(text: String): Checked {
+    fun check(text: String, words: Words): Checked {
         val t = text.trim()
-        if (t.isEmpty()) return Checked(null, "Paste the stream's address")
+        if (t.isEmpty()) return Checked(null, words[Text.UrlEmpty])
         val withScheme = if ("://" in t) t else "https://$t"
         val uri = runCatching { URI(withScheme) }.getOrNull()
         val host = uri?.host
-        if (uri == null || host.isNullOrBlank()) return Checked(null, "That isn't a web address")
+        if (uri == null || host.isNullOrBlank()) return Checked(null, words[Text.UrlNotWeb])
         return when (uri.scheme?.lowercase()) {
             "https", "http" -> Checked(withScheme, null)
-            else -> Checked(null, "A stream's address starts with http:// or https://")
+            else -> Checked(null, words[Text.UrlScheme])
         }
     }
 

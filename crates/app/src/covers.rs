@@ -352,7 +352,7 @@ pub fn set_card_px(px: u32) {
         }
         log::info!(
             "covers of the grids: {}",
-            if want == 0 { format!("thumbnails ({} px)", library::art::THUMB_PX) } else { format!("{want} px from the full images") }
+            if want == 0 { tr!("thumbnails ({} px)", library::art::THUMB_PX) } else { tr!("{} px from the full images", want) }
         );
         c.card_px = want;
         let mut freed = 0;

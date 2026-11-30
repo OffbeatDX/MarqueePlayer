@@ -1,5 +1,9 @@
 package com.offbeatdx.marquee.player.ui.downloads
 
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
+import com.offbeatdx.marquee.player.R
+import com.offbeatdx.marquee.player.i18n.AppText
 import com.offbeatdx.marquee.player.AppScope
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -70,27 +74,28 @@ fun DownloadsScreen(onBack: () -> Unit, onOpenAlbum: (String) -> Unit, onOpenPla
         item(key = "title") {
             Row(Modifier.padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 BackButton(onBack)
-                Text("Downloads", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(start = 12.dp).semantics { heading() })
+                Text(stringResource(R.string.settings_downloads), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(start = 12.dp).semantics { heading() })
             }
         }
         item(key = "summary") {
             Column(Modifier.padding(horizontal = Tokens.PageMargin, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("${formatBytes(stored.totalBytes)} used", style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.downloads_used, formatBytes(stored.totalBytes)), style = MaterialTheme.typography.titleMedium)
                 val wanted = pins.wanted()
                 Text(
-                    "${wanted.count { it in stored.complete }} of ${wanted.size} songs downloaded · ${qualityName(quality.id)}" + if (wifiOnly) " · Wi-Fi only" else "",
+                    pluralStringResource(R.plurals.downloads_songs, wanted.size, wanted.count { it in stored.complete }, wanted.size) +
+                        " · " + qualityName(quality.id) + if (wifiOnly) " · " + stringResource(R.string.settings_wifi_only) else "",
                     style = MaterialTheme.typography.bodySmall,
                     color = palette.textDim,
                 )
                 if (list.isNotEmpty()) {
-                    OutlinedButton(onClick = { confirmAll = true }, modifier = Modifier.padding(top = 8.dp).heightIn(min = 48.dp)) { Text("Remove all") }
+                    OutlinedButton(onClick = { confirmAll = true }, modifier = Modifier.padding(top = 8.dp).heightIn(min = 48.dp)) { Text(stringResource(R.string.downloads_remove_all)) }
                 }
             }
         }
         if (list.isEmpty()) {
             item(key = "empty") {
                 Text(
-                    "Nothing downloaded yet",
+                    stringResource(R.string.downloads_nothing),
                     color = palette.textDim,
                     modifier = Modifier.padding(Tokens.PageMargin),
                 )
@@ -113,18 +118,18 @@ fun DownloadsScreen(onBack: () -> Unit, onOpenAlbum: (String) -> Unit, onOpenPla
     if (confirmAll) {
         AlertDialog(
             onDismissRequest = { confirmAll = false },
-            title = { Text("Remove every download?") },
-            text = { Text("${formatBytes(stored.totalBytes)} will be freed. Everything will need the network again.") },
-            confirmButton = { TextButton(onClick = { confirmAll = false; scope.launch { Downloads.removeAll() } }) { Text("Remove all") } },
-            dismissButton = { TextButton(onClick = { confirmAll = false }) { Text("Keep") } },
+            title = { Text(stringResource(R.string.downloads_remove_all_title)) },
+            text = { Text(stringResource(R.string.downloads_remove_all_text, formatBytes(stored.totalBytes))) },
+            confirmButton = { TextButton(onClick = { confirmAll = false; scope.launch { Downloads.removeAll() } }) { Text(stringResource(R.string.downloads_remove_all)) } },
+            dismissButton = { TextButton(onClick = { confirmAll = false }) { Text(stringResource(R.string.keep)) } },
             containerColor = palette.surface,
         )
     }
 }
 
 fun qualityName(id: String): String = when (id) {
-    "original" -> "Original quality"
-    else -> id.removePrefix("opus").let { "Opus $it kbps" }
+    "original" -> AppText.get(R.string.downloads_original_quality)
+    else -> id.removePrefix("opus").let { AppText.get(R.string.downloads_opus_kbps, it) }
 }
 
 @Composable
@@ -132,15 +137,15 @@ private fun PinRow(pin: Pin, onOpen: () -> Unit, onRemove: () -> Unit) {
     val palette = Palette.current
     val p = pinProgress(pin) ?: return
     val kind = when (pin.kind) {
-        PinKind.Album -> "Album"
-        PinKind.Playlist -> "Playlist"
-        PinKind.Song -> "Song"
+        PinKind.Album -> stringResource(R.string.album_label)
+        PinKind.Playlist -> stringResource(R.string.library_playlist)
+        PinKind.Song -> stringResource(R.string.downloads_song)
     }
     Row(
         Modifier
             .fillMaxWidth()
             .heightIn(min = 72.dp)
-            .clickable(role = Role.Button, onClickLabel = "Open", onClick = onOpen)
+            .clickable(role = Role.Button, onClickLabel = stringResource(R.string.open), onClick = onOpen)
             .padding(start = Tokens.PageMargin, end = 4.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -171,7 +176,7 @@ private fun PinRow(pin: Pin, onOpen: () -> Unit, onRemove: () -> Unit) {
             }
         }
         IconButton(onClick = onRemove, modifier = Modifier.size(48.dp)) {
-            Icon(Icons.Rounded.Close, contentDescription = "Remove the download of ${pin.name}", tint = palette.textDim)
+            Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.downloads_remove_one, pin.name), tint = palette.textDim)
         }
     }
 }

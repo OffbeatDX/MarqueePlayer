@@ -12,23 +12,13 @@ import kotlin.random.Random
  * one of Home's shelves as the app last fetched it, kept on disk, or the downloaded albums: the
  * widget never asks the server by itself. [Random] keeps its albums until its reshuffle is tapped.
  */
-enum class AlbumSource(val key: String, val title: String, val shelf: ShelfId?) {
-    RecentlyPlayed("recent", "Recently played", ShelfId.RecentlyPlayed),
-    RecentlyAdded("added", "Recently added", ShelfId.RecentlyAdded),
-    Favourites("favourites", "Favourites", ShelfId.Favourites),
-    Downloaded("downloaded", "Downloaded", null),
-    Random("random", "Random", ShelfId.Random),
+enum class AlbumSource(val key: String, val shelf: ShelfId?) {
+    RecentlyPlayed("recent", ShelfId.RecentlyPlayed),
+    RecentlyAdded("added", ShelfId.RecentlyAdded),
+    Favourites("favourites", ShelfId.Favourites),
+    Downloaded("downloaded", null),
+    Random("random", ShelfId.Random),
     ;
-
-    /** What the settings screen says under it. */
-    val hint: String
-        get() = when (this) {
-            RecentlyPlayed -> "The albums you played last"
-            RecentlyAdded -> "The newest albums on your server"
-            Favourites -> "Your favourite albums"
-            Downloaded -> "Downloaded albums, newest first. Works offline"
-            Random -> "A random pick that changes only when you tap reshuffle"
-        }
 
     companion object {
         val DEFAULT = RecentlyPlayed

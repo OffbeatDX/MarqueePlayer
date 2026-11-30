@@ -278,7 +278,7 @@ fn upgrade_text(text: &str) -> Option<String> {
             for (s, key, old, new) in UPGRADES {
                 if section == *s && k == *key && v == *old {
                     let eol = if line.ends_with("\r\n") { "\r\n" } else if line.ends_with('\n') { "\n" } else { "" };
-                    replaced = Some(format!("{key} = {new}{eol}"));
+                    replaced = Some(format!("{} = {}{}", key, new, eol));
                 }
             }
         }

@@ -59,10 +59,10 @@ pub fn sync_settings(st: &State) {
     let text = if on || journal(st).dir().join("saves").is_dir() {
         let (bytes, saves) = journal(st).size();
         match saves {
-            0 => "Nothing kept yet. The last 100 saves are kept, at most 256 MB with the covers they replaced.".to_owned(),
+            0 => tr!("Nothing kept yet. The last 100 saves are kept, at most 256 MB with the covers they replaced."),
             n => format!(
                 "{} kept, {}. The last {} saves are kept, at most {} MB with the covers they replaced.",
-                if n == 1 { "1 save".to_owned() } else { format!("{n} saves") },
+                tr!("{n} save" | "{n} saves" % n),
                 library::edit::cover::size_text(bytes),
                 library::edit::journal::MAX_SAVES,
                 library::edit::journal::MAX_BYTES >> 20
@@ -91,7 +91,7 @@ pub fn clear_history(st: &Rc<State>) {
     }
     journal(st).clear();
     sync_settings(st);
-    crate::views::flash(st, "Undo history cleared");
+    crate::views::flash(st, &tr!("Undo history cleared"));
 }
 
 // ---- The draft ------------------------------------------------------------------------
@@ -182,8 +182,8 @@ impl Draft {
     /// "3 unsaved changes", "12 unsaved changes in 4 files".
     pub fn status(&self) -> String {
         let (n, files) = self.count();
-        let changes = if n == 1 { "1 unsaved change".to_owned() } else { format!("{n} unsaved changes") };
-        if files > 1 { format!("{changes} in {files} files") } else { changes }
+        let changes = tr!("{n} unsaved change" | "{n} unsaved changes" % n);
+        if files > 1 { tr!("{} in {n} file" | "{} in {n} files" % files, changes) } else { changes }
     }
 
     /// What changes in a file, one line each: "Album artist: “A” → “B”".
@@ -192,14 +192,14 @@ impl Draft {
             .fields
             .iter()
             .map(|(k, c)| match (c.old.is_empty(), c.new.is_empty()) {
-                (_, true) => format!("{}: {} removed", label(k), shown(&c.old)),
-                (true, false) => format!("{}: {} (new)", label(k), shown(&c.new)),
+                (_, true) => tr!("{}: {} removed", label(k), shown(&c.old)),
+                (true, false) => tr!("{}: {} (new)", label(k), shown(&c.new)),
                 _ => format!("{}: {} \u{2192} {}", label(k), shown(&c.old), shown(&c.new)),
             })
             .collect();
         match &f.cover {
-            Some(Cover::Set(p)) => out.push(format!("Front cover: {}", p.describe().0)),
-            Some(Cover::Remove) => out.push("Front cover: removed".into()),
+            Some(Cover::Set(p)) => out.push(tr!("Front cover: {}", p.describe().0)),
+            Some(Cover::Remove) => out.push(tr!("Front cover: removed")),
             None => {}
         }
         out
@@ -229,15 +229,15 @@ impl Draft {
         let keys: Vec<String> = {
             let mut k: Vec<String> = self.files.values().flat_map(|f| f.fields.keys().map(|k| label(k).to_lowercase())).collect();
             if self.files.values().any(|f| f.cover.is_some()) {
-                k.push("front cover".into());
+                k.push(tr!("front cover"));
             }
             k.sort();
             k.dedup();
             k
         };
         let first = keys.first().map(|k| k[..1].to_uppercase() + &k[1..]).unwrap_or_default();
-        let rest = if keys.len() > 1 { format!(" and {} more", keys.len() - 1) } else { String::new() };
-        if files > 1 { format!("{what}: {first}{rest} on {files} files") } else { format!("{what}: {first}{rest}") }
+        let rest = if keys.len() > 1 { tr!(" and {} more", keys.len() - 1) } else { String::new() };
+        if files > 1 { tr!("{}: {}{} on {n} file" | "{}: {}{} on {n} files" % files, what, first, rest) } else { format!("{}: {}{}", what, first, rest) }
     }
 }
 
@@ -395,22 +395,29 @@ pub fn rescan_saved(st: &Rc<State>, saved: &[PathBuf]) {
 /// "Saved 12 files." / "Saved 6 of 12 files. …", for the panel.
 pub fn outcome_text(o: &Outcome) -> (String, String, bool) {
     let r = &o.report;
-    let n = |k: usize| if k == 1 { "1 file".to_owned() } else { format!("{k} files") };
+    let n = |k: usize| tr!("{n} file" | "{n} files" % k);
     let name = |p: &Path| p.file_name().map(|x| x.to_string_lossy().into_owned()).unwrap_or_default();
-    let verb = if o.undo { "Undone" } else { "Saved" };
+    let verb = if o.undo { tr!("Undone") } else { tr!("Saved") };
     let written = r.saved.len();
     let mut lines = Vec::new();
     if !r.unchanged.is_empty() {
-        lines.push(format!("{} already held these values and {} not rewritten.", n(r.unchanged.len()), if r.unchanged.len() == 1 { "was" } else { "were" }));
+        let k = r.unchanged.len();
+        lines.push(tr!("{n} file already held these values and was not rewritten." | "{n} files already held these values and were not rewritten." % k));
     }
     if let Some((p, why)) = &r.failed {
-        lines.push(format!("{} could not be {}: {why}. It is as it was.", name(p), if o.undo { "undone" } else { "saved" }));
+        lines.push(if o.undo { tr!("{} could not be undone: {}. It is as it was.", name(p), why) } else { tr!("{} could not be saved: {}. It is as it was.", name(p), why) });
     }
     if !r.not_tried.is_empty() {
         let list: Vec<String> = r.not_tried.iter().take(8).map(|p| name(p)).collect();
-        let more = if r.not_tried.len() > 8 { format!(", and {} more", r.not_tried.len() - 8) } else { String::new() };
-        let verb = if o.undo { "undone" } else { "written" };
-        lines.push(format!("{} {} {} not {verb} ({}{more}).", if r.cancelled { "Cancelled:" } else { "Stopped there:" }, n(r.not_tried.len()), if r.not_tried.len() == 1 { "was" } else { "were" }, list.join(", ")));
+        let more = if r.not_tried.len() > 8 { tr!(", and {} more", r.not_tried.len() - 8) } else { String::new() };
+        let k = r.not_tried.len();
+        let what = match (o.undo, r.cancelled) {
+            (true, true) => tr!("Cancelled: {n} file was not undone ({}{})." | "Cancelled: {n} files were not undone ({}{})." % k, list.join(", "), more),
+            (true, false) => tr!("Stopped there: {n} file was not undone ({}{})." | "Stopped there: {n} files were not undone ({}{})." % k, list.join(", "), more),
+            (false, true) => tr!("Cancelled: {n} file was not written ({}{})." | "Cancelled: {n} files were not written ({}{})." % k, list.join(", "), more),
+            (false, false) => tr!("Stopped there: {n} file was not written ({}{})." | "Stopped there: {n} files were not written ({}{})." % k, list.join(", "), more),
+        };
+        lines.push(what);
     }
     let notes: Vec<&String> = {
         let mut v: Vec<&String> = r.saved.iter().flat_map(|s| s.notes.iter()).collect();
@@ -423,11 +430,11 @@ pub fn outcome_text(o: &Outcome) -> (String, String, bool) {
     }
     let ok = r.failed.is_none() && !r.cancelled;
     let title = if ok {
-        format!("{verb} {}.", n(written + r.unchanged.len()))
+        tr!("{} {}.", verb, n(written + r.unchanged.len()))
     } else if written == 0 {
-        if o.undo { "Nothing was undone.".into() } else { "Nothing was saved.".into() }
+        if o.undo { tr!("Nothing was undone.") } else { tr!("Nothing was saved.") }
     } else {
-        format!("{verb} {} of {}.", written, n(o.total))
+        tr!("{} {} of {}.", verb, written, n(o.total))
     };
     (title, lines.join(" "), !ok)
 }

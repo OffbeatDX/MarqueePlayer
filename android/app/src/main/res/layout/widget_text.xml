@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A widget's line of text (WidgetUi's WidgetText): Glance's own text view (glance_text), so that the
+     text can carry a LocaleSpan, which Glance's Text cannot. -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_text"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:ellipsize="end"
+    android:textDirection="locale" />

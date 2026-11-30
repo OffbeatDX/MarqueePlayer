@@ -69,7 +69,7 @@ pub fn refresh(st: &Rc<State>) {
         _ => g.set_rows(ModelRc::new(VecModel::from(rows))),
     }
     if g.get_fixed().row_count() == 0 {
-        let fixed: Vec<KeyHelp> = fixed_help().into_iter().map(|(keys, what)| KeyHelp { keys: keys.into(), what: what.into() }).collect();
+        let fixed: Vec<KeyHelp> = fixed_help().into_iter().map(|(keys, what)| KeyHelp { keys: keys.into(), what: marquee_i18n::tr_static(what).into() }).collect();
         g.set_fixed(ModelRc::new(VecModel::from(fixed)));
     }
     g.set_all_default(Action::ALL.iter().all(|a| km.is_default(*a)));
@@ -136,7 +136,7 @@ pub fn capture(st: &Rc<State>, row: i32, slot: i32) {
     let g = app.global::<Keys>();
     g.set_capture_row(row);
     g.set_capture_slot(slot.clamp(0, a.slots() as i32 - 1));
-    note(st, row, &format!("Press the new key for \u{201c}{}\u{201d}.", a.describe()), false);
+    note(st, row, &tr!("Press the new key for \u{201c}{}\u{201d}.", a.describe()), false);
 }
 
 /// A key pressed while waiting.
@@ -171,14 +171,14 @@ pub fn captured(st: &Rc<State>, text: &str, ctrl: bool, shift: bool, alt: bool) 
             }
         }
         Assign::Fixed(why) => {
-            note(st, row as i32, &format!("{} can\u{2019}t be used: {why}. Press another key, or Esc to cancel.", key_name(&b)), false);
+            note(st, row as i32, &tr!("{} can\u{2019}t be used: {}. Press another key, or Esc to cancel.", key_name(&b), why), false);
         }
         Assign::Conflict(other, _) => {
             PENDING.with(|p| *p.borrow_mut() = Some(b.clone()));
             note(
                 st,
                 row as i32,
-                &format!("{} is the key for \u{201c}{}\u{201d}. Give it to this action instead (that one is left without it)?", key_name(&b), other.describe()),
+                &tr!("{} is the key for \u{201c}{}\u{201d}. Give it to this action instead (that one is left without it)?", key_name(&b), other.describe()),
                 true,
             );
         }
@@ -193,7 +193,7 @@ pub fn reassign(st: &Rc<State>) {
     st.keymap.borrow_mut().reassign(a, slot, b.clone());
     log::info!("keys: {} is now {} (taken from {:?})", a.id(), b.config(), from.map(Action::id));
     end_capture(st);
-    let msg = from.map(|h| format!("\u{201c}{}\u{201d} no longer has {}.", h.describe(), key_name(&b))).unwrap_or_default();
+    let msg = from.map(|h| tr!("\u{201c}{}\u{201d} no longer has {}.", h.describe(), key_name(&b))).unwrap_or_default();
     note(st, row as i32, &msg, false);
     save(st);
 }
@@ -230,7 +230,7 @@ pub fn reset(st: &Rc<State>, row: i32) {
     let Some(a) = usize::try_from(row).ok().and_then(|r| Action::ALL.get(r).copied()) else { return };
     end_capture(st);
     let lost = st.keymap.borrow_mut().reset(a);
-    let msg = lost.iter().map(|(h, b)| format!("\u{201c}{}\u{201d} no longer has {}.", h.describe(), key_name(b))).collect::<Vec<_>>().join(" ");
+    let msg = lost.iter().map(|(h, b)| tr!("\u{201c}{}\u{201d} no longer has {}.", h.describe(), key_name(b))).collect::<Vec<_>>().join(" ");
     note(st, row, &msg, false);
     save(st);
 }

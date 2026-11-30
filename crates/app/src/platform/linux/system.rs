@@ -81,6 +81,15 @@ pub fn ui_font() -> String {
     .clone()
 }
 
+/// The fonts Han text is drawn with in the forms asked for (`cjk_fonts`): none named here, as
+/// fontconfig's answer for the region's locale is the one the desktop is configured with.
+pub fn han_fonts(_forms: crate::cjk_fonts::Han) -> &'static [&'static str] {
+    &[]
+}
+
+/// After all of `han_fonts`: none (fontconfig's answers end the chain).
+pub const HAN_RARE: &[&str] = &[];
+
 fn config_home() -> std::path::PathBuf {
     std::env::var_os("XDG_CONFIG_HOME")
         .map(std::path::PathBuf::from)
@@ -143,7 +152,7 @@ pub fn os_version() -> &'static str {
         let os = std::fs::read_to_string("/etc/os-release")
             .ok()
             .and_then(|t| t.lines().find_map(|l| l.strip_prefix("PRETTY_NAME=").map(|v| v.trim_matches('"').to_owned())))
-            .unwrap_or_else(|| "Linux".to_owned());
+            .unwrap_or_else(|| tr!("Linux"));
         let kernel = {
             // SAFETY: a plain struct for uname to fill.
             let mut u: libc::utsname = unsafe { std::mem::zeroed() };
@@ -165,7 +174,7 @@ pub fn os_version() -> &'static str {
         };
         let d = desktop();
         let desktop = d.split(':').next().filter(|d| !d.is_empty()).unwrap_or("a desktop");
-        format!("{os}, Linux {kernel}, {desktop} on {session}")
+        tr!("{}, Linux {}, {} on {}", os, kernel, desktop, session)
     })
 }
 
@@ -281,10 +290,10 @@ pub fn gui_objects() -> (u32, u32) {
 
 /// About's credits for what only the Linux build links (`about::credits`).
 pub const CREDITS_SOUND: &[crate::about::Credit] = &[
-    crate::about::Credit { name: "pipewire-rs", what: "Sound output through PipeWire", licence: "MIT", package: "pipewire", package_licence: "MIT" },
+    crate::about::Credit { name: "pipewire-rs", what: tr_noop!("Sound output through PipeWire"), licence: "MIT", package: "pipewire", package_licence: "MIT" },
     crate::about::Credit {
         name: "alsa-rs",
-        what: "Sound output through ALSA, where there is no PipeWire",
+        what: tr_noop!("Sound output through ALSA, where there is no PipeWire"),
         licence: "MIT or Apache-2.0",
         package: "alsa",
         package_licence: "Apache-2.0/MIT",
@@ -293,45 +302,46 @@ pub const CREDITS_SOUND: &[crate::about::Credit] = &[
 pub const CREDITS_DESKTOP: &[crate::about::Credit] = &[
     crate::about::Credit {
         name: "zbus",
-        what: "D-Bus: the desktop's media controls (MPRIS), the tray and the file manager",
+        what: tr_noop!("D-Bus: the desktop's media controls (MPRIS), the tray and the file manager"),
         licence: "MIT",
         package: "zbus",
         package_licence: "MIT",
     },
-    crate::about::Credit { name: "ksni", what: "The tray icon (StatusNotifierItem)", licence: "Unlicense", package: "ksni", package_licence: "Unlicense" },
+    crate::about::Credit { name: "ksni", what: tr_noop!("The tray icon (StatusNotifierItem)"), licence: "Unlicense", package: "ksni", package_licence: "Unlicense" },
 ];
 pub const CREDITS_SYSTEM: &[crate::about::Credit] = &[
-    crate::about::Credit { name: "ureq", what: "HTTPS for Last.fm and the lyrics lookup", licence: "MIT or Apache-2.0", package: "ureq", package_licence: "MIT OR Apache-2.0" },
-    crate::about::Credit { name: "rustls", what: "TLS", licence: "Apache-2.0, ISC or MIT", package: "rustls", package_licence: "Apache-2.0 OR ISC OR MIT" },
-    crate::about::Credit { name: "libc", what: "Linux API bindings", licence: "MIT or Apache-2.0", package: "libc", package_licence: "MIT OR Apache-2.0" },
+    crate::about::Credit { name: "ureq", what: tr_noop!("HTTPS for Last.fm and the lyrics lookup"), licence: "MIT or Apache-2.0", package: "ureq", package_licence: "MIT OR Apache-2.0" },
+    crate::about::Credit { name: "rustls", what: tr_noop!("TLS"), licence: "Apache-2.0, ISC or MIT", package: "rustls", package_licence: "Apache-2.0 OR ISC OR MIT" },
+    crate::about::Credit { name: "libc", what: tr_noop!("Linux API bindings"), licence: "MIT or Apache-2.0", package: "libc", package_licence: "MIT OR Apache-2.0" },
 ];
 /// What wgpu drives under Skia here (where OpenGL cannot start).
-pub const GPU_API_UNDER_SKIA: &str = "Vulkan under Skia, where OpenGL cannot start";
+pub const GPU_API_UNDER_SKIA: &str = tr_noop!("Vulkan under Skia, where OpenGL cannot start");
 /// The target About's credits test checks the dependencies of.
 #[cfg_attr(not(test), allow(dead_code))]
 pub const TARGET_TRIPLE: &str = "x86_64-unknown-linux-gnu";
 
 /// The words that name the system in the UI.
 pub const WORDS: crate::platform::Words = crate::platform::Words {
-    tagline: "A local-first, artwork-forward music player for Linux.",
-    show_in: "Show in file manager",
-    show_file: "Show the file in the file manager",
-    show_folder: "Show the album's folder in the file manager",
-    open_folder_in: " in the file manager",
-    copy_names: "the system",
-    copy_label: "Copy the version, system and renderer, for a bug report",
-    default_output: "System default: follows the desktop's choice.",
-    exclusive_title: "Bit-perfect playback",
-    exclusive_hint: "PipeWire runs at each track's own sample rate. Other apps keep playing.",
-    exclusive_more: "Needs the rates in PipeWire's default.clock.allowed-rates. Keep the system volume at 100%.",
-    profile: "home folder",
-    tray_place: "the tray",
+    tagline: tr_noop!("A local-first, artwork-forward music player for Linux."),
+    show_in: tr_noop!("Show in file manager"),
+    show_file: tr_noop!("Show the file in the file manager"),
+    show_folder: tr_noop!("Show the album's folder in the file manager"),
+    open_folder_in: tr_noop!(" in the file manager"),
+    copy_names: tr_noop!("the system"),
+    copy_label: tr_noop!("Copy the version, system and renderer, for a bug report"),
+    default_output: tr_noop!("System default: follows the desktop's choice."),
+    exclusive_title: tr_noop!("Bit-perfect playback"),
+    exclusive_hint: tr_noop!("PipeWire runs at each track's own sample rate. Other apps keep playing."),
+    exclusive_more: tr_noop!("Needs the rates in PipeWire's default.clock.allowed-rates. Keep the system volume at 100%."),
+    profile: tr_noop!("home folder"),
+    tray_place: tr_noop!("the tray"),
     output_more: "",
-    autostart: "Start with the system",
+    autostart: tr_noop!("Start with the system"),
 };
 
+/// `WORDS` in the language in use.
 pub fn words() -> crate::platform::Words {
-    WORDS
+    WORDS.translated()
 }
 
 /// This process's memory (resident and peak resident, in MB) and open file descriptors (the

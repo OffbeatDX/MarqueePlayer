@@ -1,5 +1,17 @@
 package com.offbeatdx.marquee.player.ui.listening
 
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
+import com.offbeatdx.marquee.player.R
+import com.offbeatdx.marquee.player.i18n.rememberWords
+import com.offbeatdx.marquee.player.i18n.titleRes
+import com.offbeatdx.marquee.core.text.Words
+import androidx.compose.ui.platform.LocalContext
+import java.time.DayOfWeek
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.time.format.TextStyle
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -83,6 +95,8 @@ fun ListeningScreen(onOpenAlbum: (String) -> Unit, onOpenArtist: (String) -> Uni
     val pager = rememberPagerState(initialPage = StatsPeriod.Week.ordinal) { StatsPeriod.entries.size }
     val scope = rememberCoroutineScope()
     val changed by PlayHistory.changed.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val words = rememberWords()
     // Each period's figures, kept while the page is open so swiping back shows them at once.
     val stats = remember { mutableStateMapOf<StatsPeriod, ListeningStats>() }
     var server by remember { mutableStateOf<List<Album>?>(null) }
@@ -103,12 +117,12 @@ fun ListeningScreen(onOpenAlbum: (String) -> Unit, onOpenArtist: (String) -> Uni
                 Modifier.padding(top = LocalScreenTop.current + 12.dp, start = Tokens.PageMargin, end = Tokens.PageMargin),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Text("Listening", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
+                Text(stringResource(R.string.tab_listening), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
                 Segmented(
-                    name = "Period",
+                    name = stringResource(R.string.listening_period),
                     options = StatsPeriod.entries,
                     selected = StatsPeriod.entries[pager.targetPage],
-                    label = { it.title },
+                    label = { context.getString(it.titleRes) },
                     onSelect = { scope.launch { pager.animateScrollToPage(it.ordinal) } },
                 )
             }
@@ -116,9 +130,9 @@ fun ListeningScreen(onOpenAlbum: (String) -> Unit, onOpenArtist: (String) -> Uni
             // sideways scroll comes first, the pager taking over at its ends.
             HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), key = { StatsPeriod.entries[it].name }) { i ->
                 val period = StatsPeriod.entries[i]
-                LaunchedEffect(period, changed) {
+                LaunchedEffect(period, changed, words) {
                     val plays = PlayHistory.load()
-                    stats[period] = ListeningStats.compute(plays, period, System.currentTimeMillis(), ZoneId.systemDefault())
+                    stats[period] = ListeningStats.compute(plays, period, System.currentTimeMillis(), ZoneId.systemDefault(), words)
                 }
                 PeriodPage(stats[period], server, onOpenAlbum, onOpenArtist)
             }
@@ -143,14 +157,14 @@ private fun PeriodPage(s: ListeningStats?, server: List<Album>?, onOpenAlbum: (S
             else -> {
                 Summary(s)
                 Numbers(s)
-                if (s.topArtists.isNotEmpty()) RankedCard("Top artists", s.topArtists.take(8), onClick = { r -> r.id?.let(onOpenArtist) })
-                if (s.topAlbums.isNotEmpty()) AlbumsRow("Top albums", s.topAlbums.take(8), onOpenAlbum)
+                if (s.topArtists.isNotEmpty()) RankedCard(stringResource(R.string.listening_top_artists), s.topArtists.take(8), onClick = { r -> r.id?.let(onOpenArtist) })
+                if (s.topAlbums.isNotEmpty()) AlbumsRow(stringResource(R.string.listening_top_albums), s.topAlbums.take(8), onOpenAlbum)
                 if (s.topTracks.isNotEmpty()) {
                     val tracks = s.topTracks.take(8)
                     RankedCard(
-                        "Top tracks",
+                        stringResource(R.string.listening_top_tracks),
                         tracks,
-                        action = "Play all" to { player.playSongs(s.topTracks.take(50).mapNotNull { it.song }) },
+                        action = stringResource(R.string.listening_play_all) to { player.playSongs(s.topTracks.take(50).mapNotNull { it.song }) },
                         onClick = { r -> player.playSongs(tracks.mapNotNull { it.song }, tracks.indexOf(r).coerceAtLeast(0)) },
                     )
                 }
@@ -187,7 +201,7 @@ private fun CardTitle(title: String, action: Pair<String, () -> Unit>? = null) {
 private fun EmptyCard(s: ListeningStats) {
     Card {
         Text(
-            if (s.firstPlayMs == null) "Nothing played on this phone yet" else "Nothing played ${s.label}",
+            if (s.firstPlayMs == null) stringResource(R.string.listening_nothing_yet) else stringResource(R.string.listening_nothing_in, s.label),
             style = MaterialTheme.typography.titleMedium,
         )
     }
@@ -204,11 +218,14 @@ private fun Summary(s: ListeningStats) {
             CoverImage(album.coverArt, Modifier.size(72.dp), shape = RoundedCornerShape(Tokens.RadiusCover), contentDescription = null)
             Spacer(Modifier.width(14.dp))
         }
-        val sentence = buildString {
-            append("You listened ${ListeningStats.hoursLabel(s.totals.heardMs)} ${s.label}")
-            if (top != null) append(", mostly to ${top.title}")
-            s.busiestHour?.let { append(", most often around ${"%02d".format(it)}:00") }
-            append(".")
+        val words = rememberWords()
+        val heard = ListeningStats.hoursLabel(s.totals.heardMs, words)
+        val hour = s.busiestHour?.let { hourLabel(it, words) }
+        val sentence = when {
+            top != null && hour != null -> stringResource(R.string.listening_summary_top_hour, heard, s.label, top.title, hour)
+            top != null -> stringResource(R.string.listening_summary_top, heard, s.label, top.title)
+            hour != null -> stringResource(R.string.listening_summary_hour, heard, s.label, hour)
+            else -> stringResource(R.string.listening_summary, heard, s.label)
         }
         Text(sentence, style = MaterialTheme.typography.titleMedium, color = palette.text)
     }
@@ -217,19 +234,20 @@ private fun Summary(s: ListeningStats) {
 @Composable
 private fun Numbers(s: ListeningStats) {
     val prev = s.previous
+    val words = rememberWords()
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Tile("Listened", ListeningStats.hoursLabel(s.totals.heardMs), prev?.let { s.change(s.totals.heardMs, it.heardMs) }, Modifier.weight(1f))
-            Tile("Plays", "${s.totals.plays}", prev?.let { s.change(s.totals.plays.toLong(), it.plays.toLong()) }, Modifier.weight(1f))
+            Tile(stringResource(R.string.listening_listened), ListeningStats.hoursLabel(s.totals.heardMs, words), prev?.let { s.change(s.totals.heardMs, it.heardMs, words) }, Modifier.weight(1f))
+            Tile(stringResource(R.string.listening_plays), words.number(s.totals.plays.toLong()), prev?.let { s.change(s.totals.plays.toLong(), it.plays.toLong(), words) }, Modifier.weight(1f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Tile("Artists", "${s.totals.artists}", prev?.let { s.change(s.totals.artists.toLong(), it.artists.toLong()) }, Modifier.weight(1f))
-            Tile("Albums", "${s.totals.albums}", prev?.let { s.change(s.totals.albums.toLong(), it.albums.toLong()) }, Modifier.weight(1f))
+            Tile(stringResource(R.string.library_artists), words.number(s.totals.artists.toLong()), prev?.let { s.change(s.totals.artists.toLong(), it.artists.toLong(), words) }, Modifier.weight(1f))
+            Tile(stringResource(R.string.library_albums), words.number(s.totals.albums.toLong()), prev?.let { s.change(s.totals.albums.toLong(), it.albums.toLong(), words) }, Modifier.weight(1f))
         }
         Tile(
-            "Streak",
-            if (s.streakDays == 1) "1 day" else "${s.streakDays} days",
-            "Longest ${s.longestStreak}",
+            stringResource(R.string.listening_streak),
+            pluralStringResource(R.plurals.listening_days, s.streakDays, s.streakDays),
+            stringResource(R.string.listening_longest, s.longestStreak),
             Modifier.fillMaxWidth(),
         )
     }
@@ -268,7 +286,7 @@ private fun RankedCard(title: String, items: List<Ranked>, action: Pair<String, 
                     Text(r.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     r.subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = palette.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 }
-                Text(if (r.plays == 1) "1 play" else "${r.plays} plays", style = MaterialTheme.typography.bodySmall, color = palette.textDim)
+                Text(pluralStringResource(R.plurals.listening_plays_count, r.plays, r.plays), style = MaterialTheme.typography.bodySmall, color = palette.textDim)
             }
         }
     }
@@ -286,25 +304,31 @@ private fun AlbumsRow(title: String, albums: List<Ranked>, onOpenAlbum: (String)
                 ) {
                     CoverImage(a.coverArt, Modifier.fillMaxWidth().aspectRatio(1f), shape = RoundedCornerShape(Tokens.RadiusCover), contentDescription = null)
                     Text(a.title, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
-                    Text(if (a.plays == 1) "1 play" else "${a.plays} plays", style = MaterialTheme.typography.bodySmall, color = palette.textDim)
+                    Text(pluralStringResource(R.plurals.listening_plays_count, a.plays, a.plays), style = MaterialTheme.typography.bodySmall, color = palette.textDim)
                 }
             }
         }
     }
 }
 
+/** "21:00" ("9:00 PM" in American English): an hour as the language writes the time. */
+private fun hourLabel(hour: Int, words: Words): String =
+    LocalTime.of(hour, 0).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(words.locale))
+
 /** Every hour of every weekday, stronger the more plays (the desktop's listening clock). */
 @Composable
 private fun ClockCard(s: ListeningStats) {
     val palette = Palette.current
     val max = s.clock.maxOf { day -> day.maxOrNull() ?: 0 }.coerceAtLeast(1)
-    val days = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+    val words = rememberWords()
+    val days = remember(words) { DayOfWeek.entries.map { it.getDisplayName(TextStyle.SHORT, words.locale) } }
+    val clockLabel = stringResource(R.string.listening_clock_description)
     Card {
-        CardTitle("Listening clock")
+        CardTitle(stringResource(R.string.listening_clock))
         Spacer(Modifier.height(4.dp))
         Column(
             verticalArrangement = Arrangement.spacedBy(3.dp),
-            modifier = Modifier.semantics { contentDescription = "Plays by weekday and hour" },
+            modifier = Modifier.semantics { contentDescription = clockLabel },
         ) {
             s.clock.forEachIndexed { d, hours ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -326,15 +350,15 @@ private fun ClockCard(s: ListeningStats) {
             // Each label over the first of its six hours.
             Row {
                 Spacer(Modifier.width(36.dp))
-                for (h in listOf("0", "6", "12", "18")) {
+                for (h in listOf(0, 6, 12, 18).map { words.number(it.toLong()) }) {
                     Text(h, style = MaterialTheme.typography.labelSmall, color = palette.textFaint, modifier = Modifier.weight(1f))
                 }
             }
         }
         Spacer(Modifier.height(8.dp))
-        val busiest = s.busiestHour?.let { "Busiest ${"%02d".format(it)}:00" }
+        val busiest = s.busiestHour?.let { stringResource(R.string.listening_busiest, hourLabel(it, words)) }
         Text(
-            listOfNotNull(busiest, "evenings ${s.eveningShare}%", "weekends ${s.weekendShare}%").joinToString(" · "),
+            listOfNotNull(busiest, stringResource(R.string.listening_evenings, s.eveningShare), stringResource(R.string.listening_weekends, s.weekendShare)).joinToString(" · "),
             style = MaterialTheme.typography.bodySmall,
             color = palette.textDim,
         )
@@ -346,7 +370,7 @@ private fun ClockCard(s: ListeningStats) {
 private fun ServerCard(albums: List<Album>, onOpenAlbum: (String) -> Unit) {
     val palette = Palette.current
     Card {
-        CardTitle("Most played")
+        CardTitle(stringResource(R.string.shelf_most_played))
         albums.take(6).forEach { a ->
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(Tokens.RadiusControl)).clickable(role = Role.Button) { onOpenAlbum(a.id) }.padding(vertical = 4.dp),
@@ -358,7 +382,7 @@ private fun ServerCard(albums: List<Album>, onOpenAlbum: (String) -> Unit) {
                     Text(a.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     a.artist?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = palette.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 }
-                Text("${a.playCount} plays", style = MaterialTheme.typography.bodySmall, color = palette.textDim)
+                Text(pluralStringResource(R.plurals.listening_plays_count, (a.playCount ?: 0L).toInt(), (a.playCount ?: 0L).toInt()), style = MaterialTheme.typography.bodySmall, color = palette.textDim)
             }
         }
     }

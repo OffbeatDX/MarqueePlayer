@@ -1,5 +1,10 @@
 package com.offbeatdx.marquee.player.ui.player
 
+import androidx.compose.ui.res.stringResource
+import com.offbeatdx.marquee.player.R
+import androidx.annotation.StringRes
+import androidx.compose.ui.platform.LocalContext
+import com.offbeatdx.marquee.player.ui.settings.replayGainLabel
 import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.Stop
 import com.offbeatdx.marquee.player.ui.radio.LivePill
@@ -141,7 +146,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import com.offbeatdx.marquee.player.ui.components.ThemedSnackbarHost
 
 /** Now Playing's pages, as the switch at its top names them (the desktop's tabs). */
-private enum class NpPage(val title: String) { Cover("Cover"), Lyrics("Lyrics"), UpNext("Up next") }
+private enum class NpPage(@StringRes val title: Int) { Cover(R.string.np_cover), Lyrics(R.string.settings_lyrics), UpNext(R.string.np_up_next) }
 
 /**
  * Now Playing: a full-screen sheet over the glow from the cover. Swipe it down or go Back
@@ -252,13 +257,14 @@ fun NowPlayingScreen(
             onOpenArtist = onOpenArtist,
         )
     }
+    val context = LocalContext.current
     val switch = @Composable { modifier: Modifier ->
         if (!np.live) {
             SegmentedSwitch(
-                name = "Now playing",
+                name = stringResource(R.string.core_now_playing),
                 options = NpPage.entries,
                 selected = NpPage.entries[pager.targetPage],
-                label = { it.title },
+                label = { context.getString(it.title) },
                 onSelect = { openPage(it) },
                 modifier = modifier,
                 equal = true,
@@ -338,7 +344,7 @@ fun NowPlayingScreen(
                         CloseButton(onClose)
                         Box(Modifier.weight(1f).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
                             if (np.live) {
-                                Text("Now playing", style = MaterialTheme.typography.labelMedium, color = palette.textDim)
+                                Text(stringResource(R.string.core_now_playing), style = MaterialTheme.typography.labelMedium, color = palette.textDim)
                             } else {
                                 switch(Modifier.widthIn(max = 300.dp))
                             }
@@ -432,7 +438,7 @@ private fun lyricsTracks(np: NowPlaying, queue: List<QueueRow>): Pair<LyricsTrac
 @Composable
 private fun CloseButton(onClose: () -> Unit) {
     IconButton(onClick = onClose, modifier = Modifier.size(48.dp)) {
-        Icon(Icons.Rounded.ExpandMore, contentDescription = "Close Now Playing", modifier = Modifier.size(30.dp))
+        Icon(Icons.Rounded.ExpandMore, contentDescription = stringResource(R.string.np_close), modifier = Modifier.size(30.dp))
     }
 }
 
@@ -456,7 +462,7 @@ private fun TrackCover(np: NowPlaying, modifier: Modifier) {
             cover,
             Modifier.fillMaxSize(),
             shape = RoundedCornerShape(12.dp),
-            contentDescription = "Cover of ${np.album}",
+            contentDescription = stringResource(R.string.cover_of, np.album),
         )
     }
 }
@@ -495,7 +501,7 @@ private fun TitleBlock(
                     modifier = Modifier
                         .weight(1f, fill = false)
                         .heightIn(min = 48.dp)
-                        .clickable(enabled = np.artistId != null, role = Role.Button, onClickLabel = "Open artist") { np.artistId?.let(onOpenArtist) }
+                        .clickable(enabled = np.artistId != null, role = Role.Button, onClickLabel = stringResource(R.string.open_artist)) { np.artistId?.let(onOpenArtist) }
                         .wrapContentHeight(Alignment.CenterVertically),
                 )
             }
@@ -518,7 +524,7 @@ private fun TitleBlock(
                     modifier = Modifier
                         .weight(1f, fill = false)
                         .heightIn(min = 48.dp)
-                        .clickable(enabled = np.albumId != null, role = Role.Button, onClickLabel = "Open album") { np.albumId?.let(onOpenAlbum) }
+                        .clickable(enabled = np.albumId != null, role = Role.Button, onClickLabel = stringResource(R.string.open_album)) { np.albumId?.let(onOpenAlbum) }
                         .wrapContentHeight(Alignment.CenterVertically),
                 )
             }
@@ -535,7 +541,7 @@ private fun LiveBar(modifier: Modifier) {
     Row(modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f).height(3.dp).background(palette.accent.copy(alpha = 0.5f), RoundedCornerShape(2.dp)))
         Spacer(Modifier.width(10.dp))
-        Text("Live radio", style = MaterialTheme.typography.labelMedium, color = palette.textDim)
+        Text(stringResource(R.string.core_now_live_radio), style = MaterialTheme.typography.labelMedium, color = palette.textDim)
     }
 }
 
@@ -554,7 +560,7 @@ private fun QualityRow(q: QualityLine, modifier: Modifier = Modifier) {
         Text(q.text, style = MaterialTheme.typography.labelMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium), color = palette.textFaint, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
         if (q.hiRes) {
             Text(
-                "HI-RES",
+                stringResource(R.string.np_hi_res),
                 style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.8.sp),
                 color = palette.textDim,
                 modifier = Modifier
@@ -575,13 +581,13 @@ private fun Controls(np: NowPlaying, player: PlayerConnection, compact: Boolean 
         IconButton(onClick = player::toggleShuffle, enabled = !np.live, modifier = Modifier.size(48.dp).graphicsLayer { alpha = if (np.live) 0f else 1f }) {
             Icon(
                 Icons.Rounded.Shuffle,
-                contentDescription = if (np.shuffle) "Shuffle on" else "Shuffle off",
+                contentDescription = stringResource(if (np.shuffle) R.string.np_shuffle_on else R.string.np_shuffle_off),
                 tint = if (np.shuffle) palette.accent else palette.textDim,
             )
         }
         // While a station plays, Previous and Next step through Your stations.
         IconButton(onClick = { player.previous() }, enabled = np.hasPrevious, modifier = Modifier.size(skip)) {
-            Icon(Icons.Rounded.SkipPrevious, contentDescription = "Previous", modifier = Modifier.size(36.dp))
+            Icon(Icons.Rounded.SkipPrevious, contentDescription = stringResource(R.string.np_previous), modifier = Modifier.size(36.dp))
         }
         FilledIconButton(
             onClick = player::togglePlay,
@@ -591,20 +597,20 @@ private fun Controls(np: NowPlaying, player: PlayerConnection, compact: Boolean 
         ) {
             Icon(
                 if (np.playingOrWill) (if (np.live) Icons.Rounded.Stop else Icons.Rounded.Pause) else Icons.Rounded.PlayArrow,
-                contentDescription = if (np.playingOrWill) (if (np.live) "Stop" else "Pause") else "Play",
+                contentDescription = stringResource(if (np.playingOrWill) (if (np.live) R.string.core_now_stop else R.string.core_now_pause) else R.string.core_now_play),
                 modifier = Modifier.size(if (compact) 30.dp else 34.dp),
             )
         }
         IconButton(onClick = { player.next() }, enabled = np.hasNext, modifier = Modifier.size(skip)) {
-            Icon(Icons.Rounded.SkipNext, contentDescription = "Next", modifier = Modifier.size(36.dp))
+            Icon(Icons.Rounded.SkipNext, contentDescription = stringResource(R.string.np_next), modifier = Modifier.size(36.dp))
         }
         IconButton(onClick = player::cycleRepeat, enabled = !np.live, modifier = Modifier.size(48.dp).graphicsLayer { alpha = if (np.live) 0f else 1f }) {
             val (icon, label) = when (np.repeatMode) {
-                Player.REPEAT_MODE_ONE -> Icons.Rounded.RepeatOne to "Repeat one"
-                Player.REPEAT_MODE_ALL -> Icons.Rounded.Repeat to "Repeat all"
-                else -> Icons.Rounded.Repeat to "Repeat off"
+                Player.REPEAT_MODE_ONE -> Icons.Rounded.RepeatOne to R.string.np_repeat_one
+                Player.REPEAT_MODE_ALL -> Icons.Rounded.Repeat to R.string.np_repeat_all
+                else -> Icons.Rounded.Repeat to R.string.np_repeat_off
             }
-            Icon(icon, contentDescription = label, tint = if (np.repeatMode != Player.REPEAT_MODE_OFF) palette.accent else palette.textDim)
+            Icon(icon, contentDescription = stringResource(label), tint = if (np.repeatMode != Player.REPEAT_MODE_OFF) palette.accent else palette.textDim)
         }
     }
 }
@@ -616,12 +622,16 @@ private fun Controls(np: NowPlaying, player: PlayerConnection, compact: Boolean 
 @Composable
 private fun SoundButton(lit: Boolean, replayGain: ReplayGainMode, eqOn: Boolean, onClick: () -> Unit) {
     val palette = Palette.current
-    val state = "levelling ${replayGain.name}, equalizer ${if (eqOn) "on" else "off"}"
+    val state = stringResource(
+        R.string.np_sound_state,
+        stringResource(replayGainLabel(replayGain)),
+        stringResource(if (eqOn) R.string.on else R.string.off),
+    )
     Box(
         Modifier
             .size(48.dp)
-            .clickable(role = Role.Button, onClickLabel = "Open the Sound settings", onClick = onClick)
-            .semantics { contentDescription = "Sound: $state" },
+            .clickable(role = Role.Button, onClickLabel = stringResource(R.string.np_open_sound), onClick = onClick)
+            .semantics { contentDescription = state },
         contentAlignment = Alignment.Center,
     ) {
         Icon(Icons.Rounded.GraphicEq, contentDescription = null, tint = if (lit) palette.accent else palette.textDim)
@@ -649,7 +659,7 @@ private fun BottomRow(
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround, verticalAlignment = Alignment.CenterVertically) {
         if (np.live) {
             IconButton(onClick = onStation, modifier = Modifier.size(48.dp)) {
-                Icon(Icons.Rounded.Radio, contentDescription = "On this station, and back to the queue", tint = palette.textDim)
+                Icon(Icons.Rounded.Radio, contentDescription = stringResource(R.string.np_station_back_to_queue), tint = palette.textDim)
             }
             // A station's heart: Your stations (the desktop's player bar).
             np.station?.let { StationHeart(it) }
@@ -657,7 +667,7 @@ private fun BottomRow(
             IconButton(onClick = onFavourite, modifier = Modifier.size(48.dp)) {
                 Icon(
                     if (np.favourite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                    contentDescription = if (np.favourite) "Remove from favourites" else "Add to favourites",
+                    contentDescription = stringResource(if (np.favourite) R.string.core_now_favourite_remove else R.string.core_now_favourite_add),
                     tint = if (np.favourite) palette.accent else palette.textDim,
                 )
             }
@@ -669,21 +679,21 @@ private fun BottomRow(
         }
         Box {
             IconButton(onClick = { menu = true }, modifier = Modifier.size(48.dp)) {
-                Icon(Icons.Rounded.MoreHoriz, contentDescription = "More", tint = palette.textDim)
+                Icon(Icons.Rounded.MoreHoriz, contentDescription = stringResource(R.string.np_more), tint = palette.textDim)
             }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 DropdownMenuItem(
-                    text = { Text("Go to album") },
+                    text = { Text(stringResource(R.string.action_go_to_album)) },
                     enabled = np.albumId != null,
                     onClick = { menu = false; np.albumId?.let(onOpenAlbum) },
                 )
                 DropdownMenuItem(
-                    text = { Text("Go to artist") },
+                    text = { Text(stringResource(R.string.action_go_to_artist)) },
                     enabled = np.artistId != null,
                     onClick = { menu = false; np.artistId?.let(onOpenArtist) },
                 )
                 DropdownMenuItem(
-                    text = { Text("Equalizer") },
+                    text = { Text(stringResource(R.string.settings_equalizer)) },
                     onClick = { menu = false; onEqualizer() },
                 )
             }
@@ -697,16 +707,16 @@ private fun SleepButton(sleep: SleepState, onClick: () -> Unit) {
     val palette = Palette.current
     val on = sleep != SleepState.Off
     val left = sleepLabel(sleep, short = true)
-    val full = sleepLabel(sleep, short = false) ?: "Off"
+    val full = sleepLabel(sleep, short = false) ?: stringResource(R.string.off)
     Row(
         Modifier
             .height(48.dp)
-            .clickable(role = Role.Button, onClickLabel = "Sleep timer", onClick = onClick)
+            .clickable(role = Role.Button, onClickLabel = stringResource(R.string.sleep_timer), onClick = onClick)
             .padding(horizontal = 12.dp)
             .semantics { stateDescription = full },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Rounded.Bedtime, contentDescription = "Sleep timer", tint = if (on) palette.accent else palette.textDim)
+        Icon(Icons.Rounded.Bedtime, contentDescription = stringResource(R.string.sleep_timer), tint = if (on) palette.accent else palette.textDim)
         if (left != null) {
             Spacer(Modifier.width(6.dp))
             Text(left, style = MaterialTheme.typography.labelMedium, color = palette.accent)

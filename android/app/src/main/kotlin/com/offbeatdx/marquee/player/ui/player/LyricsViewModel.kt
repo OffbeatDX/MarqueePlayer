@@ -1,5 +1,8 @@
 package com.offbeatdx.marquee.player.ui.player
 
+import androidx.annotation.StringRes
+import com.offbeatdx.marquee.player.R
+import com.offbeatdx.marquee.player.i18n.AppText
 import com.offbeatdx.marquee.core.settings.LyricsOnline
 import com.offbeatdx.marquee.player.settings.UiSettings
 import androidx.compose.runtime.Immutable
@@ -31,7 +34,7 @@ sealed interface LyricsUi {
     data object Instrumental : LyricsUi
 
     /** [searchReason] says why "Search online" is off (null: it can be used). */
-    data class NotFound(val searchReason: String?) : LyricsUi
+    data class NotFound(@StringRes val searchReason: Int?) : LyricsUi
     data class Failed(val message: String) : LyricsUi
 
     /** None found, and looking up online is off: offered once, as on the desktop ([LyricsOnline.offer]). */
@@ -167,20 +170,20 @@ class LyricsViewModel : ViewModel() {
 
     private fun notFound(track: LyricsTrack) = LyricsUi.NotFound(
         when (LyricsRepo.online()) {
-            OnlineLyrics.OffInThisBuild -> "Online lookup is off in test builds"
-            OnlineLyrics.OffInSettings -> "Online lookup is off (Settings > Now playing)"
-            OnlineLyrics.Available -> if (LyricsRepo.canSearchOnline(track)) null else "No artist, title or length to look up"
+            OnlineLyrics.OffInThisBuild -> R.string.lyrics_off_in_test_builds
+            OnlineLyrics.OffInSettings -> R.string.lyrics_off_in_settings
+            OnlineLyrics.Available -> if (LyricsRepo.canSearchOnline(track)) null else R.string.lyrics_nothing_to_look_up
         },
     )
 
     private fun messageOf(e: LyricsLookupError): String {
         val cause = e.cause
         return when {
-            e.busy -> "LRCLIB is busy. Try again in a minute."
+            e.busy -> AppText.get(R.string.lyrics_busy)
             cause is SubsonicError -> errorMessage(cause)
-            cause is LrclibError.Network -> "Couldn't reach LRCLIB. Check your connection."
-            cause is LrclibError -> "LRCLIB didn't give a usable answer."
-            else -> "Couldn't look up the lyrics."
+            cause is LrclibError.Network -> AppText.get(R.string.lyrics_unreachable)
+            cause is LrclibError -> AppText.get(R.string.lyrics_bad_answer)
+            else -> AppText.get(R.string.lyrics_failed)
         }
     }
 

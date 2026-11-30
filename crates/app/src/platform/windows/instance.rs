@@ -41,7 +41,7 @@ fn wide(s: &str) -> Vec<u16> {
 }
 
 fn prop_name(key: &str) -> String {
-    format!("MarqueePlayer.Instance.{key}")
+    format!("MarqueePlayer.Instance.{}", key)
 }
 
 /// What `acquire` found.
@@ -67,8 +67,8 @@ pub fn acquire(dir: &Path, paths: &[std::path::PathBuf]) -> Instance {
     let prop = wide(&prop_name(&key));
     // SAFETY: plain calls with NUL-terminated strings that outlive them.
     unsafe {
-        SHOW_MSG.store(RegisterWindowMessageW(wide(&format!("MarqueePlayer.Show.{key}")).as_ptr()), Ordering::Relaxed);
-        let mutex = CreateMutexW(std::ptr::null(), 0, wide(&format!("Local\\MarqueePlayer-{key}")).as_ptr());
+        SHOW_MSG.store(RegisterWindowMessageW(wide(&format!("MarqueePlayer.Show.{}", key)).as_ptr()), Ordering::Relaxed);
+        let mutex = CreateMutexW(std::ptr::null(), 0, wide(&format!("Local\\MarqueePlayer-{}", key)).as_ptr());
         let existed = GetLastError() == ERROR_ALREADY_EXISTS;
         if mutex.is_null() {
             // Cannot tell: run, as before the guard existed.

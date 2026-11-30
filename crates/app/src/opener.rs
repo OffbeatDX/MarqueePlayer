@@ -140,7 +140,7 @@ fn resolve(conn: Option<&rusqlite::Connection>, files: &[PathBuf]) -> Vec<Track>
 
 fn finish(st: &Rc<State>, read: Vec<Track>, mode: Mode) {
     if read.is_empty() {
-        views::flash(st, "No audio files there");
+        views::flash(st, &tr!("No audio files there"));
         return;
     }
     let mut outside = 0;
@@ -165,10 +165,10 @@ fn finish(st: &Rc<State>, read: Vec<Track>, mode: Mode) {
         Mode::Play => playback::play_tracks(st, tracks, 0),
         Mode::Append => playback::enqueue(st, tracks, false),
     }
-    let what = if n == 1 { "1 track".to_owned() } else { format!("{n} tracks") };
+    let what = tr!("{n} track" | "{n} tracks" % n);
     views::flash(st, &match mode {
-        Mode::Play => format!("Playing {what}"),
-        Mode::Append => format!("Added {what} to the queue"),
+        Mode::Play => tr!("Playing {}", what),
+        Mode::Append => tr!("Added {} to the queue", what),
     });
 }
 

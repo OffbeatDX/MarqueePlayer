@@ -1,5 +1,9 @@
 package com.offbeatdx.marquee.player.ui.library
 
+import androidx.compose.ui.res.stringResource
+import com.offbeatdx.marquee.player.R
+import androidx.compose.ui.platform.LocalContext
+import com.offbeatdx.marquee.player.i18n.labelRes
 import androidx.compose.ui.platform.LocalConfiguration
 import com.offbeatdx.marquee.core.settings.LibraryGrid
 import com.offbeatdx.marquee.player.settings.UiSettings
@@ -155,7 +159,7 @@ fun LibraryScreen(
             ) {
                 if (tab == LibraryTab.Albums || tab == LibraryTab.Artists) {
                     SmallChip(
-                        "Favourites",
+                        stringResource(R.string.source_favourites),
                         selected = favourites,
                         onClick = { favourites = !favourites; if (favourites) downloaded = false },
                         leading = if (favourites) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
@@ -164,7 +168,7 @@ fun LibraryScreen(
                 if (tab == LibraryTab.Albums || tab == LibraryTab.Playlists) {
                     // What is pinned for offline: from the phone, no network needed.
                     SmallChip(
-                        "Downloaded",
+                        stringResource(R.string.downloaded),
                         selected = downloaded,
                         onClick = { downloaded = !downloaded; if (downloaded) favourites = false },
                         leading = Icons.Rounded.DownloadForOffline,
@@ -261,17 +265,18 @@ private fun WideHeader(tabs: @Composable () -> Unit, tools: @Composable () -> Un
 
 @Composable
 private fun Title() {
-    Text("Library", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
+    Text(stringResource(R.string.tab_library), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
 }
 
 /** The desktop's switch for the four tabs, each the same width (labels shrink to fit a large font). */
 @Composable
 private fun Tabs(tab: LibraryTab, modifier: Modifier, onTab: (LibraryTab) -> Unit) {
+    val context = LocalContext.current
     SegmentedSwitch(
-        name = "Library",
+        name = stringResource(R.string.tab_library),
         options = LibraryTab.entries,
         selected = tab,
-        label = { it.title },
+        label = { context.getString(it.title) },
         onSelect = onTab,
         modifier = modifier,
         equal = true,
@@ -285,24 +290,24 @@ private fun SortMenu(sort: AlbumSort, compact: Boolean, onSort: (AlbumSort) -> U
     Box {
         if (compact) {
             androidx.compose.material3.IconButton(onClick = { open = true }, modifier = Modifier.size(48.dp)) {
-                Icon(Icons.AutoMirrored.Rounded.Sort, contentDescription = "Sort albums: ${sort.title}", tint = palette.textDim)
+                Icon(Icons.AutoMirrored.Rounded.Sort, contentDescription = stringResource(R.string.library_sort_by_value, stringResource(sort.labelRes)), tint = palette.textDim)
             }
         } else {
             Pill(
-                sort.title,
+                stringResource(sort.labelRes),
                 onClick = { open = true },
                 icon = Icons.AutoMirrored.Rounded.Sort,
                 small = true,
-                onClickLabel = "Sort albums",
+                onClickLabel = stringResource(R.string.library_sort),
                 textColor = palette.textDim,
             )
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            Text("Sort albums by", style = MaterialTheme.typography.labelSmall, color = palette.textDim, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+            Text(stringResource(R.string.library_sort_by), style = MaterialTheme.typography.labelSmall, color = palette.textDim, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             for (s in AlbumSort.entries) {
                 DropdownMenuItem(
-                    text = { Text(s.title, color = if (s == sort) palette.accent else palette.text) },
-                    trailingIcon = { if (s == sort) Icon(Icons.Rounded.Check, contentDescription = "Selected", tint = palette.accent) },
+                    text = { Text(stringResource(s.labelRes), color = if (s == sort) palette.accent else palette.text) },
+                    trailingIcon = { if (s == sort) Icon(Icons.Rounded.Check, contentDescription = stringResource(R.string.selected), tint = palette.accent) },
                     onClick = { open = false; onSort(s) },
                 )
             }
@@ -339,7 +344,7 @@ private fun AlbumsGrid(vm: LibraryViewModel, state: AlbumsState, onOpenAlbum: (S
         if (state.loading || state.error != null) {
             LoadingOrError(state.error, vm::retryAlbums)
         } else {
-            Empty("No albums yet.")
+            Empty(stringResource(R.string.home_no_albums))
         }
         return
     }
@@ -396,7 +401,7 @@ private fun FavouriteAlbums(vm: LibraryViewModel, onOpenAlbum: (String) -> Unit,
             FavouriteSongsRow(songCount, onOpenSongs)
         }
         if (albums.isEmpty()) {
-            item(key = "empty", span = { GridItemSpan(maxLineSpan) }) { Empty("No favourite albums yet.") }
+            item(key = "empty", span = { GridItemSpan(maxLineSpan) }) { Empty(stringResource(R.string.library_no_favourite_albums)) }
         }
         items(albums, key = { it.id }, contentType = { "album" }) { a -> AlbumTile(a, onOpenAlbum, dense = dense) }
     }
@@ -412,13 +417,13 @@ private fun ManageDownloadsRow(onOpen: () -> Unit) {
             .fillMaxWidth()
             .heightIn(min = 56.dp)
             .background(palette.surface, androidx.compose.foundation.shape.RoundedCornerShape(Tokens.RadiusCard))
-            .clickable(role = Role.Button, onClickLabel = "Open downloads", onClick = onOpen)
+            .clickable(role = Role.Button, onClickLabel = stringResource(R.string.library_open_downloads), onClick = onOpen)
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Icon(Icons.Rounded.DownloadForOffline, contentDescription = null, tint = palette.accent)
-        Text("Downloads", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+        Text(stringResource(R.string.settings_downloads), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
         Text(formatBytes(stored.totalBytes), style = MaterialTheme.typography.bodySmall, color = palette.textDim)
         Icon(Icons.Rounded.KeyboardArrowRight, contentDescription = null, tint = palette.textDim)
     }
@@ -433,13 +438,13 @@ private fun FavouriteSongsRow(count: Int, onOpen: () -> Unit) {
             .fillMaxWidth()
             .heightIn(min = 56.dp)
             .background(palette.surface, androidx.compose.foundation.shape.RoundedCornerShape(Tokens.RadiusCard))
-            .clickable(role = Role.Button, onClickLabel = "Open favourite songs", onClick = onOpen)
+            .clickable(role = Role.Button, onClickLabel = stringResource(R.string.library_open_favourite_songs), onClick = onOpen)
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Icon(Icons.Rounded.Favorite, contentDescription = null, tint = palette.accent)
-        Text("Favourite songs", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+        Text(stringResource(R.string.library_favourite_songs), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
         Text(songCountLabel(count), style = MaterialTheme.typography.bodySmall, color = palette.textDim)
         Icon(Icons.Rounded.KeyboardArrowRight, contentDescription = null, tint = palette.textDim)
     }
@@ -464,7 +469,7 @@ private fun DownloadedAlbums(vm: LibraryViewModel, onOpenAlbum: (String) -> Unit
     ) {
         item(key = "manage", span = { GridItemSpan(maxLineSpan) }, contentType = "manage") { ManageDownloadsRow(onManage) }
         if (albums.isEmpty()) {
-            item(key = "empty", span = { GridItemSpan(maxLineSpan) }) { Empty("No albums downloaded yet.") }
+            item(key = "empty", span = { GridItemSpan(maxLineSpan) }) { Empty(stringResource(R.string.library_no_downloaded_albums)) }
         }
         items(albums, key = { it.id }, contentType = { "album" }) { a -> AlbumTile(a, onOpenAlbum, dense = dense) }
     }
@@ -476,7 +481,7 @@ private fun DownloadedPlaylists(onOpen: (String) -> Unit, onManage: () -> Unit) 
     val lists = remember(pins) { pins.pins.filter { it.kind == PinKind.Playlist }.map(Downloads::playlistOf).sortedBy { it.name.lowercase() } }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp)) {
         item(key = "manage") { Box(Modifier.padding(horizontal = Tokens.PageMargin, vertical = 4.dp)) { ManageDownloadsRow(onManage) } }
-        if (lists.isEmpty()) item(key = "empty") { Empty("No playlists downloaded yet.") }
+        if (lists.isEmpty()) item(key = "empty") { Empty(stringResource(R.string.library_no_downloaded_playlists)) }
         items(lists, key = { it.id }, contentType = { "playlist" }) { p -> PlaylistRow(p, onOpen) }
     }
 }
@@ -501,7 +506,7 @@ private fun ArtistsList(vm: LibraryViewModel, favourites: Boolean, onOpenArtist:
             return
         }
         val artists = remember(s, overrides) { s.artist.filter { Library.isFavourite(it.id, it.starred, overrides) }.sortedBy { it.name.lowercase() } }
-        if (artists.isEmpty()) return Empty("No favourite artists yet.")
+        if (artists.isEmpty()) return Empty(stringResource(R.string.library_no_favourite_artists))
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp)) {
             items(artists, key = { it.id }, contentType = { "artist" }) { a -> ArtistRow(a, onOpenArtist) }
         }
@@ -554,7 +559,7 @@ private fun PlaylistsList(vm: LibraryViewModel, onOpen: (String) -> Unit) {
         LoadingOrError(state.error, { vm.retry(LibraryTab.Playlists, false) })
         return
     }
-    if (lists.isEmpty()) return Empty("No playlists yet.")
+    if (lists.isEmpty()) return Empty(stringResource(R.string.library_no_playlists))
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp)) {
         items(lists, key = { it.id }, contentType = { "playlist" }) { p -> PlaylistRow(p, onOpen) }
     }
@@ -574,14 +579,14 @@ private fun GenresList(vm: LibraryViewModel, onOpen: (Genre) -> Unit) {
         return
     }
     val genres = remember(all) { all.filter { it.albumCount > 0 }.sortedWith(compareByDescending<Genre> { it.albumCount }.thenByDescending { it.songCount }.thenBy { it.value.lowercase() }) }
-    if (genres.isEmpty()) return Empty("No genres.")
+    if (genres.isEmpty()) return Empty(stringResource(R.string.library_no_genres))
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp)) {
         items(genres, key = { it.value }, contentType = { "genre" }) { g ->
             Row(
                 Modifier
                     .fillMaxWidth()
                     .heightIn(min = 56.dp)
-                    .clickable(role = Role.Button, onClickLabel = "Open genre") { onOpen(g) }
+                    .clickable(role = Role.Button, onClickLabel = stringResource(R.string.library_open_genre)) { onOpen(g) }
                     .padding(horizontal = Tokens.PageMargin, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

@@ -79,11 +79,11 @@ fn time_left(samples: &VecDeque<(Instant, usize)>, left: usize) -> Option<String
     }
     let secs = left as f64 / ((d1 - d0) as f64 / span);
     Some(match secs {
-        s if s < 60.0 => "less than a minute left".to_owned(),
-        s if s < 3600.0 => format!("about {} min left", (s / 60.0).ceil() as u64),
+        s if s < 60.0 => tr!("less than a minute left"),
+        s if s < 3600.0 => tr!("about {} min left", (s / 60.0).ceil() as u64),
         s => {
             let m = (s / 60.0).round() as u64;
-            format!("about {} h {} min left", m / 60, m % 60)
+            tr!("about {} h {} min left", m / 60, m % 60)
         }
     })
 }
@@ -107,44 +107,41 @@ pub struct Told {
 /// when it can be told).
 pub fn tell(p: &Progress, first: bool, left: Option<String>) -> Told {
     let title = if p.resumed {
-        "Resuming the scan"
+        tr!("Resuming the scan")
     } else if first {
-        "Adding your music"
+        tr!("Adding your music")
     } else {
-        "Scanning"
-    }
-    .to_owned();
+        tr!("Scanning")
+    };
     let albums = match p.albums {
         0 => String::new(),
-        1 => " · 1 album in the library".to_owned(),
-        n => format!(" · {} albums in the library", count(n)),
+        n => tr!(" · {n} album in the library" | " · {n} albums in the library" % n),
     };
     let slow = p.waiting_on.as_deref().map(folder_of);
     match p.phase {
         Phase::Walking => Told {
-            short: if p.found > 0 { format!("Looking for music · {}", count(p.found)) } else { "Looking for music…".into() },
+            short: if p.found > 0 { tr!("Looking for music · {}", count(p.found)) } else { tr!("Looking for music…") },
             title,
-            line: if p.found > 0 { format!("{} files found{albums}", count(p.found)) } else { "Looking for music…".into() },
-            note: slow.map(|f| format!("Slow to list: {f}")).unwrap_or_default(),
+            line: if p.found > 0 { tr!("{n} file found{}" | "{n} files found{}" % p.found, albums) } else { tr!("Looking for music…") },
+            note: slow.map(|f| tr!("Slow to list: {}", f)).unwrap_or_default(),
             progress: -1.0,
         },
         Phase::Reading => {
             let known = !p.looking && p.total > 0;
             let pct = if known { ((p.done as f64 / p.total as f64) * 100.0).floor() as usize } else { 0 };
-            let verb = if first || p.resumed { "Adding music" } else { "Scanning" };
+            let verb = if first || p.resumed { tr!("Adding music") } else { tr!("Scanning") };
             let short = match (p.total, known) {
-                (0, _) => "Scanning…".to_owned(),
-                (_, true) => format!("{verb} · {pct}%"),
-                (_, false) if p.albums == 1 => format!("{verb} · 1 album"),
-                (_, false) if p.albums > 0 => format!("{verb} · {} albums", count(p.albums)),
+                (0, _) => tr!("Scanning…"),
+                (_, true) => format!("{} · {}%", verb, pct),
+                (_, false) if p.albums > 0 => tr!("{} · {n} album" | "{} · {n} albums" % p.albums, verb),
                 _ => format!("{verb}…"),
             };
             let mut line = if known && p.resumed {
-                format!("{} read of the {} files left{albums}", count(p.done), count(p.total))
+                tr!("{} read of the {} files left{}", count(p.done), count(p.total), albums)
             } else if known {
-                format!("{} of {} files read{albums}", count(p.done), count(p.total))
+                tr!("{} of {} files read{}", count(p.done), count(p.total), albums)
             } else {
-                format!("{} files read, still looking for more{albums}", count(p.done))
+                tr!("{n} file read, still looking for more{}" | "{n} files read, still looking for more{}" % p.done, albums)
             };
             let stalled = p.idle >= Duration::from_secs(5) && p.done < p.total;
             if let Some(left) = left.filter(|_| known && !stalled) {
@@ -153,16 +150,16 @@ pub fn tell(p: &Progress, first: bool, left: Option<String>) -> Told {
             }
             let note = if stalled {
                 let secs = p.idle.as_secs();
-                let wait = if secs >= 120 { format!("{} min", secs / 60) } else { format!("{secs} s") };
+                let wait = if secs >= 120 { tr!("{} min", secs / 60) } else { format!("{} s", secs) };
                 match &slow {
-                    Some(f) => format!("Nothing read for {wait} (in {f}). Is the drive connected?"),
-                    None => format!("Nothing read for {wait}. Is the drive connected?"),
+                    Some(f) => tr!("Nothing read for {} (in {}). Is the drive connected?", wait, f),
+                    None => tr!("Nothing read for {}. Is the drive connected?", wait),
                 }
             } else {
-                slow.map(|f| format!("Slow to read: {f}")).unwrap_or_default()
+                slow.map(|f| tr!("Slow to read: {}", f)).unwrap_or_default()
             };
             Told {
-                short: if stalled { "Waiting for the disk…".into() } else { short },
+                short: if stalled { tr!("Waiting for the disk…") } else { short },
                 title,
                 line,
                 note,
@@ -170,23 +167,23 @@ pub fn tell(p: &Progress, first: bool, left: Option<String>) -> Told {
             }
         }
         Phase::Art => Told {
-            short: format!("Finding covers · {}%", (p.done * 100).checked_div(p.total).unwrap_or(0)),
+            short: tr!("Finding covers · {}%", (p.done * 100).checked_div(p.total).unwrap_or(0)),
             title,
-            line: format!("Finding covers: {} of {} albums", count(p.done), count(p.total)),
+            line: tr!("Finding covers: {} of {} albums", count(p.done), count(p.total)),
             note: String::new(),
             progress: if p.total > 0 { p.done as f32 / p.total as f32 } else { -1.0 },
         },
         Phase::Details => Told {
-            short: format!("Reading file details {} / {}", count(p.done), count(p.total)),
-            title: "Reading file details".into(),
-            line: format!("{} of {} tracks", count(p.done), count(p.total)),
+            short: tr!("Reading file details {} / {}", count(p.done), count(p.total)),
+            title: tr!("Reading file details"),
+            line: tr!("{} of {} tracks", count(p.done), count(p.total)),
             note: String::new(),
             progress: if p.total > 0 { p.done as f32 / p.total as f32 } else { -1.0 },
         },
         Phase::Tags => Told {
-            short: format!("Updating the library {} / {}", count(p.done), count(p.total)),
-            title: "Updating the library".into(),
-            line: format!("Rereading tags: {} of {} tracks", count(p.done), count(p.total)),
+            short: tr!("Updating the library {} / {}", count(p.done), count(p.total)),
+            title: tr!("Updating the library"),
+            line: tr!("Rereading tags: {} of {} tracks", count(p.done), count(p.total)),
             note: String::new(),
             progress: if p.total > 0 { p.done as f32 / p.total as f32 } else { -1.0 },
         },
@@ -235,7 +232,7 @@ pub fn stop(st: &Rc<State>) {
     if asked && let Some(app) = st.app.upgrade() {
         let l = app.global::<Library>();
         l.set_stopping(true);
-        l.set_status("Stopping…".into());
+        l.set_status(tr!("Stopping…").into());
         log::info!("scan: stop asked for");
     }
 }
@@ -261,10 +258,8 @@ pub fn held_text(held: &[library::scan::Held]) -> String {
         .iter()
         .map(|h| match &h.unreadable {
             // Not seen rather than missing: "Remove missing tracks" does not remove these.
-            Some(why) => format!(
-                "{} {} in {} could not be checked ({}). They stay until it can be read again.",
-                h.missing,
-                if h.missing == 1 { "track" } else { "tracks" },
+            Some(why) => tr!(
+                "{n} track in {} could not be checked ({}). It stays until it can be read again." | "{n} tracks in {} could not be checked ({}). They stay until it can be read again." % h.missing,
                 h.root.display(),
                 why.trim()
             ),
@@ -312,7 +307,7 @@ fn start(st: &Rc<State>, changed: Option<Vec<PathBuf>>) {
     }
     let roots = st.settings.borrow().folders.clone();
     if roots.is_empty() {
-        set_status(st, false, "No library folders.");
+        set_status(st, false, &tr!("No library folders."));
         return;
     }
     let only = match changed {
@@ -323,15 +318,15 @@ fn start(st: &Rc<State>, changed: Option<Vec<PathBuf>>) {
         },
     };
     st.scanning.set(true);
-    set_status(st, true, "Scanning…");
+    set_status(st, true, &tr!("Scanning…"));
     let cancel = Arc::new(AtomicBool::new(false));
     let first = library::query::counts(&st.db).map(|c| c.1 == 0).unwrap_or(false);
     LIVE.with(|l| *l.borrow_mut() = Live { cancel: Some(cancel.clone()), first, ..Default::default() });
     if let Some(app) = st.app.upgrade() {
         let l = app.global::<Library>();
         l.set_resumable(false);
-        l.set_status_title(if first { "Adding your music" } else { "Scanning" }.into());
-        l.set_status_detail("Looking for music…".into());
+        l.set_status_title(if first { tr!("Adding your music") } else { tr!("Scanning") }.into());
+        l.set_status_detail(tr!("Looking for music…").into());
     }
     crate::activity::changed(st);
     // A confirmed removal is for a full scan; a partial one never removes anything.
@@ -366,13 +361,13 @@ fn start(st: &Rc<State>, changed: Option<Vec<PathBuf>>) {
         })
         .unwrap_or_else(|what| {
             log::error!("scan thread panicked: {what}");
-            Err(format!("internal error ({what})"))
+            Err(tr!("internal error ({})", what))
         });
         state::post(move |st| finish(st, result));
     });
     if let Err(e) = spawned {
         log::error!("cannot start the scan thread: {e}");
-        finish(st, Err(format!("cannot start ({e})")));
+        finish(st, Err(tr!("cannot start ({})", e)));
     }
 }
 
@@ -415,14 +410,14 @@ fn finish(st: &Rc<State>, result: Result<library::scan::Report, String>) {
             let (albums, tracks) = library::query::counts(&st.db).unwrap_or((0, 0));
             // Stopped in the covers (every file read): not finished either; Resume looks at them.
             let mut text = if r.covers_cut && !r.interrupted {
-                format!("{} albums, {} tracks so far. Resume to finish the covers", count(albums as usize), count(tracks as usize))
+                tr!("{}, {} so far. Resume to finish the covers", tr!("{n} album" | "{n} albums" % albums), tr!("{n} track" | "{n} tracks" % tracks))
             } else if r.interrupted {
-                format!("{} albums, {} tracks so far. Resume to read the rest", count(albums as usize), count(tracks as usize))
+                tr!("{}, {} so far. Resume to read the rest", tr!("{n} album" | "{n} albums" % albums), tr!("{n} track" | "{n} tracks" % tracks))
             } else {
                 format!("{} albums, {} tracks. Last scan {:.1} s", count(albums as usize), count(tracks as usize), r.seconds)
             };
             if r.moved > 0 {
-                text.push_str(&format!(", {} moved or renamed", r.moved));
+                text.push_str(&tr!(", {} moved or renamed", r.moved));
             }
             for h in &r.held {
                 log::warn!("scan: {} of {} tracks under {} missing; held back", h.missing, h.known, h.root.display());
@@ -433,7 +428,7 @@ fn finish(st: &Rc<State>, result: Result<library::scan::Report, String>) {
                 set_held(st, &r.held);
             }
             if !r.errors.is_empty() {
-                text.push_str(&format!(", {} unreadable files", r.errors.len()));
+                text.push_str(&tr!(", {} unreadable files", r.errors.len()));
                 for (p, e) in r.errors.iter().take(20) {
                     log::warn!("unreadable: {}: {e}", p.display());
                 }
@@ -467,7 +462,7 @@ fn finish(st: &Rc<State>, result: Result<library::scan::Report, String>) {
                 crate::metadata::view::library_changed(st);
             }
         }
-        Err(e) => set_status(st, false, &format!("Scan failed: {e}")),
+        Err(e) => set_status(st, false, &tr!("Scan failed: {}", e)),
     }
     next_job(st);
 }
@@ -497,7 +492,7 @@ fn forget(st: &Rc<State>) {
     }
     st.scanning.set(true);
     let names: Vec<String> = roots.iter().map(|r| r.display().to_string()).collect();
-    set_status(st, true, &format!("Removing {} from the library…", names.join(", ")));
+    set_status(st, true, &tr!("Removing {} from the library…", names.join(", ")));
     let db = st.paths.database();
     let art = st.art.clone();
     // What a folder still in the library holds too stays (one folder inside another).
@@ -518,15 +513,15 @@ fn forget(st: &Rc<State>) {
     if let Err(e) = spawned {
         log::error!("cannot start the folder removal: {e}");
         st.scanning.set(false);
-        set_status(st, false, &format!("Removing folder failed: {e}"));
+        set_status(st, false, &tr!("Removing folder failed: {}", e));
     }
 }
 
 fn finish_forget(st: &Rc<State>, names: &[String], result: Result<usize, String>) {
     st.scanning.set(false);
     match result {
-        Ok(n) => set_status(st, false, &format!("Removed {} ({n} tracks) from the library.", names.join(", "))),
-        Err(e) => set_status(st, false, &format!("Removing folder failed: {e}")),
+        Ok(n) => set_status(st, false, &tr!("Removed {} ({n} track) from the library." | "Removed {} ({n} tracks) from the library." % n, names.join(", "))),
+        Err(e) => set_status(st, false, &tr!("Removing folder failed: {}", e)),
     }
     // What the guard held under a removed folder is gone with it.
     set_held(st, &[]);
@@ -615,7 +610,7 @@ pub fn add_folder(st: &Rc<State>, folder: PathBuf) {
     {
         let mut s = st.settings.borrow_mut();
         if let Some(outer) = covered_by(&s.folders, &folder) {
-            let text = if *outer == folder { format!("{} is in the library already", folder.display()) } else { format!("{} is in the library already, as part of {}", folder.display(), outer.display()) };
+            let text = if *outer == folder { tr!("{} is in the library already", folder.display()) } else { tr!("{} is in the library already, as part of {}", folder.display(), outer.display()) };
             drop(s);
             views::flash(st, &text);
             return;
@@ -652,7 +647,7 @@ pub fn remove_folder(st: &Rc<State>, index: usize) {
     // background; during a scan, once the scan is done.
     st.pending_forget.borrow_mut().push(root);
     if st.scanning.get() {
-        set_status(st, true, "Scanning… The folder is removed after the scan.");
+        set_status(st, true, &tr!("Scanning… The folder is removed after the scan."));
     } else {
         forget(st);
     }

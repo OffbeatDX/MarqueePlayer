@@ -184,7 +184,13 @@ pub fn device_changed(st: &Rc<State>) {
 /// "Bass boost", "Custom", or a device's preset; for the player bar and the details.
 pub fn summary(s: &Settings) -> String {
     let c = current(s);
-    c.preset.clone().unwrap_or_else(|| "Custom".into())
+    c.preset.as_deref().map_or_else(|| tr!("Custom"), shown_name)
+}
+
+/// A preset's name as shown: a built-in one's in the language in use (settings.json keeps
+/// its English name), the user's as they wrote it.
+pub fn shown_name(name: &str) -> String {
+    if BUILT_IN.iter().any(|p| p.name == name) { marquee_i18n::tr_str(name) } else { name.to_owned() }
 }
 
 /// The equalizer changes the sound now (on, and something not at 0 dB).
@@ -206,7 +212,7 @@ pub fn freq_text(f: f32) -> String {
         format!("{:.0} Hz", f)
     } else {
         let t = format!("{:.1}", f);
-        format!("{} Hz", t.trim_end_matches('0').trim_end_matches('.'))
+        tr!("{} Hz", t.trim_end_matches('0').trim_end_matches('.'))
     }
 }
 
@@ -214,7 +220,7 @@ pub fn freq_text(f: f32) -> String {
 pub fn db_text(db: f64) -> String {
     let r = (db * 10.0).round() / 10.0;
     if r == 0.0 {
-        "0 dB".into()
+        tr!("0 dB")
     } else if r > 0.0 {
         format!("+{r:.1} dB")
     } else {
@@ -227,8 +233,8 @@ pub fn db_text(db: f64) -> String {
 pub fn width_text(b: &Band) -> (&'static str, String) {
     match b.width {
         Width::Q => ("Q", format!("{:.2}", b.q)),
-        Width::Octaves => ("Width", format!("{} oct", apo::num(f64::from(b.q), 2))),
-        Width::Slope => ("Slope", format!("{} dB/oct", apo::num(f64::from(b.q) * 12.0, 1))),
+        Width::Octaves => ("Width", tr!("{} oct", apo::num(f64::from(b.q), 2))),
+        Width::Slope => ("Slope", tr!("{} dB/oct", apo::num(f64::from(b.q) * 12.0, 1))),
     }
 }
 
@@ -308,7 +314,7 @@ fn and_list(v: &[&str]) -> String {
     match v {
         [] => String::new(),
         [a] => (*a).to_owned(),
-        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
+        [rest @ .., last] => tr!("{} and {}", rest.join(", "), last),
     }
 }
 
@@ -367,11 +373,12 @@ pub fn refresh(st: &Rc<State>) {
     // The sliders shown for a setting that is not them: say so, and what moving one does.
     let note = if !parametric && graphic.is_none() {
         let (worst, kinds) = graphic_shortfall(&bands, &gains);
-        let incl = if kinds.is_empty() { String::new() } else { format!(", including {}", and_list(&kinds)) };
-        format!(
-            "This setting is {} bands{incl}; the sliders show the closest they come (up to {:.1} dB off). Moving one replaces the bands with ten sliders.",
+        let incl = if kinds.is_empty() { String::new() } else { tr!(", including {}", and_list(&kinds)) };
+        tr!(
+            "This setting is {} bands{}; the sliders show the closest they come (up to {} dB off). Moving one replaces the bands with ten sliders.",
             bands.len(),
-            worst
+            incl,
+            marquee_i18n::dec(worst, 1)
         )
     } else {
         String::new()
@@ -403,7 +410,7 @@ pub fn refresh(st: &Rc<State>) {
     e.set_device(device_name(&s).unwrap_or_default().into());
     e.set_per_device(own);
     e.set_others((s.equalizer.devices.len() - usize::from(own)) as i32);
-    e.set_rate_note(if rate == 48_000 { SharedString::new() } else { format!("Drawn for {} kHz, the rate playing", library::audio::khz(rate)).into() });
+    e.set_rate_note(if rate == 48_000 { SharedString::new() } else { tr!("Drawn for {} kHz, the rate playing", library::audio::khz(rate)).into() });
     e.set_custom(c.preset.is_none());
     e.set_is_user(c.preset.as_ref().is_some_and(|n| s.equalizer.presets.iter().any(|p| &p.name == n)));
     drop(s);
@@ -478,7 +485,7 @@ pub fn set_gain(st: &Rc<State>, i: usize, db: f32) {
         c.bands = presets::graphic(&g).iter().map(from_band).collect();
     });
     if !was_graphic {
-        views::flash(st, "Now ten sliders, close to the bands that were");
+        views::flash(st, &tr!("Now ten sliders, close to the bands that were"));
     }
 }
 
@@ -512,7 +519,7 @@ pub fn reset(st: &Rc<State>) {
             c.bands = flat_bands();
             c.preamp_auto = true;
             c.preamp_db = 0.0;
-            c.preset = Some("Flat".into());
+            c.preset = Some(tr!("Flat"));
         });
     }
     VIEW.with(|p| p.set(None));
@@ -959,7 +966,7 @@ pub fn toggle_per_device(st: &Rc<State>) {
         let mut s = st.settings.borrow_mut();
         let Some(id) = device_id(&s) else { return };
         if s.equalizer.devices.remove(&id).is_none() {
-            let name = device_name(&s).unwrap_or_else(|| "This device".into());
+            let name = device_name(&s).unwrap_or_else(|| tr!("This device"));
             let curve = s.equalizer.all.clone();
             s.equalizer.devices.insert(id, DeviceEq { name, curve });
         }
@@ -1023,7 +1030,7 @@ pub fn menu_entries(s: &Settings) -> Vec<crate::menus::Entry> {
     let c = current(s);
     let pick = |name: &str| {
         let act = Act::EqPreset(name.to_owned());
-        if c.preset.as_deref() == Some(name) { Entry::Checked { label: name.to_owned(), act } } else { Entry::Item { label: name.to_owned(), act } }
+        if c.preset.as_deref() == Some(name) { Entry::Checked { label: shown_name(name), act } } else { Entry::Item { label: shown_name(name), act } }
     };
     let mut v: Vec<Entry> = Vec::new();
     let mut was_user = false;
@@ -1035,14 +1042,14 @@ pub fn menu_entries(s: &Settings) -> Vec<crate::menus::Entry> {
         v.push(pick(&name));
     }
     v.push(Entry::Separator);
-    v.push(Entry::Item { label: "Save as preset\u{2026}".into(), act: Act::EqSave });
+    v.push(Entry::Item { label: tr!("Save as preset\u{2026}"), act: Act::EqSave });
     if let Some(name) = c.preset.as_ref().filter(|n| s.equalizer.presets.iter().any(|p| &p.name == *n)) {
-        v.push(Entry::Item { label: format!("Rename \u{201c}{name}\u{201d}\u{2026}"), act: Act::EqRename });
-        v.push(Entry::Item { label: format!("Delete \u{201c}{name}\u{201d}"), act: Act::EqDelete });
+        v.push(Entry::Item { label: tr!("Rename \u{201c}{}\u{201d}\u{2026}", name), act: Act::EqRename });
+        v.push(Entry::Item { label: tr!("Delete \u{201c}{}\u{201d}", name), act: Act::EqDelete });
     }
-    v.push(Entry::Item { label: "Import a preset file\u{2026}".into(), act: Act::EqImport });
-    v.push(Entry::Item { label: "Export as Equalizer APO text\u{2026}".into(), act: Act::EqExport(ExportAs::Apo) });
-    v.push(Entry::Item { label: "Export as a Marquee Player preset\u{2026}".into(), act: Act::EqExport(ExportAs::Marquee) });
+    v.push(Entry::Item { label: tr!("Import a preset file\u{2026}"), act: Act::EqImport });
+    v.push(Entry::Item { label: tr!("Export as Equalizer APO text\u{2026}"), act: Act::EqExport(ExportAs::Apo) });
+    v.push(Entry::Item { label: tr!("Export as a Marquee Player preset\u{2026}"), act: Act::EqExport(ExportAs::Marquee) });
     v
 }
 
@@ -1075,7 +1082,7 @@ fn open_prompt(st: &Rc<State>, purpose: PromptFor, title: &str, prefill: &str, c
     d.set_prompt_text(prefill.into());
     d.set_prompt_note("".into());
     d.set_prompt_confirm(confirm.into());
-    d.set_prompt_placeholder("Preset name".into());
+    d.set_prompt_placeholder(tr!("Preset name").into());
     d.set_x(x);
     d.set_y(y);
     d.set_returns(false);
@@ -1088,16 +1095,16 @@ pub fn save_prompt(st: &Rc<State>) {
         let s = st.settings.borrow();
         match current(&s).preset.clone() {
             Some(n) if presets::built_in(&n).is_none() => n,
-            Some(n) => format!("{n} (mine)"),
-            None => "My preset".into(),
+            Some(n) => tr!("{} (mine)", n),
+            None => tr!("My preset"),
         }
     };
-    open_prompt(st, PromptFor::Save { replace: None }, "Save as preset", &prefill, "Save");
+    open_prompt(st, PromptFor::Save { replace: None }, &tr!("Save as preset"), &prefill, &tr!("Save"));
 }
 
 pub fn rename_prompt(st: &Rc<State>) {
     let Some(name) = current(&st.settings.borrow()).preset.clone() else { return };
-    open_prompt(st, PromptFor::Rename(name.clone()), "Rename preset", &name, "Rename");
+    open_prompt(st, PromptFor::Rename(name.clone()), &tr!("Rename preset"), &name, &tr!("Rename"));
 }
 
 /// The prompt is for a preset (not a playlist).
@@ -1114,7 +1121,7 @@ pub fn prompt_edited(st: &Rc<State>, text: &str) {
         let d = app.global::<Dialog>();
         if offer || d.get_prompt_note() != "" {
             d.set_prompt_note("".into());
-            d.set_prompt_confirm(if matches!(PROMPT.with(|p| p.borrow().clone()), Some(PromptFor::Rename(_))) { "Rename" } else { "Save" }.into());
+            d.set_prompt_confirm(if matches!(PROMPT.with(|p| p.borrow().clone()), Some(PromptFor::Rename(_))) { tr!("Rename") } else { tr!("Save") }.into());
         }
     }
 }
@@ -1150,13 +1157,13 @@ pub fn prompt_confirm(st: &Rc<State>, text: &str) {
     let check = check_name(text, &st.settings.borrow().equalizer.presets);
     let note = |t: &str| d.set_prompt_note(t.into());
     match (&purpose, check) {
-        (_, NameCheck::Empty) => note("Type a name for the preset."),
-        (_, NameCheck::BuiltIn(n)) => note(&format!("\u{201c}{n}\u{201d} is a built-in preset. Type another name.")),
-        (PromptFor::Rename(old), NameCheck::Taken(n)) if !same(old, &n) => note(&format!("Another preset is called \u{201c}{n}\u{201d}. Type another name.")),
+        (_, NameCheck::Empty) => note(&tr!("Type a name for the preset.")),
+        (_, NameCheck::BuiltIn(n)) => note(&tr!("\u{201c}{}\u{201d} is a built-in preset. Type another name.", n)),
+        (PromptFor::Rename(old), NameCheck::Taken(n)) if !same(old, &n) => note(&tr!("Another preset is called \u{201c}{}\u{201d}. Type another name.", n)),
         (PromptFor::Save { replace }, NameCheck::Taken(n)) if replace.as_deref() != Some(n.as_str()) => {
             PROMPT.with(|p| *p.borrow_mut() = Some(PromptFor::Save { replace: Some(n.clone()) }));
-            note(&format!("There is a preset called \u{201c}{n}\u{201d} already. Replace it, or type another name."));
-            d.set_prompt_confirm("Replace".into());
+            note(&tr!("There is a preset called \u{201c}{}\u{201d} already. Replace it, or type another name.", n));
+            d.set_prompt_confirm(tr!("Replace").into());
         }
         (PromptFor::Save { .. }, NameCheck::Taken(name) | NameCheck::Free(name)) => {
             close_prompt(st);
@@ -1178,7 +1185,7 @@ fn close_prompt(st: &Rc<State>) {
     if let Some(app) = st.app.upgrade() {
         let d = app.global::<Dialog>();
         d.set_prompt_open(false);
-        d.set_prompt_placeholder("Playlist name".into());
+        d.set_prompt_placeholder(tr!("Playlist name").into());
     }
 }
 
@@ -1195,7 +1202,7 @@ pub fn save_as(st: &Rc<State>, name: &str) {
         with_current(&mut s, |c| c.preset = Some(name.to_owned()));
     }
     changed(st);
-    views::flash(st, &format!("Saved \u{201c}{name}\u{201d}"));
+    views::flash(st, &tr!("Saved \u{201c}{}\u{201d}", name));
 }
 
 pub fn rename(st: &Rc<State>, old: &str, new: &str) {
@@ -1229,7 +1236,7 @@ pub fn delete(st: &Rc<State>) {
         name
     };
     changed(st);
-    views::flash(st, &format!("Deleted \u{201c}{name}\u{201d}"));
+    views::flash(st, &tr!("Deleted \u{201c}{}\u{201d}", name));
 }
 
 // ---- Copy -------------------------------------------------------------------------------
@@ -1258,15 +1265,15 @@ pub fn copy_text(s: &Settings, as_: CopyAs) -> (String, String) {
     let auto_db = -peq::max_boost_db(&bands, rate);
     let off = if c.enabled { "" } else { " (it is off: written as playing nothing)" };
     match as_ {
-        CopyAs::Apo => (apo::write(&name, &bands, preamp_of(c.preamp_auto, c.preamp_db), auto_db, c.enabled), format!("Equalizer copied{off}")),
+        CopyAs::Apo => (apo::write(&name, &bands, preamp_of(c.preamp_auto, c.preamp_db), auto_db, c.enabled), tr!("Equalizer copied{}", off)),
         CopyAs::GraphicEq => {
             let text = if c.enabled { formats::graphic_eq(&bands, pre, rate) } else { formats::graphic_eq(&[], 0.0, rate) };
-            (text, format!("Equalizer copied as GraphicEQ{off}"))
+            (text, tr!("Equalizer copied as GraphicEQ{}", off))
         }
         CopyAs::EasyEffects => {
             let (text, note) = formats::easyeffects_json(&bands, pre, c.enabled);
             let note = note.map(|n| format!(" ({n})")).unwrap_or_default();
-            (text, format!("Equalizer copied as an EasyEffects preset{off}{note}"))
+            (text, tr!("Equalizer copied as an EasyEffects preset{}{}", off, note))
         }
     }
 }
@@ -1277,7 +1284,7 @@ pub fn copy(st: &Rc<State>, as_: CopyAs) {
     if crate::explorer::copy_text(&text) {
         views::flash(st, &msg);
     } else {
-        views::flash(st, "Could not use the clipboard");
+        views::flash(st, &tr!("Could not use the clipboard"));
     }
 }
 
@@ -1285,9 +1292,9 @@ pub fn copy(st: &Rc<State>, as_: CopyAs) {
 pub fn open_copy_menu(st: &Rc<State>, x: f32, y: f32) {
     use crate::menus::{Act, Entry};
     let entries = vec![
-        Entry::Item { label: "Equalizer APO text (AutoEq, Peace, REW)".into(), act: Act::EqCopyAs(CopyAs::Apo) },
-        Entry::Item { label: "GraphicEQ curve (Wavelet)".into(), act: Act::EqCopyAs(CopyAs::GraphicEq) },
-        Entry::Item { label: "EasyEffects preset".into(), act: Act::EqCopyAs(CopyAs::EasyEffects) },
+        Entry::Item { label: tr!("Equalizer APO text (AutoEq, Peace, REW)"), act: Act::EqCopyAs(CopyAs::Apo) },
+        Entry::Item { label: tr!("GraphicEQ curve (Wavelet)"), act: Act::EqCopyAs(CopyAs::GraphicEq) },
+        Entry::Item { label: tr!("EasyEffects preset"), act: Act::EqCopyAs(CopyAs::EasyEffects) },
     ];
     crate::menus::show_entries(st, entries, x, y);
 }
@@ -1298,8 +1305,8 @@ pub fn open_copy_menu(st: &Rc<State>, x: f32, y: f32) {
 pub fn paste(st: &Rc<State>) {
     match crate::explorer::paste_text() {
         Err(e) => views::flash_long(st, &e),
-        Ok(None) => views::flash_long(st, "Nothing to paste: the clipboard has no text"),
-        Ok(Some(t)) if t.trim().is_empty() => views::flash_long(st, "Nothing to paste: the clipboard has no text"),
+        Ok(None) => views::flash_long(st, &tr!("Nothing to paste: the clipboard has no text")),
+        Ok(Some(t)) if t.trim().is_empty() => views::flash_long(st, &tr!("Nothing to paste: the clipboard has no text")),
         Ok(Some(t)) => start_read(st, t.into_bytes(), None),
     }
 }
@@ -1307,11 +1314,11 @@ pub fn paste(st: &Rc<State>) {
 /// Read a file and show what it would apply (nothing applies until the user says so).
 /// Errors that stop it before reading (missing, far too large) are returned.
 pub fn import_file(st: &Rc<State>, path: &Path) -> Result<(), String> {
-    let size = std::fs::metadata(path).map_err(|e| format!("Could not read {}: {e}", path.display()))?.len();
+    let size = std::fs::metadata(path).map_err(|e| tr!("Could not read {}: {}", path.display(), e))?.len();
     if size > (formats::MAX_BYTES * 2) as u64 {
         return Err(format!("{} is too large to be an equalizer setting ({:.1} MB)", path.file_name().map(|n| n.to_string_lossy()).unwrap_or_default(), size as f64 / 1_048_576.0));
     }
-    let bytes = std::fs::read(path).map_err(|e| format!("Could not read {}: {e}", path.display()))?;
+    let bytes = std::fs::read(path).map_err(|e| tr!("Could not read {}: {}", path.display(), e))?;
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned());
     start_read(st, bytes, name);
     Ok(())
@@ -1334,7 +1341,7 @@ fn start_read(st: &Rc<State>, bytes: Vec<u8>, file: Option<String>) {
         });
     });
     if spawned.is_err() {
-        views::flash(st, "Could not read it (no thread)");
+        views::flash(st, &tr!("Could not read it (no thread)"));
     }
 }
 
@@ -1348,8 +1355,8 @@ fn read_done(st: &Rc<State>, seq: u64, result: Result<Import, Refusal>, file: Op
         Err(r) if r.format.is_none() => {
             // Said plainly, short enough for the pill; a more specific reason after it.
             let what = match &file {
-                Some(f) => format!("\u{201c}{f}\u{201d} is not an equalizer setting"),
-                None => "Nothing to paste: no equalizer settings on the clipboard".to_owned(),
+                Some(f) => tr!("\u{201c}{}\u{201d} is not an equalizer setting", f),
+                None => tr!("Nothing to paste: no equalizer settings on the clipboard"),
             };
             let msg = if r.reason.contains("no equalizer settings") { what } else { format!("{what}: {}", r.reason) };
             views::flash_long(st, &msg);
@@ -1361,8 +1368,8 @@ fn read_done(st: &Rc<State>, seq: u64, result: Result<Import, Refusal>, file: Op
 
 fn preview_title(file: Option<&str>) -> String {
     match file {
-        Some(f) => format!("Import \u{201c}{f}\u{201d}"),
-        None => "Paste equalizer settings".to_owned(),
+        Some(f) => tr!("Import \u{201c}{}\u{201d}", f),
+        None => tr!("Paste equalizer settings"),
     }
 }
 
@@ -1385,7 +1392,7 @@ fn show_refusal(st: &Rc<State>, r: &Refusal, file: Option<&str>) {
     e.set_refused(true);
     e.set_reason(r.reason.clone().into());
     e.set_summary("".into());
-    e.set_verdict("Nothing can be applied".into());
+    e.set_verdict(tr!("Nothing can be applied").into());
     e.set_verdict_kind(2);
     e.set_rows(ModelRc::default());
     e.set_notes(ModelRc::default());
@@ -1401,8 +1408,8 @@ fn show_refusal(st: &Rc<State>, r: &Refusal, file: Option<&str>) {
 fn preamp_words(p: Option<Preamp>, bands: &[Band], rate: u32) -> String {
     match p {
         Some(Preamp::Manual(db)) => db_text(f64::from(db)),
-        Some(Preamp::Auto) => format!("auto ({} now)", db_text(-peq::max_boost_db(bands, rate))),
-        None => format!("none given: auto ({})", db_text(-peq::max_boost_db(bands, rate))),
+        Some(Preamp::Auto) => tr!("auto ({} now)", db_text(-peq::max_boost_db(bands, rate))),
+        None => tr!("none given: auto ({})", db_text(-peq::max_boost_db(bands, rate))),
     }
 }
 
@@ -1412,7 +1419,7 @@ fn show_preview(st: &Rc<State>, im: Import, file: Option<&str>) {
     let s = st.settings.borrow();
     let c = current(&s);
     let now_bands = bands_of(c);
-    let base = im.name.clone().filter(|n| !n.trim().is_empty()).unwrap_or_else(|| if file.is_some() { "Imported".to_owned() } else { "Pasted equalizer".to_owned() });
+    let base = im.name.clone().filter(|n| !n.trim().is_empty()).unwrap_or_else(|| if file.is_some() { tr!("Imported") } else { tr!("Pasted equalizer") });
     let bands_setting: Vec<EqBandSetting> = im.bands.iter().map(from_band).collect();
     let (auto, db) = match im.preamp {
         Some(Preamp::Manual(db)) => (false, db),
@@ -1428,18 +1435,18 @@ fn show_preview(st: &Rc<State>, im: Import, file: Option<&str>) {
     e.set_reason("".into());
     let kinds = im.bands.len();
     let summary = match &im.fit {
-        Some(f) => format!("{} points fitted with {} bands \u{00b7} preamp {}", im.graphic.iter().map(Vec::len).sum::<usize>(), f.bands.len(), preamp_words(im.preamp, &im.bands, rate)),
-        None => format!("{kinds} {} \u{00b7} preamp {}", if kinds == 1 { "filter" } else { "filters" }, preamp_words(im.preamp, &im.bands, rate)),
+        Some(f) => tr!("{} points fitted with {} bands \u{00b7} preamp {}", im.graphic.iter().map(Vec::len).sum::<usize>(), f.bands.len(), preamp_words(im.preamp, &im.bands, rate)),
+        None => tr!("{n} filter \u{00b7} preamp {}" | "{n} filters \u{00b7} preamp {}" % kinds, preamp_words(im.preamp, &im.bands, rate)),
     };
     e.set_summary(summary.into());
     let left = im.notes.iter().filter(|n| n.kind == NoteKind::Left).count();
     let approx = im.notes.iter().filter(|n| n.kind == NoteKind::Approximated).count();
     let (verdict, kind) = match (&im.fit, left, approx) {
-        (Some(f), 0, _) if f.quality() == player_core::eq::fit::Quality::Close => (format!("A close match: within {:.2} dB of the curve", f.max_err_db), 1),
-        (Some(f), _, _) if f.quality() != player_core::eq::fit::Quality::Close => (format!("A rough match: up to {:.1} dB from the curve", f.max_err_db), 2),
-        (_, 0, 0) => ("Exact: plays as written".to_owned(), 0),
-        (_, 0, n) => (format!("{n} {} played approximately (below)", if n == 1 { "thing" } else { "things" }), 1),
-        (_, n, _) => (format!("{n} {} left out (below)", if n == 1 { "thing is" } else { "things are" }), 2),
+        (Some(f), 0, _) if f.quality() == player_core::eq::fit::Quality::Close => (tr!("A close match: within {} dB of the curve", marquee_i18n::dec(f.max_err_db, 2)), 1),
+        (Some(f), _, _) if f.quality() != player_core::eq::fit::Quality::Close => (tr!("A rough match: up to {} dB from the curve", marquee_i18n::dec(f.max_err_db, 1)), 2),
+        (_, 0, 0) => (tr!("Exact: plays as written"), 0),
+        (_, 0, n) => (tr!("{n} thing played approximately (below)" | "{n} things played approximately (below)" % n), 1),
+        (_, n, _) => (tr!("{n} thing left out (below)" | "{n} things left out (below)" % n), 2),
     };
     e.set_verdict(verdict.into());
     e.set_verdict_kind(kind);
@@ -1476,9 +1483,9 @@ fn show_preview(st: &Rc<State>, im: Import, file: Option<&str>) {
     };
     e.set_curve_target(target.into());
     e.set_name_line(
-        if existing.is_some() { format!("Plays your preset \u{201c}{name}\u{201d}, which is this setting already") } else { format!("Adds the preset \u{201c}{name}\u{201d} and plays it") }.into(),
+        if existing.is_some() { tr!("Plays your preset \u{201c}{}\u{201d}, which is this setting already", name) } else { tr!("Adds the preset \u{201c}{}\u{201d} and plays it", name) }.into(),
     );
-    e.set_now_label(if c_enabled(st) { format!("Now: {}", summary_now(st)).into() } else { "Now: off".into() });
+    e.set_now_label(if c_enabled(st) { tr!("Now: {}", summary_now(st)).into() } else { tr!("Now: off").into() });
     PREVIEW.with(|p| *p.borrow_mut() = Some(Pending { import: im, name, existing: existing.is_some() }));
     open_preview(st);
 }
@@ -1515,7 +1522,7 @@ pub fn preview_accept(st: &Rc<State>) {
     }
     choose(st, &p.name);
     let n = p.import.bands.len();
-    views::flash(st, &format!("Applied \u{201c}{}\u{201d}: {n} {}", p.name, if n == 1 { "band" } else { "bands" }));
+    views::flash(st, &tr!("Applied \u{201c}{}\u{201d}: {n} band" | "Applied \u{201c}{}\u{201d}: {n} bands" % n, p.name));
 }
 
 /// Cancel (or Esc): nothing changes.
@@ -1529,9 +1536,9 @@ pub fn import_dialog(st: &Rc<State>) {
         return;
     }
     let picked = rfd::FileDialog::new()
-        .set_title("Import an equalizer setting (Equalizer APO, AutoEq, Room EQ Wizard, EasyEffects)")
-        .add_filter("Equalizer settings", &["txt", "json", "cfg"])
-        .add_filter("All files", &["*"])
+        .set_title(tr!("Import an equalizer setting (Equalizer APO, AutoEq, Room EQ Wizard, EasyEffects)"))
+        .add_filter(tr!("Equalizer settings"), &["txt", "json", "cfg"])
+        .add_filter(tr!("All files"), &["*"])
         .pick_file();
     if let Some(path) = picked
         && let Err(e) = import_file(st, &path)
@@ -1554,7 +1561,7 @@ pub enum ExportAs {
 /// What plays, as a file of that kind: (its name, its text).
 pub fn export_text(s: &Settings, as_: ExportAs) -> (String, String) {
     let c = current(s);
-    let name = c.preset.clone().unwrap_or_else(|| "Custom".into());
+    let name = c.preset.clone().unwrap_or_else(|| tr!("Custom"));
     let bands = bands_of(c);
     let text = match as_ {
         ExportAs::Apo => {
@@ -1570,11 +1577,11 @@ pub fn export_file(st: &Rc<State>, path: &Path, as_: ExportAs) -> bool {
     let (_, text) = export_text(&st.settings.borrow(), as_);
     match std::fs::write(path, text) {
         Ok(()) => {
-            views::flash(st, &format!("Exported to {}", path.file_name().map(|n| n.to_string_lossy()).unwrap_or_default()));
+            views::flash(st, &tr!("Exported to {}", path.file_name().map(|n| n.to_string_lossy()).unwrap_or_default()));
             true
         }
         Err(e) => {
-            views::flash_long(st, &format!("Could not write {}: {e}", path.display()));
+            views::flash_long(st, &tr!("Could not write {}: {}", path.display(), e));
             false
         }
     }
@@ -1586,10 +1593,10 @@ pub fn export_dialog(st: &Rc<State>, as_: ExportAs) {
     }
     let (name, _) = export_text(&st.settings.borrow(), as_);
     let file: String = name.chars().map(|c| if r#"\/:*?"<>|"#.contains(c) { '_' } else { c }).collect();
-    let dialog = rfd::FileDialog::new().set_title("Export the equalizer setting");
+    let dialog = rfd::FileDialog::new().set_title(tr!("Export the equalizer setting"));
     let dialog = match as_ {
-        ExportAs::Apo => dialog.set_file_name(format!("{file}.txt")).add_filter("Equalizer APO text", &["txt"]),
-        ExportAs::Marquee => dialog.set_file_name(format!("{file}.json")).add_filter("Marquee Player preset", &["json"]),
+        ExportAs::Apo => dialog.set_file_name(format!("{file}.txt")).add_filter(tr!("Equalizer APO text"), &["txt"]),
+        ExportAs::Marquee => dialog.set_file_name(format!("{file}.json")).add_filter(tr!("Marquee Player preset"), &["json"]),
     };
     if let Some(path) = dialog.save_file() {
         export_file(st, &path, as_);

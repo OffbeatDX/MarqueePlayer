@@ -38,8 +38,8 @@ component KeyButton inherits Rectangle {
     border-color: root.capturing ? Theme.accent : Theme.border;
     animate background { duration: Theme.dur-hover; }
     accessible-role: button;
-    accessible-label: root.what + ": " + (root.capturing ? "press the new key" : root.spoken == "" ? "no key" : root.spoken);
-    accessible-description: "Press to change the key";
+    accessible-label: root.capturing ? @tr("{}: press the new key", root.what) : root.spoken == "" ? @tr("{}: no key", root.what) : root.what + ": " + root.spoken;
+    accessible-description: @tr("Press to change the key");
     accessible-action-default => { root.begin(); }
     function begin() {
         fs.focus();
@@ -71,7 +71,7 @@ component KeyButton inherits Rectangle {
         clicked => { root.begin(); }
     }
     t := Text {
-        text: root.capturing ? "Press a key\u{2026}" : root.text == "" ? "None" : root.text;
+        text: root.capturing ? @tr("Press a key\u{2026}") : root.text == "" ? @tr("None") : root.text;
         font-size: Theme.font-small;
         font-weight: 600;
         color: root.capturing ? Theme.text : root.text == "" ? Theme.text-faint : Theme.text;
@@ -85,11 +85,11 @@ component KeyButton inherits Rectangle {
 export component KeysSection inherits VerticalLayout {
     spacing: 16px;
     SectionHead {
-        title: "Keys";
-        blurb: "Click a key, then press the new one.";
+        title: @tr("Keys");
+        blurb: @tr("Click a key, then press the new one.");
     }
     SettingCard {
-        accessible-label: "Shortcuts";
+        accessible-label: @tr("Shortcuts");
         for k[i] in Keys.rows: VerticalLayout {
             property <bool> lit: SettingsView.highlight == k.what;
             // The group's heading, like a card's (a hairline above all but the first).
@@ -142,7 +142,7 @@ export component KeysSection inherits VerticalLayout {
                             y: (parent.height - self.height) / 2;
                             text: k.key1;
                             spoken: k.spoken1;
-                            what: k.what + ", second key";
+                            what: @tr("{}, second key", k.what);
                             capturing: Keys.capture-row == i && Keys.capture-slot == 1;
                             start => { Actions.key-capture(i, 1); }
                         }
@@ -153,8 +153,8 @@ export component KeysSection inherits VerticalLayout {
                         size: 32px;
                         icon-size: 16px;
                         enabled: !k.is-default;
-                        label: "Reset \u{201c}" + k.what + "\u{201d} to " + k.default-keys;
-                        tooltip: "Reset to " + k.default-keys;
+                        label: @tr("Reset \u{201c}{}\u{201d} to {}", k.what, k.default-keys);
+                        tooltip: @tr("Reset to {}", k.default-keys);
                         clicked => { Actions.key-reset(i); }
                     }
                 }
@@ -186,21 +186,21 @@ export component KeysSection inherits VerticalLayout {
                         }
                         if Keys.conflict: TextButton {
                             horizontal-stretch: 0;
-                            text: "Reassign";
+                            text: @tr("Reassign");
                             primary: true;
-                            label: "Reassign the key (Enter)";
+                            label: @tr("Reassign the key (Enter)");
                             clicked => { Actions.key-reassign(); }
                         }
                         if Keys.capture-row == i && !Keys.conflict: TextButton {
                             horizontal-stretch: 0;
-                            text: "No key";
-                            label: "Leave it without a key (Delete)";
+                            text: @tr("No key");
+                            label: @tr("Leave it without a key (Delete)");
                             clicked => { Actions.key-clear(); }
                         }
                         if Keys.capture-row == i: TextButton {
                             horizontal-stretch: 0;
-                            text: "Cancel";
-                            label: "Cancel (Esc)";
+                            text: @tr("Cancel");
+                            label: @tr("Cancel (Esc)");
                             clicked => { Actions.key-capture-cancel(); }
                         }
                     }
@@ -213,15 +213,15 @@ export component KeysSection inherits VerticalLayout {
             padding-left: 20px;
             alignment: start;
             TextButton {
-                text: "Reset all keys";
+                text: @tr("Reset all keys");
                 glyph: Icons.refresh;
-                label: Keys.all-default ? "Reset all keys (they are the defaults)" : "Reset all keys to the defaults";
+                label: Keys.all-default ? @tr("Reset all keys (they are the defaults)") : @tr("Reset all keys to the defaults");
                 clicked => { Actions.key-reset-all(); }
             }
         }
     }
     SettingCard {
-        title: "Fixed keys";
+        title: @tr("Fixed keys");
         note: "";
         VerticalLayout {
             padding-left: 20px;

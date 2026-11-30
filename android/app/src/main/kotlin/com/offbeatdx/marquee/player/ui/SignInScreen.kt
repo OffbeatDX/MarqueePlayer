@@ -1,5 +1,7 @@
 package com.offbeatdx.marquee.player.ui
 
+import androidx.compose.ui.res.stringResource
+import com.offbeatdx.marquee.player.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -82,9 +84,9 @@ fun SignInScreen(
 
 @Composable
 private fun Header() {
-    Text("Marquee Player", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+    Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
     Text(
-        "Sign in to your Navidrome or Subsonic server.",
+        stringResource(R.string.sign_in_intro),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
@@ -102,8 +104,8 @@ private fun Fields(
     OutlinedTextField(
         value = form.url,
         onValueChange = onUrl,
-        label = { Text("Server address") },
-        placeholder = { Text("https://music.example.com") },
+        label = { Text(stringResource(R.string.sign_in_server)) },
+        placeholder = { Text(stringResource(R.string.sign_in_server_example)) },
         singleLine = true,
         enabled = !form.busy,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next, autoCorrectEnabled = false),
@@ -112,7 +114,7 @@ private fun Fields(
     OutlinedTextField(
         value = form.user,
         onValueChange = onUser,
-        label = { Text("Username") },
+        label = { Text(stringResource(R.string.sign_in_user)) },
         singleLine = true,
         enabled = !form.busy,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next, autoCorrectEnabled = false),
@@ -121,7 +123,7 @@ private fun Fields(
     OutlinedTextField(
         value = form.password,
         onValueChange = onPassword,
-        label = { Text("Password") },
+        label = { Text(stringResource(R.string.sign_in_password)) },
         singleLine = true,
         enabled = !form.busy,
         visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
@@ -132,7 +134,7 @@ private fun Fields(
             TextButton(
                 onClick = { showPassword = !showPassword },
                 modifier = Modifier.focusProperties { canFocus = false },
-            ) { Text(if (showPassword) "Hide" else "Show") }
+            ) { Text(stringResource(if (showPassword) R.string.sign_in_hide else R.string.sign_in_show)) }
         },
         modifier = Modifier.fillMaxWidth(),
     )
@@ -152,14 +154,14 @@ private fun Fields(
         if (form.busy) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("Signing in…")
+                Text(stringResource(R.string.sign_in_busy))
             }
         } else {
-            Text("Sign in")
+            Text(stringResource(R.string.sign_in))
         }
     }
     Text(
-        "Your password isn't stored, only an encrypted token.",
+        stringResource(R.string.sign_in_password_note),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.outline,
     )

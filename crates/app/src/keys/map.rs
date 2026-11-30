@@ -145,7 +145,7 @@ impl Action {
 
     /// The group Settings > Keys lists it under.
     pub fn group(self) -> &'static str {
-        match self {
+        marquee_i18n::tr_static(match self {
             Action::PlayPause
             | Action::SeekBack
             | Action::SeekForward
@@ -155,8 +155,8 @@ impl Action {
             | Action::VolumeDown
             | Action::Mute
             | Action::Shuffle
-            | Action::Repeat => "Playback",
-            Action::Favourite => "Favourites",
+            | Action::Repeat => tr_noop!("Playback"),
+            Action::Favourite => tr_noop!("Favourites"),
             Action::NowPlaying
             | Action::Lyrics
             | Action::Visualizer
@@ -167,53 +167,53 @@ impl Action {
             | Action::Forward
             | Action::PinSidebar
             | Action::PinQueue => {
-                "Pages and panels"
+                tr_noop!("Pages and panels")
             }
-            Action::SaveTags | Action::EditField => "Tag editing",
-            Action::EqCopy | Action::EqPaste => "Equalizer",
-            Action::LyricsEarlier | Action::LyricsLater => "Lyrics",
-            Action::ZoomIn | Action::ZoomOut | Action::ZoomReset => "Interface size",
+            Action::SaveTags | Action::EditField => tr_noop!("Tag editing"),
+            Action::EqCopy | Action::EqPaste => tr_noop!("Equalizer"),
+            Action::LyricsEarlier | Action::LyricsLater => tr_noop!("Lyrics"),
+            Action::ZoomIn | Action::ZoomOut | Action::ZoomReset => tr_noop!("Interface size"),
             // Last in the list (new actions go at the end): a group of its own, not a second
             // "Pages and panels" heading.
-            Action::MiniPlayer => "Window",
-        }
+            Action::MiniPlayer => tr_noop!("Window"),
+        })
     }
 
     /// What it does, as Settings > Keys says it.
     pub fn describe(self) -> &'static str {
-        match self {
-            Action::PlayPause => "Play / pause",
-            Action::SeekBack => "Seek 10 s back",
-            Action::SeekForward => "Seek 10 s forward",
-            Action::Previous => "Previous track",
-            Action::Next => "Next track",
-            Action::VolumeUp => "Volume up 5%",
-            Action::VolumeDown => "Volume down 5%",
-            Action::Mute => "Mute / unmute",
-            Action::Shuffle => "Shuffle on / off",
-            Action::Repeat => "Repeat: off, all, one",
-            Action::Favourite => "Favourite or unfavourite the playing track",
-            Action::NowPlaying => "Now playing",
-            Action::Lyrics => "Lyrics",
-            Action::Visualizer => "Visualizer on / off",
-            Action::VisualizerLook => "Next visualizer preset",
-            Action::VisualizerPlace => "Where the visualizer shows",
-            Action::Search => "Search",
-            Action::Back => "Back",
-            Action::Forward => "Forward",
-            Action::PinSidebar => "Pin or unpin the sidebar",
-            Action::PinQueue => "Pin or unpin the queue",
-            Action::SaveTags => "Review and save tag edits",
-            Action::EditField => "Edit the field under the cursor",
-            Action::EqCopy => "Copy the equalizer or the visualizer look",
-            Action::EqPaste => "Paste equalizer settings or a visualizer preset",
-            Action::LyricsEarlier => "Synced lyrics 0.1 s earlier",
-            Action::LyricsLater => "Synced lyrics 0.1 s later",
-            Action::ZoomIn => "Interface size larger",
-            Action::ZoomOut => "Interface size smaller",
-            Action::ZoomReset => "Interface size back to 100%",
-            Action::MiniPlayer => "Mini player",
-        }
+        marquee_i18n::tr_static(match self {
+            Action::PlayPause => tr_noop!("Play / pause"),
+            Action::SeekBack => tr_noop!("Seek 10 s back"),
+            Action::SeekForward => tr_noop!("Seek 10 s forward"),
+            Action::Previous => tr_noop!("Previous track"),
+            Action::Next => tr_noop!("Next track"),
+            Action::VolumeUp => tr_noop!("Volume up 5%"),
+            Action::VolumeDown => tr_noop!("Volume down 5%"),
+            Action::Mute => tr_noop!("Mute / unmute"),
+            Action::Shuffle => tr_noop!("Shuffle on / off"),
+            Action::Repeat => tr_noop!("Repeat: off, all, one"),
+            Action::Favourite => tr_noop!("Favourite or unfavourite the playing track"),
+            Action::NowPlaying => tr_noop!("Now playing"),
+            Action::Lyrics => tr_noop!("Lyrics"),
+            Action::Visualizer => tr_noop!("Visualizer on / off"),
+            Action::VisualizerLook => tr_noop!("Next visualizer preset"),
+            Action::VisualizerPlace => tr_noop!("Where the visualizer shows"),
+            Action::Search => tr_noop!("Search"),
+            Action::Back => tr_noop!("Back"),
+            Action::Forward => tr_noop!("Forward"),
+            Action::PinSidebar => tr_noop!("Pin or unpin the sidebar"),
+            Action::PinQueue => tr_noop!("Pin or unpin the queue"),
+            Action::SaveTags => tr_noop!("Review and save tag edits"),
+            Action::EditField => tr_noop!("Edit the field under the cursor"),
+            Action::EqCopy => tr_noop!("Copy the equalizer or the visualizer look"),
+            Action::EqPaste => tr_noop!("Paste equalizer settings or a visualizer preset"),
+            Action::LyricsEarlier => tr_noop!("Synced lyrics 0.1 s earlier"),
+            Action::LyricsLater => tr_noop!("Synced lyrics 0.1 s later"),
+            Action::ZoomIn => tr_noop!("Interface size larger"),
+            Action::ZoomOut => tr_noop!("Interface size smaller"),
+            Action::ZoomReset => tr_noop!("Interface size back to 100%"),
+            Action::MiniPlayer => tr_noop!("Mini player"),
+        })
     }
 
     /// Its default keys: one per slot. Search has two (`/` and Ctrl+F), zooming in two
@@ -310,7 +310,7 @@ fn named() -> Vec<(String, char, String)> {
         ("PrintScreen", Key::SysReq, "Print Screen"),
     ]
     .into_iter()
-    .map(|(n, k, d)| (n.to_string(), char::from(k), d.to_string()))
+    .map(|(n, k, d)| (n.to_string(), char::from(k), key_word(d)))
     .collect();
     let f1 = char::from(Key::F1) as u32;
     for i in 0..24 {
@@ -453,7 +453,8 @@ impl Binding {
         let mods = if cfg!(target_os = "macos") {
             [(self.alt, "⌥"), (self.shift, "⇧"), (self.ctrl, "⌘")].iter().filter(|m| m.0).map(|m| m.1).collect()
         } else {
-            self.mods()
+            // Ctrl and Shift as the keyboard says them ("Strg", "Umschalt" in German).
+            self.mods().replacen("Ctrl+", &format!("{}+", tr!("key" => "Ctrl")), 1).replacen("Shift+", &format!("{}+", tr!("key" => "Shift")), 1)
         };
         format!("{mods}{}", name.unwrap_or_else(|| self.key.to_uppercase()))
     }
@@ -509,34 +510,34 @@ pub fn fixed_reason(b: &Binding, action: Action) -> Option<&'static str> {
     let arrows_vertical = b.is(Key::UpArrow) || b.is(Key::DownArrow);
     let arrows_horizontal = b.is(Key::LeftArrow) || b.is(Key::RightArrow);
     let paging = b.is(Key::Home) || b.is(Key::End) || b.is(Key::PageUp) || b.is(Key::PageDown);
-    Some(match () {
-        _ if b.is(Key::Tab) || b.is(Key::Backtab) => "Tab moves the keyboard focus",
-        _ if b.is(Key::Return) => "Enter presses buttons and opens what a list's cursor is on",
-        _ if b.is(Key::Escape) => "Esc cancels, closes a sidebar and goes back",
-        _ if b.is(Key::Menu) || (b.is(Key::F10) && b.shift && !b.ctrl && !b.alt) => "it opens the menu of an album or track",
-        _ if b.plain() && arrows_vertical => "the arrows move in lists and change sliders",
+    Some(marquee_i18n::tr_static(match () {
+        _ if b.is(Key::Tab) || b.is(Key::Backtab) => tr_noop!("Tab moves the keyboard focus"),
+        _ if b.is(Key::Return) => tr_noop!("Enter presses buttons and opens what a list's cursor is on"),
+        _ if b.is(Key::Escape) => tr_noop!("Esc cancels, closes a sidebar and goes back"),
+        _ if b.is(Key::Menu) || (b.is(Key::F10) && b.shift && !b.ctrl && !b.alt) => tr_noop!("it opens the menu of an album or track"),
+        _ if b.plain() && arrows_vertical => tr_noop!("the arrows move in lists and change sliders"),
         _ if b.plain() && arrows_horizontal && !matches!(action, Action::SeekBack | Action::SeekForward) => {
-            "← and → move in rows and grids of covers; only seeking can share them"
+            tr_noop!("← and → move in rows and grids of covers; only seeking can share them")
         }
-        _ if b.plain() && paging => "it moves in lists",
-        _ if b.alt && !b.ctrl && !b.shift && arrows_vertical => on_mac("Alt+↑ and Alt+↓ move a track in a playlist", "Option+↑ and Option+↓ move a track in a playlist"),
-        _ if b.plain() && b.is(Key::Delete) => "Delete removes a track from the queue or a playlist",
-        _ if b.ctrl && b.alt && !mac_mini_player(b) => on_mac("Ctrl+Alt is AltGr on many keyboards, which types characters", "Option+Cmd is kept free, as Ctrl+Alt (AltGr, which types characters) is on other systems"),
+        _ if b.plain() && paging => tr_noop!("it moves in lists"),
+        _ if b.alt && !b.ctrl && !b.shift && arrows_vertical => on_mac(tr_noop!("Alt+↑ and Alt+↓ move a track in a playlist"), tr_noop!("Option+↑ and Option+↓ move a track in a playlist")),
+        _ if b.plain() && b.is(Key::Delete) => tr_noop!("Delete removes a track from the queue or a playlist"),
+        _ if b.ctrl && b.alt && !mac_mini_player(b) => on_mac(tr_noop!("Ctrl+Alt is AltGr on many keyboards, which types characters"), tr_noop!("Option+Cmd is kept free, as Ctrl+Alt (AltGr, which types characters) is on other systems")),
         // Ctrl+C and Ctrl+V can be the equalizer's copy and paste: they act only outside text
         // fields, where they edit nothing.
         _ if b.ctrl && !b.alt && !b.shift && ["a", "c", "v", "x", "z", "y"].contains(&b.key.as_str()) && !(matches!(action, Action::EqCopy | Action::EqPaste) && ["c", "v"].contains(&b.key.as_str())) => {
-            "it edits text"
+            tr_noop!("it edits text")
         }
-        _ if b.alt && !b.ctrl && (b.is(Key::F4) || b.is(Key::Space)) => "it belongs to the window (close, window menu)",
-        _ if b.ctrl && b.shift && !b.alt && b.key == "d" => on_mac("Ctrl+Shift+D shows the side-button diagnostics", "Cmd+Shift+D shows the side-button diagnostics"),
+        _ if b.alt && !b.ctrl && (b.is(Key::F4) || b.is(Key::Space)) => tr_noop!("it belongs to the window (close, window menu)"),
+        _ if b.ctrl && b.shift && !b.alt && b.key == "d" => on_mac(tr_noop!("Ctrl+Shift+D shows the side-button diagnostics"), tr_noop!("Cmd+Shift+D shows the side-button diagnostics")),
         // The menu bar's own keys (platform/macos/menus.rs), taken before the window.
-        _ if cfg!(target_os = "macos") && b.ctrl && !b.alt && !b.shift && b.key == "q" => "Cmd+Q quits the app",
-        _ if cfg!(target_os = "macos") && b.ctrl && !b.shift && b.key == "h" => "Cmd+H and Option+Cmd+H hide apps",
-        _ if cfg!(target_os = "macos") && b.ctrl && !b.alt && !b.shift && b.key == "w" => "Cmd+W closes the window",
-        _ if cfg!(target_os = "macos") && b.ctrl && !b.alt && !b.shift && b.key == "m" => "Cmd+M minimizes the window",
-        _ if cfg!(target_os = "macos") && b.ctrl && !b.alt && !b.shift && b.key == "," => "Cmd+, opens Settings",
+        _ if cfg!(target_os = "macos") && b.ctrl && !b.alt && !b.shift && b.key == "q" => tr_noop!("Cmd+Q quits the app"),
+        _ if cfg!(target_os = "macos") && b.ctrl && !b.shift && b.key == "h" => tr_noop!("Cmd+H and Option+Cmd+H hide apps"),
+        _ if cfg!(target_os = "macos") && b.ctrl && !b.alt && !b.shift && b.key == "w" => tr_noop!("Cmd+W closes the window"),
+        _ if cfg!(target_os = "macos") && b.ctrl && !b.alt && !b.shift && b.key == "m" => tr_noop!("Cmd+M minimizes the window"),
+        _ if cfg!(target_os = "macos") && b.ctrl && !b.alt && !b.shift && b.key == "," => tr_noop!("Cmd+, opens Settings"),
         _ => return None,
-    })
+    }))
 }
 
 /// Option+Cmd+M on macOS, the mini player's key there (`Action::defaults`): free of the rule
@@ -546,25 +547,48 @@ fn mac_mini_player(b: &Binding) -> bool {
 }
 
 /// The keys that are not remappable, for Settings > Keys: (keys, what they do).
-pub fn fixed_help() -> Vec<(&'static str, &'static str)> {
+pub fn fixed_help() -> Vec<(String, &'static str)> {
     let mut keys = vec![
-        ("Tab / Shift+Tab", "Move between buttons, fields and lists"),
-        ("Enter", "Press a button; open or play what a list's cursor is on"),
-        ("Esc", "Close a sidebar, else back; cancel"),
-        ("↑ ↓ ← →", "Move in lists and grids; change a slider"),
-        ("Home / End, Page Up / Down", "Move in lists and grids"),
-        ("Menu  or  Shift+F10", "The menu of the focused album or track"),
-        ("Delete", "Remove the focused track from the queue or playlist"),
-        (on_mac("Alt+↑ / Alt+↓", "Option+↑ / Option+↓"), "Move the focused track in the open playlist"),
-        (on_mac("Ctrl+A, C, V, X, Z", "Cmd+A, C, V, X, Z"), "Edit text"),
-        (on_mac("Ctrl+Shift+D", "Cmd+Shift+D"), "Show the last side-button input (diagnostics)"),
+        (tr!("key" => "Tab / Shift+Tab"), tr_noop!("Move between buttons, fields and lists")),
+        (tr!("key" => "Enter"), tr_noop!("Press a button; open or play what a list's cursor is on")),
+        (tr!("key" => "Esc"), tr_noop!("Close a sidebar, else back; cancel")),
+        ("↑ ↓ ← →".to_owned(), tr_noop!("Move in lists and grids; change a slider")),
+        (tr!("key" => "Home / End, Page Up / Down"), tr_noop!("Move in lists and grids")),
+        (tr!("key" => "Menu  or  Shift+F10"), tr_noop!("The menu of the focused album or track")),
+        (tr!("key" => "Delete"), tr_noop!("Remove the focused track from the queue or playlist")),
+        (marquee_i18n::tr_static(on_mac(tr_noop!("Alt+↑ / Alt+↓"), tr_noop!("Option+↑ / Option+↓"))).to_owned(), tr_noop!("Move the focused track in the open playlist")),
+        (marquee_i18n::tr_static(on_mac(tr_noop!("Ctrl+A, C, V, X, Z"), tr_noop!("Cmd+A, C, V, X, Z"))).to_owned(), tr_noop!("Edit text")),
+        (marquee_i18n::tr_static(on_mac(tr_noop!("Ctrl+Shift+D"), tr_noop!("Cmd+Shift+D"))).to_owned(), tr_noop!("Show the last side-button input (diagnostics)")),
     ];
     if cfg!(target_os = "macos") {
         // The menu bar's own keys (platform/macos/menus.rs).
-        keys.push(("Cmd+,  Cmd+W  Cmd+M", "Settings, close the window, minimize it"));
-        keys.push(("Cmd+Q  Cmd+H  Option+Cmd+H", "Quit, hide the app, hide the others"));
+        keys.push(("Cmd+,  Cmd+W  Cmd+M".to_owned(), tr_noop!("Settings, close the window, minimize it")));
+        keys.push(("Cmd+Q  Cmd+H  Option+Cmd+H".to_owned(), tr_noop!("Quit, hide the app, hide the others")));
     }
     keys
+}
+
+/// A named key as Settings > Keys shows it, in the language in use ("Entf" in German).
+fn key_word(d: &str) -> String {
+    match d {
+        "Space" => tr!("key" => "Space"),
+        "Enter" => tr!("key" => "Enter"),
+        "Tab" => tr!("key" => "Tab"),
+        "Esc" => tr!("key" => "Esc"),
+        "Backspace" => tr!("key" => "Backspace"),
+        "Delete" => tr!("key" => "Delete"),
+        "Insert" => tr!("key" => "Insert"),
+        "Home" => tr!("key" => "Home"),
+        "End" => tr!("key" => "End"),
+        "Page Up" => tr!("key" => "Page Up"),
+        "Page Down" => tr!("key" => "Page Down"),
+        "Menu" => tr!("key" => "Menu"),
+        "Pause" => tr!("key" => "Pause"),
+        "Scroll Lock" => tr!("key" => "Scroll Lock"),
+        "Print Screen" => tr!("key" => "Print Screen"),
+        "Shift+Tab" => format!("{}+{}", tr!("key" => "Shift"), tr!("key" => "Tab")),
+        other => other.to_owned(),
+    }
 }
 
 /// A fixed text as the system names its keys: on macOS Command stands for Ctrl and Option is
@@ -641,7 +665,7 @@ impl Keymap {
                 }
             }
             if keys.len() > a.slots() {
-                problems.push(format!("{id}: only {} key(s); the rest is ignored", a.slots()));
+                problems.push(tr!("{}: only {} key(s); the rest is ignored", id, a.slots()));
             }
             if !ok {
                 continue;
@@ -659,7 +683,7 @@ impl Keymap {
                     && !taken.insert(b.clone())
                 {
                     if changed.contains(&a) {
-                        problems.push(format!("{}: {} is already another action's", a.id(), b.config()));
+                        problems.push(tr!("{}: {} is already another action's", a.id(), b.config()));
                     }
                     *slot = None;
                 }
@@ -1035,7 +1059,7 @@ mod tests {
 
     #[test]
     fn the_fixed_keys_are_named_as_the_system_names_them() {
-        let texts: Vec<&str> = fixed_help().into_iter().flat_map(|(keys, what)| [keys, what]).chain([fixed_reason(&b("Ctrl+Shift+D"), Action::Mute).unwrap(), fixed_reason(&b("Alt+Up"), Action::Mute).unwrap()]).collect();
+        let texts: Vec<String> = fixed_help().into_iter().flat_map(|(keys, what)| [keys, what.to_owned()]).chain([fixed_reason(&b("Ctrl+Shift+D"), Action::Mute).unwrap().to_owned(), fixed_reason(&b("Alt+Up"), Action::Mute).unwrap().to_owned()]).collect();
         for t in texts {
             if cfg!(target_os = "macos") {
                 assert!(!t.contains("Ctrl") && !t.contains("Alt+"), "{t}");

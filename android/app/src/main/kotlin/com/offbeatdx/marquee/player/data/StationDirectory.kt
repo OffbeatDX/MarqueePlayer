@@ -1,5 +1,7 @@
 package com.offbeatdx.marquee.player.data
 
+import com.offbeatdx.marquee.player.R
+import com.offbeatdx.marquee.player.i18n.AppText
 import android.content.Context
 import com.offbeatdx.marquee.core.lyrics.lrclibLoopbackOnly
 import com.offbeatdx.marquee.core.net.httpsOnly
@@ -109,7 +111,7 @@ object StationDirectory {
                 _search.update { it.copy(results = found, searching = false, error = null) }
             } catch (e: DirectoryError) {
                 AppLog.i(TAG, "directory: ${e.message}")
-                _search.update { it.copy(results = null, searching = false, error = e.message) }
+                _search.update { it.copy(results = null, searching = false, error = e.text(AppText.words)) }
             }
         }
     }

@@ -18,32 +18,32 @@ export component PlaylistsPage inherits Rectangle {
             padding-top: Theme.page-top;
             padding-bottom: Theme.bar-height + 32px;
             spacing: 20px;
-            Text { text: "Playlists"; font-size: Theme.font-display; font-weight: 800; color: Theme.text; }
+            Text { text: @tr("Playlists"); font-size: Theme.font-display; font-weight: 800; color: Theme.text; }
             HorizontalLayout {
                 spacing: 10px;
                 alignment: start;
                 LineField {
                     width: 280px;
                     text <=> root.new-name;
-                    placeholder: "New playlist name";
+                    placeholder: @tr("New playlist name");
                     accepted(t) => { if t != "" { Actions.create-playlist(t); root.new-name = ""; } }
                 }
                 TextButton {
-                    text: "Create";
+                    text: @tr("Create");
                     glyph: Icons.plus;
-                    label: "Create playlist";
+                    label: @tr("Create playlist");
                     clicked => { if root.new-name != "" { Actions.create-playlist(root.new-name); root.new-name = ""; } }
                 }
                 TextButton {
-                    text: "Import\u{2026}";
+                    text: @tr("Import\u{2026}");
                     glyph: Icons.folder;
-                    label: "Import a playlist file (M3U or M3U8)";
+                    label: @tr("Import a playlist file (M3U or M3U8)");
                     clicked => { Actions.import-playlist(); }
                 }
                 TextButton {
-                    text: "New smart playlist\u{2026}";
+                    text: @tr("New smart playlist\u{2026}");
                     glyph: Icons.smart;
-                    label: "New smart playlist: one that fills itself by rules";
+                    label: @tr("New smart playlist: one that fills itself by rules");
                     clicked => { Actions.new-smart-playlist(); }
                 }
             }
@@ -58,13 +58,13 @@ export component PlaylistsPage inherits Rectangle {
                     HorizontalLayout {
                         spacing: 8px;
                         Text { text: Playlists.import-summary; font-size: Theme.font-body; color: Theme.text; wrap: word-wrap; vertical-alignment: center; }
-                        IconButton { horizontal-stretch: 0; glyph: Icons.close; size: 32px; icon-size: 16px; label: "Dismiss"; clicked => { Actions.import-playlist-dismiss(); } }
+                        IconButton { horizontal-stretch: 0; glyph: Icons.close; size: 32px; icon-size: 16px; label: @tr("Dismiss"); clicked => { Actions.import-playlist-dismiss(); } }
                     }
                     for m in Playlists.import-missing: Text { text: m; font-size: Theme.font-small; color: Theme.text-dim; wrap: word-wrap; }
                 }
             }
             if Playlists.list.length == 0: Text {
-                text: "No playlists yet.";
+                text: @tr("No playlists yet.");
                 font-size: Theme.font-body;
                 color: Theme.text-dim;
                 wrap: word-wrap;
@@ -74,7 +74,7 @@ export component PlaylistsPage inherits Rectangle {
                 border-radius: Theme.radius-control;
                 background: pta.has-hover ? Theme.hover : transparent;
                 accessible-role: button;
-                accessible-label: p.smart ? p.name + ", smart playlist: " + p.summary + (p.info != "" ? ", " + p.info : "") : p.name + ", " + p.info;
+                accessible-label: p.smart ? @tr("{}, smart playlist: {}", p.name, p.summary) + (p.info != "" ? ", " + p.info : "") : p.name + ", " + p.info;
                 accessible-action-default => { Actions.open-playlist(p.id); }
                 pfs := FocusTarget { activated => { Actions.open-playlist(p.id); } }
                 pta := TouchArea {
@@ -122,31 +122,31 @@ export component PlaylistPage inherits Rectangle {
         ctx: "playlist";
         label: Playlists.current-name;
         editable: true;
-        Text { text: "PLAYLIST"; font-size: Theme.font-small; font-weight: 700; color: Theme.text-dim; letter-spacing: 1.5px; }
+        Text { text: @tr("PLAYLIST"); font-size: Theme.font-small; font-weight: 700; color: Theme.text-dim; letter-spacing: 1.5px; }
         if !root.renaming: Text { text: Playlists.current-name; font-size: Theme.font-display; font-weight: 800; color: Theme.text; }
         Text { text: Playlists.current-info; font-size: Theme.font-body; color: Theme.text-dim; }
         if root.renaming: LineField {
             width: 400px;
             text <=> root.draft;
-            label: "Playlist name";
+            label: @tr("Playlist name");
             accepted(t) => { Actions.rename-playlist(Playlists.current-id, t); root.renaming = false; }
             escape => { root.renaming = false; }
         }
         HorizontalLayout {
             spacing: 10px;
             alignment: start;
-            TextButton { text: "Play"; glyph: Icons.play; primary: true; clicked => { Actions.play-in("playlist", 0); } }
-            TextButton { text: "Shuffle"; glyph: Icons.shuffle; clicked => { Actions.shuffle-in("playlist"); } }
-            TextButton { text: "Rename"; clicked => { root.draft = Playlists.current-name; root.renaming = !root.renaming; } }
+            TextButton { text: @tr("Play"); glyph: Icons.play; primary: true; clicked => { Actions.play-in("playlist", 0); } }
+            TextButton { text: @tr("Shuffle"); glyph: Icons.shuffle; clicked => { Actions.shuffle-in("playlist"); } }
+            TextButton { text: @tr("Rename"); clicked => { root.draft = Playlists.current-name; root.renaming = !root.renaming; } }
             TextButton {
-                text: "Export\u{2026}";
-                label: "Export the playlist as a file";
+                text: @tr("Export\u{2026}");
+                label: @tr("Export the playlist as a file");
                 clicked => { Actions.playlist-export-menu(Playlists.current-id, self.absolute-position.x, self.absolute-position.y + self.height + 6px); }
             }
             TextButton {
-                text: root.confirm-delete ? (Playlists.used-by == "" ? "Click again to delete" : "Click again: " + Playlists.used-by) : "Delete";
+                text: root.confirm-delete ? (Playlists.used-by == "" ? @tr("Click again to delete") : @tr("Click again: {}", Playlists.used-by)) : @tr("Delete");
                 glyph: Icons.close;
-                label: root.confirm-delete ? "Delete the playlist: press again to confirm" + (Playlists.used-by == "" ? "" : ". " + Playlists.used-by + ": its rule about this playlist will then match nothing") : "Delete the playlist";
+                label: !root.confirm-delete ? @tr("Delete the playlist") : Playlists.used-by == "" ? @tr("Delete the playlist: press again to confirm") : @tr("Delete the playlist: press again to confirm. {}: its rule about this playlist will then match nothing", Playlists.used-by);
                 clicked => {
                     if root.confirm-delete {
                         root.confirm-delete = false;

@@ -1,21 +1,20 @@
 package com.offbeatdx.marquee.player.session
 
 import com.offbeatdx.marquee.core.subsonic.SubsonicError
+import com.offbeatdx.marquee.player.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SignInValidationTest {
     @Test
     fun addressWithCredentialsGetsItsOwnErrorMessage() {
-        val credsMsg = errorMessage(SubsonicError.InvalidUrl(hasCredentials = true))
-        val genericMsg = errorMessage(SubsonicError.InvalidUrl())
+        val credsMsg = errorText(SubsonicError.InvalidUrl(hasCredentials = true))
+        val genericMsg = errorText(SubsonicError.InvalidUrl())
         assertNotEquals(genericMsg, credsMsg)
-        assertTrue(credsMsg.contains("username", ignoreCase = true))
-        assertTrue(credsMsg.contains("password", ignoreCase = true))
+        assertEquals(Message(R.string.error_credentials_in_url), credsMsg)
 
         // Rejected whether or not the separate username/password fields are filled.
         val (url1, err1) = validateSignIn(SignInForm(url = "https://me:secret@music.example.com", user = "me", password = "pw"))
@@ -35,7 +34,7 @@ class SignInValidationTest {
     fun malformedAndValidAddressesStillBehaveAsBefore() {
         val (badUrl, badErr) = validateSignIn(SignInForm(url = "ftp://music.example.com", user = "me", password = "pw"))
         assertNull(badUrl)
-        assertEquals(errorMessage(SubsonicError.InvalidUrl()), badErr)
+        assertEquals(errorText(SubsonicError.InvalidUrl()), badErr)
 
         val (goodUrl, goodErr) = validateSignIn(SignInForm(url = "music.example.com/nd/rest/", user = "me", password = "pw"))
         assertNull(goodErr)

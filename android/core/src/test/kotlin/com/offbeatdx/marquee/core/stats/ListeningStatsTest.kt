@@ -1,5 +1,7 @@
 package com.offbeatdx.marquee.core.stats
 
+import com.offbeatdx.marquee.core.text.TestWords
+import com.offbeatdx.marquee.core.text.Text
 import com.offbeatdx.marquee.core.subsonic.Song
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -48,13 +50,13 @@ class ListeningStatsTest {
             play(at(2026, 11, 28, 21), song("1", artist = "X", album = "P")), // Saturday evening
             play(at(2026, 11, 29, 20), song("2", artist = "Y", album = "Q")), // Sunday evening
         )
-        val s = ListeningStats.compute(plays, StatsPeriod.Week, now, zone)
+        val s = ListeningStats.compute(plays, StatsPeriod.Week, now, zone, TestWords)
         assertEquals(3, s.totals.plays)
         assertEquals(2, s.totals.artists)
         assertEquals(2, s.totals.albums)
         assertEquals(540_000, s.totals.heardMs)
         assertEquals(2, s.previous!!.plays)
-        assertEquals("50% more than last week", s.change(s.totals.heardMs, s.previous!!.heardMs))
+        assertEquals("50% more than last week", s.change(s.totals.heardMs, s.previous!!.heardMs, TestWords))
         assertEquals("X", s.topArtists.first().title)
         assertEquals(2, s.topTracks.first().plays)
         assertEquals("1", s.topTracks.first().song!!.id)
@@ -69,12 +71,12 @@ class ListeningStatsTest {
     @Test
     fun monthYearAndAllTimeHaveTheirOwnStarts() {
         val plays = listOf(play(at(2025, 12, 31), song("a")), play(at(2026, 10, 3), song("b")), play(at(2026, 11, 2), song("c")))
-        assertEquals(1, ListeningStats.compute(plays, StatsPeriod.Month, now, zone).totals.plays)
-        assertEquals("in November", ListeningStats.compute(plays, StatsPeriod.Month, now, zone).label)
-        val year = ListeningStats.compute(plays, StatsPeriod.Year, now, zone)
+        assertEquals(1, ListeningStats.compute(plays, StatsPeriod.Month, now, zone, TestWords).totals.plays)
+        assertEquals("in November", ListeningStats.compute(plays, StatsPeriod.Month, now, zone, TestWords).label)
+        val year = ListeningStats.compute(plays, StatsPeriod.Year, now, zone, TestWords)
         assertEquals(2, year.totals.plays)
         assertEquals(1, year.previous!!.plays)
-        val all = ListeningStats.compute(plays, StatsPeriod.All, now, zone)
+        val all = ListeningStats.compute(plays, StatsPeriod.All, now, zone, TestWords)
         assertEquals(3, all.totals.plays)
         assertNull(all.previous)
         assertEquals(at(2025, 12, 31), all.firstPlayMs)
@@ -92,13 +94,13 @@ class ListeningStatsTest {
     @Test
     fun aPlayWithoutItsHeardTimeCountsItsLengthAndLabelsReadAsTheDesktopWrites() {
         assertEquals(200_000, ListeningStats.heard(Play(0, 0, song("x"))))
-        assertEquals("45 min", ListeningStats.hoursLabel(45 * 60_000L))
-        assertEquals("12 h 5 min", ListeningStats.hoursLabel((12 * 60 + 5) * 60_000L))
-        assertEquals("3 h", ListeningStats.hoursLabel(3 * 3_600_000L))
-        assertEquals("29 November 2026", ListeningStats.dateLabel(now, zone))
-        val empty = ListeningStats.compute(emptyList(), StatsPeriod.Week, now, zone)
+        assertEquals("45 min", ListeningStats.hoursLabel(45 * 60_000L, TestWords))
+        assertEquals("12 h 5 min", ListeningStats.hoursLabel((12 * 60 + 5) * 60_000L, TestWords))
+        assertEquals("3 h", ListeningStats.hoursLabel(3 * 3_600_000L, TestWords))
+        assertEquals("29 November 2026", ListeningStats.dateLabel(now, zone, TestWords))
+        val empty = ListeningStats.compute(emptyList(), StatsPeriod.Week, now, zone, TestWords)
         assertTrue(empty.empty)
         assertNull(empty.busiestHour)
-        assertNull("nothing to compare with", empty.change(10, 0))
+        assertNull("nothing to compare with", empty.change(10, 0, TestWords))
     }
 }

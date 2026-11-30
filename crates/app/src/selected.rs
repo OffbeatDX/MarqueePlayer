@@ -156,7 +156,7 @@ pub fn nearest(len: usize, at: usize, is: impl Fn(usize) -> bool) -> Option<usiz
 
 /// "1 track", "12 tracks".
 pub fn tracks_word(n: usize) -> String {
-    if n == 1 { "1 track".to_owned() } else { format!("{n} tracks") }
+    tr!("{n} track" | "{n} tracks" % n)
 }
 
 /// Files from outside the library (the queue can hold them) have no id to keep a mark or a
@@ -166,7 +166,7 @@ fn in_library(tracks: Vec<Track>) -> (Vec<Track>, String) {
     let n = tracks.len();
     let kept: Vec<Track> = tracks.into_iter().filter(|t| t.id > 0).collect();
     let skipped = n - kept.len();
-    let note = if skipped == 0 { String::new() } else { format!(", {skipped} skipped: not in the library") };
+    let note = if skipped == 0 { String::new() } else { tr!(", {} skipped: not in the library", skipped) };
     (kept, note)
 }
 
@@ -243,7 +243,7 @@ pub fn menu_is_open() -> bool {
 fn target(st: &Rc<State>) -> Option<(String, Vec<usize>)> {
     let (ctx, want) = OPENED.with(|o| o.borrow().clone())?;
     if keys(st, &ctx) != want || want.is_empty() {
-        views::flash(st, "Those tracks are no longer chosen: nothing was done");
+        views::flash(st, &tr!("Those tracks are no longer chosen: nothing was done"));
         return None;
     }
     let rows = rows(st, &ctx);
@@ -272,24 +272,24 @@ pub fn act(st: &Rc<State>, what: Many) {
         Many::Play => playback::play_tracks(st, tracks, 0),
         Many::Enqueue { next } => {
             playback::enqueue(st, tracks, next);
-            views::flash(st, &if next { format!("{} to play next", tracks_word(n)) } else { format!("Added {} to the queue", tracks_word(n)) });
+            views::flash(st, &if next { tr!("{} to play next", tracks_word(n)) } else { tr!("Added {} to the queue", tracks_word(n)) });
         }
         Many::Favourite(fav) => {
             let (kept, note) = in_library(tracks);
             let ids: Vec<i64> = kept.iter().map(|t| t.id).collect();
             if !ids.is_empty() {
                 if let Err(e) = query::set_favourite_tracks(&st.db, &ids, fav) {
-                    return views::not_written(st, "Could not change the favourites", &e);
+                    return views::not_written(st, &tr!("Could not change the favourites"), &e);
                 }
                 favourites_written(st, &ids, fav);
             }
-            let done = if fav { format!("Added {} to favourites", tracks_word(ids.len())) } else { format!("Removed {} from favourites", tracks_word(ids.len())) };
+            let done = if fav { tr!("Added {} to favourites", tracks_word(ids.len())) } else { tr!("Removed {} from favourites", tracks_word(ids.len())) };
             views::flash(st, &format!("{done}{note}"));
         }
         Many::RemoveFromPlaylist => remove_from_playlist(st, &rows),
         Many::QueueRemove => {
             playback::queue_remove_many(st, &rows);
-            views::flash(st, &format!("Removed {} from the queue", tracks_word(n)));
+            views::flash(st, &tr!("Removed {} from the queue", tracks_word(n)));
         }
     }
 }
@@ -305,7 +305,7 @@ pub fn add_to_playlist(st: &Rc<State>, pid: Option<i64>) {
         None => {
             let (kept, _) = in_library(tracks);
             if kept.is_empty() {
-                return views::flash(st, "Not in the library");
+                return views::flash(st, &tr!("Not in the library"));
             }
             crate::playlists::newplaylist::open_from_menu(st, crate::playlists::newplaylist::Target::Tracks(kept.iter().map(|t| t.id).collect()));
         }
@@ -322,13 +322,13 @@ pub fn add_tracks_to_playlist(st: &Rc<State>, tracks: Vec<Track>, pid: i64) {
     let (kept, note) = in_library(tracks);
     if kept.is_empty() {
         if !note.is_empty() {
-            views::flash(st, "Not in the library");
+            views::flash(st, &tr!("Not in the library"));
         }
         return;
     }
     let ids: Vec<i64> = kept.iter().map(|t| t.id).collect();
     if let Err(e) = query::add_to_playlist(&st.db, pid, &ids) {
-        return views::not_written(st, "Could not add to the playlist", &e);
+        return views::not_written(st, &tr!("Could not add to the playlist"), &e);
     }
     let name = query::playlist_name(&st.db, pid).ok().flatten().unwrap_or_default();
     views::playlists_changed(st);
@@ -347,10 +347,10 @@ pub fn remove_from_playlist(st: &Rc<State>, rows: &[usize]) {
     match query::rewrite_playlist(&st.db, id, &shown, &keep) {
         Ok(true) => {
             let name = query::playlist_name(&st.db, id).ok().flatten().unwrap_or_default();
-            views::flash(st, &format!("Removed {} from \u{201c}{name}\u{201d}", tracks_word(shown.len() - keep.len())));
+            views::flash(st, &tr!("Removed {} from \u{201c}{}\u{201d}", tracks_word(shown.len() - keep.len()), name));
         }
-        Ok(false) => views::flash(st, "The playlist changed meanwhile: nothing was removed"),
-        Err(e) => views::not_written(st, "Could not remove them from the playlist", &e),
+        Ok(false) => views::flash(st, &tr!("The playlist changed meanwhile: nothing was removed")),
+        Err(e) => views::not_written(st, &tr!("Could not remove them from the playlist"), &e),
     }
     views::playlists_changed(st);
     views::reload_playlist(st, id);
@@ -363,7 +363,7 @@ pub fn delete(st: &Rc<State>, ctx: &str, at: usize) {
     match ctx {
         QUEUE if chosen.len() > 1 => {
             playback::queue_remove_many(st, &chosen);
-            views::flash(st, &format!("Removed {} from the queue", tracks_word(chosen.len())));
+            views::flash(st, &tr!("Removed {} from the queue", tracks_word(chosen.len())));
         }
         QUEUE => playback::queue_remove(st, chosen.first().copied().unwrap_or(at)),
         "playlist" if !chosen.is_empty() => remove_from_playlist(st, &chosen),
@@ -388,8 +388,8 @@ pub fn reorder_playlist(st: &Rc<State>, index: usize, at: usize) {
     }
     match query::rewrite_playlist(&st.db, id, &shown, &new) {
         Ok(true) => {}
-        Ok(false) => views::flash(st, "The playlist changed meanwhile: nothing was moved"),
-        Err(e) => return views::not_written(st, "Could not reorder the playlist", &e),
+        Ok(false) => views::flash(st, &tr!("The playlist changed meanwhile: nothing was moved")),
+        Err(e) => return views::not_written(st, &tr!("Could not reorder the playlist"), &e),
     }
     views::reload_playlist(st, id);
     let k = rows.len();

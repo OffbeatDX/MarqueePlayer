@@ -1,5 +1,7 @@
 package com.offbeatdx.marquee.player.playback
 
+import com.offbeatdx.marquee.player.i18n.AppLanguage
+import com.offbeatdx.marquee.player.i18n.AppText
 import java.io.IOException
 import androidx.media3.extractor.metadata.icy.IcyInfo
 import androidx.media3.common.MediaMetadata
@@ -237,6 +239,14 @@ class PlaybackService : MediaLibraryService() {
             },
         )
         scope.launch { sleepTimer.mode.collect(::onSleepModeChanged) }
+        // The language changed: the notification's heart and Android Auto's lists are said again in it.
+        scope.launch {
+            AppLanguage.changes.drop(1).collect {
+                updateButtons()
+                auto.clear()
+                session.notifyChildrenChanged(BrowseId.Root.id, Int.MAX_VALUE, null)
+            }
+        }
         updateButtons()
 
         scope.launch {
@@ -343,7 +353,7 @@ class PlaybackService : MediaLibraryService() {
             eqOn = setting.enabled
             val offload = settings.audioOffload && !setting.enabled
             setAudioOffload(offload)
-            AppLog.i(TAG, "equalizer ${if (setting.enabled) "on (${setting.label})" else "off"}: audio offload preference ${if (offload) "enabled" else "disabled"}")
+            AppLog.i(TAG, "equalizer ${if (setting.enabled) "on (${setting.label(AppText.english)})" else "off"}: audio offload preference ${if (offload) "enabled" else "disabled"}")
         }
     }
 
@@ -416,7 +426,7 @@ class PlaybackService : MediaLibraryService() {
         return PlaybackRecovery.classify(httpStatusOf(e), e.errorCode in NETWORK_IO_ERRORS, errorReply = reply != null, subsonicCode = reply?.code)
     }
 
-    private fun pauseNotice(kind: PlaybackRecovery.FailureKind): String = getString(
+    private fun pauseNotice(kind: PlaybackRecovery.FailureKind): String = AppText.get(
         when (kind) {
             PlaybackRecovery.FailureKind.Auth -> R.string.notice_auth_failed
             PlaybackRecovery.FailureKind.Retryable -> R.string.notice_paused_server_error
@@ -452,7 +462,7 @@ class PlaybackService : MediaLibraryService() {
                 waitingForNetwork = true
             }
             PlaybackRecovery.Action.Skip -> {
-                notice("Couldn't play “${item.mediaMetadata.title}”, skipped")
+                notice(AppText.get(R.string.notice_skipped, item.mediaMetadata.title ?: ""))
                 skipToPlayable("failed ${if (kind == PlaybackRecovery.FailureKind.Retryable) "3 times" else "(${error.errorCodeName})"}")
             }
             is PlaybackRecovery.Action.Pause -> {
@@ -476,7 +486,7 @@ class PlaybackService : MediaLibraryService() {
             if (!pauseIfNone) return false
             AppLog.i(TAG, "skip ($why): nothing else can play, pausing")
             player.pause()
-            if (!NetworkMonitor.online) notice("Nothing else in the queue is downloaded")
+            if (!NetworkMonitor.online) notice(AppText.get(R.string.notice_nothing_else_downloaded))
             return false
         }
         AppLog.i(TAG, "skip ($why): ${player.getMediaItemAt(current).mediaId} -> ${player.getMediaItemAt(next).mediaId}")
@@ -632,14 +642,14 @@ class PlaybackService : MediaLibraryService() {
             }
             SeekReload.Kind.WaitForTrack -> {
                 AppLog.i(TAG, "seek: $id can't seek (live stream) and isn't whole on the phone yet: seeking to $at ms once it is")
-                notice("Seeking to ${clock(at)} once the track has loaded")
+                notice(AppText.get(R.string.notice_seeking_once_loaded, clock(at)))
                 // The current track comes first in the prefetch window; fetched even while paused.
                 updatePrefetch(evenPaused = true)
             }
             SeekReload.Kind.WaitForSource -> AppLog.i(TAG, "seek: $id is opening, seeking to $at ms once it is known whether it seeks")
             SeekReload.Kind.Ignore -> {
                 AppLog.w(TAG, "seek: $id can't seek, even from the stored copy: ignored")
-                notice("Can't seek in this track")
+                notice(AppText.get(R.string.notice_cant_seek))
             }
         }
         updatePendingSeekExtra()
@@ -924,7 +934,7 @@ class PlaybackService : MediaLibraryService() {
             session.setSessionExtras(Bundle(extras))
         }
         val button = CommandButton.Builder(if (fav) CommandButton.ICON_HEART_FILLED else CommandButton.ICON_HEART_UNFILLED)
-            .setDisplayName(if (fav) "Remove from favourites" else "Add to favourites")
+            .setDisplayName(AppText.get(if (fav) R.string.core_now_favourite_remove else R.string.core_now_favourite_add))
             .setSessionCommand(PlaybackCommands.favourite)
             .build()
         session.setMediaButtonPreferences(ImmutableList.of(button))
@@ -1012,7 +1022,7 @@ class PlaybackService : MediaLibraryService() {
         if (stationPlaying()) {
             aside = aside.withAdded(songs, next, System.currentTimeMillis())
             AppLog.i(TAG, "queue: ${songs.size} songs ${if (next) "next" else "added last"} in the queue under the station")
-            notice(if (songs.size == 1) "Added to the queue, for after the station" else "${songs.size} songs added to the queue, for after the station")
+            notice(AppText.plural(R.plurals.notice_queued_after_station, songs.size))
             publishStation()
             save()
             return
@@ -1136,7 +1146,7 @@ class PlaybackService : MediaLibraryService() {
                 withContext(Dispatchers.IO) { StationStreams.resolve(station) }
             } catch (e: IOException) {
                 AppLog.w(TAG, "radio: couldn't open the station's playlist (${e.javaClass.simpleName})")
-                notice("Couldn't reach ${station.name}")
+                notice(AppText.get(R.string.notice_couldnt_reach, station.name))
                 return@launch
             }
             StationDirectory.click(station)
@@ -1163,7 +1173,7 @@ class PlaybackService : MediaLibraryService() {
     private fun stepStation(by: Int) {
         val next = Stations.step(onAir, by)
         if (next == null) {
-            notice("Heart a station to step through your stations")
+            notice(AppText.get(R.string.notice_heart_a_station))
             return
         }
         AppLog.i(TAG, "radio: ${if (by > 0) "next" else "previous"} station")
@@ -1223,7 +1233,7 @@ class PlaybackService : MediaLibraryService() {
         stationFailures++
         if (stationFailures > 3 || !NetworkMonitor.online) {
             AppLog.w(TAG, "radio: stopped after $stationFailures failures")
-            notice("${st?.name ?: "The station"} can't be reached right now")
+            notice(st?.name?.let { AppText.get(R.string.notice_station_unreachable_named, it) } ?: AppText.get(R.string.notice_station_unreachable))
             return
         }
         AppLog.i(TAG, "radio: stream failed, trying again ($stationFailures)")
@@ -1245,7 +1255,7 @@ class PlaybackService : MediaLibraryService() {
         val now = IcyTitle.split(m.title?.toString(), st.name) ?: stationTitle
         return m.buildUpon()
             .setTitle(now?.title ?: st.name)
-            .setArtist("LIVE · " + (now?.artist?.let { "$it · ${st.name}" } ?: st.name))
+            .setArtist(AppText.get(R.string.live) + " · " + (now?.artist?.let { "$it · ${st.name}" } ?: st.name))
             .setAlbumTitle(st.name)
             .build()
     }

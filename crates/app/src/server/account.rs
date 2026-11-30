@@ -51,7 +51,7 @@ impl About {
     /// "Navidrome 0.53.3", "a Subsonic server (API 1.16.1)".
     pub fn describe(&self) -> String {
         let name = match self.kind.as_str() {
-            "" => return if self.api.is_empty() { "a Subsonic server".into() } else { format!("a Subsonic server (API {})", self.api) },
+            "" => return if self.api.is_empty() { tr!("a Subsonic server") } else { tr!("a Subsonic server (API {})", self.api) },
             "navidrome" => "Navidrome".to_owned(),
             other => {
                 let mut c = other.chars();
@@ -60,7 +60,7 @@ impl About {
         };
         // Navidrome's version carries its commit: "0.53.3 (13af8ed4)" reads as "0.53.3".
         let version = self.version.split(" (").next().unwrap_or("").trim();
-        if version.is_empty() { name } else { format!("{name} {version}") }
+        if version.is_empty() { name } else { format!("{} {}", name, version) }
     }
 }
 
@@ -138,7 +138,7 @@ impl Account {
 }
 
 pub(super) fn subsonic_identity(url: &str, user: &str) -> String {
-    format!("{url} ({user})")
+    format!("{} ({})", url, user)
 }
 
 pub struct Session {
@@ -160,7 +160,7 @@ impl Session {
 
     pub fn select_plex_library(&mut self, library: plex::MusicLibrary) -> Result<(), Error> {
         let (Client::Plex(client), Login::Plex { plex_library, .. }) = (&mut self.client, &mut self.account.login) else {
-            return Err(Error::BadResponse("library selection requires a Plex session".into()));
+            return Err(Error::BadResponse(tr!("library selection requires a Plex session")));
         };
         client.select_library(Some(&library.key))?;
         *plex_library = Some(library);

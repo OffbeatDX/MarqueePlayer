@@ -178,7 +178,7 @@ pub fn set_autostart(edition: &Edition, on: bool) -> Result<(), String> {
         let k = wide(key);
         // SAFETY: opens an existing key of the user's hive for setting values.
         let r = unsafe { RegOpenKeyExW(HKEY_CURRENT_USER, k.as_ptr(), 0, KEY_SET_VALUE, &mut h) };
-        if r == ERROR_SUCCESS { Ok(h) } else { Err(format!("cannot open {key} (error {r})")) }
+        if r == ERROR_SUCCESS { Ok(h) } else { Err(tr!("cannot open {} (error {})", key, r)) }
     };
     let n = wide(name);
     let run = open(RUN_KEY)?;
@@ -186,7 +186,7 @@ pub fn set_autostart(edition: &Edition, on: bool) -> Result<(), String> {
         let cmd = wide(&run_command(&exe));
         // SAFETY: a REG_SZ value with its terminating NUL; the size is in bytes.
         let r = unsafe { RegSetValueExW(run, n.as_ptr(), 0, REG_SZ, cmd.as_ptr().cast(), (cmd.len() * 2) as u32) };
-        if r == ERROR_SUCCESS { Ok(()) } else { Err(format!("cannot write the startup entry (error {r})")) }
+        if r == ERROR_SUCCESS { Ok(()) } else { Err(tr!("cannot write the startup entry (error {})", r)) }
     } else {
         // SAFETY: deletes a value of our own; a missing one is not an error here.
         unsafe { RegDeleteValueW(run, n.as_ptr()) };

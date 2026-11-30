@@ -1,5 +1,7 @@
 package com.offbeatdx.marquee.core.widget
 
+import com.offbeatdx.marquee.core.text.TestWords
+import com.offbeatdx.marquee.core.text.Text
 import com.offbeatdx.marquee.core.library.ShelfId
 import com.offbeatdx.marquee.core.offline.Pin
 import com.offbeatdx.marquee.core.offline.PinKind
@@ -103,14 +105,14 @@ class WidgetsTest {
 
     @Test
     fun nothingInTheQueueOffersShuffleAll() {
-        val v = NowView.of(hasItem = false, playing = false, title = "", artist = "", album = "", station = false, favourite = false)
+        val v = NowView.of(hasItem = false, playing = false, title = "", artist = "", album = "", station = false, favourite = false, TestWords)
         assertTrue(v.shuffleAll)
         assertEquals("Shuffle all", v.playLabel)
     }
 
     @Test
     fun aPausedQueueShowsItsSongWithPlay() {
-        val v = NowView.of(hasItem = true, playing = false, title = "Rose Static", artist = "Mira Okafor", album = "Underglow", station = false, favourite = true)
+        val v = NowView.of(hasItem = true, playing = false, title = "Rose Static", artist = "Mira Okafor", album = "Underglow", station = false, favourite = true, TestWords)
         assertFalse(v.shuffleAll)
         assertEquals("Paused", v.label)
         assertEquals("Play", v.playLabel)
@@ -122,7 +124,7 @@ class WidgetsTest {
 
     @Test
     fun playingSaysNowPlayingAndPause() {
-        val v = NowView.of(hasItem = true, playing = true, title = "T", artist = "A", album = "", station = false, favourite = false)
+        val v = NowView.of(hasItem = true, playing = true, title = "T", artist = "A", album = "", station = false, favourite = false, TestWords)
         assertEquals("Now playing", v.label)
         assertEquals("Pause", v.playLabel)
         assertEquals("A", v.subtitle)
@@ -131,14 +133,14 @@ class WidgetsTest {
 
     @Test
     fun aStationIsLiveWithStopAndYourStationsHeart() {
-        val v = NowView.of(hasItem = true, playing = true, title = "Nightdrive FM", artist = "LIVE", album = "", station = true, favourite = false)
+        val v = NowView.of(hasItem = true, playing = true, title = "Nightdrive FM", artist = "LIVE", album = "", station = true, favourite = false, TestWords)
         assertTrue(v.live)
         assertNull(v.label)
         assertEquals("Stop", v.playLabel)
         assertEquals(NowView.PlayIcon.Stop, v.playIcon)
         assertEquals("Live radio", v.subtitle)
         assertEquals("Add to your stations", v.heartLabel)
-        val stopped = NowView.of(hasItem = true, playing = false, title = "Nightdrive FM", artist = "", album = "", station = true, favourite = true)
+        val stopped = NowView.of(hasItem = true, playing = false, title = "Nightdrive FM", artist = "", album = "", station = true, favourite = true, TestWords)
         assertFalse(stopped.live)
         assertEquals("Radio", stopped.label)
         assertEquals("Live radio", stopped.subtitle)

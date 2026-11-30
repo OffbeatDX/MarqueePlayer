@@ -38,6 +38,7 @@ import com.offbeatdx.marquee.core.widget.WidgetAlbum
 import com.offbeatdx.marquee.core.widget.WidgetLayouts
 import com.offbeatdx.marquee.player.MainActivity
 import com.offbeatdx.marquee.player.R
+import com.offbeatdx.marquee.player.i18n.titleRes
 import com.offbeatdx.marquee.player.data.Library
 import com.offbeatdx.marquee.player.diag.AppLog
 import com.offbeatdx.marquee.player.net.NetworkMonitor
@@ -253,21 +254,21 @@ private fun Content(appWidgetId: Int, d: AlbumsData) {
     WidgetCard(d.look, open, padding = WidgetLayouts.PADDING_DP.dp) {
         Column(GlanceModifier.fillMaxSize()) {
             Row(GlanceModifier.fillMaxWidth().height(WidgetLayouts.HEADER_DP.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(GlanceModifier.defaultWeight()) { AccentLabel(d.source.title, d.look, 13.sp) }
+                Box(GlanceModifier.defaultWeight()) { AccentLabel(widgetText().getString(d.source.titleRes), d.look, 13.sp) }
                 if (d.source == AlbumSource.Random) {
-                    IconButton(R.drawable.widget_refresh, "Reshuffle the random albums", WidgetButtonReceiver.reshuffle(context, appWidgetId), Tokens.Text, target = 36.dp, iconSize = 20.dp)
+                    IconButton(R.drawable.widget_refresh, widgetText().getString(R.string.widget_reshuffle_random), WidgetButtonReceiver.reshuffle(context, appWidgetId), Tokens.Text, target = 36.dp, iconSize = 20.dp)
                 }
                 if (shown.isNotEmpty()) {
                     Pill(
-                        "Shuffle", R.drawable.widget_shuffle, WidgetButtonReceiver.playMix(context, appWidgetId, d.albums.map { it.id }), d.look,
-                        filled = false, label = "Shuffle these albums", target = 36.dp,
+                        widgetText().getString(R.string.action_shuffle), R.drawable.widget_shuffle, WidgetButtonReceiver.playMix(context, appWidgetId, d.albums.map { it.id }), d.look,
+                        filled = false, label = widgetText().getString(R.string.widget_shuffle_these), target = 36.dp,
                     )
                 }
             }
             Spacer(GlanceModifier.height(WidgetLayouts.HEADER_GAP_DP.dp))
             if (shown.isEmpty()) {
                 Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
-                    DimText(emptyLine(d.source), size = 12.5.sp, maxLines = 2)
+                    DimText(widgetText().getString(emptyLine(d.source)), size = 12.5.sp, maxLines = 2)
                 }
                 return@Column
             }
@@ -281,7 +282,7 @@ private fun Content(appWidgetId: Int, d: AlbumsData) {
                         Column(GlanceModifier.width(grid.coverDp.dp + end).padding(end = end)) {
                             CoverImage(
                                 d.covers[a.id], grid.coverDp.dp, d.look,
-                                description = "Play ${a.name}${a.artist?.let { " by $it" } ?: ""}",
+                                description = a.artist?.let { widgetText().getString(R.string.widget_play_album_by, a.name, it) } ?: widgetText().getString(R.string.radio_play_named, a.name),
                                 onClick = WidgetButtonReceiver.playAlbum(context, a.id), radius = 8.dp,
                             )
                             Spacer(GlanceModifier.height(3.dp))
@@ -295,7 +296,7 @@ private fun Content(appWidgetId: Int, d: AlbumsData) {
 }
 
 private fun emptyLine(s: AlbumSource) = when (s) {
-    AlbumSource.Downloaded -> "No downloaded albums yet"
-    AlbumSource.Favourites -> "No favourite albums yet"
-    else -> "Open the app to fill this with your ${s.title.lowercase()} albums"
+    AlbumSource.Downloaded -> R.string.widget_no_downloaded_albums
+    AlbumSource.Favourites -> R.string.widget_no_favourite_albums
+    else -> R.string.widget_open_app_to_fill
 }

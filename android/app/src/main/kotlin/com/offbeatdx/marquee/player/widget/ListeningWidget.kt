@@ -6,6 +6,11 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import androidx.compose.runtime.Composable
+import com.offbeatdx.marquee.core.text.Text
+import com.offbeatdx.marquee.core.text.spokenDuration
+import com.offbeatdx.marquee.player.R
+import com.offbeatdx.marquee.player.i18n.AndroidWords
+import com.offbeatdx.marquee.player.i18n.AppText
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.unit.DpSize
@@ -74,7 +79,7 @@ class ListeningWidget : GlanceAppWidget() {
         private const val TAG = "MarqueeWidget"
 
         suspend fun load(context: Context): ListeningData = withContext(Dispatchers.IO) {
-            val figures = ListeningFigures.compute(PlayHistory.load(), System.currentTimeMillis(), ZoneId.systemDefault())
+            val figures = ListeningFigures.compute(PlayHistory.load(), System.currentTimeMillis(), ZoneId.systemDefault(), AppText.words)
             // The accent of the cover playing (or last played), as the app's; never fetched here.
             val coverId = WidgetStore.current(context).coverId
             val fromCover = coverId?.let { Art.savedAccent(it) } ?: Accent.FALLBACK
@@ -159,54 +164,64 @@ private fun Content(d: ListeningData) {
     val size = LocalSize.current
     val open = actionStartActivity(MainActivity.openIntent(context, MainActivity.OPEN_LISTENING))
     val f = d.figures
+    val t = widgetText()
+    val w = AndroidWords(t)
+    // TalkBack's line: its parts as sentences ("Listened today: 45 minutes, 18 minutes more than yesterday. Open Listening").
+    fun sentences(vararg parts: String?) = parts.filterNotNull().joinToString(t.getString(R.string.sentence_join)) + t.getString(R.string.sentence_end)
+    fun withChange(text: String, change: String?) = change?.let { t.getString(R.string.with_change, text, it) } ?: text
     when (WidgetLayouts.listeningShape(size.width.value, size.height.value)) {
         ListeningShape.Today -> {
-            val change = ListeningFigures.change(f.todayMs, f.yesterdayMs)
-            val spoken = "Listened today: ${ListeningFigures.duration(f.todayMs)}" +
-                (ListeningFigures.changeSpoken(f.todayMs, f.yesterdayMs, "yesterday")?.let { ", $it" } ?: "") + ". Open Listening"
+            val change = ListeningFigures.change(f.todayMs, f.yesterdayMs, w)
+            val spoken = sentences(
+                withChange(t.getString(R.string.widget_listened_today, w.spokenDuration(f.todayMs)), ListeningFigures.changeSpoken(f.todayMs, f.yesterdayMs, ListeningFigures.Than.Yesterday, w)),
+                t.getString(R.string.widget_open_listening),
+            )
             WidgetCard(d.look, open, padding = 10.dp) {
                 Row(
                     GlanceModifier.fillMaxSize().semantics { contentDescription = spoken },
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(GlanceModifier.defaultWeight()) {
-                        AccentLabel("Today", d.look)
-                        TitleText(ListeningFigures.duration(f.todayMs), size = 16.sp)
+                        AccentLabel(t.getString(R.string.listening_today), d.look)
+                        TitleText(ListeningFigures.duration(f.todayMs, w), size = 16.sp)
                     }
-                    if (change != null) ChangeText(change, f.todayMs >= f.yesterdayMs)
+                    if (change != null) ChangeText(change, f.todayMs - f.yesterdayMs >= 60_000)
                 }
             }
         }
         ListeningShape.Week -> {
-            val change = ListeningFigures.change(f.weekMs, f.lastWeekMs)
+            val change = ListeningFigures.change(f.weekMs, f.lastWeekMs, w)
             val big = f.weekMs >= 3_600_000
-            val spoken = "Listened this week: ${if (big) "${ListeningFigures.hours(f.weekMs)} hours" else ListeningFigures.duration(f.weekMs)}" +
-                (ListeningFigures.changeSpoken(f.weekMs, f.lastWeekMs, "last week")?.let { ", $it" } ?: "") +
-                (f.topArtist?.let { ". Top artist $it" } ?: "") +
-                (if (f.streakDays > 0) ". ${f.streakDays}-day streak" else "") + ". Open Listening"
+            val heard = if (big) w[Text.SpokenHoursDecimal, ListeningFigures.hours(f.weekMs, w)] else w.spokenDuration(f.weekMs)
+            val spoken = sentences(
+                withChange(t.getString(R.string.widget_listened_week, heard), ListeningFigures.changeSpoken(f.weekMs, f.lastWeekMs, ListeningFigures.Than.LastWeek, w)),
+                f.topArtist?.let { t.getString(R.string.widget_top_artist_named, it) },
+                if (f.streakDays > 0) t.resources.getQuantityString(R.plurals.widget_streak, f.streakDays, f.streakDays) else null,
+                t.getString(R.string.widget_open_listening),
+            )
             WidgetCard(d.look, open, padding = 12.dp) {
                 Column(GlanceModifier.fillMaxSize().semantics { contentDescription = spoken }) {
-                    AccentLabel("This week", d.look)
+                    AccentLabel(t.getString(R.string.listening_this_week), d.look)
                     Spacer(GlanceModifier.defaultWeight())
                     Row(verticalAlignment = Alignment.Bottom) {
-                        TitleText(if (big) ListeningFigures.hours(f.weekMs) else ListeningFigures.duration(f.weekMs), size = if (big) 26.sp else 20.sp)
+                        TitleText(if (big) ListeningFigures.hours(f.weekMs, w) else ListeningFigures.duration(f.weekMs, w), size = if (big) 26.sp else 20.sp)
                         if (big) {
                             Spacer(GlanceModifier.width(4.dp))
-                            DimText("hours", size = 12.sp)
+                            DimText(t.getString(R.string.listening_hours_unit), size = 12.sp)
                         }
                     }
-                    if (change != null) ChangeText("$change on last week", f.weekMs >= f.lastWeekMs)
+                    if (change != null) ChangeText(t.getString(R.string.widget_change_on_last_week, change), f.weekMs - f.lastWeekMs >= 60_000)
                     Spacer(GlanceModifier.defaultWeight())
                     val top = f.topArtist
                     if (top != null) {
-                        DimText("Top artist", size = 10.5.sp, color = Tokens.TextFaint)
+                        DimText(t.getString(R.string.listening_top_artist), size = 10.5.sp, color = Tokens.TextFaint)
                         TitleText(top, size = 12.5.sp)
                     } else {
-                        DimText("No plays yet this week", size = 11.5.sp)
+                        DimText(t.getString(R.string.widget_no_plays_week), size = 11.5.sp)
                     }
                     if (f.streakDays > 0) {
                         Spacer(GlanceModifier.height(2.dp))
-                        DimText("${f.streakDays}-day streak", size = 10.5.sp, color = Tokens.TextFaint)
+                        DimText(t.resources.getQuantityString(R.plurals.widget_streak, f.streakDays, f.streakDays), size = 10.5.sp, color = Tokens.TextFaint)
                     }
                 }
             }
@@ -214,7 +229,7 @@ private fun Content(d: ListeningData) {
     }
 }
 
-/** "▲ 18 min" in the mockup's green when it went up, in the dim text colour otherwise. */
+/** "▲ 18 min" in the mockup's green when it went up (a minute or more), in the dim text colour otherwise. */
 @Composable
 private fun ChangeText(text: String, up: Boolean) =
-    DimText(text, size = 11.sp, color = if (up && !text.startsWith("=")) Widgets.Up else Tokens.TextDim)
+    DimText(text, size = 11.sp, color = if (up) Widgets.Up else Tokens.TextDim)

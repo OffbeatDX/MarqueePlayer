@@ -66,6 +66,24 @@ pub fn ui_font() -> String {
     "System Font".to_owned()
 }
 
+/// The fonts Han text is drawn with in the forms asked for (`cjk_fonts`), in order: those
+/// found on a Mac, checked there. PingFang, macOS's Chinese UI font, is not
+/// among the fonts fontique finds (its files are hidden), so Chinese takes Hiragino Sans GB
+/// and Heiti, as fontique itself does in its place. Core Text is not asked per locale
+/// (`cjk_fonts::system_answers`): these are the whole of each region's list.
+pub fn han_fonts(forms: crate::cjk_fonts::Han) -> &'static [&'static str] {
+    use crate::cjk_fonts::Han;
+    match forms {
+        Han::Simplified => &["Hiragino Sans GB", "Heiti SC"],
+        Han::Traditional => &["Heiti TC"],
+        Han::Japanese => &["Hiragino Sans"],
+        Han::Korean => &["Apple SD Gothic Neo"],
+    }
+}
+
+/// After all of `han_fonts`: none (the system's answer for no locale ends the chain).
+pub const HAN_RARE: &[&str] = &[];
+
 /// A string from the user's global defaults (`defaults read -g <key>`).
 fn global_default(key: &str) -> Option<String> {
     objc2_foundation::NSUserDefaults::standardUserDefaults().stringForKey(&objc2_foundation::NSString::from_str(key)).map(|s| s.to_string())
@@ -78,7 +96,7 @@ pub fn os_version() -> &'static str {
         let v = objc2_foundation::NSProcessInfo::processInfo().operatingSystemVersion();
         let patch = if v.patchVersion > 0 { format!(".{}", v.patchVersion) } else { String::new() };
         let chip = if cfg!(target_arch = "aarch64") { "Apple silicon" } else { "Intel" };
-        format!("macOS {}.{}{patch} ({chip})", v.majorVersion, v.minorVersion)
+        tr!("macOS {}.{}{} ({})", v.majorVersion, v.minorVersion, patch, chip)
     })
 }
 
@@ -317,49 +335,50 @@ pub fn resources() -> (f64, f64, u32) {
 /// About's credits for what only the macOS build links (`about::credits`).
 pub const CREDITS_SOUND: &[crate::about::Credit] = &[crate::about::Credit {
     name: "objc2-audio-toolbox",
-    what: "Sound output through Core Audio",
+    what: tr_noop!("Sound output through Core Audio"),
     licence: "Zlib, Apache-2.0 or MIT",
     package: "objc2-audio-toolbox",
     package_licence: "Zlib OR Apache-2.0 OR MIT",
 }];
 pub const CREDITS_DESKTOP: &[crate::about::Credit] = &[crate::about::Credit {
     name: "souvlaki",
-    what: "Media keys and Now Playing",
+    what: tr_noop!("Media keys and Now Playing"),
     licence: "MIT",
     package: "souvlaki",
     package_licence: "MIT",
 }];
 pub const CREDITS_SYSTEM: &[crate::about::Credit] = &[
-    crate::about::Credit { name: "objc2", what: "AppKit and Foundation bindings", licence: "MIT", package: "objc2", package_licence: "MIT" },
-    crate::about::Credit { name: "libc", what: "Unix API bindings", licence: "MIT or Apache-2.0", package: "libc", package_licence: "MIT OR Apache-2.0" },
+    crate::about::Credit { name: "objc2", what: tr_noop!("AppKit and Foundation bindings"), licence: "MIT", package: "objc2", package_licence: "MIT" },
+    crate::about::Credit { name: "libc", what: tr_noop!("Unix API bindings"), licence: "MIT or Apache-2.0", package: "libc", package_licence: "MIT OR Apache-2.0" },
 ];
 /// What wgpu drives under Skia here.
-pub const GPU_API_UNDER_SKIA: &str = "Metal under Skia";
+pub const GPU_API_UNDER_SKIA: &str = tr_noop!("Metal under Skia");
 /// The target About's credits test checks the dependencies of.
 #[cfg_attr(not(test), allow(dead_code))]
 pub const TARGET_TRIPLE: &str = "aarch64-apple-darwin";
 
 /// The words that name the system in the UI.
 pub const WORDS: crate::platform::Words = crate::platform::Words {
-    tagline: "A local-first, artwork-forward music player for macOS.",
-    show_in: "Show in Finder",
-    show_file: "Show the file in the Finder",
-    show_folder: "Show the album's folder in the Finder",
-    open_folder_in: " in the Finder",
-    copy_names: "macOS",
-    copy_label: "Copy the version, macOS version and renderer, for a bug report",
-    default_output: "System default: follows System Settings > Sound.",
-    exclusive_title: "Exclusive mode",
-    exclusive_hint: "Not available on macOS.",
+    tagline: tr_noop!("A local-first, artwork-forward music player for macOS."),
+    show_in: tr_noop!("Show in Finder"),
+    show_file: tr_noop!("Show the file in the Finder"),
+    show_folder: tr_noop!("Show the album's folder in the Finder"),
+    open_folder_in: tr_noop!(" in the Finder"),
+    copy_names: tr_noop!("macOS"),
+    copy_label: tr_noop!("Copy the version, macOS version and renderer, for a bug report"),
+    default_output: tr_noop!("System default: follows System Settings > Sound."),
+    exclusive_title: tr_noop!("Exclusive mode"),
+    exclusive_hint: tr_noop!("Not available on macOS."),
     exclusive_more: "",
-    profile: "home folder",
-    tray_place: "the menu bar",
-    output_more: "No exclusive mode on macOS: Core Audio shares the device and plays at its rate (Audio MIDI Setup sets it).",
-    autostart: "Open at login",
+    profile: tr_noop!("home folder"),
+    tray_place: tr_noop!("the menu bar"),
+    output_more: tr_noop!("No exclusive mode on macOS: Core Audio shares the device and plays at its rate (Audio MIDI Setup sets it)."),
+    autostart: tr_noop!("Open at login"),
 };
 
+/// `WORDS` in the language in use.
 pub fn words() -> crate::platform::Words {
-    WORDS
+    WORDS.translated()
 }
 
 #[cfg(test)]

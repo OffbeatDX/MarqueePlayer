@@ -5,6 +5,7 @@ use rusqlite::{Connection, OptionalExtension, Row, params};
 use serde::{Deserialize, Serialize};
 
 use crate::audio::{AudioInfo, Codec};
+use marquee_i18n::tr_noop;
 use crate::db::now;
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -75,18 +76,19 @@ pub enum ShelfQuery {
 }
 
 impl ShelfQuery {
+    /// In English, as stored; shown through `marquee_i18n::tr_str`.
     pub fn default_title(&self) -> String {
         match self {
-            Self::RecentlyAdded => "Recently added".into(),
-            Self::RecentlyReleased => "Recently released".into(),
-            Self::RecentlyPlayed => "Recently played".into(),
-            Self::MostPlayed => "Most played".into(),
-            Self::Random => "Random albums".into(),
-            Self::Favourites => "Favourite albums".into(),
-            Self::AllAlbums => "All albums".into(),
+            Self::RecentlyAdded => tr_noop!("Recently added").into(),
+            Self::RecentlyReleased => tr_noop!("Recently released").into(),
+            Self::RecentlyPlayed => tr_noop!("Recently played").into(),
+            Self::MostPlayed => tr_noop!("Most played").into(),
+            Self::Random => tr_noop!("Random albums").into(),
+            Self::Favourites => tr_noop!("Favourite albums").into(),
+            Self::AllAlbums => tr_noop!("All albums").into(),
             Self::Genre { name } => name.clone(),
             Self::Label { name } => name.clone(),
-            Self::Playlist { .. } => "Playlist".into(),
+            Self::Playlist { .. } => tr_noop!("Playlist").into(),
         }
     }
 }
@@ -164,13 +166,13 @@ impl AlbumSort {
     pub const ALL: [AlbumSort; 5] = [AlbumSort::Artist, AlbumSort::Title, AlbumSort::Released, AlbumSort::Added, AlbumSort::MostPlayed];
 
     pub fn label(self) -> &'static str {
-        match self {
-            AlbumSort::Artist => "Artist",
-            AlbumSort::Title => "Title",
-            AlbumSort::Released => "Release date",
-            AlbumSort::Added => "Date added",
-            AlbumSort::MostPlayed => "Most played",
-        }
+        marquee_i18n::tr_static(match self {
+            AlbumSort::Artist => tr_noop!("Artist"),
+            AlbumSort::Title => tr_noop!("Title"),
+            AlbumSort::Released => tr_noop!("Release date"),
+            AlbumSort::Added => tr_noop!("Date added"),
+            AlbumSort::MostPlayed => tr_noop!("Most played"),
+        })
     }
 
     /// Names A to Z; dates and plays newest/most first.

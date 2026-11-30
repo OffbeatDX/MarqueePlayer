@@ -1,5 +1,8 @@
 package com.offbeatdx.marquee.player.ui.artist
 
+import androidx.compose.ui.res.stringResource
+import com.offbeatdx.marquee.player.R
+import com.offbeatdx.marquee.player.i18n.AppText
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.background
@@ -115,7 +118,7 @@ class ArtistViewModel(private val id: String) : ViewModel() {
         viewModelScope.launch {
             val songs = Library.shuffledSongs(page)
             _state.update { it.copy(shuffling = false) }
-            if (songs.isEmpty()) Library.post("Couldn't load the artist's songs") else play(songs)
+            if (songs.isEmpty()) Library.post(AppText.get(R.string.artist_songs_failed)) else play(songs)
         }
     }
 }
@@ -203,7 +206,7 @@ private fun Header(page: ArtistPage, fallbackCover: String?, top: Dp, wide: Bool
         }
         Box(Modifier.matchParentSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to palette.bg)))
         Column(Modifier.align(Alignment.BottomStart).padding(horizontal = Tokens.PageMargin, vertical = 8.dp)) {
-            Text("Artist", style = MaterialTheme.typography.labelSmall, color = palette.accent)
+            Text(stringResource(R.string.artist_label), style = MaterialTheme.typography.labelSmall, color = palette.accent)
             Text(
                 page.artist.name,
                 style = MaterialTheme.typography.displaySmall,
@@ -225,8 +228,8 @@ private fun Buttons(page: ArtistPage, shuffling: Boolean, playTop: (Int) -> Unit
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        AccentButton("Top songs", Icons.Rounded.PlayArrow, onClick = { playTop(0) }, enabled = page.top.isNotEmpty())
-        QuietButton("Shuffle all", Icons.Rounded.Shuffle, onClick = shuffleAll, enabled = !shuffling && page.artist.album.isNotEmpty())
+        AccentButton(stringResource(R.string.artist_top_songs), Icons.Rounded.PlayArrow, onClick = { playTop(0) }, enabled = page.top.isNotEmpty())
+        QuietButton(stringResource(R.string.core_now_shuffle_all), Icons.Rounded.Shuffle, onClick = shuffleAll, enabled = !shuffling && page.artist.album.isNotEmpty())
         if (shuffling) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
     }
 }
@@ -235,7 +238,7 @@ private fun LazyGridScope.topSongs(top: List<Song>, playing: String, play: (Int)
     if (top.isEmpty()) return
     val edge = if (bleed) Modifier.fullBleed(Tokens.PageMargin) else Modifier
     item(key = "top-title", span = { GridItemSpan(maxLineSpan) }) {
-        SectionHeader("Top songs", edge.padding(horizontal = Tokens.PageMargin))
+        SectionHeader(stringResource(R.string.artist_top_songs), edge.padding(horizontal = Tokens.PageMargin))
     }
     itemsIndexed(top.take(5), key = { i, s -> "top$i-${s.id}" }, span = { _, _ -> GridItemSpan(maxLineSpan) }, contentType = { _, _ -> "song" }) { i, s ->
         SongRow(s, SongLead.Cover, onClick = { play(i) }, modifier = edge, showAlbum = true)
@@ -244,7 +247,7 @@ private fun LazyGridScope.topSongs(top: List<Song>, playing: String, play: (Int)
 
 private fun LazyGridScope.albumGrid(albums: List<Album>, onOpen: (String) -> Unit) {
     if (albums.isEmpty()) return
-    item(key = "albums-title", span = { GridItemSpan(maxLineSpan) }) { SectionHeader("Albums") }
+    item(key = "albums-title", span = { GridItemSpan(maxLineSpan) }) { SectionHeader(stringResource(R.string.library_albums)) }
     items(albums, key = { it.id }, contentType = { "album" }) { a -> AlbumTile(a, onOpen) }
 }
 

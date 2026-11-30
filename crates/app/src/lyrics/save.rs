@@ -44,19 +44,19 @@ pub fn menu_entries(st: &State) -> Vec<Entry> {
     let item = |label: &str, act: Act| Entry::Item { label: label.into(), act };
     let mut v = Vec::new();
     if let Some((t, l, offset)) = crate::lyrics::shown() {
-        v.push(item("Copy lyrics", Act::LyricsCopy));
-        v.push(item(if l.synced { "Save as .lrc" } else { "Save as .txt" }, Act::LyricsSaveFile));
+        v.push(item(&tr!("Copy lyrics"), Act::LyricsCopy));
+        v.push(item(&if l.synced { tr!("Save as .lrc") } else { tr!("Save as .txt") }, Act::LyricsSaveFile));
         if metadata::tagedit::enabled(st) && !t.is_remote() {
-            v.push(item("Save into the file\u{2019}s tags\u{2026}", Act::LyricsSaveTags));
+            v.push(item(&tr!("Save into the file\u{2019}s tags\u{2026}"), Act::LyricsSaveTags));
         }
         if l.synced && offset != 0 {
             v.push(Entry::Separator);
-            v.push(item(&format!("Reset timing ({})", lyrics::offset_text(offset)), Act::LyricsResetOffset));
+            v.push(item(&tr!("Reset timing ({})", lyrics::offset_text(offset)), Act::LyricsResetOffset));
         }
         v.push(Entry::Separator);
     }
-    let online = "Look up lyrics online";
-    v.push(if st.settings.borrow().lyrics_online { Entry::Checked { label: online.into(), act: Act::LyricsOnline } } else { item(online, Act::LyricsOnline) });
+    let online = tr!("Look up lyrics online");
+    v.push(if st.settings.borrow().lyrics_online { Entry::Checked { label: online, act: Act::LyricsOnline } } else { item(&online, Act::LyricsOnline) });
     v
 }
 
@@ -113,9 +113,9 @@ pub fn answer(st: &Rc<State>, a: &str) {
 pub fn copy(st: &Rc<State>) {
     let Some((_, l, _)) = crate::lyrics::shown() else { return };
     if crate::explorer::copy_text(&lyrics::to_text(&l.lines)) {
-        views::flash(st, "Copied the lyrics");
+        views::flash(st, &tr!("Copied the lyrics"));
     } else {
-        views::flash(st, "Could not use the clipboard");
+        views::flash(st, &tr!("Could not use the clipboard"));
     }
 }
 
@@ -128,7 +128,7 @@ pub fn reset_offset(st: &Rc<State>) {
 pub fn save_file(st: &Rc<State>, replace: bool) {
     let Some((t, l, offset)) = crate::lyrics::shown() else { return };
     if t.is_remote() {
-        notice(st, "This track plays from the server: there is no folder to save into.", "", true);
+        notice(st, &tr!("This track plays from the server: there is no folder to save into."), "", true);
         return;
     }
     let track = PathBuf::from(&t.path);
@@ -142,7 +142,7 @@ pub fn save_file(st: &Rc<State>, replace: bool) {
         state::post(move |st| saved_file(st, g, &path, r, now, &back, offset));
     });
     if let Err(e) = spawned {
-        notice(st, &format!("Could not save the lyrics: {e}."), "", true);
+        notice(st, &tr!("Could not save the lyrics: {}.", e), "", true);
     }
 }
 
@@ -156,24 +156,24 @@ fn saved_file(st: &Rc<State>, g: u64, path: &Path, r: Result<(), SaveError>, now
                     let moved = offset != 0 && l.synced;
                     crate::lyrics::reloaded(st, g, l, moved);
                     if moved {
-                        format!("Saved {}, with the timing ({}) in its time stamps.", path.display(), lyrics::offset_text(offset))
+                        tr!("Saved {}, with the timing ({}) in its time stamps.", path.display(), lyrics::offset_text(offset))
                     } else {
-                        format!("Saved {}.", path.display())
+                        tr!("Saved {}.", path.display())
                     }
                 }
-                Some(l) => format!("Saved {}, but the track\u{2019}s .{} file is read before it.", path.display(), l.source),
-                None => format!("Saved {}.", path.display()),
+                Some(l) => tr!("Saved {}, but the track\u{2019}s .{} file is read before it.", path.display(), l.source),
+                None => tr!("Saved {}.", path.display()),
             }
         }
         Err(SaveError::Exists) if here => {
             PENDING.with(|p| *p.borrow_mut() = Some((g, Pending::Replace)));
-            notice(st, &format!("{} is there already. Replace it with these lyrics?", path.display()), "replace", false);
+            notice(st, &tr!("{} is there already. Replace it with these lyrics?", path.display()), "replace", false);
             return;
         }
-        Err(SaveError::Exists) => format!("{} is there already: not saved.", path.display()),
+        Err(SaveError::Exists) => tr!("{} is there already: not saved.", path.display()),
         Err(e) => {
             log::warn!("lyrics not saved to {}: {e}", path.display());
-            let text = format!("Could not save {}: {e}.", path.display());
+            let text = tr!("Could not save {}: {}.", path.display(), e);
             if here {
                 notice(st, &text, "", true);
             } else {
@@ -193,20 +193,20 @@ fn saved_file(st: &Rc<State>, g: u64, path: &Path, r: Result<(), SaveError>, now
 pub fn ask_tags(st: &Rc<State>) {
     let Some((t, _, _)) = crate::lyrics::shown() else { return };
     if t.is_remote() {
-        notice(st, "This track plays from the server: it has no file here.", "", true);
+        notice(st, &tr!("This track plays from the server: it has no file here."), "", true);
         return;
     }
     if !metadata::tagedit::enabled(st) {
-        notice(st, "Saving into the tags needs Settings > Library > Allow tag editing.", "", true);
+        notice(st, &tr!("Saving into the tags needs Settings > Library > Allow tag editing."), "", true);
         return;
     }
     let track = PathBuf::from(&t.path);
     let first = [lyrics::sidecar(&track, true), lyrics::sidecar(&track, false)].into_iter().find(|p| p.is_file());
-    let also = first.map(|p| format!(" {} beside it is still read first.", file_name(&p))).unwrap_or_default();
+    let also = first.map(|p| tr!(" {} beside it is still read first.", file_name(&p))).unwrap_or_default();
     PENDING.with(|p| *p.borrow_mut() = Some((crate::lyrics::generation(), Pending::Tags)));
     notice(
         st,
-        &format!("Write these lyrics into the tags of {}? View metadata\u{2019}s Edit history can undo it.{also}", file_name(&track)),
+        &tr!("Write these lyrics into the tags of {}? View metadata\u{2019}s Edit history can undo it.{}", file_name(&track), also),
         "tags",
         false,
     );
@@ -219,21 +219,21 @@ fn save_tags(st: &Rc<State>) {
         return;
     }
     if metadata::tagedit::saving() {
-        notice(st, "Another tag save is under way: try again when it is done.", "", true);
+        notice(st, &tr!("Another tag save is under way: try again when it is done."), "", true);
         return;
     }
     let track = PathBuf::from(&t.path);
     let (text, back) = as_file(&t, &l, offset);
     let g = crate::lyrics::generation();
-    let label = format!("Track \u{201c}{}\u{201d}: Lyrics", t.title);
-    let summary = format!("Lyrics: {} lines, {}", l.lines.len(), if l.synced { "synced (time stamps)" } else { "plain text" });
-    notice(st, "Saving the lyrics into the file\u{2019}s tags\u{2026}", "", false);
+    let label = tr!("Track \u{201c}{}\u{201d}: Lyrics", t.title);
+    let summary = tr!("Lyrics: {} lines, {}", l.lines.len(), if l.synced { tr!("synced (time stamps)") } else { tr!("plain text") });
+    notice(st, &tr!("Saving the lyrics into the file\u{2019}s tags\u{2026}"), "", false);
     // What the file must still be when written: as read now (off this thread: a slow drive).
     let spawned = std::thread::Builder::new().name("mp-lyrics-tags".into()).spawn(move || {
         let expect = library::meta::read(&track, library::meta::ReadOptions::TAGS).ok().and_then(|tags| library::edit::expect_now(&track, &tags));
         state::post(move |st| {
             let Some(expect) = expect else {
-                notice(st, &format!("Could not read the tags of {}.", file_name(&track)), "", true);
+                notice(st, &tr!("Could not read the tags of {}.", file_name(&track)), "", true);
                 return;
             };
             let edit = library::edit::FileEdit { path: track.clone(), fields: vec![("LYRICS".into(), vec![text])], raw: Vec::new(), pictures: None, expect, summary: vec![summary] };
@@ -243,12 +243,12 @@ fn save_tags(st: &Rc<State>) {
                 }
             });
             if !started {
-                notice(st, "Saving into the tags is not possible now (another save is under way, or tag editing is off).", "", true);
+                notice(st, &tr!("Saving into the tags is not possible now (another save is under way, or tag editing is off)."), "", true);
             }
         });
     });
     if let Err(e) = spawned {
-        notice(st, &format!("Could not save the lyrics: {e}."), "", true);
+        notice(st, &tr!("Could not save the lyrics: {}.", e), "", true);
     }
 }
 
@@ -258,7 +258,7 @@ fn saved_tags(st: &Rc<State>, g: u64, track: &Path, o: &metadata::tagedit::Outco
     metadata::tagedit::sync_settings(st);
     let saved: Vec<PathBuf> = o.report.saved.iter().map(|s| s.path.clone()).collect();
     metadata::tagedit::rescan_saved(st, &saved);
-    let said = format!("{title} {text}").trim().to_owned();
+    let said = format!("{} {}", title, text).trim().to_owned();
     if attention || g != crate::lyrics::generation() {
         if g == crate::lyrics::generation() {
             notice(st, &said, "", true);
@@ -277,10 +277,10 @@ fn saved_tags(st: &Rc<State>, g: u64, track: &Path, o: &metadata::tagedit::Outco
                 Some(l) if l.source == "tags" && l.lines == back => {
                     let moved = offset != 0 && l.synced;
                     crate::lyrics::reloaded(st, g, l, moved);
-                    if moved { format!("Saved the lyrics into the tags of {}, with the timing ({}) in their time stamps.", file_name(&track), lyrics::offset_text(offset)) } else { format!("Saved the lyrics into the tags of {}.", file_name(&track)) }
+                    if moved { tr!("Saved the lyrics into the tags of {}, with the timing ({}) in their time stamps.", file_name(&track), lyrics::offset_text(offset)) } else { tr!("Saved the lyrics into the tags of {}.", file_name(&track)) }
                 }
-                Some(l) if l.source != "tags" => format!("Saved the lyrics into the tags of {}; its .{} file is still read first.", file_name(&track), l.source),
-                _ => format!("Saved the lyrics into the tags of {}, but they read back differently: another lyrics item in the file is read first.", file_name(&track)),
+                Some(l) if l.source != "tags" => tr!("Saved the lyrics into the tags of {}; its .{} file is still read first.", file_name(&track), l.source),
+                _ => tr!("Saved the lyrics into the tags of {}, but they read back differently: another lyrics item in the file is read first.", file_name(&track)),
             };
             if g == crate::lyrics::generation() {
                 notice(st, &said, "", false);

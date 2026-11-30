@@ -108,8 +108,8 @@ pub fn default_shelves() -> Vec<ShelfConfig> {
 fn previous_default_shelves() -> Vec<ShelfConfig> {
     let titled = |q: ShelfQuery, layout, limit, title: &str| ShelfConfig { title: Some(title.into()), ..ShelfConfig::new(q, layout, limit) };
     vec![
-        titled(ShelfQuery::Random, ShelfLayout::Hero, 20, "Featured"),
-        titled(ShelfQuery::Random, ShelfLayout::Row, 20, "Explore"),
+        titled(ShelfQuery::Random, ShelfLayout::Hero, 20, tr_noop!("Featured")),
+        titled(ShelfQuery::Random, ShelfLayout::Row, 20, tr_noop!("Explore")),
         ShelfConfig::new(ShelfQuery::RecentlyAdded, ShelfLayout::Row, 20),
         ShelfConfig::new(ShelfQuery::RecentlyReleased, ShelfLayout::Row, 20),
         ShelfConfig::new(ShelfQuery::RecentlyPlayed, ShelfLayout::Row, 20),
@@ -224,7 +224,7 @@ pub struct EqCurve {
 
 impl Default for EqCurve {
     fn default() -> Self {
-        Self { enabled: false, preset: Some("Flat".into()), bands: crate::eq::flat_bands(), preamp_auto: true, preamp_db: 0.0 }
+        Self { enabled: false, preset: Some(tr!("Flat")), bands: crate::eq::flat_bands(), preamp_auto: true, preamp_db: 0.0 }
     }
 }
 
@@ -438,6 +438,11 @@ pub struct Settings {
     /// an id this version does not have (a later version's page) is kept and does nothing, and
     /// the entries that always show (Home, Settings) ignore it.
     pub sidebar_hidden: Vec<String>,
+    /// Settings > Interface > Language: a language's code (`marquee_i18n::LANGUAGES`, "fr",
+    /// "en-US"), or empty to follow the system's (`language.rs`). A code this version does not
+    /// have follows the system's too, and is kept.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub language: String,
 }
 
 /// `shortcuts` as written, or whatever of it makes sense: each value a list of strings
@@ -475,6 +480,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             folders: Vec::new(),
+            language: String::new(),
             volume: 0.8,
             muted: false,
             gain: GainSetting::Track,
@@ -578,7 +584,7 @@ impl Settings {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => (Self::default(), Vec::new(), true),
             Err(e) => {
                 log::error!("settings.json cannot be read ({e}); using the defaults");
-                (Self::default(), vec![format!("the file cannot be read ({e})")], keep())
+                (Self::default(), vec![tr!("the file cannot be read ({})", e)], keep())
             }
         };
         s.upgrade_shelves();
@@ -588,14 +594,14 @@ impl Settings {
     /// Settings from the file's text, setting by setting when it is not valid as a whole.
     pub fn from_text(text: &str) -> (Self, Vec<String>) {
         if text.trim().is_empty() {
-            return (Self::default(), vec!["the file is empty".into()]);
+            return (Self::default(), vec![tr!("the file is empty")]);
         }
         let e = match serde_json::from_str::<Self>(text) {
             Ok(s) => return (s, Vec::new()),
             Err(e) => e,
         };
         let Ok(serde_json::Value::Object(theirs)) = serde_json::from_str::<serde_json::Value>(text) else {
-            return (Self::default(), vec![format!("the file is damaged ({e}); every setting is back to its default")]);
+            return (Self::default(), vec![tr!("the file is damaged ({}); every setting is back to its default", e)]);
         };
         let Ok(serde_json::Value::Object(mut kept)) = serde_json::to_value(Self::default()) else {
             return (Self::default(), vec![format!("{e}")]);
@@ -607,7 +613,7 @@ impl Settings {
             if serde_json::from_value::<Self>(serde_json::Value::Object(trial.clone())).is_ok() {
                 kept = trial;
             } else {
-                problems.push(format!("\u{201c}{key}\u{201d} could not be read and is back to its default"));
+                problems.push(tr!("\u{201c}{}\u{201d} could not be read and is back to its default", key));
             }
         }
         let s = serde_json::from_value(serde_json::Value::Object(kept)).unwrap_or_default();

@@ -1,6 +1,8 @@
 package com.offbeatdx.marquee.core.playback
 
 import com.offbeatdx.marquee.core.subsonic.ReplayGain
+import com.offbeatdx.marquee.core.text.Text
+import com.offbeatdx.marquee.core.text.Words
 import kotlin.math.abs
 import kotlin.math.log10
 import kotlin.math.roundToInt
@@ -13,33 +15,33 @@ import kotlin.math.roundToInt
  */
 data class Levelling(val gainDb: Double?, val figure: String, val line: String) {
     companion object {
-        fun of(mode: ReplayGainMode, rg: ReplayGain?, albumInOrder: Boolean): Levelling {
-            if (mode == ReplayGainMode.Off) return Levelling(null, "Off", "Songs play as mastered.")
+        fun of(mode: ReplayGainMode, rg: ReplayGain?, albumInOrder: Boolean, words: Words): Levelling {
+            if (mode == ReplayGainMode.Off) return Levelling(null, words[Text.LevellingOff], words[Text.LevellingLineOff])
             val chosen = ReplayGainMath.select(mode, rg, albumInOrder)
-                ?: return Levelling(null, "no tags", "No ReplayGain tags: it plays as mastered.")
+                ?: return Levelling(null, words[Text.LevellingNoTags], words[Text.LevellingLineNoTags])
             val (gain, peak) = chosen
             val volume = ReplayGainMath.volume(gain, peak)
             val applied = if (volume >= 1f) 0.0 else 20 * log10(volume.toDouble())
             val usedTrackGain = mode == ReplayGainMode.Album && !(albumInOrder && rg?.albumGain != null)
             val line = when {
-                gain > 0.05 && applied > -0.05 -> "A quiet song: it plays as mastered."
-                applied < gain - 0.05 -> "Same loudness, lowered to this song's peak."
-                usedTrackGain && rg?.albumGain == null -> "No album tag: this song's track gain."
-                usedTrackGain -> "Not played as an album: this song's track gain."
-                mode == ReplayGainMode.Album -> "Albums keep their own dynamics."
-                else -> "Every song at the same loudness."
+                gain > 0.05 && applied > -0.05 -> words[Text.LevellingLineQuiet]
+                applied < gain - 0.05 -> words[Text.LevellingLinePeak]
+                usedTrackGain && rg?.albumGain == null -> words[Text.LevellingLineNoAlbumTag]
+                usedTrackGain -> words[Text.LevellingLineNotAlbum]
+                mode == ReplayGainMode.Album -> words[Text.LevellingLineAlbum]
+                else -> words[Text.LevellingLineTrack]
             }
-            return Levelling(applied, dbFigure(applied), line)
+            return Levelling(applied, dbFigure(applied, words), line)
         }
 
         /** "−6.2 dB", "+1 dB", "0 dB" (a true minus sign). */
-        fun dbFigure(db: Double): String {
+        fun dbFigure(db: Double, words: Words): String {
             val tenths = (db * 10).roundToInt()
-            val body = (abs(tenths) / 10.0).let { if (it == it.toInt().toDouble()) it.toInt().toString() else it.toString() }
+            val body = words.decimal(abs(tenths) / 10.0)
             return when {
-                tenths > 0 -> "+$body dB"
-                tenths < 0 -> "−$body dB"
-                else -> "0 dB"
+                tenths > 0 -> words[Text.DbPlus, body]
+                tenths < 0 -> words[Text.DbMinus, body]
+                else -> words[Text.DbZero]
             }
         }
     }

@@ -1,5 +1,7 @@
 package com.offbeatdx.marquee.player.ui.player
 
+import androidx.compose.ui.res.stringResource
+import com.offbeatdx.marquee.player.R
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -203,13 +205,13 @@ fun QueueList(queue: List<QueueRow>, current: Int, player: PlayerConnection, mod
                     QueueItem(now, dim = false, isCurrent = true, handle = null, onPlay = {}, onLongPress = { openActions(actionsFor(now, true)) })
                     Row(Modifier.fillMaxWidth().padding(start = 12.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            "Up next · ${upcoming.size - upcoming.count { it.uid in removed }}",
+                            stringResource(R.string.np_up_next_count, upcoming.size - upcoming.count { it.uid in removed }),
                             style = MaterialTheme.typography.titleSmall,
                             color = palette.textDim,
                             modifier = Modifier.weight(1f).semantics { heading() },
                         )
                         if (upcoming.isNotEmpty()) {
-                            Pill("Clear upcoming", onClick = { player.clearUpcoming() }, small = true, textColor = palette.textDim)
+                            Pill(stringResource(R.string.np_clear_upcoming), onClick = { player.clearUpcoming() }, small = true, textColor = palette.textDim)
                         }
                     }
                 }
@@ -359,6 +361,10 @@ private fun QueueItem(
 ) {
     val palette = Palette.current
     val haptics = LocalHapticFeedback.current
+    val moveUpLabel = stringResource(R.string.np_move_up)
+    val moveDownLabel = stringResource(R.string.np_move_down)
+    val removeLabel = stringResource(R.string.action_remove_from_queue)
+    val playingLabel = stringResource(R.string.playing)
     Row(
         Modifier
             .fillMaxWidth()
@@ -373,8 +379,8 @@ private fun QueueItem(
             )
             .combinedClickable(
                 role = Role.Button,
-                onClickLabel = if (isCurrent) null else "Play",
-                onLongClickLabel = "More actions",
+                onClickLabel = if (isCurrent) null else stringResource(R.string.play),
+                onLongClickLabel = stringResource(R.string.more_actions),
                 onLongClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onLongPress() },
                 onClick = onPlay,
             )
@@ -382,10 +388,10 @@ private fun QueueItem(
             .semantics {
                 selected = isCurrent
                 val actions = buildList {
-                    moveUp?.let { add(CustomAccessibilityAction("Move up") { it(); true }) }
-                    moveDown?.let { add(CustomAccessibilityAction("Move down") { it(); true }) }
+                    moveUp?.let { add(CustomAccessibilityAction(moveUpLabel) { it(); true }) }
+                    moveDown?.let { add(CustomAccessibilityAction(moveDownLabel) { it(); true }) }
                     // The swipe's equivalent (the snackbar offers Undo).
-                    remove?.let { add(CustomAccessibilityAction("Remove from queue") { it(); true }) }
+                    remove?.let { add(CustomAccessibilityAction(removeLabel) { it(); true }) }
                 }
                 if (actions.isNotEmpty()) customActions = actions
             },
@@ -405,11 +411,11 @@ private fun QueueItem(
             )
             Text(row.artist, style = MaterialTheme.typography.bodySmall, color = palette.textDim.copy(alpha = alpha), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        if (isCurrent) LevelGlyph(palette.accent, Modifier.semantics { contentDescription = "Playing" })
+        if (isCurrent) LevelGlyph(palette.accent, Modifier.semantics { contentDescription = playingLabel })
         Text(formatTime(row.durationMs), style = MaterialTheme.typography.bodySmall, color = palette.textDim.copy(alpha = alpha))
         if (handle != null) {
             Box(handle.size(48.dp), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.DragHandle, contentDescription = "Drag to reorder", tint = if (lifted) palette.accent else palette.textDim)
+                Icon(Icons.Rounded.DragHandle, contentDescription = stringResource(R.string.np_drag_to_reorder), tint = if (lifted) palette.accent else palette.textDim)
             }
         }
     }

@@ -71,10 +71,10 @@ fn get(url: &str) -> Result<String, String> {
     let agent = crate::about::agent();
     let r = http_client::request(&Request { method: "GET", url, headers: &["Accept: application/json"], body: &[], user_agent: &agent, timeout_ms: TIMEOUT_MS }).map_err(|e| {
         log::debug!("radio directory: {e}");
-        "the directory cannot be reached".to_owned()
+        tr!("the directory cannot be reached")
     })?;
     if r.status != 200 {
-        return Err(format!("the directory answered {}", r.status));
+        return Err(tr!("the directory answered {}", r.status));
     }
     Ok(r.body)
 }
@@ -206,7 +206,7 @@ struct Entry {
 
 /// The directory's answer, as stations (those with no name or no URL left out).
 fn parse(body: &str) -> Result<Vec<Station>, String> {
-    let entries: Vec<Entry> = serde_json::from_str(body).map_err(|_| "the directory's answer could not be read".to_owned())?;
+    let entries: Vec<Entry> = serde_json::from_str(body).map_err(|_| tr!("the directory's answer could not be read"))?;
     Ok(entries
         .into_iter()
         .filter(|e| e.lastcheckok != Some(0))

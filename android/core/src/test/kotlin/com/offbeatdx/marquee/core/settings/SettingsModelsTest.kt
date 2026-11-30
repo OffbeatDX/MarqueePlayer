@@ -1,5 +1,7 @@
 package com.offbeatdx.marquee.core.settings
 
+import com.offbeatdx.marquee.core.text.TestWords
+import com.offbeatdx.marquee.core.text.Text
 import com.offbeatdx.marquee.core.art.Accent
 import com.offbeatdx.marquee.core.library.ShelfId
 import com.offbeatdx.marquee.core.library.Shelves
@@ -110,7 +112,7 @@ class SettingsModelsTest {
 
     @Test
     fun theOfferedQualitiesAreTheFiveAndAllRoundTrip() {
-        assertEquals(listOf("Original", "Opus 320", "Opus 192", "Opus 128", "Opus 96"), QualityChoices.OFFERED.map(QualityChoices::label))
+        assertEquals(listOf("Original", "Opus 320", "Opus 192", "Opus 128", "Opus 96"), QualityChoices.OFFERED.map { QualityChoices.label(it, TestWords) })
         for (q in QualityChoices.OFFERED) {
             assertEquals(q, StreamQuality.fromId(q.id, StreamQuality.ORIGINAL))
             assertTrue(q in StreamQuality.CHOICES) // stored copies in it are found
@@ -140,7 +142,6 @@ class SettingsModelsTest {
         assertEquals(AccentChoice.SWATCHES[3], AccentChoice.Fixed(AccentChoice.SWATCHES[3]).effective(0x123456))
         assertEquals(Accent.FALLBACK, AccentChoice.SWATCHES.first())
         assertEquals(8, AccentChoice.SWATCHES.size)
-        assertEquals(AccentChoice.SWATCHES.size, AccentChoice.NAMES.size)
         assertEquals(8, AccentChoice.SWATCHES.toSet().size)
         for (s in AccentChoice.SWATCHES) assertEquals(s, Accent.usable(s).first)
         for (c in listOf(AccentChoice.FromCover, AccentChoice.Fixed(AccentChoice.SWATCHES[5]))) {

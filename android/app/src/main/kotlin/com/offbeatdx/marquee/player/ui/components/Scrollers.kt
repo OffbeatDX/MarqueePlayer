@@ -33,6 +33,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.offbeatdx.marquee.player.R
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -67,6 +69,7 @@ fun FastScroller(
 ) {
     if (total <= 0) return
     val palette = Palette.current
+    val fastScroll = stringResource(R.string.fast_scroll)
     val density = LocalDensity.current
     val thumbH = with(density) { 52.dp.toPx() }
     var trackH by remember { mutableIntStateOf(0) }
@@ -149,7 +152,7 @@ fun FastScroller(
                         }
                     },
                 )
-                .semantics { contentDescription = "Fast scroll" },
+                .semantics { contentDescription = fastScroll },
             contentAlignment = Alignment.CenterEnd,
         ) {
             Box(
@@ -170,6 +173,7 @@ fun FastScroller(
 fun AlphabetScroller(letters: List<String>, onLetter: (Int) -> Unit, onHeld: (String?) -> Unit, modifier: Modifier = Modifier) {
     if (letters.size < 2) return
     val palette = Palette.current
+    val jumpToLetter = stringResource(R.string.jump_to_letter)
     var height by remember { mutableIntStateOf(0) }
     var active by remember { mutableIntStateOf(-1) }
     val density = LocalDensity.current
@@ -200,7 +204,7 @@ fun AlphabetScroller(letters: List<String>, onLetter: (Int) -> Unit, onHeld: (St
                         onHeld(null)
                     }
                 }
-                .semantics { contentDescription = "Jump to letter" },
+                .semantics { contentDescription = jumpToLetter },
             verticalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceEvenly,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {

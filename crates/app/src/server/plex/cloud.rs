@@ -14,8 +14,8 @@ use super::{Client, ServerInfo, is_id, valid_token, with_headers};
 
 const API: &str = "https://plex.tv/api/v2";
 const RESOURCES: &str = "/resources?includeHttps=1&includeRelay=1&includeIPv6=1";
-const EXPIRED: &str = "This Plex sign-in expired. Start sign-in again.";
-const BAD_REPLY: &str = "Plex returned an unreadable sign-in response.";
+const EXPIRED: &str = tr_noop!("This Plex sign-in expired. Start sign-in again.");
+const BAD_REPLY: &str = tr_noop!("Plex returned an unreadable sign-in response.");
 
 /// PINs, server access tokens and their request URLs must stay out of logs.
 pub struct Pin {
@@ -33,7 +33,7 @@ impl Pin {
 
     fn start_at(api: &str, client_id: &str) -> Result<Self, &'static str> {
         if !is_id(client_id) {
-            return Err("Invalid Plex client identifier.");
+            return Err(tr_noop!("Invalid Plex client identifier."));
         }
         let created = Instant::now();
         let data = request(api, client_id, "POST", "/pins?strong=true", None)?;
@@ -78,13 +78,13 @@ fn request(api: &str, client_id: &str, method: &str, path: &str, token: Option<&
     let url = format!("{api}{path}");
     let reply = with_headers("Accept: application/json", client_id, token, |headers| {
         http_client::request_bytes_same_server(&Request { method, url: &url, headers, body: &[], user_agent: subsonic::CLIENT_NAME, timeout_ms: 8000 })
-    }).map_err(|_| "Could not reach Plex. Check your connection and try again.")?;
+    }).map_err(|_| tr_noop!("Could not reach Plex. Check your connection and try again."))?;
     match reply.status {
         200..300 => serde_json::from_slice(&reply.body).map_err(|_| BAD_REPLY),
         404 | 410 if path.starts_with("/pins/") => Err(EXPIRED),
-        401 | 403 => Err("Plex refused this sign-in. Start sign-in again."),
-        429 => Err("Plex is limiting sign-in requests. Try again shortly."),
-        _ => Err("Plex sign-in is unavailable. Try again shortly."),
+        401 | 403 => Err(tr_noop!("Plex refused this sign-in. Start sign-in again.")),
+        429 => Err(tr_noop!("Plex is limiting sign-in requests. Try again shortly.")),
+        _ => Err(tr_noop!("Plex sign-in is unavailable. Try again shortly.")),
     }
 }
 
@@ -126,7 +126,7 @@ fn resources(data: &Value, client_id: &str) -> Result<Vec<Resource>, &'static st
             }
             for (server, owner) in group {
                 let hint = owner.filter(|_| owner_counts.get(owner) == Some(&1)).unwrap_or(&server.machine_id);
-                server.name = format!("{} ({hint})", server.name);
+                server.name = format!("{} ({})", server.name, hint);
             }
         }
     }
@@ -180,10 +180,10 @@ impl Resource {
 
     pub fn connect(&self, cancelled: &AtomicBool) -> Result<(Client, ServerInfo, String), &'static str> {
         let deadline = Instant::now() + Duration::from_secs(15);
-        let mut reason = "Could not reach that Plex server. Is it online?";
+        let mut reason = tr_noop!("Could not reach that Plex server. Is it online?");
         for (index, url) in self.urls.iter().enumerate() {
             if cancelled.load(Ordering::Relaxed) {
-                return Err("Plex sign-in was cancelled.");
+                return Err(tr_noop!("Plex sign-in was cancelled."));
             }
             let remaining = deadline.saturating_duration_since(Instant::now()).as_secs();
             if remaining == 0 {
@@ -198,7 +198,7 @@ impl Resource {
                 continue;
             }
             if cancelled.load(Ordering::Relaxed) {
-                return Err("Plex sign-in was cancelled.");
+                return Err(tr_noop!("Plex sign-in was cancelled."));
             }
             let read_ms = match deadline.saturating_duration_since(Instant::now()).as_secs() {
                 0 => break,
@@ -213,9 +213,9 @@ impl Resource {
                     client.routes().connected();
                     return Ok((client, info, self.token.clone()));
                 }
-                Err(Error::NotPermitted(message)) if message == "no accessible Plex music libraries" => return Err("This Plex server has no music library you can access."),
-                Err(Error::WrongCredentials { .. } | Error::NotPermitted(_)) => reason = "The selected Plex server denied access to its library.",
-                Err(_) => reason = "The selected Plex server could not list its music libraries.",
+                Err(Error::NotPermitted(message)) if message == "no accessible Plex music libraries" => return Err(tr_noop!("This Plex server has no music library you can access.")),
+                Err(Error::WrongCredentials { .. } | Error::NotPermitted(_)) => reason = tr_noop!("The selected Plex server denied access to its library."),
+                Err(_) => reason = tr_noop!("The selected Plex server could not list its music libraries."),
             }
         }
         Err(reason)

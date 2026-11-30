@@ -40,103 +40,103 @@ export component PlatformWindow inherits Window {
         // The application menu: these roles go there (Slint leaves this menu empty, so it is
         // not shown on its own).
         Menu {
-            title: "Marquee Player";
-            MenuItem { title: "About Marquee Player"; role: MenuItemRole.about; activated => { MacMenu.activate("about"); } }
-            MenuItem { title: "Settings\u{2026}"; role: MenuItemRole.preferences; activated => { MacMenu.activate("settings"); } }
-            MenuItem { title: "Services"; role: MenuItemRole.services; }
-            MenuItem { title: "Hide Marquee Player"; role: MenuItemRole.hide; }
-            MenuItem { title: "Hide Others"; role: MenuItemRole.hide-others; }
-            MenuItem { title: "Show All"; role: MenuItemRole.show-all; }
-            MenuItem { title: "Quit Marquee Player"; role: MenuItemRole.quit; activated => { MacMenu.activate("quit"); } }
+            title: @tr("Marquee Player");
+            MenuItem { title: @tr("About Marquee Player"); role: MenuItemRole.about; activated => { MacMenu.activate("about"); } }
+            MenuItem { title: @tr("Settings\u{2026}"); role: MenuItemRole.preferences; activated => { MacMenu.activate("settings"); } }
+            MenuItem { title: @tr("Services"); role: MenuItemRole.services; }
+            MenuItem { title: @tr("Hide Marquee Player"); role: MenuItemRole.hide; }
+            MenuItem { title: @tr("Hide Others"); role: MenuItemRole.hide-others; }
+            MenuItem { title: @tr("Show All"); role: MenuItemRole.show-all; }
+            MenuItem { title: @tr("Quit Marquee Player"); role: MenuItemRole.quit; activated => { MacMenu.activate("quit"); } }
         }
         Menu {
-            title: "File";
-            MenuItem { title: "Add Music Folder\u{2026}"; activated => { MacMenu.activate("add-folder"); } }
-            MenuItem { title: "New Playlist\u{2026}"; activated => { MacMenu.activate("new-playlist"); } }
-            MenuItem { title: "New Smart Playlist\u{2026}"; activated => { MacMenu.activate("new-smart-playlist"); } }
+            title: @tr("File");
+            MenuItem { title: @tr("Add Music Folder\u{2026}"); activated => { MacMenu.activate("add-folder"); } }
+            MenuItem { title: @tr("New Playlist\u{2026}"); activated => { MacMenu.activate("new-playlist"); } }
+            MenuItem { title: @tr("New Smart Playlist\u{2026}"); activated => { MacMenu.activate("new-smart-playlist"); } }
             MenuSeparator { }
-            MenuItem { title: "Close Window"; shortcut: MacMenu.close; activated => { MacMenu.activate("close"); } }
+            MenuItem { title: @tr("Close Window"); shortcut: MacMenu.close; activated => { MacMenu.activate("close"); } }
         }
         Menu {
-            title: "Edit";
+            title: @tr("Edit");
             // They hand their key to the focused control: a text field edits, a list selects
             // all, Settings > Equalizer copies and pastes its setting.
-            MenuItem { title: "Undo"; shortcut: MacMenu.undo; activated => { MacMenu.activate("undo"); } }
-            MenuItem { title: "Redo"; shortcut: MacMenu.redo; activated => { MacMenu.activate("redo"); } }
+            MenuItem { title: @tr("Undo"); shortcut: MacMenu.undo; activated => { MacMenu.activate("undo"); } }
+            MenuItem { title: @tr("Redo"); shortcut: MacMenu.redo; activated => { MacMenu.activate("redo"); } }
             MenuSeparator { }
-            MenuItem { title: "Cut"; shortcut: MacMenu.cut; activated => { MacMenu.activate("cut"); } }
-            MenuItem { title: "Copy"; shortcut: MacMenu.copy; activated => { MacMenu.activate("copy"); } }
-            MenuItem { title: "Paste"; shortcut: MacMenu.paste; activated => { MacMenu.activate("paste"); } }
-            MenuItem { title: "Select All"; shortcut: MacMenu.select-all; activated => { MacMenu.activate("select-all"); } }
+            MenuItem { title: @tr("Cut"); shortcut: MacMenu.cut; activated => { MacMenu.activate("cut"); } }
+            MenuItem { title: @tr("Copy"); shortcut: MacMenu.copy; activated => { MacMenu.activate("copy"); } }
+            MenuItem { title: @tr("Paste"); shortcut: MacMenu.paste; activated => { MacMenu.activate("paste"); } }
+            MenuItem { title: @tr("Select All"); shortcut: MacMenu.select-all; activated => { MacMenu.activate("select-all"); } }
             MenuSeparator { }
-            MenuItem { title: "Find"; shortcut: MacMenu.search; activated => { MacMenu.activate("search"); } }
+            MenuItem { title: @tr("Find"); shortcut: MacMenu.search; activated => { MacMenu.activate("search"); } }
         }
         Menu {
-            title: "View";
+            title: @tr("View");
             MenuItem {
-                title: Nav.sidebar-forced ? "Hide Sidebar" : "Show Sidebar";
+                title: Nav.sidebar-forced ? @tr("Hide Sidebar") : @tr("Show Sidebar");
                 enabled: !Nav.sidebar-pinned;
                 activated => { MacMenu.activate("sidebar"); }
             }
             MenuItem {
-                title: "Pin Sidebar";
+                title: @tr("Pin Sidebar");
                 checkable: true;
                 checked <=> MacMenu.sidebar-pinned-on;
                 shortcut: MacMenu.pin-sidebar;
                 activated => { MacMenu.activate("pin-sidebar"); }
             }
             MenuItem {
-                title: "Pin Queue";
+                title: @tr("Pin Queue");
                 checkable: true;
                 checked <=> MacMenu.queue-pinned-on;
                 shortcut: MacMenu.pin-queue;
                 activated => { MacMenu.activate("pin-queue"); }
             }
             MenuSeparator { }
-            MenuItem { title: "Back"; enabled: Nav.can-back; shortcut: MacMenu.back; activated => { MacMenu.activate("back"); } }
-            MenuItem { title: "Forward"; enabled: Nav.can-forward; shortcut: MacMenu.forward; activated => { MacMenu.activate("forward"); } }
+            MenuItem { title: @tr("Back"); enabled: Nav.can-back; shortcut: MacMenu.back; activated => { MacMenu.activate("back"); } }
+            MenuItem { title: @tr("Forward"); enabled: Nav.can-forward; shortcut: MacMenu.forward; activated => { MacMenu.activate("forward"); } }
             MenuSeparator { }
-            MenuItem { title: "Now Playing"; shortcut: MacMenu.now-playing; activated => { MacMenu.activate("now-playing"); } }
-            MenuItem { title: "Lyrics"; shortcut: MacMenu.lyrics; activated => { MacMenu.activate("lyrics"); } }
+            MenuItem { title: @tr("Now Playing"); shortcut: MacMenu.now-playing; activated => { MacMenu.activate("now-playing"); } }
+            MenuItem { title: @tr("Lyrics"); shortcut: MacMenu.lyrics; activated => { MacMenu.activate("lyrics"); } }
             MenuItem {
-                title: "Visualizer";
+                title: @tr("Visualizer");
                 checkable: true;
                 checked <=> MacMenu.visualizer-on;
                 shortcut: MacMenu.visualizer;
                 activated => { MacMenu.activate("visualizer"); }
             }
             MenuItem {
-                title: Chrome.mini ? "Full Window" : "Mini Player";
+                title: Chrome.mini ? @tr("Full Window") : @tr("Mini Player");
                 shortcut: MacMenu.mini-player;
                 activated => { MacMenu.activate("mini-player"); }
             }
             MenuSeparator { }
-            MenuItem { title: "Zoom In"; shortcut: MacMenu.zoom-in; activated => { MacMenu.activate("zoom-in"); } }
-            MenuItem { title: "Zoom Out"; shortcut: MacMenu.zoom-out; activated => { MacMenu.activate("zoom-out"); } }
-            MenuItem { title: "Actual Size"; shortcut: MacMenu.zoom-reset; activated => { MacMenu.activate("zoom-reset"); } }
+            MenuItem { title: @tr("Zoom In"); shortcut: MacMenu.zoom-in; activated => { MacMenu.activate("zoom-in"); } }
+            MenuItem { title: @tr("Zoom Out"); shortcut: MacMenu.zoom-out; activated => { MacMenu.activate("zoom-out"); } }
+            MenuItem { title: @tr("Actual Size"); shortcut: MacMenu.zoom-reset; activated => { MacMenu.activate("zoom-reset"); } }
             MenuSeparator { }
             MenuItem {
-                title: Chrome.fullscreen ? "Exit Full Screen" : "Enter Full Screen";
+                title: Chrome.fullscreen ? @tr("Exit Full Screen") : @tr("Enter Full Screen");
                 enabled: !Chrome.mini;
                 shortcut: MacMenu.full-screen;
                 activated => { MacMenu.activate("full-screen"); }
             }
         }
         Menu {
-            title: "Controls";
+            title: @tr("Controls");
             MenuItem {
-                title: Player.playing ? "Pause" : "Play";
+                title: Player.playing ? @tr("Pause") : @tr("Play");
                 enabled: Player.has-track;
                 shortcut: MacMenu.play-pause;
                 activated => { MacMenu.activate("play-pause"); }
             }
-            MenuItem { title: "Next"; enabled: Player.has-track; shortcut: MacMenu.next; activated => { MacMenu.activate("next"); } }
-            MenuItem { title: "Previous"; enabled: Player.has-track; shortcut: MacMenu.previous; activated => { MacMenu.activate("previous"); } }
+            MenuItem { title: @tr("Next"); enabled: Player.has-track; shortcut: MacMenu.next; activated => { MacMenu.activate("next"); } }
+            MenuItem { title: @tr("Previous"); enabled: Player.has-track; shortcut: MacMenu.previous; activated => { MacMenu.activate("previous"); } }
             MenuSeparator { }
-            MenuItem { title: "Volume Up"; shortcut: MacMenu.volume-up; activated => { MacMenu.activate("volume-up"); } }
-            MenuItem { title: "Volume Down"; shortcut: MacMenu.volume-down; activated => { MacMenu.activate("volume-down"); } }
+            MenuItem { title: @tr("Volume Up"); shortcut: MacMenu.volume-up; activated => { MacMenu.activate("volume-up"); } }
+            MenuItem { title: @tr("Volume Down"); shortcut: MacMenu.volume-down; activated => { MacMenu.activate("volume-down"); } }
             MenuItem {
-                title: "Mute";
+                title: @tr("Mute");
                 checkable: true;
                 checked <=> MacMenu.muted-on;
                 shortcut: MacMenu.mute;
@@ -144,20 +144,20 @@ export component PlatformWindow inherits Window {
             }
             MenuSeparator { }
             MenuItem {
-                title: "Shuffle";
+                title: @tr("Shuffle");
                 checkable: true;
                 checked <=> MacMenu.shuffle-on;
                 shortcut: MacMenu.shuffle;
                 activated => { MacMenu.activate("shuffle"); }
             }
             MenuItem {
-                title: Player.repeat == 2 ? "Repeat: One" : Player.repeat == 1 ? "Repeat: All" : "Repeat: Off";
+                title: Player.repeat == 2 ? @tr("Repeat: One") : Player.repeat == 1 ? @tr("Repeat: All") : @tr("Repeat: Off");
                 shortcut: MacMenu.repeat;
                 activated => { MacMenu.activate("repeat"); }
             }
             MenuSeparator { }
             MenuItem {
-                title: "Favourite";
+                title: @tr("Favourite");
                 checkable: true;
                 checked <=> MacMenu.favourite-on;
                 enabled: Player.has-track;
@@ -166,11 +166,11 @@ export component PlatformWindow inherits Window {
             }
         }
         Menu {
-            title: "Window";
-            MenuItem { title: "Minimize"; shortcut: MacMenu.minimize; activated => { MacMenu.activate("minimize"); } }
-            MenuItem { title: "Zoom"; enabled: !Chrome.mini; activated => { MacMenu.activate("zoom"); } }
+            title: @tr("Window");
+            MenuItem { title: @tr("Minimize"); shortcut: MacMenu.minimize; activated => { MacMenu.activate("minimize"); } }
+            MenuItem { title: @tr("Zoom"); enabled: !Chrome.mini; activated => { MacMenu.activate("zoom"); } }
             MenuSeparator { }
-            MenuItem { title: "Bring All to Front"; activated => { MacMenu.activate("bring-all-to-front"); } }
+            MenuItem { title: @tr("Bring All to Front"); activated => { MacMenu.activate("bring-all-to-front"); } }
         }
     }
 }

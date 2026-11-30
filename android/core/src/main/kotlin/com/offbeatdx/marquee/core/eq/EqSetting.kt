@@ -1,5 +1,7 @@
 package com.offbeatdx.marquee.core.eq
 
+import com.offbeatdx.marquee.core.text.Text
+import com.offbeatdx.marquee.core.text.Words
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -40,7 +42,7 @@ data class EqSetting(
     fun params(): EqParams = EqParams(enabled, bands, preamp)
 
     /** "Bass boost", "Custom", or the profile's name. */
-    val label: String get() = if (playsProfile) profile!!.name else Graphic.presetOf(gains)?.name ?: "Custom"
+    fun label(words: Words): String = if (playsProfile) profile!!.name else Graphic.presetOf(gains)?.let { words[it.text] } ?: words[Text.EqCustom]
 
     fun encode(): String = JSON.encodeToString(serializer(), this)
 

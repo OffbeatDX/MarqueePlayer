@@ -1,6 +1,7 @@
 <resources>
-    <!-- Only the window before Compose draws; the look itself is in ui/Theme.kt. -->
-    <style name="Theme.Marquee" parent="android:Theme.Material.NoActionBar">
+    <!-- Only the window before Compose draws; the look itself is in ui/Theme.kt. AppCompat's, as the
+         activity is an AppCompatActivity (the per-app language on Android 12). -->
+    <style name="Theme.Marquee" parent="Theme.AppCompat.NoActionBar">
         <item name="android:windowBackground">@color/bg</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>

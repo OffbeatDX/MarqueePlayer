@@ -12,62 +12,62 @@ component ServerSettings inherits VerticalLayout {
     VerticalLayout {
         padding-top: 12px;
         ServiceHead {
-            title: "Server";
-            blurb: "Play music from a Plex, Navidrome or Subsonic server.";
+            title: @tr("Server");
+            blurb: @tr("Play music from a Plex, Navidrome or Subsonic server.");
         }
     }
     if Server.held != "": StatusNote {
         glyph: Icons.warning;
         attention: true;
-        title: "Music the server no longer lists";
+        title: @tr("Music the server no longer lists");
         text: Server.held;
-        TextButton { text: "Remove it from the library"; glyph: Icons.close; label: "Remove what the server no longer lists from the library"; clicked => { Actions.server-confirm-removal(); } }
+        TextButton { text: @tr("Remove it from the library"); glyph: Icons.close; label: @tr("Remove what the server no longer lists from the library"); clicked => { Actions.server-confirm-removal(); } }
     }
     if Server.signed-in || Server.busy: StatusNote {
         glyph: Server.attention ? Icons.warning : Server.busy ? Icons.refresh : Icons.check;
         attention: Server.attention;
-        title: Server.stopping ? "Stopping" : Server.title;
+        title: Server.stopping ? @tr("Stopping") : Server.title;
         text: Server.status;
         detail: Server.plex-auth-status != "" ? Server.plex-auth-status : Server.error != "" ? Server.error : Server.detail;
         progress: Server.busy ? Server.progress : -1;
         if Server.busy && Server.signed-in: TextButton {
-            text: Server.stopping ? "Stopping\u{2026}" : "Stop";
+            text: Server.stopping ? @tr("Stopping\u{2026}") : @tr("Stop");
             glyph: Icons.close;
-            label: "Stop the sync. What it has read stays in the library; the next sync goes on from there";
+            label: @tr("Stop the sync. What it has read stays in the library; the next sync goes on from there");
             clicked => { Actions.server-stop(); }
         }
         if !Server.busy && Server.signed-in: TextButton {
-            text: "Sync now";
+            text: @tr("Sync now");
             glyph: Icons.refresh;
-            label: "Read the server's catalog again now";
+            label: @tr("Read the server's catalog again now");
             clicked => { Actions.server-sync(); }
         }
         if Server.signed-in && Server.plex: TextButton {
-            text: Server.signing-in ? "Cancel" : "Refresh server addresses";
-            label: Server.signing-in ? "Cancel refreshing Plex server addresses" : "Look up this server’s current addresses with Plex";
+            text: Server.signing-in ? @tr("Cancel") : @tr("Refresh server addresses");
+            label: Server.signing-in ? @tr("Cancel refreshing Plex server addresses") : @tr("Look up this server’s current addresses with Plex");
             clicked => { if Server.signing-in { Actions.plex-cancel(); } else { Actions.plex-sign-in(); } }
         }
         if Server.signed-in: TextButton {
-            text: "Sign out";
-            label: "Sign out of the server. Its music leaves the library; your folders' music stays as it is";
+            text: @tr("Sign out");
+            label: @tr("Sign out of the server. Its music leaves the library; your folders' music stays as it is");
             clicked => { Actions.server-sign-out(); }
         }
     }
     if Server.signed-in && Server.plex && Server.plex-libraries.length > 0: SettingCard {
-        title: "Music library";
-        note: Server.plex-library < 0 ? "Choose the library to sync." : "";
+        title: @tr("Music library");
+        note: Server.plex-library < 0 ? @tr("Choose the library to sync.") : "";
         for name[i] in Server.plex-libraries: SettingRow {
             label: name;
             divider: i > 0;
             if i == Server.plex-library: Text {
-                text: "Selected";
-                accessible-label: name + " is the selected music library";
+                text: @tr("Selected");
+                accessible-label: @tr("{} is the selected music library", name);
                 font-size: Theme.font-small;
                 color: Theme.text-dim;
             }
             if i != Server.plex-library && !Server.busy: TextButton {
-                text: "Use library";
-                label: "Use the Plex music library " + name;
+                text: @tr("Use library");
+                label: @tr("Use the Plex music library {}", name);
                 clicked => { Actions.plex-select-library(i); }
             }
         }
@@ -77,25 +77,25 @@ component ServerSettings inherits VerticalLayout {
     SettingCard {
         SwitchRow {
             divider: false;
-            label: "Sync favourites with the server";
+            label: @tr("Sync favourites with the server");
             enabled: !Server.plex || Server.signed-in;
-            hint: Server.plex ? "A heart is a five-star Plex rating." : "Hearts sync both ways. Files never change.";
+            hint: Server.plex ? @tr("A heart is a five-star Plex rating.") : @tr("Hearts sync both ways. Files never change.");
             checked: Server.sync-marks;
             toggled => { Actions.server-toggle(0); }
         }
         SwitchRow {
-            label: "Report plays to the server";
+            label: @tr("Report plays to the server");
             enabled: !Server.plex || Server.signed-in;
-            hint: "Plays and now playing go to the server.";
+            hint: @tr("Plays and now playing go to the server.");
             checked: Server.report-plays;
             toggled => { Actions.server-toggle(1); }
         }
         SwitchRow {
-            label: "Scrobble server tracks from this app";
+            label: @tr("Scrobble server tracks from this app");
             enabled: LastFm.connected || ListenBrainz.connected;
             hint: LastFm.connected || ListenBrainz.connected
-                ? "Turn off if the server already scrobbles them."
-                : "Connect Last.fm or ListenBrainz first.";
+                ? @tr("Turn off if the server already scrobbles them.")
+                : @tr("Connect Last.fm or ListenBrainz first.");
             checked: Server.lastfm-scrobbles;
             toggled => { Actions.server-toggle(2); }
         }
@@ -106,35 +106,35 @@ component ServerSettings inherits VerticalLayout {
 export component LibrarySection inherits VerticalLayout {
     private property <bool> show-unreadable;
     spacing: 16px;
-    SectionHead { title: "Library"; blurb: Library.tag-editing ? "Tag editing is on." : "Files are only read."; }
+    SectionHead { title: @tr("Library"); blurb: Library.tag-editing ? @tr("Tag editing is on.") : @tr("Files are only read."); }
     if Library.held != "": StatusNote {
         glyph: Icons.warning;
         attention: true;
-        title: Library.held-removable ? "Missing tracks kept in the library" : "Tracks kept in the library";
+        title: Library.held-removable ? @tr("Missing tracks kept in the library") : @tr("Tracks kept in the library");
         text: Library.held;
-        if Library.held-removable: TextButton { text: "Remove missing tracks"; glyph: Icons.close; clicked => { Actions.confirm-removal(); } }
+        if Library.held-removable: TextButton { text: @tr("Remove missing tracks"); glyph: Icons.close; clicked => { Actions.confirm-removal(); } }
     }
     StatusNote {
         glyph: Library.scanning ? Icons.refresh : Library.resumable ? Icons.info : Icons.check;
-        title: Library.scanning ? (Library.stopping ? "Stopping" : Library.status-title) : Library.resumable ? "Scan stopped" : "";
+        title: Library.scanning ? (Library.stopping ? @tr("Stopping") : Library.status-title) : Library.resumable ? @tr("Scan stopped") : "";
         text: Library.scanning && Library.status-detail != "" ? Library.status-detail : Library.status;
         detail: Library.scanning ? Library.status-note : "";
         progress: Library.scanning ? Library.progress : -1;
         // A scan can stop at any time: what it has read stays, the rest is read next time.
         if Library.scanning: TextButton {
-            text: Library.stopping ? "Stopping…" : "Stop";
+            text: Library.stopping ? @tr("Stopping…") : @tr("Stop");
             glyph: Icons.close;
-            label: Library.stopping ? "Stopping the scan" : "Stop the scan. What it has read stays in the library; the rest is read at the next start, or by Resume";
+            label: Library.stopping ? @tr("Stopping the scan") : @tr("Stop the scan. What it has read stays in the library; the rest is read at the next start, or by Resume");
             clicked => { Actions.stop-scan(); }
         }
         if !Library.scanning: TextButton {
-            text: Library.resumable ? "Resume" : "Rescan";
+            text: Library.resumable ? @tr("Resume") : @tr("Rescan");
             glyph: Icons.refresh;
-            label: Library.resumable ? "Resume the scan: read the files it had not read yet" : "Rescan the library folders";
+            label: Library.resumable ? @tr("Resume the scan: read the files it had not read yet") : @tr("Rescan the library folders");
             clicked => { Actions.rescan(); }
         }
         if Library.unreadable.length > 0: TextButton {
-            text: root.show-unreadable ? "Hide unreadable files" : Library.unreadable.length == 1 ? "Show the unreadable file" : "Show " + Library.unreadable.length + " unreadable files";
+            text: root.show-unreadable ? @tr("Hide unreadable files") : @tr("Show the unreadable file" | "Show {n} unreadable files" % Library.unreadable.length);
             glyph: root.show-unreadable ? Icons.expand : Icons.collapse;
             accessible-expandable: true;
             accessible-expanded: root.show-unreadable;
@@ -142,8 +142,8 @@ export component LibrarySection inherits VerticalLayout {
         }
     }
     if root.show-unreadable && Library.unreadable.length > 0: SettingCard {
-        title: Library.unreadable.length == 1 ? "1 unreadable file" : Library.unreadable.length + " unreadable files";
-        note: "Fix or remove them, then rescan.";
+        title: @tr("{n} unreadable file" | "{n} unreadable files" % Library.unreadable.length);
+        note: @tr("Fix or remove them, then rescan.");
         VerticalLayout {
             padding-left: 20px;
             padding-right: 20px;
@@ -153,8 +153,8 @@ export component LibrarySection inherits VerticalLayout {
         }
     }
     SettingCard {
-        title: "Folders";
-        note: Library.folders.length == 0 ? "No folders yet." : "";
+        title: @tr("Folders");
+        note: Library.folders.length == 0 ? @tr("No folders yet.") : "";
         for f[i] in Library.folders: Rectangle {
             height: 52px;
             Hairline { y: 0; width: parent.width; }
@@ -164,7 +164,7 @@ export component LibrarySection inherits VerticalLayout {
                 spacing: 12px;
                 Icon { y: (parent.height - self.height) / 2; glyph: Icons.folder; color: Theme.text-dim; }
                 Text { text: f; vertical-alignment: center; color: Theme.text; overflow: elide; horizontal-stretch: 1; }
-                IconButton { y: 8px; glyph: Icons.close; size: 36px; icon-size: 16px; label: "Remove " + f + " from the library"; tooltip: "Remove from the library"; clicked => { Actions.remove-folder(i); } }
+                IconButton { y: 8px; glyph: Icons.close; size: 36px; icon-size: 16px; label: @tr("Remove {} from the library", f); tooltip: @tr("Remove from the library"); clicked => { Actions.remove-folder(i); } }
             }
         }
         Hairline { }
@@ -172,52 +172,52 @@ export component LibrarySection inherits VerticalLayout {
             padding: 14px;
             padding-left: 20px;
             alignment: start;
-            TextButton { text: "Add folder"; glyph: Icons.plus; label: "Add a music folder"; clicked => { Actions.add-folder(); } }
+            TextButton { text: @tr("Add folder"); glyph: Icons.plus; label: @tr("Add a music folder"); clicked => { Actions.add-folder(); } }
         }
     }
     ServerSettings { }
     // Shown once there is a server or a cache (server::streaming::settings_shown).
     if Player.stream-shown: SettingCard {
-        title: "Music from the server";
+        title: @tr("Music from the server");
         SettingRow {
             divider: false;
-            label: "Streaming quality";
-            hint: "Applies to the next track.";
+            label: @tr("Streaming quality");
+            hint: @tr("Applies to the next track.");
             Stepper {
-                label: "Streaming quality";
+                label: @tr("Streaming quality");
                 value: Player.stream-quality;
                 step(d) => { Actions.stream-quality-step(d); }
             }
         }
         SettingRow {
-            label: "Keep downloaded tracks";
-            hint: "Space for tracks from the server.";
+            label: @tr("Keep downloaded tracks");
+            hint: @tr("Space for tracks from the server.");
             Stepper {
-                label: "Keep downloaded tracks";
+                label: @tr("Keep downloaded tracks");
                 value: Player.stream-cap;
                 step(d) => { Actions.stream-cap-step(d); }
             }
         }
         SettingRow {
-            label: "Downloaded tracks";
+            label: @tr("Downloaded tracks");
             hint: Player.stream-used;
-            TextButton { text: "Clear"; label: "Clear the tracks downloaded from the server"; clicked => { Actions.stream-clear(); } }
+            TextButton { text: @tr("Clear"); label: @tr("Clear the tracks downloaded from the server"); clicked => { Actions.stream-clear(); } }
         }
     }
     SettingCard {
-        title: "Tag editing";
+        title: @tr("Tag editing");
         SwitchRow {
             divider: false;
-            label: "Allow tag editing";
-            hint: "Lets View metadata write tags and covers to your files.";
-            more: "Nothing is written until you save. Each file is checked after writing, and a save can be undone from Edit history.";
+            label: @tr("Allow tag editing");
+            hint: @tr("Lets View metadata write tags and covers to your files.");
+            more: @tr("Nothing is written until you save. Each file is checked after writing, and a save can be undone from Edit history.");
             checked: Library.tag-editing;
             toggled => { Actions.toggle-tag-editing(); }
         }
         if Library.edit-history != "": SettingRow {
-            label: "Undo history";
+            label: @tr("Undo history");
             hint: Library.edit-history;
-            TextButton { text: "Clear"; label: "Clear the undo history of tag edits"; clicked => { Actions.clear-edit-history(); } }
+            TextButton { text: @tr("Clear"); label: @tr("Clear the undo history of tag edits"); clicked => { Actions.clear-edit-history(); } }
         }
     }
 }

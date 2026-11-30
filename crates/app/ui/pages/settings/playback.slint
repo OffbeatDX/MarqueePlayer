@@ -7,7 +7,7 @@ import { SectionHead } from "parts.slint";
 
 export component PlaybackSection inherits VerticalLayout {
     spacing: 16px;
-    SectionHead { title: "Playback"; }
+    SectionHead { title: @tr("Playback"); }
     // The device playing, and the stream's format; a problem puts a dot on Playback in the list.
     StatusNote {
         glyph: Output.attention ? Icons.warning : Icons.speaker;
@@ -16,15 +16,15 @@ export component PlaybackSection inherits VerticalLayout {
         detail: Output.stream;
     }
     SettingCard {
-        title: "Output";
+        title: @tr("Output");
         SettingRow {
             divider: false;
-            label: "Output device";
+            label: @tr("Output device");
             more: PlatformWords.output-more;
             TextButton {
                 text: Output.device-label;
                 glyph: Icons.collapse;
-                label: "Output device: " + Output.device-label + ". Choose another";
+                label: @tr("Output device: {}. Choose another", Output.device-label);
                 clicked => { Actions.output-menu(self.absolute-position.x, self.absolute-position.y + self.height + 6px); }
             }
         }
@@ -37,66 +37,66 @@ export component PlaybackSection inherits VerticalLayout {
         }
     }
     SettingCard {
-        title: "Between tracks";
+        title: @tr("Between tracks");
         SwitchRow {
             divider: false;
-            label: "Crossfade";
-            hint: Player.crossfade ? "Each track fades into the next." : "Tracks follow on gapless.";
+            label: @tr("Crossfade");
+            hint: Player.crossfade ? @tr("Each track fades into the next.") : @tr("Tracks follow on gapless.");
             checked: Player.crossfade;
             toggled => { Actions.crossfade-toggle(); }
         }
         if Player.crossfade: SettingRow {
-            label: "Crossfade length";
+            label: @tr("Crossfade length");
             Stepper {
-                label: "Crossfade length";
+                label: @tr("Crossfade length");
                 value: Player.crossfade-secs;
                 step(d) => { Actions.crossfade-step(d); }
             }
         }
         if Player.crossfade: SwitchRow {
-            label: "Keep albums gapless";
-            hint: "Albums played in order never crossfade.";
+            label: @tr("Keep albums gapless");
+            hint: @tr("Albums played in order never crossfade.");
             checked: Player.crossfade-albums;
             toggled => { Actions.crossfade-album-toggle(); }
         }
         if Player.crossfade: SwitchRow {
-            label: "Crossfade when skipping";
-            hint: "A half-second fade on next, previous or a chosen track.";
+            label: @tr("Crossfade when skipping");
+            hint: @tr("A half-second fade on next, previous or a chosen track.");
             checked: Player.crossfade-skips;
             toggled => { Actions.crossfade-skip-toggle(); }
         }
     }
     SettingCard {
-        title: "Volume levelling";
+        title: @tr("Volume levelling");
         SettingRow {
             divider: false;
-            label: "Volume levelling";
-            hint: "Track evens out loudness; Album keeps an album's dynamics.";
+            label: @tr("Volume levelling");
+            hint: @tr("Track evens out loudness; Album keeps an album's dynamics.");
             Segmented {
-                label: "Volume levelling";
-                options: ["Off", "Track", "Album"];
+                label: @tr("Volume levelling");
+                options: [@tr("Off"), @tr("Track"), @tr("Album")];
                 selected: Player.gain-mode == "Off" ? 0 : Player.gain-mode == "Album" ? 2 : 1;
                 chosen(i) => { Actions.set-gain-mode(i); }
             }
         }
         SettingRow {
-            label: "Levelling preamp";
-            hint: "Added to ReplayGain.";
+            label: @tr("Levelling preamp");
+            hint: @tr("Added to ReplayGain.");
             Stepper {
-                label: "Levelling preamp";
+                label: @tr("Levelling preamp");
                 value: Player.preamp;
                 step(d) => { Actions.preamp-step(d); }
             }
         }
         SwitchRow {
-            label: "Clipping protection";
-            hint: "Never turns a track up past its loudest peak.";
+            label: @tr("Clipping protection");
+            hint: @tr("Never turns a track up past its loudest peak.");
             checked: Player.prevent-clipping;
             toggled => { Actions.toggle-prevent-clipping(); }
         }
         SwitchRow {
-            label: "Limit loud peaks";
-            hint: "Lowers peaks that would crackle.";
+            label: @tr("Limit loud peaks");
+            hint: @tr("Lowers peaks that would crackle.");
             checked: Player.limit-peaks;
             toggled => { Actions.toggle-limit-peaks(); }
         }

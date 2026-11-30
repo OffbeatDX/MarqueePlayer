@@ -19,23 +19,23 @@ export component ArtistPageView inherits Rectangle {
             spacing: 28px;
             VerticalLayout {
                 spacing: 6px;
-                Text { text: "ARTIST"; font-size: Theme.font-small; font-weight: 700; color: Theme.text-dim; letter-spacing: 1.5px; }
+                Text { text: @tr("ARTIST"); font-size: Theme.font-small; font-weight: 700; color: Theme.text-dim; letter-spacing: 1.5px; }
                 Text { text: ArtistPage.name; font-size: Theme.font-display; font-weight: 800; color: Theme.text; wrap: word-wrap; }
             }
             if ArtistPage.top.length > 0: VerticalLayout {
                 spacing: 8px;
-                SectionTitle { text: "Top tracks"; }
-                TrackList { tracks: ArtistPage.top; ctx: "artist"; show-cover: true; show-album: true; label: "Top tracks"; }
+                SectionTitle { text: @tr("Top tracks"); }
+                TrackList { tracks: ArtistPage.top; ctx: "artist"; show-cover: true; show-album: true; label: @tr("Top tracks"); }
             }
             if ArtistPage.albums.length > 0: VerticalLayout {
                 spacing: 16px;
-                SectionTitle { text: "Albums"; }
+                SectionTitle { text: @tr("Albums"); }
                 CoverGrid { albums: ArtistPage.albums; }
             }
             if ArtistPage.appears.length > 0: VerticalLayout {
                 spacing: 16px;
-                SectionTitle { text: "Appears on"; }
-                CoverGrid { albums: ArtistPage.appears; label: "Appears on"; }
+                SectionTitle { text: @tr("Appears on"); }
+                CoverGrid { albums: ArtistPage.appears; label: @tr("Appears on"); }
             }
         }
     }

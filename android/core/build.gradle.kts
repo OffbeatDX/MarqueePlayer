@@ -30,6 +30,8 @@ tasks.test {
     // The live tests read ~/.marquee-android/test-server.properties when it exists; they report
     // as skipped otherwise. Output is kept quiet so nothing from the server lands in logs.
     testLogging { events("passed", "skipped", "failed") }
+    // The phrases :core builds are the app's string resources; the tests read them (TestWords).
+    inputs.file(rootProject.file("app/src/main/res/values/strings.xml")).withPropertyName("appStrings")
     // -Pmarquee.testUserHome=<dir> runs the tests with another home, as on a machine without the
     // test server (the live tests then skip).
     providers.gradleProperty("marquee.testUserHome").orNull?.let { systemProperty("user.home", it) }

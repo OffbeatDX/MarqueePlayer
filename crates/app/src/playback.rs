@@ -78,7 +78,7 @@ fn failed_again(why: &str) -> bool {
 /// else playback stops here, on this item (play tries it again).
 fn refused(st: &Rc<State>, item: &crate::queue::Item, why: &str) {
     log::warn!("cannot play {:?}: {why}", item.track.title);
-    views::flash_long(st, &format!("{}: {why}", cannot_play(Some(&item.track.title))));
+    views::flash_long(st, &tr!("{}: {}", cannot_play(Some(&item.track.title)), why));
     let again = failed_again(why);
     let in_row = REFUSED_IN_ROW.with(|c| {
         c.set(c.get() + 1);
@@ -123,7 +123,7 @@ pub fn loading(st: &State) -> bool {
 }
 
 /// What the pill says after a second of loading.
-pub const LOADING: &str = "Loading from the server\u{2026}";
+pub const LOADING: &str = tr_noop!("Loading from the server\u{2026}");
 
 /// Show loading on the player bar, and after a second of it, say so in the pill.
 fn show_loading(st: &Rc<State>) {
@@ -142,12 +142,12 @@ fn show_loading(st: &Rc<State>) {
         slint::Timer::single_shot(std::time::Duration::from_secs(1), move || {
             state::with(|st| {
                 if WAITING.with(Cell::get) == generation && loading(st) {
-                    views::flash_hold(st, LOADING);
+                    views::flash_hold(st, marquee_i18n::tr_static(LOADING));
                 }
             });
         });
     } else {
-        views::flash_clear(st, LOADING);
+        views::flash_clear(st, marquee_i18n::tr_static(LOADING));
     }
 }
 
@@ -624,7 +624,7 @@ fn say_if_ended_early(st: &Rc<State>) {
         && duration - at >= 2.0
     {
         log::warn!("{title:?} ended at {at:.1} s of {duration:.1} s: the rest of its file could not be decoded");
-        views::flash_long(st, &format!("\u{201c}{title}\u{201d} stopped early: the rest of its file could not be read"));
+        views::flash_long(st, &tr!("\u{201c}{}\u{201d} stopped early: the rest of its file could not be read", title));
     }
 }
 
@@ -706,7 +706,7 @@ pub fn tick(st: &Rc<State>) {
                     // Every item failed in a row: with repeat on this would go round for
                     // ever. Stop here. (Without repeat the queue simply runs out.)
                     st.play_failures.set(0);
-                    views::flash_long(st, "Nothing in the queue could be played");
+                    views::flash_long(st, &tr!("Nothing in the queue could be played"));
                     release_queue_streams();
                     refresh_now_playing(st);
                     continue;
@@ -748,7 +748,7 @@ pub fn tick(st: &Rc<State>) {
                 // signed out, the file gone). Twice in a row for the same: stop there.
                 if let Some(t) = track.as_ref().filter(|t| t.is_remote()) {
                     let why = crate::server::streaming::failure_words(t, &message);
-                    note = format!("{note}: {why}");
+                    note = format!("{}: {}", note, why);
                     if uid == st.queue.borrow().current().map(|i| i.uid) && failed_again(&why) {
                         HOLD.with(|h| h.set(true));
                     }
@@ -948,8 +948,8 @@ pub fn keep_heard(st: &Rc<State>, force: bool) {
 /// The note shown when a track cannot be played.
 fn cannot_play(title: Option<&str>) -> String {
     match title.map(str::trim) {
-        Some(t) if !t.is_empty() => format!("Can\u{2019}t play \u{201c}{t}\u{201d}"),
-        _ => "Can\u{2019}t play this track".to_owned(),
+        Some(t) if !t.is_empty() => tr!("Can\u{2019}t play \u{201c}{}\u{201d}", t),
+        _ => tr!("Can\u{2019}t play this track"),
     }
 }
 
@@ -996,8 +996,8 @@ pub fn queue_summary(n: usize, seconds: f64) -> String {
         return String::new();
     }
     let minutes = (seconds / 60.0).round() as u64;
-    let length = if minutes >= 60 { format!("{} h {} min", minutes / 60, minutes % 60) } else { format!("{minutes} min") };
-    format!("{n} {} · {length}", if n == 1 { "track" } else { "tracks" })
+    let length = if minutes >= 60 { tr!("{} h {} min", minutes / 60, minutes % 60) } else { tr!("{} min", minutes) };
+    tr!("{n} track · {}" | "{n} tracks · {}" % n, length)
 }
 
 pub fn refresh_now_playing(st: &Rc<State>) {
@@ -1074,13 +1074,13 @@ pub fn toggle_favourite_current(st: &Rc<State>) -> Option<bool> {
     }
     let id = st.queue.borrow().current().map(|i| i.track.id)?;
     if id < 0 {
-        views::flash(st, "Not in the library");
+        views::flash(st, &tr!("Not in the library"));
         return None;
     }
     let fav = match query::toggle_favourite_track(&st.db, id) {
         Ok(fav) => fav,
         Err(e) => {
-            views::not_written(st, "Could not change the favourite", &e);
+            views::not_written(st, &tr!("Could not change the favourite"), &e);
             return None;
         }
     };

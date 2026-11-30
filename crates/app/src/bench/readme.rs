@@ -21,6 +21,9 @@
 //! it (the equalizer's sliders, which style shows, when the Sound panel and the sidebar open and
 //! close), so it repeats exactly; the visualizer and the lyrics move with the music.
 //! `MP_BENCH_README_ONLY=<names>` (comma-separated) takes only those stills and loops.
+//! `MP_BENCH_README_SWITCH=<code>`: after the album, the language changes to `<code>` as
+//! Settings changes it, and the album is taken again (`album-switched.png`), to see the change
+//! apply at once (the Han characters' fonts too).
 
 use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
@@ -541,6 +544,13 @@ pub fn run() {
             }
         });
         still!(2500, "album");
+        if let Some(code) = std::env::var("MP_BENCH_README_SWITCH").ok().filter(|c| !c.trim().is_empty()) {
+            step!(100, move |st, _app, r| {
+                crate::language::choose(st, code.trim().to_owned());
+                line(r, format!("[language] {code}"));
+            });
+            still!(1500, "album-switched");
+        }
     }
     if wanted("nowplaying") || wanted("loop-nowplaying") {
         step!(100, |st, app, _r| {

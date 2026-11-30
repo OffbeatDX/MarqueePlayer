@@ -263,7 +263,7 @@ impl Model for TrackModel {
         let tracks = self.tracks.borrow();
         let t = tracks.get(row)?;
         let disc_header = if self.disc_headers.get() && starts_disc(&tracks, row) {
-            format!("DISC {}", t.disc_no.unwrap_or(1))
+            tr!("DISC {}", t.disc_no.unwrap_or(1))
         } else {
             String::new()
         };

@@ -1,5 +1,10 @@
 package com.offbeatdx.marquee.player.ui.eq
 
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
+import com.offbeatdx.marquee.player.R
+import com.offbeatdx.marquee.player.i18n.rememberWords
+import com.offbeatdx.marquee.core.text.Text
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -95,9 +100,11 @@ fun EqualizerScreen(onBack: () -> Unit) {
     val vm: EqScreenModel = viewModel()
     val error by vm.error.collectAsStateWithLifecycle()
 
+    val pasted = stringResource(R.string.eq_pasted_profile)
+    val words = rememberWords()
     fun importText(text: String?, name: String) {
-        if (text.isNullOrBlank()) { vm.error.value = "Nothing to import: the ${if (name == PASTED) "clipboard" else "file"} is empty."; return }
-        when (val r = Apo.read(text)) {
+        if (text.isNullOrBlank()) { vm.error.value = context.getString(if (name == pasted) R.string.eq_empty_clipboard else R.string.eq_empty_file); return }
+        when (val r = Apo.read(text, words)) {
             is Apo.Result.Ok -> {
                 vm.error.value = null
                 val p = r.profile
@@ -109,13 +116,13 @@ fun EqualizerScreen(onBack: () -> Unit) {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
             val read = withContext(Dispatchers.IO) { readDocument(context, uri) }
-            if (read == null) vm.error.value = "Couldn't read that file." else importText(read.second, Apo.nameFromFile(read.first))
+            if (read == null) vm.error.value = context.getString(R.string.eq_unreadable_file) else importText(read.second, Apo.nameFromFile(read.first))
         }
     }
     val actions = ImportActions(
         pick = { picker.launch(arrayOf("text/plain")) },
         // The clipboard is read only here, when Paste is tapped.
-        paste = { importText(clipboard.getText()?.text, PASTED) },
+        paste = { importText(clipboard.getText()?.text, pasted) },
     )
 
     BoxWithConstraints(Modifier.fillMaxSize().padding(top = LocalScreenTop.current)) {
@@ -173,7 +180,6 @@ fun EqualizerScreen(onBack: () -> Unit) {
     }
 }
 
-private const val PASTED = "Pasted profile"
 
 /** What the screen keeps across a rotation: the last import's error. */
 class EqScreenModel : ViewModel() {
@@ -187,7 +193,7 @@ private fun Header(onBack: () -> Unit) {
     Row(Modifier.padding(start = 8.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         BackButton(onBack)
         Text(
-            "Equalizer",
+            stringResource(R.string.settings_equalizer),
             style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.padding(start = 12.dp).semantics { heading() },
         )
@@ -202,13 +208,13 @@ private fun OnOffRow(s: EqSetting) {
         Modifier
             .fillMaxWidth()
             .heightIn(min = 64.dp)
-            .clickable(role = Role.Switch, onClickLabel = if (s.enabled) "Turn off" else "Turn on") { EqStore.update { it.copy(enabled = !it.enabled) } }
+            .clickable(role = Role.Switch, onClickLabel = stringResource(if (s.enabled) R.string.eq_turn_off else R.string.eq_turn_on)) { EqStore.update { it.copy(enabled = !it.enabled) } }
             .padding(horizontal = Tokens.PageMargin, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(if (s.enabled) "On · ${s.label}" else "Off", style = MaterialTheme.typography.bodyLarge, color = if (s.enabled) palette.accent else palette.text)
-            Text("Uses more battery while on", style = MaterialTheme.typography.bodySmall, color = palette.textDim)
+            Text(if (s.enabled) stringResource(R.string.eq_on_label, s.label(rememberWords())) else stringResource(R.string.off), style = MaterialTheme.typography.bodyLarge, color = if (s.enabled) palette.accent else palette.text)
+            Text(stringResource(R.string.eq_battery), style = MaterialTheme.typography.bodySmall, color = palette.textDim)
         }
         Switch(checked = s.enabled, onCheckedChange = null)
     }
@@ -217,9 +223,9 @@ private fun OnOffRow(s: EqSetting) {
 @Composable
 private fun PreampLine(s: EqSetting, modifier: Modifier) {
     val db = if (s.playsProfile) s.profile?.preampDb ?: -maxBoostDb(s.bands, 48_000) else -maxBoostDb(s.bands, 48_000)
-    val how = if (s.playsProfile && s.profile?.preampDb != null) "from the profile" else "automatic headroom"
+    val how = stringResource(if (s.playsProfile && s.profile?.preampDb != null) R.string.eq_preamp_from_profile else R.string.eq_preamp_auto)
     Text(
-        "Preamp ${dbLabel(db)} dB · $how",
+        stringResource(R.string.eq_preamp_line, dbLabel(db), how),
         style = MaterialTheme.typography.labelSmall,
         color = Palette.current.textFaint,
         modifier = modifier,
@@ -229,11 +235,12 @@ private fun PreampLine(s: EqSetting, modifier: Modifier) {
 @Composable
 private fun ColumnScope.GraphicPanel(s: EqSetting, actions: ImportActions, sliderPad: Dp, compact: Boolean) {
     val palette = Palette.current
+    val words = rememberWords()
     val preset = Graphic.presetOf(s.gains)
     Row(Modifier.padding(horizontal = Tokens.PageMargin).padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("Preset", style = MaterialTheme.typography.labelMedium, color = palette.textDim)
+        Text(stringResource(R.string.eq_preset), style = MaterialTheme.typography.labelMedium, color = palette.textDim)
         Text(
-            preset?.name ?: "Custom",
+            preset?.let { words[it.text] } ?: words[Text.EqCustom],
             style = MaterialTheme.typography.labelLarge,
             color = palette.text,
             modifier = Modifier.padding(start = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
@@ -248,7 +255,7 @@ private fun ColumnScope.GraphicPanel(s: EqSetting, actions: ImportActions, slide
             FilterChip(
                 selected = p === preset,
                 onClick = { EqStore.update { it.copy(gains = p.gains) } },
-                label = { Text(p.name) },
+                label = { Text(words[p.text]) },
                 modifier = Modifier.heightIn(min = 48.dp),
                 colors = FilterChipDefaults.filterChipColors(
                     selectedContainerColor = palette.accent.copy(alpha = 0.18f),
@@ -261,7 +268,7 @@ private fun ColumnScope.GraphicPanel(s: EqSetting, actions: ImportActions, slide
         for (i in 0 until Graphic.COUNT) {
             BandSlider(
                 label = Graphic.LABELS[i],
-                spoken = Graphic.SPOKEN[i],
+                spoken = Graphic.spoken(i, words),
                 value = s.gains[i],
                 onChange = { v -> EqStore.update(persist = false) { it.copy(gains = it.gains.toMutableList().also { g -> g[i] = v }) } },
                 onDone = { EqStore.save() },
@@ -278,12 +285,12 @@ private fun ColumnScope.GraphicPanel(s: EqSetting, actions: ImportActions, slide
 private fun ImportRow(s: EqSetting, actions: ImportActions, compact: Boolean, modifier: Modifier) {
     FlowRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.Center) {
         OutlinedButton(onClick = actions.pick, modifier = Modifier.heightIn(min = 48.dp)) {
-            Text(if (compact) "Import AutoEq / APO profile" else "Import AutoEq / Equalizer APO profile", maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(stringResource(if (compact) R.string.eq_import_short else R.string.eq_import), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        TextButton(onClick = actions.paste, modifier = Modifier.heightIn(min = 48.dp)) { Text("Paste") }
+        TextButton(onClick = actions.paste, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.eq_paste)) }
         s.profile?.let { p ->
             TextButton(onClick = { EqStore.update { it.copy(mode = EqMode.Profile) } }, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text("Use “${p.name}”", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(stringResource(R.string.eq_use_profile, p.name), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -296,27 +303,27 @@ private fun ProfilePanel(s: EqSetting, actions: ImportActions, modifier: Modifie
     val palette = Palette.current
     val p = s.profile ?: return
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("AUTOEQ / EQUALIZER APO PROFILE", style = MaterialTheme.typography.labelSmall, color = palette.textDim, modifier = Modifier.padding(top = 8.dp))
+        Text(stringResource(R.string.eq_profile_heading), style = MaterialTheme.typography.labelSmall, color = palette.textDim, modifier = Modifier.padding(top = 8.dp))
         OutlinedTextField(
             value = p.name,
             onValueChange = { name -> EqStore.update { it.copy(profile = it.profile?.copy(name = name.take(80))) } },
-            label = { Text("Name") },
+            label = { Text(stringResource(R.string.radio_name)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
-        val pre = p.preampDb?.let { "preamp ${dbLabel(it)} dB" } ?: "automatic preamp"
-        Text("${p.bands.size} ${if (p.bands.size == 1) "filter" else "filters"} · $pre", style = MaterialTheme.typography.bodyMedium)
+        val pre = p.preampDb?.let { stringResource(R.string.eq_profile_preamp, dbLabel(it)) } ?: stringResource(R.string.eq_profile_preamp_auto)
+        Text(pluralStringResource(R.plurals.eq_profile_filters, p.bands.size, p.bands.size, pre), style = MaterialTheme.typography.bodyMedium)
         if (p.notes.isNotEmpty()) {
-            Text("Notes", style = MaterialTheme.typography.labelMedium, color = palette.textDim)
+            Text(stringResource(R.string.eq_notes), style = MaterialTheme.typography.labelMedium, color = palette.textDim)
             for (n in p.notes.take(12)) Text(n, style = MaterialTheme.typography.bodySmall, color = palette.textDim)
-            if (p.notes.size > 12) Text("… and ${p.notes.size - 12} more", style = MaterialTheme.typography.bodySmall, color = palette.textFaint)
+            if (p.notes.size > 12) Text(pluralStringResource(R.plurals.eq_more_notes, p.notes.size - 12, p.notes.size - 12), style = MaterialTheme.typography.bodySmall, color = palette.textFaint)
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { EqStore.update { it.copy(mode = EqMode.Graphic) } }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Back to graphic EQ") }
-            TextButton(onClick = actions.pick, modifier = Modifier.heightIn(min = 48.dp)) { Text("Import another") }
-            TextButton(onClick = actions.paste, modifier = Modifier.heightIn(min = 48.dp)) { Text("Paste") }
+            OutlinedButton(onClick = { EqStore.update { it.copy(mode = EqMode.Graphic) } }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.eq_back_to_graphic)) }
+            TextButton(onClick = actions.pick, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.eq_import_another)) }
+            TextButton(onClick = actions.paste, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.eq_paste)) }
         }
-        Text("Importing another replaces this one.", style = MaterialTheme.typography.bodySmall, color = palette.textFaint)
+        Text(stringResource(R.string.eq_import_replaces), style = MaterialTheme.typography.bodySmall, color = palette.textFaint)
         Spacer(Modifier.height(8.dp))
     }
 }
@@ -332,10 +339,10 @@ private fun ErrorCard(message: String, onDismiss: () -> Unit, modifier: Modifier
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
-            Text("Couldn't import this profile", style = MaterialTheme.typography.labelLarge, color = Tokens.Error)
+            Text(stringResource(R.string.eq_import_failed), style = MaterialTheme.typography.labelLarge, color = Tokens.Error)
             Text(message, style = MaterialTheme.typography.bodySmall, color = Palette.current.text)
         }
-        IconButton(onClick = onDismiss, modifier = Modifier.width(48.dp)) { Icon(Icons.Rounded.Close, contentDescription = "Dismiss") }
+        IconButton(onClick = onDismiss, modifier = Modifier.width(48.dp)) { Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.dismiss)) }
     }
 }
 
@@ -343,7 +350,7 @@ private fun ErrorCard(message: String, onDismiss: () -> Unit, modifier: Modifier
 private fun readDocument(context: Context, uri: Uri): Pair<String, String>? = runCatching {
     val name = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
         if (c.moveToFirst()) c.getString(0) else null
-    } ?: "Imported profile"
+    } ?: context.getString(R.string.eq_imported_profile)
     val text = context.contentResolver.openInputStream(uri)?.use { input ->
         val reader = input.reader(Charsets.UTF_8)
         val buf = CharArray(Apo.MAX_CHARS + 1)

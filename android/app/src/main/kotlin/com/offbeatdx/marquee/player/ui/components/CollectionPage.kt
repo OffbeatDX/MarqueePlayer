@@ -1,5 +1,7 @@
 package com.offbeatdx.marquee.player.ui.components
 
+import androidx.compose.ui.res.stringResource
+import com.offbeatdx.marquee.player.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -122,7 +124,7 @@ fun CollectionPage(
         BackButton(onBack, Modifier.padding(top = top + 4.dp, start = 8.dp))
         if (onMore != null) {
             IconButton(onClick = onMore, modifier = Modifier.align(Alignment.TopEnd).padding(top = top + 4.dp, end = 8.dp).size(48.dp)) {
-                Icon(Icons.Rounded.MoreHoriz, contentDescription = "More actions", tint = palette.text)
+                Icon(Icons.Rounded.MoreHoriz, contentDescription = stringResource(R.string.more_actions), tint = palette.text)
             }
         }
     }

@@ -1,5 +1,7 @@
 package com.offbeatdx.marquee.player.ui.search
 
+import androidx.compose.ui.res.stringResource
+import com.offbeatdx.marquee.player.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -135,11 +137,13 @@ fun SearchAllScreen(query: String, kind: String, onBack: () -> Unit, onOpenAlbum
             ((info.visibleItemsInfo.lastOrNull()?.index ?: 0) >= info.totalItemsCount - 8) to info.totalItemsCount
         }.distinctUntilChanged().collect { (near, _) -> if (near) vm.loadMore() }
     }
-    val title = when (kind) {
-        KIND_ARTISTS -> "Artists"
-        KIND_ALBUMS -> "Albums"
-        else -> "Songs"
-    }
+    val title = stringResource(
+        when (kind) {
+            KIND_ARTISTS -> R.string.library_artists
+            KIND_ALBUMS -> R.string.library_albums
+            else -> R.string.search_songs
+        },
+    )
     LazyVerticalGrid(
         columns = GridCells.Adaptive(if (kind == KIND_ALBUMS) AlbumCellMin else 320.dp),
         state = grid,
@@ -161,7 +165,7 @@ fun SearchAllScreen(query: String, kind: String, onBack: () -> Unit, onOpenAlbum
                 BackButton(onBack)
                 Column(Modifier.weight(1f).padding(start = 12.dp)) {
                     Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
-                    Text("“$query”", style = MaterialTheme.typography.bodySmall, color = Palette.current.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(stringResource(R.string.search_quoted, query), style = MaterialTheme.typography.bodySmall, color = Palette.current.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }

@@ -7,20 +7,20 @@ import { SectionHead } from "parts.slint";
 
 export component SystemSection inherits VerticalLayout {
     spacing: 16px;
-    SectionHead { title: "System"; }
+    SectionHead { title: @tr("System"); }
     SettingCard {
         // Without a tray (Linux, no StatusNotifierItem host), closing quits: said, with no choice.
         if Player.no-tray: SettingRow {
             divider: false;
-            label: "Closing the window";
-            hint: "No tray on this desktop, so closing quits. (GNOME needs an AppIndicator extension.)";
+            label: @tr("Closing the window");
+            hint: @tr("No tray on this desktop, so closing quits. (GNOME needs an AppIndicator extension.)");
         }
         if !Player.no-tray: SettingRow {
             divider: false;
-            label: "Closing the window";
+            label: @tr("Closing the window");
             Segmented {
-                label: "Closing the window";
-                options: ["Keep playing in " + PlatformWords.tray-place, "Quit"];
+                label: @tr("Closing the window");
+                options: [@tr("Keep playing in {}", PlatformWords.tray-place), @tr("Quit")];
                 selected: Player.close-quits ? 1 : 0;
                 chosen(i) => {
                     if (i == 1) != Player.close-quits { Actions.toggle-close-action(); }
@@ -30,28 +30,28 @@ export component SystemSection inherits VerticalLayout {
         if Player.autostart-offered: SwitchRow {
             label: PlatformWords.autostart;
             hint: Player.portable
-                ? "Opens in the tray at sign-in. Portable: this adds its path to Windows' startup list."
-                : "Opens in " + PlatformWords.tray-place + " at sign-in.";
+                ? @tr("Opens in the tray at sign-in. Portable: this adds its path to Windows' startup list.")
+                : @tr("Opens in {} at sign-in.", PlatformWords.tray-place);
             checked: Player.autostart;
             toggled => { Actions.toggle-autostart(); }
         }
         if Player.default-apps-offered: SettingRow {
-            label: "Default app for music files";
-            hint: "Choose it in Windows' Default apps.";
+            label: @tr("Default app for music files");
+            hint: @tr("Choose it in Windows' Default apps.");
             TextButton {
-                text: "Choose default apps\u{2026}";
-                label: "Choose default apps for Marquee Player in Windows' settings";
+                text: @tr("Choose default apps\u{2026}");
+                label: @tr("Choose default apps for Marquee Player in Windows' settings");
                 clicked => { Actions.choose-default-apps(); }
             }
         }
         if Player.tray-click-offered: SettingRow {
-            label: "Clicking the tray icon";
+            label: @tr("Clicking the tray icon");
             hint: Player.tray-click-shows
-                ? "Middle click: next track. Wheel: volume."
-                : "Double click: show or hide. Middle click: next track. Wheel: volume.";
+                ? @tr("Middle click: next track. Wheel: volume.")
+                : @tr("Double click: show or hide. Middle click: next track. Wheel: volume.");
             Segmented {
-                label: "Clicking the tray icon";
-                options: ["Play/pause", "Show window"];
+                label: @tr("Clicking the tray icon");
+                options: [@tr("Play/pause"), @tr("Show window")];
                 selected: Player.tray-click-shows ? 1 : 0;
                 chosen(i) => {
                     if (i == 1) != Player.tray-click-shows { Actions.toggle-tray-click(); }
@@ -59,8 +59,8 @@ export component SystemSection inherits VerticalLayout {
             }
         }
         if Player.tray-animation-offered: SwitchRow {
-            label: "Animated tray icon";
-            hint: "Its bars move with the music.";
+            label: @tr("Animated tray icon");
+            hint: @tr("Its bars move with the music.");
             checked: Player.tray-animation;
             toggled => { Actions.toggle-tray-animation(); }
         }

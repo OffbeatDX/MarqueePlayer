@@ -1,5 +1,7 @@
 package com.offbeatdx.marquee.core.eq
 
+import com.offbeatdx.marquee.core.text.TestWords
+import com.offbeatdx.marquee.core.text.Text
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -235,7 +237,7 @@ class EqMathTest {
             val s = 0.999 * sin(2.0 * PI * 20.0 * secs / k * (exp(t / secs * k) - 1.0))
             input[i * 2] = s; input[i * 2 + 1] = s
         }
-        for (preset in Graphic.PRESETS + Graphic.Preset("All +12", List(10) { 12.0 })) {
+        for (preset in Graphic.PRESETS + Graphic.Preset("All +12", Text.EqCustom, List(10) { 12.0 })) {
             val out = input.copyOf()
             settled(EqParams(true, preset.bands), rate).process(out)
             val p = peak(out)
@@ -439,10 +441,10 @@ class EqMathTest {
     @Test
     fun presetsAreRecognisedAndEditedOnesAreCustom() {
         assertEquals("Bass boost", Graphic.presetOf(Graphic.preset("bass boost")!!.gains)?.name)
-        assertEquals("Flat", EqSetting().label)
+        assertEquals("Flat", EqSetting().label(TestWords))
         val edited = Graphic.preset("Vocal")!!.gains.toMutableList().also { it[3] = 2.0 }
         assertEquals(null, Graphic.presetOf(edited))
-        assertEquals("Custom", EqSetting(gains = edited).label)
+        assertEquals("Custom", EqSetting(gains = edited).label(TestWords))
         assertEquals(10, Graphic.PRESETS.size)
         assertTrue(Graphic.PRESETS.map { it.name }.containsAll(listOf("Flat", "Bass boost", "Treble boost", "Vocal", "Loudness")))
     }

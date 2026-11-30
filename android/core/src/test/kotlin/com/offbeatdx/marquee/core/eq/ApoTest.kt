@@ -1,5 +1,7 @@
 package com.offbeatdx.marquee.core.eq
 
+import com.offbeatdx.marquee.core.text.TestWords
+import com.offbeatdx.marquee.core.text.Text
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -14,12 +16,12 @@ class ApoTest {
     private fun fixture(name: String): String =
         javaClass.getResourceAsStream("/autoeq/FiiO FT1 $name.txt")!!.use { it.readBytes().toString(Charsets.UTF_8) }
 
-    private fun ok(text: String): Apo.Profile = when (val r = Apo.read(text)) {
+    private fun ok(text: String): Apo.Profile = when (val r = Apo.read(text, TestWords)) {
         is Apo.Result.Ok -> r.profile
         is Apo.Result.Error -> { fail("$text: line ${r.line}: ${r.message}"); error("") }
     }
 
-    private fun err(text: String): Apo.Result.Error = when (val r = Apo.read(text)) {
+    private fun err(text: String): Apo.Result.Error = when (val r = Apo.read(text, TestWords)) {
         is Apo.Result.Ok -> { fail("$text: read as ${r.profile}"); error("") }
         is Apo.Result.Error -> r
     }
@@ -174,7 +176,7 @@ class ApoTest {
         assertTrue(held.bands[0].gainDb == 24.0 && held.bands[0].freq == 24_000.0)
         assertTrue(held.notes.any { it.contains("held within") })
         for (junk in listOf("Filter: ON PK Fc 1e999 Hz Gain nan dB Q inf", "Filter: ON PK Fc -- Hz Gain .. dB Q ..", "Filter: ON", "Filter:", "Preamp: 1e400 dB", "Filter: ON PK Fc 100 Hz Gain 3 dB Q -1")) {
-            Apo.read(junk) // never throws
+            Apo.read(junk, TestWords) // never throws
         }
     }
 
@@ -205,11 +207,11 @@ class ApoTest {
         val s = EqSetting(enabled = true, mode = EqMode.Profile, gains = Graphic.preset("Loudness")!!.gains, profile = EqProfile("FiiO FT1", profile.bands, profile.preampDb, profile.notes))
         val back = EqSetting.decode(s.encode())
         assertEquals(s, back)
-        assertEquals("FiiO FT1", back.label)
+        assertEquals("FiiO FT1", back.label(TestWords))
         assertEquals(Preamp.Manual(-4.3), back.params().preamp)
         assertEquals(10, back.params().bands.size)
         val graphic = back.copy(mode = EqMode.Graphic)
-        assertEquals("Loudness", graphic.label)
+        assertEquals("Loudness", graphic.label(TestWords))
         assertEquals(Preamp.Auto, graphic.params().preamp)
         assertEquals(EqSetting(), EqSetting.decode("{not json"))
         assertEquals(EqSetting(), EqSetting.decode(null))

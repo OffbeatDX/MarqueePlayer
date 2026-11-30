@@ -1,5 +1,7 @@
 package com.offbeatdx.marquee.player.ui.eq
 
+import androidx.compose.ui.res.stringResource
+import com.offbeatdx.marquee.player.R
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
@@ -53,6 +55,8 @@ fun BandSlider(
     modifier: Modifier = Modifier,
 ) {
     val palette = Palette.current
+    val dbText = stringResource(R.string.eq_db, dbLabel(value))
+    val resetLabel = stringResource(R.string.eq_reset_band)
     val current by rememberUpdatedState(value)
     val change by rememberUpdatedState(onChange)
     val done by rememberUpdatedState(onDone)
@@ -72,10 +76,10 @@ fun BandSlider(
                 .fillMaxWidth()
                 .semantics {
                     contentDescription = spoken
-                    stateDescription = "${dbLabel(value)} dB"
+                    stateDescription = dbText
                     progressBarRangeInfo = ProgressBarRangeInfo(value.toFloat(), -max.toFloat()..max.toFloat(), steps = (2 * max / STEP).toInt() - 1)
                     setProgress { v -> change(snap(v.toDouble())); done(); true }
-                    customActions = listOf(CustomAccessibilityAction("Reset to 0 dB") { change(0.0); done(); true })
+                    customActions = listOf(CustomAccessibilityAction(resetLabel) { change(0.0); done(); true })
                 }
                 .pointerInput(Unit) { detectTapGestures(onDoubleTap = { change(0.0); done() }) }
                 .pointerInput(Unit) {

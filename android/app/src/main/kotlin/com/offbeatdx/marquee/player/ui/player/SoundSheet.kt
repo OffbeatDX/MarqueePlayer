@@ -1,5 +1,12 @@
 package com.offbeatdx.marquee.player.ui.player
 
+import androidx.compose.ui.res.stringResource
+import com.offbeatdx.marquee.player.R
+import com.offbeatdx.marquee.player.i18n.rememberWords
+import androidx.compose.ui.platform.LocalContext
+import com.offbeatdx.marquee.core.text.Text
+import com.offbeatdx.marquee.core.text.Words
+import com.offbeatdx.marquee.player.ui.settings.replayGainLabel
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -91,19 +98,19 @@ fun SoundSheet(np: NowPlaying, queue: List<QueueRow>, onOpenEqualizer: () -> Uni
             Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("Sound", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 4.dp).semantics { heading() })
-            LevellingCard(mode, levellingFor(np, queue, mode))
+            Text(stringResource(R.string.np_sound), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 4.dp).semantics { heading() })
+            LevellingCard(mode, levellingFor(np, queue, mode, rememberWords()))
             EqualizerCard(eq, onOpenEqualizer)
         }
     }
 }
 
 /** What levelling does to the current song: its ReplayGain, and whether its album plays in order. */
-private fun levellingFor(np: NowPlaying, queue: List<QueueRow>, mode: ReplayGainMode): Levelling {
+private fun levellingFor(np: NowPlaying, queue: List<QueueRow>, mode: ReplayGainMode, words: Words): Levelling {
     val pos = queue.indexOfFirst { it.index == np.index }
     val row = queue.getOrNull(pos)?.takeIf { it.songId == np.songId }
     val inOrder = row != null && ReplayGainMath.albumInOrder(queue.map { SongItems.queueEntry(it.song) }, pos, np.shuffle)
-    return Levelling.of(mode, row?.song?.replayGain, inOrder)
+    return Levelling.of(mode, row?.song?.replayGain, inOrder, words)
 }
 
 @Composable
@@ -121,16 +128,18 @@ private fun SoundCard(content: @Composable () -> Unit) {
 @Composable
 private fun LevellingCard(mode: ReplayGainMode, l: Levelling) {
     val palette = Palette.current
+    val context = LocalContext.current
+    val description = stringResource(R.string.sound_levelling_description, stringResource(replayGainLabel(mode)), l.line) +
+        (l.gainDb?.let { " " + stringResource(R.string.sound_levelling_gain, l.figure.replace("−", stringResource(R.string.sound_minus) + " ")) } ?: "")
     SoundCard {
         Column(Modifier.padding(16.dp)) {
             Row(
                 Modifier.semantics(mergeDescendants = true) {
-                    contentDescription = "Volume levelling (ReplayGain): ${mode.name}. ${l.line} " +
-                        (l.gainDb?.let { "${l.figure.replace("−", "minus ")} on this song." } ?: "")
+                    contentDescription = description
                 },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Volume levelling", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                Text(stringResource(R.string.settings_levelling), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                 Text(
                     l.figure,
                     style = if (l.gainDb != null) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.bodyMedium,
@@ -139,10 +148,10 @@ private fun LevellingCard(mode: ReplayGainMode, l: Levelling) {
             }
             Spacer(Modifier.height(10.dp))
             Segmented(
-                name = "Volume levelling",
+                name = stringResource(R.string.settings_levelling),
                 options = ReplayGainMode.entries,
                 selected = mode,
-                label = { it.name },
+                label = { context.getString(replayGainLabel(it)) },
                 onSelect = { PlaybackSettings.replayGain = it },
             )
             Spacer(Modifier.height(8.dp))
@@ -161,7 +170,10 @@ private sealed interface PresetChoice {
 @Composable
 private fun EqualizerCard(eq: EqSetting, onOpenEqualizer: () -> Unit) {
     val palette = Palette.current
+    val words = rememberWords()
     var open by rememberSaveable { mutableStateOf(false) }
+    val expanded = stringResource(if (open) R.string.expanded else R.string.collapsed)
+    val equalizerLabel = stringResource(R.string.settings_equalizer)
     SoundCard {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
@@ -172,18 +184,18 @@ private fun EqualizerCard(eq: EqSetting, onOpenEqualizer: () -> Unit) {
                 Modifier
                     .weight(1f)
                     .clip(RoundedCornerShape(Tokens.RadiusControl))
-                    .clickable(role = Role.Button, onClickLabel = if (open) "Close the presets" else "Choose a preset") { open = !open }
+                    .clickable(role = Role.Button, onClickLabel = stringResource(if (open) R.string.sound_close_presets else R.string.sound_choose_preset)) { open = !open }
                     .padding(4.dp)
-                    .semantics { stateDescription = if (open) "Expanded" else "Collapsed" },
+                    .semantics { stateDescription = expanded },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 EqCurve(eq.bands, eq.enabled, Modifier.width(88.dp).height(44.dp), labels = false)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Equalizer", style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(R.string.settings_equalizer), style = MaterialTheme.typography.titleSmall)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            if (eq.enabled) eq.label else "Off · ${eq.label}",
+                            if (eq.enabled) eq.label(words) else stringResource(R.string.sound_off_label, eq.label(words)),
                             style = MaterialTheme.typography.bodySmall,
                             color = if (eq.enabled) palette.accent else palette.textDim,
                         )
@@ -194,7 +206,7 @@ private fun EqualizerCard(eq: EqSetting, onOpenEqualizer: () -> Unit) {
             Switch(
                 checked = eq.enabled,
                 onCheckedChange = { on -> EqStore.update { it.copy(enabled = on) } },
-                modifier = Modifier.semantics { contentDescription = "Equalizer" },
+                modifier = Modifier.semantics { contentDescription = equalizerLabel },
                 colors = SwitchDefaults.colors(
                     checkedThumbColor = palette.onAccent,
                     checkedTrackColor = palette.accent,
@@ -212,7 +224,7 @@ private fun EqualizerCard(eq: EqSetting, onOpenEqualizer: () -> Unit) {
                     eq.profile?.let { add(PresetChoice.Profile(it.name)) }
                     Graphic.PRESETS.forEach { add(PresetChoice.Builtin(it)) }
                 }
-                if (custom) PresetRow("Custom", Graphic.bands(eq.gains), eq.enabled, chosen = true) { open = false }
+                if (custom) PresetRow(words[Text.EqCustom], Graphic.bands(eq.gains), eq.enabled, chosen = true) { open = false }
                 for (c in choices) {
                     val chosen = when (c) {
                         is PresetChoice.Profile -> eq.playsProfile
@@ -222,7 +234,7 @@ private fun EqualizerCard(eq: EqSetting, onOpenEqualizer: () -> Unit) {
                         is PresetChoice.Profile -> eq.profile!!.bands
                         is PresetChoice.Builtin -> c.preset.bands
                     }
-                    PresetRow(c.name, bands, eq.enabled, chosen) {
+                    PresetRow(if (c is PresetChoice.Builtin) words[c.preset.text] else c.name, bands, eq.enabled, chosen) {
                         // Choosing a preset turns the equalizer on, as the desktop's picker does.
                         EqStore.update {
                             when (c) {
@@ -237,7 +249,7 @@ private fun EqualizerCard(eq: EqSetting, onOpenEqualizer: () -> Unit) {
                 Box(
                     Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onOpenEqualizer).padding(horizontal = 16.dp),
                     contentAlignment = Alignment.CenterStart,
-                ) { Text("Edit equalizer…", style = MaterialTheme.typography.bodyMedium, color = palette.accent) }
+                ) { Text(stringResource(R.string.sound_edit_equalizer), style = MaterialTheme.typography.bodyMedium, color = palette.accent) }
             }
         }
     }

@@ -174,7 +174,8 @@ pub fn offset_text(offset_ms: i64) -> String {
         -1 => "\u{2212}",
         _ => "",
     };
-    format!("{sign}{:.1} s", offset_ms.unsigned_abs() as f64 / 1000.0)
+    let secs = marquee_i18n::dec(offset_ms.unsigned_abs() as f64 / 1000.0, 1);
+    format!("{sign}{}", marquee_i18n::tr!("seconds, short" => "{} s", secs))
 }
 
 // ---- Writing lyrics ------------------------------------------------------------------------

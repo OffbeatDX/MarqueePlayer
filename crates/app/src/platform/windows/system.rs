@@ -56,6 +56,21 @@ pub fn font_here(family: &str) -> String {
     if family.to_lowercase().starts_with("segoe ui variable") && !segoe_variable() { "Segoe UI".to_owned() } else { family.to_owned() }
 }
 
+/// The fonts Han text is drawn with in the forms asked for (`cjk_fonts`), in order: those
+/// Windows 10 and 11 install for every language, each region's UI cut first.
+pub fn han_fonts(forms: crate::cjk_fonts::Han) -> &'static [&'static str] {
+    use crate::cjk_fonts::Han;
+    match forms {
+        Han::Simplified => &["Microsoft YaHei UI", "Microsoft YaHei"],
+        Han::Traditional => &["Microsoft JhengHei UI", "Microsoft JhengHei"],
+        Han::Japanese => &["Yu Gothic UI", "Meiryo UI", "Meiryo"],
+        Han::Korean => &["Malgun Gothic"],
+    }
+}
+
+/// After all of `han_fonts`: the rarer characters (CJK extensions B and on), where installed.
+pub const HAN_RARE: &[&str] = &["SimSun", "SimSun-ExtB", "SimSun-ExtG", "MingLiU-ExtB"];
+
 /// Is Segoe UI Variable installed (Windows 11 has it; Windows 10 does not)?
 fn segoe_variable() -> bool {
     static HAS: OnceLock<bool> = OnceLock::new();
@@ -72,16 +87,16 @@ pub fn os_version() -> &'static str {
 /// build 22000 on.
 pub fn windows_name(major: u32, minor: u32, build: u32, display: &str, ubr: Option<u32>) -> String {
     let name = match (major, minor) {
-        (10, 0) if build >= 22_000 => "Windows 11".to_owned(),
-        (10, 0) => "Windows 10".to_owned(),
-        _ => format!("Windows {major}.{minor}"),
+        (10, 0) if build >= 22_000 => tr!("Windows 11"),
+        (10, 0) => tr!("Windows 10"),
+        _ => tr!("Windows {}.{}", major, minor),
     };
     let display = if display.is_empty() { String::new() } else { format!(" {display}") };
     let build = match ubr {
         Some(u) => format!("{build}.{u}"),
         None => build.to_string(),
     };
-    format!("{name}{display} (build {build})")
+    tr!("{}{} (build {})", name, display, build)
 }
 
 fn read_windows_version() -> String {
@@ -102,7 +117,7 @@ fn read_windows_version() -> String {
     let mut v = OsVersionInfoW { size: std::mem::size_of::<OsVersionInfoW>() as u32, major: 0, minor: 0, build: 0, platform: 0, service_pack: [0; 128] };
     // SAFETY: RtlGetVersion fills the structure it is given, whose size field is set.
     if unsafe { RtlGetVersion(&mut v) } != 0 {
-        return "Windows (version unknown)".into();
+        return tr!("Windows (version unknown)");
     }
     const KEY: &str = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion";
     windows_name(v.major, v.minor, v.build, &registry_string(KEY, "DisplayVersion").unwrap_or_default(), registry_dword(KEY, "UBR"))
@@ -353,48 +368,49 @@ pub fn gui_objects() -> (u32, u32) {
 
 /// About's credits for what only the Windows build links (`about::credits`).
 pub const CREDITS_SOUND: &[crate::about::Credit] =
-    &[crate::about::Credit { name: "wasapi", what: "Sound output through Windows", licence: "MIT", package: "wasapi", package_licence: "MIT" }];
+    &[crate::about::Credit { name: "wasapi", what: tr_noop!("Sound output through Windows"), licence: "MIT", package: "wasapi", package_licence: "MIT" }];
 pub const CREDITS_DESKTOP: &[crate::about::Credit] = &[crate::about::Credit {
     name: "souvlaki",
-    what: "Media keys and the Windows media overlay",
+    what: tr_noop!("Media keys and the Windows media overlay"),
     licence: "MIT",
     package: "souvlaki",
     package_licence: "MIT",
 }];
 pub const CREDITS_SYSTEM: &[crate::about::Credit] = &[crate::about::Credit {
     name: "windows-sys",
-    what: "Windows API bindings",
+    what: tr_noop!("Windows API bindings"),
     licence: "MIT or Apache-2.0",
     package: "windows-sys",
     package_licence: "MIT OR Apache-2.0",
 }];
 /// What wgpu drives under Skia here.
-pub const GPU_API_UNDER_SKIA: &str = "Direct3D 12 under Skia";
+pub const GPU_API_UNDER_SKIA: &str = tr_noop!("Direct3D 12 under Skia");
 /// The target About's credits test checks the dependencies of.
 #[cfg_attr(not(test), allow(dead_code))]
 pub const TARGET_TRIPLE: &str = "x86_64-pc-windows-msvc";
 
 /// The words that name the system in the UI.
 pub const WORDS: crate::platform::Words = crate::platform::Words {
-    tagline: "A local-first, artwork-forward music player for Windows.",
-    show_in: "Show in Explorer",
-    show_file: "Show the file in Explorer",
-    show_folder: "Show the album's folder in Explorer",
-    open_folder_in: " in Explorer",
-    copy_names: "Windows",
-    copy_label: "Copy the version, Windows version and renderer, for a bug report",
-    default_output: "System default: follows Windows' choice.",
-    exclusive_title: "Exclusive mode",
-    exclusive_hint: "Bit-perfect. Other apps go silent while it plays.",
-    exclusive_more: "The device is let go a few seconds into a pause, and when playback stops.",
-    profile: "user profile (AppData)",
-    tray_place: "the tray",
+    tagline: tr_noop!("A local-first, artwork-forward music player for Windows."),
+    show_in: tr_noop!("Show in Explorer"),
+    show_file: tr_noop!("Show the file in Explorer"),
+    show_folder: tr_noop!("Show the album's folder in Explorer"),
+    open_folder_in: tr_noop!(" in Explorer"),
+    copy_names: tr_noop!("Windows"),
+    copy_label: tr_noop!("Copy the version, Windows version and renderer, for a bug report"),
+    default_output: tr_noop!("System default: follows Windows' choice."),
+    exclusive_title: tr_noop!("Exclusive mode"),
+    exclusive_hint: tr_noop!("Bit-perfect. Other apps go silent while it plays."),
+    exclusive_more: tr_noop!("The device is let go a few seconds into a pause, and when playback stops."),
+    profile: tr_noop!("user profile (AppData)"),
+    tray_place: tr_noop!("the tray"),
     output_more: "",
-    autostart: "Start with Windows",
+    autostart: tr_noop!("Start with Windows"),
 };
 
+/// `WORDS` in the language in use.
 pub fn words() -> crate::platform::Words {
-    WORDS
+    WORDS.translated()
 }
 
 /// This process's memory (private bytes and peak working set, in MB) and open handles (the
@@ -426,6 +442,58 @@ mod tests {
         assert_eq!(windows_name(10, 0, 19045, "22H2", Some(5131)), "Windows 10 22H2 (build 19045.5131)");
         assert_eq!(windows_name(10, 0, 22000, "", None), "Windows 11 (build 22000)");
         assert!(os_version().starts_with("Windows"), "{}", os_version());
+    }
+
+    /// Han text takes each language's own fonts first, the generic lists (no Han font on
+    /// Windows) stay as they were, and every character of every catalog (translations/) has a
+    /// font: the theme's, or one in Han's fallback for that language.
+    #[test]
+    fn every_catalog_character_has_a_font() {
+        use crate::cjk_fonts::{has, plan, system_answers, Original};
+        use slint::fontique_012::fontique::{Collection, CollectionOptions, SourceCache};
+        let mut c = Collection::new(CollectionOptions { shared: false, system_fonts: true });
+        let mut sc = SourceCache::default();
+        let original = Original::read(&mut c);
+        let system = ["en-GB"];
+        let answers = system_answers(&system);
+        let names = |c: &mut Collection, ids: &[_]| -> Vec<String> { ids.iter().filter_map(|id| c.family_name(*id).map(str::to_owned)).collect() };
+        for (lang, lead) in [("zh-Hans", "Microsoft YaHei UI"), ("zh-Hant", "Microsoft JhengHei UI"), ("ja", "Yu Gothic UI"), ("ko", "Malgun Gothic")] {
+            let p = plan(&mut c, &original, &answers, lang, &system);
+            assert_eq!(names(&mut c, &p.hani)[0], lead, "{lang}");
+            assert_eq!(p.lead.and_then(|id| c.family_name(id).map(str::to_owned)).as_deref(), Some(lead), "{lang}");
+            for (g, ids) in &p.generics {
+                assert!(original.generics_of(*g) == ids.as_slice(), "{lang}: {g:?} changed");
+            }
+        }
+        // English: what the system chose leads, the regions' fonts follow.
+        let p = plan(&mut c, &original, &answers, "en-GB", &system);
+        let en = names(&mut c, &p.hani);
+        assert!(en.iter().any(|n| n == "Microsoft YaHei UI") && en.iter().any(|n| n == "Microsoft JhengHei UI"), "{en:?}");
+        assert!(p.lead.is_none());
+
+        let theme = c.family_id(&ui_font()).expect("the UI font");
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../translations");
+        let mut missing = Vec::new();
+        let mut languages = 0;
+        for dir in std::fs::read_dir(&root).expect("translations/").flatten().filter(|d| d.path().is_dir()) {
+            let lang = dir.file_name().to_string_lossy().into_owned();
+            let ids = plan(&mut c, &original, &answers, &lang, &system).hani;
+            let mut chars: Vec<char> = Vec::new();
+            for po in std::fs::read_dir(dir.path().join("LC_MESSAGES")).expect("LC_MESSAGES").flatten() {
+                let text = std::fs::read_to_string(po.path()).expect("catalog");
+                chars.extend(text.lines().filter(|l| !l.starts_with('#')).flat_map(str::chars));
+            }
+            chars.sort_unstable();
+            chars.dedup();
+            languages += 1;
+            for ch in chars.into_iter().filter(|ch| !ch.is_control() && !ch.is_whitespace()) {
+                if !has(&mut c, &mut sc, theme, ch) && !ids.iter().any(|id| has(&mut c, &mut sc, *id, ch)) {
+                    missing.push(format!("{lang}: {ch} U+{:04X}", ch as u32));
+                }
+            }
+        }
+        assert!(languages >= 14, "{languages} catalogs in {}", root.display());
+        assert!(missing.is_empty(), "no font for:\n{}", missing.join("\n"));
     }
 
     /// The offset at an instant agrees with the offset now and with the local date, in summer

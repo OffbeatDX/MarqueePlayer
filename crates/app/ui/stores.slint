@@ -45,12 +45,12 @@ export global Dialog {
 
     // The name prompt: its title, the name, a note under the field ("" for none), the
     // confirming button's text ("Create", or "Add to existing" after a duplicate name).
-    in-out property <string> prompt-title: "New playlist";
+    in-out property <string> prompt-title: @tr("New playlist");
     in-out property <string> prompt-text;
     in-out property <string> prompt-note;
-    in-out property <string> prompt-confirm: "Create";
+    in-out property <string> prompt-confirm: @tr("Create");
     // The field's placeholder ("Preset name" when the equalizer asks).
-    in-out property <string> prompt-placeholder: "Playlist name";
+    in-out property <string> prompt-placeholder: @tr("Playlist name");
 
     // The clash prompt: what it asks, how many tracks each has, what the choices do, whether
     // Replace is offered; the clashes still to come in a batch ("do the same for the rest"
@@ -69,6 +69,8 @@ export global Dialog {
 export global Meta {
     // "TRACK" or "ALBUM", the title, the artist line, which tag blocks the file has.
     in-out property <string> eyebrow;
+    // The view is an album's (else a track's): the eyebrow is in the language shown.
+    in-out property <bool> is-album;
     in-out property <string> title;
     in-out property <string> subtitle;
     in-out property <string> blocks;
@@ -207,6 +209,8 @@ export global Chrome {
     // Settings > Interface > Interface size, percent, and as shown ("110%").
     in-out property <int> zoom: 100;
     in-out property <string> zoom-text: "100%";
+    // Settings > Interface > Language, as its row shows it: "System" or a language's own name.
+    in-out property <string> language-label;
     callback minimize();
     callback toggle-maximize();
     callback close();
@@ -250,12 +254,13 @@ export global Nav {
     // The width the page has (the window less pinned sidebars), set by the window: track
     // lists show a technical details column only where it leaves the title its room.
     in-out property <length> content-width: 1440px;
-    // Name of the current page, shown in the navigation pill.
-    in-out property <string> title: "Home";
+    // Name of the current page, shown in the navigation pill (set by Rust on every page change;
+    // until then, at start, the first page's).
+    in-out property <string> title: @tr("Home");
     // A short note in the pill ("Nothing to go back to"), cleared by Rust.
     in-out property <string> flash;
     // Last side-button / browser-key input, shown with Ctrl+Shift+D (diagnostics).
-    in-out property <string> input-readout: "No side-button input received yet";
+    in-out property <string> input-readout: @tr("No side-button input received yet");
     in-out property <bool> show-input-readout;
     in-out property <bool> sidebar-pinned;
     // Set by the hotkey; the sidebar opens while true.
@@ -304,7 +309,7 @@ export global ShelfPage {
 // Browse pages: Artists (or an artist search in full), and Genres / Labels. Each tile is
 // an AlbumCard: title the name, artist line "12 albums", cover from one of its albums.
 export global Browse {
-    in-out property <string> artists-title: "Artists";
+    in-out property <string> artists-title: @tr("Artists");
     in-out property <[AlbumCard]> artists;
     in-out property <int> artists-count;
     in-out property <[AlbumCard]> groups;
@@ -543,7 +548,7 @@ export global Sound {
     // full for a screen reader and the tooltip.
     in-out property <string> level-value;
     in-out property <bool> level-gain;
-    in-out property <string> level-line: "Every song at the same loudness.";
+    in-out property <string> level-line: @tr("Every song at the same loudness.");
     in-out property <string> level-spoken;
     // Its foot: where it plays ("Speakers · Focusrite USB"), what reaches the device, short
     // ("Shared 48 kHz · resampled from 44.1"; "Not playing"), and both in full (Settings >
@@ -840,14 +845,14 @@ export global Visualizer {
     in-out property <int> preset;
     in-out property <string> look-name: "Classic";
     in-out property <[VizPresetRow]> presets: [
-        { name: "Classic", hint: "Bars in the cover's colour, behind the page" },
-        { name: "Prism", hint: "A bright line in a soft spectrum" },
-        { name: "Skyline", hint: "Fine bars, low notes in the middle" },
-        { name: "Calm", hint: "A slow, soft line" },
-        { name: "Bonfire", hint: "Sparks rising from a glowing line" },
-        { name: "Halo", hint: "A glowing ring around the cover" },
-        { name: "Saturn", hint: "A tilted ring of dust round the cover" },
-        { name: "Eclipse", hint: "A glow at the cover's rim, flaring on the beat" },
+        { name: "Classic", hint: @tr("Bars in the cover's colour, behind the page") },
+        { name: "Prism", hint: @tr("A bright line in a soft spectrum") },
+        { name: "Skyline", hint: @tr("Fine bars, low notes in the middle") },
+        { name: "Calm", hint: @tr("A slow, soft line") },
+        { name: "Bonfire", hint: @tr("Sparks rising from a glowing line") },
+        { name: "Halo", hint: @tr("A glowing ring around the cover") },
+        { name: "Saturn", hint: @tr("A tilted ring of dust round the cover") },
+        { name: "Eclipse", hint: @tr("A glow at the cover's rim, flaring on the beat") },
     ];
     // The user's presets: how many; the one the look is ("" for none); the one it was chosen
     // from and has changed since ("" for none: "Update" saves to it).
@@ -864,7 +869,7 @@ export global Visualizer {
     in-out property <bool> trial-identical;
     in-out property <string> trial-text;
     in-out property <int> trial-shown;
-    out property <[string]> styles: ["Bars", "Line", "Ring", "Bonfire"];
+    out property <[string]> styles: [@tr("Bars"), @tr("Line"), @tr("Ring"), @tr("Bonfire")];
     // The kind of ring (its index in `visualizer::look::Style::RING`; -1 when the style is not Ring),
     // whether its cover pulses with the beat, and how large the cover is drawn right now (1,
     // or a little more at a beat).
@@ -872,15 +877,15 @@ export global Visualizer {
     in-out property <bool> cover-pulse: true;
     in-out property <float> cover-scale: 1.0;
     out property <[{name: string, hint: string}]> schemes: [
-        { name: "Accent", hint: "The cover's colour" },
-        { name: "Cover", hint: "The cover's own colours" },
-        { name: "Classic", hint: "Green, yellow and red" },
-        { name: "Prism", hint: "Pink through mint to lavender" },
-        { name: "Rainbow", hint: "Every hue" },
-        { name: "Ember", hint: "Deep red to glowing orange" },
-        { name: "Ice", hint: "Deep blue to white" },
-        { name: "Sunset", hint: "Violet, rose and peach" },
-        { name: "Custom", hint: "Three colours you choose" },
+        { name: @tr("Accent"), hint: @tr("The cover's colour") },
+        { name: @tr("Cover"), hint: @tr("The cover's own colours") },
+        { name: @tr("Classic"), hint: @tr("Green, yellow and red") },
+        { name: @tr("Prism"), hint: @tr("Pink through mint to lavender") },
+        { name: @tr("Rainbow"), hint: @tr("Every hue") },
+        { name: @tr("Ember"), hint: @tr("Deep red to glowing orange") },
+        { name: @tr("Ice"), hint: @tr("Deep blue to white") },
+        { name: @tr("Sunset"), hint: @tr("Violet, rose and peach") },
+        { name: @tr("Custom"), hint: @tr("Three colours you choose") },
     ];
     in-out property <int> style;
     in-out property <int> colours;
@@ -977,7 +982,7 @@ export global AboutView {
 // Settings > Playback (output.rs).
 export global Output {
     // The choice: "System default" or the device's name.
-    in-out property <string> device-label: "System default";
+    in-out property <string> device-label: @tr("System default");
     // Where it plays now, or why not where chosen.
     in-out property <string> status;
     in-out property <bool> exclusive;
@@ -1256,6 +1261,8 @@ export global Actions {
     callback sound-device(int);
     // Settings > Playback: the device menu, under its button; exclusive mode on or off.
     callback output-menu(length, length);
+    // Settings > Interface > Language: the languages' menu, at a window point (language.rs).
+    callback language-menu(length, length);
     callback toggle-exclusive();
     // Play from a line of synced lyrics.
     callback lyrics-seek(int);
@@ -1643,7 +1650,7 @@ export global ListenStats {
     // Under the sentence, when nothing has been played yet: how plays are counted.
     in-out property <string> hero-note;
     // "Play your top 50" (fewer when the period has fewer tracks).
-    in-out property <string> top-label: "Play your top 50";
+    in-out property <string> top-label: @tr("Play your top 50");
     in-out property <[ListenTile]> tiles;
     // "When you listened": the bars, what one is ("hours per day"), the scale's labels from the
     // bottom up, and the average (0 to 1 of the scale, and in words).

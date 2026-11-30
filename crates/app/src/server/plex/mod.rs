@@ -180,7 +180,7 @@ impl Client {
         let pair = id.strip_prefix("plex:").and_then(|s| s.split_once(':'));
         match pair {
             Some((machine, key)) if machine == self.machine_id => Ok(key),
-            _ => Err(Error::NotFound("item belongs to a different Plex server".into())),
+            _ => Err(Error::NotFound(tr!("item belongs to a different Plex server"))),
         }
     }
 
@@ -211,9 +211,9 @@ fn server_info(info: &Value) -> Result<ServerInfo, Error> {
 
 fn status_error(status: u16) -> Error {
     match status {
-        401 => Error::WrongCredentials { code: 401, message: "Plex refused the access token".into() },
-        403 => Error::NotPermitted("Plex denied access".into()),
-        404 | 410 => Error::NotFound("Plex item unavailable".into()),
+        401 => Error::WrongCredentials { code: 401, message: tr!("Plex refused the access token") },
+        403 => Error::NotPermitted(tr!("Plex denied access")),
+        404 | 410 => Error::NotFound(tr!("Plex item unavailable")),
         _ => Error::Server { code: None, http_status: Some(status), message: String::new() },
     }
 }
@@ -224,9 +224,9 @@ fn bad(message: &'static str) -> Error {
 
 /// The same device identity appears in account authorization, discovery and PMS requests.
 fn with_headers<T>(accept: &str, client_id: &str, token: Option<&str>, send: impl FnOnce(&[&str]) -> T) -> T {
-    let id = format!("X-Plex-Client-Identifier: {client_id}");
+    let id = format!("X-Plex-Client-Identifier: {}", client_id);
     let platform = format!("X-Plex-Platform: {}", std::env::consts::OS);
-    let token = token.map(|t| format!("X-Plex-Token: {t}"));
+    let token = token.map(|t| format!("X-Plex-Token: {}", t));
     let mut headers = vec![accept, "X-Plex-Product: Marquee Player", concat!("X-Plex-Version: ", env!("APP_VERSION")), &platform, &id];
     headers.extend(token.as_deref());
     send(&headers)

@@ -1,8 +1,12 @@
 package com.offbeatdx.marquee.player.ui.player
 
+import androidx.compose.ui.res.stringResource
+import com.offbeatdx.marquee.player.R
+import com.offbeatdx.marquee.player.i18n.AppText
 import androidx.compose.material.icons.rounded.Stop
 import com.offbeatdx.marquee.player.ui.radio.StationArt
 import com.offbeatdx.marquee.player.ui.radio.StationHeart
+import com.offbeatdx.marquee.player.ui.radio.LivePill
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -75,6 +79,9 @@ fun MiniPlayer(
     onFavourite: (() -> Unit)? = null,
 ) {
     val palette = Palette.current
+    val openNowPlaying = stringResource(R.string.np_open)
+    val previousLabel = stringResource(R.string.np_previous)
+    val nextLabel = stringResource(R.string.np_next)
     val scope = rememberCoroutineScope()
     val dragX = remember { Animatable(0f) }
     var width by remember { mutableIntStateOf(0) }
@@ -131,11 +138,11 @@ fun MiniPlayer(
                     total += amount
                 }
             }
-            .clickable(onClickLabel = "Open Now Playing", onClick = onOpen)
+            .clickable(onClickLabel = openNowPlaying, onClick = onOpen)
             .semantics {
                 customActions = listOf(
-                    CustomAccessibilityAction("Previous") { onPrevious(); true },
-                    CustomAccessibilityAction("Next") { onNext(); true },
+                    CustomAccessibilityAction(previousLabel) { onPrevious(); true },
+                    CustomAccessibilityAction(nextLabel) { onNext(); true },
                 )
             },
     ) {
@@ -153,7 +160,15 @@ fun MiniPlayer(
             else CoverImage(np.coverArt, Modifier.size(42.dp), shape = RoundedCornerShape(6.dp))
             Column(Modifier.weight(1f).padding(start = 8.dp)) {
                 Text(np.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (np.artist.isNotEmpty()) {
+                if (np.live && np.playingOrWill) {
+                    // A station on air: the red LIVE pill, as in Now Playing and on the widgets.
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        LivePill(Modifier.padding(top = 2.dp, end = 6.dp))
+                        if (np.artist.isNotEmpty()) {
+                            Text(np.artist, style = MaterialTheme.typography.bodySmall, color = palette.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                } else if (np.artist.isNotEmpty()) {
                     Text(np.artist, style = MaterialTheme.typography.bodySmall, color = palette.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
@@ -161,7 +176,7 @@ fun MiniPlayer(
                 IconButton(onClick = onFavourite, modifier = Modifier.size(48.dp)) {
                     Icon(
                         if (np.favourite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                        contentDescription = if (np.favourite) "Remove from favourites" else "Add to favourites",
+                        contentDescription = stringResource(if (np.favourite) R.string.core_now_favourite_remove else R.string.core_now_favourite_add),
                         tint = if (np.favourite) palette.accent else palette.textDim,
                         modifier = Modifier.size(22.dp),
                     )
@@ -172,12 +187,12 @@ fun MiniPlayer(
             IconButton(onClick = onTogglePlay, modifier = Modifier.size(48.dp)) {
                 Icon(
                     if (np.playingOrWill) (if (np.live) Icons.Rounded.Stop else Icons.Rounded.Pause) else Icons.Rounded.PlayArrow,
-                    contentDescription = if (np.playingOrWill) (if (np.live) "Stop" else "Pause") else "Play",
+                    contentDescription = stringResource(if (np.playingOrWill) (if (np.live) R.string.core_now_stop else R.string.core_now_pause) else R.string.core_now_play),
                     modifier = Modifier.size(28.dp),
                 )
             }
             IconButton(onClick = onNext, enabled = np.hasNext, modifier = Modifier.size(48.dp)) {
-                Icon(Icons.Rounded.SkipNext, contentDescription = "Next", modifier = Modifier.size(24.dp))
+                Icon(Icons.Rounded.SkipNext, contentDescription = nextLabel, modifier = Modifier.size(24.dp))
             }
         }
     }
@@ -195,7 +210,7 @@ fun rememberFavouriteToggle(player: PlayerConnection): () -> Unit {
             scope.launch {
                 when (player.toggleFavourite()) {
                     FavouriteResult.ReadOnly -> Library.postReadOnly()
-                    FavouriteResult.Failed -> Library.post("Couldn't change the favourite")
+                    FavouriteResult.Failed -> Library.post(AppText.get(R.string.favourite_failed))
                     FavouriteResult.Done -> Unit
                 }
             }

@@ -22,7 +22,8 @@ path = "src/main.rs"
 # notifier of the frame-timing benches (`MP_BENCH=grid|sidebar|playlist`) only through its
 # graphics API, which it has only with that feature; without it they saw no frame. It changes
 # nothing else unless the app asks Slint for a wgpu device of its own, which it does not.
-bench = ["subsonic/mock", "listenbrainz/mock", "slint/unstable-wgpu-30"]
+# It also builds in the pseudo-locale (`marquee-i18n/pseudo`, docs/testing.md).
+bench = ["subsonic/mock", "listenbrainz/mock", "slint/unstable-wgpu-30", "marquee-ui/pseudo", "marquee-i18n/pseudo"]
 # Skia on OpenGL (`SLINT_BACKEND=winit-skia-opengl`), for the frame-timing benches on that
 # renderer instead of the wgpu surface the app uses. Implies `bench`. Not in release builds:
 #   cargo build --release -p marquee-player --features bench-opengl
@@ -31,6 +32,8 @@ bench-opengl = ["bench", "slint/renderer-skia-opengl"]
 [dependencies]
 # The UI markup is in ui/ here; crates/ui compiles it (see its Cargo.toml for why).
 marquee-ui = { path = "../ui" }
+# The languages and `tr!` (docs/translating.md).
+marquee-i18n = { path = "../i18n" }
 player-core = { path = "../player-core" }
 library = { path = "../library" }
 http-client = { path = "../http" }
@@ -39,7 +42,9 @@ listenbrainz = { path = "../listenbrainz" }
 discord-ipc = { path = "../discord-ipc" }
 lrclib = { path = "../lrclib" }
 subsonic = { path = "../subsonic" }
-slint = { workspace = true, features = ["raw-window-handle-06"] }
+# `unstable-fontique-012`: the font collection Slint draws with, for Han text (`cjk_fonts`;
+# fontique 0.12, already in the tree).
+slint = { workspace = true, features = ["raw-window-handle-06", "unstable-fontique-012"] }
 log.workspace = true
 rusqlite.workspace = true
 crossbeam-channel.workspace = true
@@ -50,6 +55,9 @@ walkdir.workspace = true
 raw-window-handle = "0.6"
 rfd = "0.18.0"
 toml = "1.2.1"
+# The system's preferred languages, for Settings > Interface > Language's System (language.rs);
+# already in the tree through Slint.
+sys-locale = "0.3.2"
 
 [dev-dependencies]
 # The Navidrome stand-in for the server tests (server/sync.rs, server/write.rs).

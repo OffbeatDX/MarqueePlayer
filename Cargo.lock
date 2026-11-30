@@ -2721,6 +2721,7 @@ dependencies = [
  "libc",
  "lofty",
  "log",
+ "marquee-i18n",
  "objc2-core-foundation",
  "objc2-core-services",
  "player-core",
@@ -2933,6 +2934,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "marquee-i18n"
+version = "0.1.0"
+
+[[package]]
 name = "marquee-player"
 version = "0.1.0"
 dependencies = [
@@ -2950,6 +2955,7 @@ dependencies = [
  "lrclib",
  "lyon_extra",
  "lyon_path",
+ "marquee-i18n",
  "marquee-ui",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
@@ -2967,6 +2973,7 @@ dependencies = [
  "slint",
  "souvlaki",
  "subsonic",
+ "sys-locale",
  "toml",
  "walkdir",
  "windows-sys 0.61.2",
@@ -3927,6 +3934,7 @@ dependencies = [
  "crossbeam-channel",
  "libc",
  "log",
+ "marquee-i18n",
  "objc2-audio-toolbox",
  "objc2-core-audio",
  "objc2-core-audio-types",

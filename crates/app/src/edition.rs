@@ -92,11 +92,11 @@ impl Edition {
     /// About's line for it.
     pub fn describe(&self) -> String {
         match self {
-            Edition::Portable(p) => format!("Portable: everything it keeps is in {}, beside the app.", p.folder.display()),
-            Edition::Installed { all_users: false } => "Installed for you.".to_owned(),
-            Edition::Installed { all_users: true } => "Installed for everyone on this computer.".to_owned(),
-            Edition::AppImage => "AppImage: your files are kept in your home folder.".to_owned(),
-            Edition::Standalone => format!("Not installed: its files are in your {}.", crate::platform::system::words().profile),
+            Edition::Portable(p) => tr!("Portable: everything it keeps is in {}, beside the app.", p.folder.display()),
+            Edition::Installed { all_users: false } => tr!("Installed for you."),
+            Edition::Installed { all_users: true } => tr!("Installed for everyone on this computer."),
+            Edition::AppImage => tr!("AppImage: your files are kept in your home folder."),
+            Edition::Standalone => tr!("Not installed: its files are in your {}.", crate::platform::system::words().profile),
         }
     }
 }
@@ -126,7 +126,7 @@ pub fn check_writable(paths: &Paths) -> Result<(), String> {
             } else {
                 e
             };
-            return Err(format!("{}: {err}", dir.display()));
+            return Err(format!("{}: {}", dir.display(), err));
         }
         let probe = dir.join(format!(".write-test-{}", std::process::id()));
         std::fs::write(&probe, b"x").map_err(|e| format!("{}: {e}", dir.display()))?;

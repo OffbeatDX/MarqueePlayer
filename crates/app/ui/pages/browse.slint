@@ -97,7 +97,7 @@ component AlbumGridView inherits Rectangle {
                 }
                 if root.random: VerticalLayout {
                     alignment: center;
-                    TextButton { text: "Reshuffle"; glyph: Icons.shuffle; clicked => { root.reshuffle(); } }
+                    TextButton { text: @tr("Reshuffle"); glyph: Icons.shuffle; clicked => { root.reshuffle(); } }
                 }
             }
             // The page's own controls, at the right of the title row.
@@ -194,19 +194,19 @@ component AlbumGridView inherits Rectangle {
 
 export component AlbumsPage inherits Rectangle {
     view := AlbumGridView {
-        title: "Albums";
-        subtitle: Grid.filter != "" ? Grid.count + " of " + Grid.total + " albums" : Grid.total + " albums";
+        title: @tr("Albums");
+        subtitle: Grid.filter != "" ? @tr("{} of {n} album" | "{} of {n} albums" % Grid.total, Grid.count) : @tr("{n} album" | "{n} albums" % Grid.total);
         albums: Grid.albums;
         count: Grid.count;
         scroll <=> Grid.content-y;
-        empty-text: Grid.filter != "" ? "No albums match “" + Grid.filter + "”" : "";
+        empty-text: Grid.filter != "" ? @tr("No albums match “{}”", Grid.filter) : "";
         // Narrows the grid as you type (title, artist); Enter goes to the covers, Esc clears.
         VerticalLayout {
             alignment: center;
             LineField {
                 width: 240px;
                 text <=> Grid.filter;
-                placeholder: "Filter albums";
+                placeholder: @tr("Filter albums");
                 edited(t) => { Actions.grid-filter(t); }
                 accepted => { view.focus-grid(); }
                 escape => { Grid.filter = ""; Actions.grid-filter(""); }
@@ -215,8 +215,8 @@ export component AlbumsPage inherits Rectangle {
         VerticalLayout {
             alignment: center;
             TextButton {
-                text: "Sort: " + Grid.sort-label;
-                label: "Sort by " + Grid.sort-label;
+                text: @tr("Sort: {}", Grid.sort-label);
+                label: @tr("Sort by {}", Grid.sort-label);
                 clicked => { Actions.grid-sort-menu(self.absolute-position.x, self.absolute-position.y + self.height + 6px); }
             }
         }
@@ -224,8 +224,8 @@ export component AlbumsPage inherits Rectangle {
             alignment: center;
             IconButton {
                 glyph: Grid.descending ? Icons.down : Icons.up;
-                tooltip: Grid.descending ? "Descending" : "Ascending";
-                label: Grid.descending ? "Descending, change to ascending" : "Ascending, change to descending";
+                tooltip: Grid.descending ? @tr("Descending") : @tr("Ascending");
+                label: Grid.descending ? @tr("Descending, change to ascending") : @tr("Ascending, change to descending");
                 clicked => { Actions.grid-toggle-direction(); }
             }
         }
@@ -236,7 +236,7 @@ export component AlbumsPage inherits Rectangle {
 export component ShelfAllPage inherits Rectangle {
     AlbumGridView {
         title: ShelfPage.title;
-        subtitle: ShelfPage.count == 1 ? "1 album" : ShelfPage.count + " albums";
+        subtitle: @tr("{n} album" | "{n} albums" % ShelfPage.count);
         albums: ShelfPage.albums;
         count: ShelfPage.count;
         random: ShelfPage.random;
@@ -251,7 +251,7 @@ export component ShelfAllPage inherits Rectangle {
 export component ArtistsPage inherits Rectangle {
     AlbumGridView {
         title: Browse.artists-title;
-        subtitle: Browse.artists-count == 1 ? "1 artist" : Browse.artists-count + " artists";
+        subtitle: @tr("{n} artist" | "{n} artists" % Browse.artists-count);
         albums: Browse.artists;
         count: Browse.artists-count;
         kind: "artist";
@@ -263,19 +263,19 @@ export component ArtistsPage inherits Rectangle {
 export component GroupsPage inherits Rectangle {
     in property <bool> labels;
     AlbumGridView {
-        title: root.labels ? "Labels" : "Genres";
-        subtitle: Browse.groups-count == 1 ? (root.labels ? "1 label" : "1 genre") : Browse.groups-count + (root.labels ? " labels" : " genres");
+        title: root.labels ? @tr("Labels") : @tr("Genres");
+        subtitle: root.labels ? @tr("{n} label" | "{n} labels" % Browse.groups-count) : @tr("{n} genre" | "{n} genres" % Browse.groups-count);
         albums: Browse.groups;
         count: Browse.groups-count;
         kind: "group";
         scroll <=> Nav.page-scroll;
-        empty-text: root.labels ? "No album has a label tag." : "No album has a genre tag.";
+        empty-text: root.labels ? @tr("No album has a label tag.") : @tr("No album has a genre tag.");
         VerticalLayout {
             alignment: center;
             HorizontalLayout {
                 spacing: 8px;
-                TextButton { text: "Genres"; primary: !root.labels; clicked => { Nav.go(Page.genres); } }
-                TextButton { text: "Labels"; primary: root.labels; clicked => { Nav.go(Page.labels); } }
+                TextButton { text: @tr("Genres"); primary: !root.labels; clicked => { Nav.go(Page.genres); } }
+                TextButton { text: @tr("Labels"); primary: root.labels; clicked => { Nav.go(Page.labels); } }
             }
         }
     }

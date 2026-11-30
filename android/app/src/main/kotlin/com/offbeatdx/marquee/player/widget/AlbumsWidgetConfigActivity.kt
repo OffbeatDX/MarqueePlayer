@@ -4,7 +4,11 @@ import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.ui.res.stringResource
+import com.offbeatdx.marquee.player.R
+import com.offbeatdx.marquee.player.i18n.hintRes
+import com.offbeatdx.marquee.player.i18n.titleRes
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -52,7 +56,7 @@ import kotlinx.coroutines.launch
  * it shows. The app's look, one card of choices, Add widget (or Done). Started only by the launcher
  * for one of this app's Albums widgets; anything else is refused.
  */
-class AlbumsWidgetConfigActivity : ComponentActivity() {
+class AlbumsWidgetConfigActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
@@ -81,22 +85,17 @@ class AlbumsWidgetConfigActivity : ComponentActivity() {
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
                         Text(
-                            "Albums widget",
+                            stringResource(R.string.widget_albums_title),
                             style = MaterialTheme.typography.headlineMedium,
                             color = palette.text,
                             modifier = Modifier.semantics { heading() },
                         )
-                        Text(
-                            "Choose the albums it shows. Tap a cover to play it, Shuffle to play them all.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = palette.textDim,
-                        )
-                        SettingCard("Show") {
+                        SettingCard(stringResource(R.string.widget_albums_show)) {
                             Column(Modifier.selectableGroup()) {
                                 AlbumSource.entries.forEachIndexed { i, s ->
                                     if (i > 0) RowDivider()
                                     SettingRow(
-                                        s.title, s.hint,
+                                        stringResource(s.titleRes), stringResource(s.hintRes),
                                         modifier = Modifier.selectable(selected = chosen == s.key, role = Role.RadioButton, onClick = { chosen = s.key }),
                                         trailing = {
                                             RadioButton(
@@ -109,8 +108,8 @@ class AlbumsWidgetConfigActivity : ComponentActivity() {
                             }
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                            Pill("Cancel", onClick = { finish() })
-                            Pill(if (reconfiguring) "Done" else "Add widget", onClick = { save(id, AlbumSource.fromKey(chosen)) }, filled = true)
+                            Pill(stringResource(R.string.cancel), onClick = { finish() })
+                            Pill(stringResource(if (reconfiguring) R.string.done else R.string.widget_add), onClick = { save(id, AlbumSource.fromKey(chosen)) }, filled = true)
                         }
                     }
                 }

@@ -99,11 +99,11 @@ pub fn copy_text(text: &str) -> bool {
 /// (Wayland or X11): `Ok(None)` when it holds no text, an error when it holds more than
 /// `max_bytes`.
 pub fn paste_text(max_bytes: usize) -> Result<Option<String>, String> {
-    let text = crate::state::with(|st| st.app.upgrade().map(|app| app.invoke_clipboard_paste())).flatten().ok_or_else(|| "Could not read the clipboard".to_owned())?;
+    let text = crate::state::with(|st| st.app.upgrade().map(|app| app.invoke_clipboard_paste())).flatten().ok_or_else(|| tr!("Could not read the clipboard"))?;
     if text.is_empty() {
         Ok(None)
     } else if text.len() > max_bytes {
-        Err(format!("The clipboard holds too much text to paste ({:.1} MB)", text.len() as f64 / 1_048_576.0))
+        Err(tr!("The clipboard holds too much text to paste ({} MB)", marquee_i18n::dec(text.len() as f64 / 1_048_576.0, 1)))
     } else {
         Ok(Some(text.into()))
     }

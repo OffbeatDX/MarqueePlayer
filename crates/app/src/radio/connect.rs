@@ -210,9 +210,9 @@ impl Sink for Receiver<'_> {
         }
         if !(200..300).contains(&head.status) {
             self.refused = Some(Ok(match head.status {
-                401 | 403 => "the station refused the connection".to_owned(),
-                404 | 410 => "the station's stream is not there".to_owned(),
-                s => format!("the station answered {s}"),
+                401 | 403 => tr!("the station refused the connection"),
+                404 | 410 => tr!("the station's stream is not there"),
+                s => tr!("the station answered {}", s),
             }));
             return ControlFlow::Break(());
         }
@@ -232,7 +232,7 @@ impl Sink for Receiver<'_> {
         }
         let t = ct.unwrap_or("").split(';').next().unwrap_or("").trim().to_ascii_lowercase();
         if t.starts_with("text/html") {
-            self.refused = Some(Ok("that address is a web page, not a stream".to_owned()));
+            self.refused = Some(Ok(tr!("that address is a web page, not a stream")));
             return ControlFlow::Break(());
         }
         (self.note)(Note::Connected(info));
@@ -294,7 +294,7 @@ fn request(url: &str, live: &Live, stop: &AtomicBool, kbps: u32, note: &dyn Fn(N
         Mode::Sniff(..) | Mode::Head => match result {
             Err(e) => Outcome::Failed(format!("{e}")),
             Ok(_) if stop.load(Ordering::Acquire) => Outcome::Streamed(Duration::ZERO),
-            Ok(_) => Outcome::Failed("the station sent nothing".to_owned()),
+            Ok(_) => Outcome::Failed(tr!("the station sent nothing")),
         },
     }
 }
@@ -324,7 +324,7 @@ fn run(url: &str, kbps: u32, live: &Live, stop: &AtomicBool, note: &dyn Fn(Note)
                 resolved = true;
                 continue;
             }
-            Outcome::Playlist(_) => last_why = "the playlist names no stream this app can play".to_owned(),
+            Outcome::Playlist(_) => last_why = tr!("the playlist names no stream this app can play"),
             Outcome::Unplayable(f) => return give_up_unplayable(live, note, f),
             Outcome::Refused(why) => {
                 // Another stream of the playlist may do.
@@ -344,11 +344,11 @@ fn run(url: &str, kbps: u32, live: &Live, stop: &AtomicBool, note: &dyn Fn(Note)
                 if lasted >= STEADY {
                     tries = 0;
                 }
-                last_why = "the connection dropped".to_owned();
+                last_why = tr!("the connection dropped");
             }
             Outcome::Failed(why) => {
                 log::info!("radio: connecting failed: {why}");
-                last_why = "the station cannot be reached".to_owned();
+                last_why = tr!("the station cannot be reached");
                 if urls.len() > 1 {
                     at += 1;
                 }
@@ -377,7 +377,7 @@ fn give_up(live: &Live, note: &dyn Fn(Note), why: &str) {
 }
 
 fn give_up_unplayable(live: &Live, note: &dyn Fn(Note), format: &'static str) {
-    live.fail(format!("this app can\u{2019}t play this station\u{2019}s format ({format})"));
+    live.fail(tr!("this app can\u{2019}t play this station\u{2019}s format ({})", format));
     note(Note::Unplayable(format));
 }
 
@@ -410,7 +410,7 @@ pub fn check(url: &str, scratch: &std::path::Path) -> Result<Checked, String> {
                     match n {
                         Note::Connected(i) => g.0 = Some(i),
                         Note::Failed(w) => g.1 = Some(w),
-                        Note::Unplayable(f) => g.1 = Some(format!("this app can\u{2019}t play this station\u{2019}s format ({f})")),
+                        Note::Unplayable(f) => g.1 = Some(tr!("this app can\u{2019}t play this station\u{2019}s format ({})", f)),
                         _ => {}
                     }
                 })
@@ -430,9 +430,9 @@ pub fn check(url: &str, scratch: &std::path::Path) -> Result<Checked, String> {
     if let Some(why) = failed {
         return Err(why);
     }
-    let info = info.ok_or_else(|| "the station did not answer".to_owned())?;
+    let info = info.ok_or_else(|| tr!("the station did not answer"))?;
     if bytes.len() < 1024 {
-        return Err("the station sent no audio".to_owned());
+        return Err(tr!("the station sent no audio"));
     }
     let ext = match info.content_type.as_deref().unwrap_or("").split(';').next().unwrap_or("").trim() {
         "audio/mpeg" | "audio/mp3" => "mp3",
@@ -446,7 +446,7 @@ pub fn check(url: &str, scratch: &std::path::Path) -> Result<Checked, String> {
     std::fs::write(&file, &bytes).map_err(|e| e.to_string())?;
     let opened = player_core::source::Source::open(&file);
     let _ = std::fs::remove_file(&file);
-    let src = opened.map_err(|_| "its audio is in a format this app cannot play".to_owned())?;
+    let src = opened.map_err(|_| tr!("its audio is in a format this app cannot play"))?;
     Ok(Checked { info, codec: src.codec_name.map(str::to_owned), sample_rate: src.sample_rate, channels: src.channels })
 }
 

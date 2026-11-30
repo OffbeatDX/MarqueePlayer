@@ -36,6 +36,20 @@ const BUNDLED_LIBS: [(&str, &str); 3] = [("libxkbcommon.so.0", "libxkbcommon0"),
 const FONT_DIR: &str = "/usr/share/fonts/truetype/dejavu";
 const FONTS: [&str; 2] = ["DejaVuSans.ttf", "DejaVuSans-Bold.ttf"];
 
+/// The fallback for Chinese, Japanese and Korean: Noto Sans CJK 2.004's Regular collection
+/// (every region's face in one file; bold is synthesised) and its licence, from the commit of
+/// the Sans2.004 release. URL, SHA-256, file name.
+const NOTO_CJK: (&str, &str, &str) = (
+    "https://raw.githubusercontent.com/notofonts/noto-cjk/523d033d6cb47f4a80c58a35753646f5c3608a78/Sans/OTC/NotoSansCJK-Regular.ttc",
+    "b76b0433203017ca80401b2ee0dd69350349871c4b19d504c34dbdd80541690a",
+    "NotoSansCJK-Regular-2.004.ttc",
+);
+const NOTO_CJK_LICENCE: (&str, &str, &str) = (
+    "https://raw.githubusercontent.com/notofonts/noto-cjk/523d033d6cb47f4a80c58a35753646f5c3608a78/LICENSE",
+    "6a73f9541c2de74158c0e7cf6b0a58ef774f5a780bf191f2d7ec9cc53efe2bf2",
+    "NotoSansCJK-2.004-LICENSE.txt",
+);
+
 /// The libraries the binary may link: the system's (docs/releases.md, "Linux AppImage"). Anything else
 /// stops the release until it is decided whether to bundle it.
 const SYSTEM_LIBS: [&str; 12] = [
@@ -99,6 +113,8 @@ pub fn run(r: &mut Release) -> Result<(), Fail> {
     }
     let appimagetool = fetch(&tools, APPIMAGETOOL)?;
     let runtime = fetch(&tools, RUNTIME)?;
+    let noto_cjk = download(&tools, NOTO_CJK)?;
+    let noto_cjk_licence = download(&tools, NOTO_CJK_LICENCE)?;
     let pkg = |args: &[&str]| cmd::output(r.command("pkg-config").args(args)).map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned()).unwrap_or_default();
     println!("appimagetool: {}", appimagetool.display());
     println!("PipeWire to build against: {} ({})", pkg(&["--modversion", "libpipewire-0.3"]), pkg(&["--variable=libdir", "libpipewire-0.3"]));
@@ -182,6 +198,7 @@ pub fn run(r: &mut Release) -> Result<(), Fail> {
     for f in FONTS {
         copy(&Path::new(FONT_DIR).join(f), &share.join("fonts").join("marquee-player").join(f))?;
     }
+    copy(&noto_cjk, &share.join("fonts").join("marquee-player").join("NotoSansCJK-Regular.ttc"))?;
     copy(&r.root().join("packaging").join("user-README.md"), &doc.join("README.md"))?;
     copy(&r.root().join("packaging").join("LICENSE.txt"), &doc.join("LICENSE.txt"))?;
     let copyright = |package: &str| notices::Body::File(PathBuf::from(format!("/usr/share/doc/{package}/copyright")));
@@ -191,6 +208,12 @@ pub fn run(r: &mut Release) -> Result<(), Fail> {
         extra("libxkbcommon-x11 (usr/lib in the AppImage)", "MIT", "https://xkbcommon.org/", "libxkbcommon-x11-0"),
         extra("libxcb-xkb (usr/lib in the AppImage)", "MIT/X11", "https://xcb.freedesktop.org/", "libxcb-xkb1"),
         extra("DejaVu fonts (usr/share/fonts in the AppImage)", "Bitstream Vera Fonts licence, public domain changes", "https://dejavu-fonts.github.io/", "fonts-dejavu-core"),
+        notices::Extra {
+            title: "Noto Sans CJK 2.004 (usr/share/fonts in the AppImage)".into(),
+            licence: "SIL Open Font License 1.1".into(),
+            source: "https://github.com/notofonts/noto-cjk".into(),
+            body: notices::Body::File(noto_cjk_licence),
+        },
     ];
     super::write_notices(r, "x86_64-unknown-linux-gnu", &ver, &extras, &doc.join("THIRD-PARTY-NOTICES.txt"), false)?;
 
@@ -276,7 +299,15 @@ pub(super) fn run_ok(c: &mut Command, what: &str) -> Result<(), Fail> {
 }
 
 /// A pinned download in `tools`, fetched (curl) unless it is there with the right SHA-256.
-fn fetch(tools: &Path, (url, sha, name): (&str, &str, &str)) -> Result<PathBuf, Fail> {
+/// A pinned tool: downloaded once, checked, executable.
+fn fetch(tools: &Path, pinned: (&str, &str, &str)) -> Result<PathBuf, Fail> {
+    let file = download(tools, pinned)?;
+    set_executable(&file)?;
+    Ok(file)
+}
+
+/// A pinned file, downloaded once into `tools` and checked (SHA-256) each time.
+fn download(tools: &Path, (url, sha, name): (&str, &str, &str)) -> Result<PathBuf, Fail> {
     let file = tools.join(name);
     if file.is_file() && sha256(&file)? == sha {
         return Ok(file);
@@ -290,7 +321,6 @@ fn fetch(tools: &Path, (url, sha, name): (&str, &str, &str)) -> Result<PathBuf, 
         return Err(Fail::msg(format!("{url} is not the expected file (SHA-256).")));
     }
     std::fs::rename(&part, &file).map_err(|e| Fail::msg(format!("could not move {} to {}: {e}", part.display(), file.display())))?;
-    set_executable(&file)?;
     Ok(file)
 }
 

@@ -439,7 +439,7 @@ pub fn set(st: &Rc<State>, pct: u32, save: bool) {
     if save && changed {
         st.save_settings_soon();
     }
-    views::flash(st, &format!("Interface size {pct}%"));
+    views::flash(st, &tr!("Interface size {}%", pct));
 }
 
 /// The keys and Settings' buttons: a step of the ladder (`dir` +1 or -1), or 0 for 100%.

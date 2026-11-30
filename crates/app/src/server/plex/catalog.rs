@@ -33,7 +33,7 @@ impl Client {
                 // Read older catalog entries once so original playback has its versioned Part key.
                 catalog = Some(CatalogState { sections: vec![Some(key.clone())], scanning, last_scan: Some(format!("parts-v1:{key}:{revision:?}")), dated });
             }
-            let title = string(section, "title").unwrap_or_else(|| format!("Music library {key}"));
+            let title = string(section, "title").unwrap_or_else(|| tr!("Music library {}", key));
             libraries.push(MusicLibrary { key, title });
         }
         libraries.sort_by_cached_key(|library| library.title.to_lowercase());
@@ -104,7 +104,7 @@ impl Client {
             let track = integer(&row["index"]);
             let path = string(part, "file");
             let title = title(row).or_else(|| file_title(path.as_deref()?))
-                .unwrap_or_else(|| track.map_or_else(|| "Untitled track".into(), |n| format!("Track {n}")));
+                .unwrap_or_else(|| track.map_or_else(|| tr!("Untitled track"), |n| tr!("Track {}", n)));
             let song = RemoteSong {
                 id, title, artist, starred: starred(row),
                 track, disc: integer(&row["parentIndex"]),
@@ -121,7 +121,7 @@ impl Client {
             Ok(())
         })?;
         if album.title.is_empty() {
-            album.title = folder_title(&album.songs).unwrap_or_else(|| "Untitled album".into());
+            album.title = folder_title(&album.songs).unwrap_or_else(|| tr!("Untitled album"));
         }
         Ok(album)
     }

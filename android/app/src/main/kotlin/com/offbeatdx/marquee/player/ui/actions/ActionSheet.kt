@@ -1,5 +1,10 @@
 package com.offbeatdx.marquee.player.ui.actions
 
+import androidx.compose.ui.res.stringResource
+import com.offbeatdx.marquee.player.R
+import com.offbeatdx.marquee.player.i18n.AppText
+import androidx.annotation.StringRes
+import com.offbeatdx.marquee.player.i18n.labelRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -178,7 +183,7 @@ fun Modifier.itemGestures(
     combinedClickable(
         role = role,
         onClickLabel = onClickLabel,
-        onLongClickLabel = "More actions",
+        onLongClickLabel = stringResource(R.string.more_actions),
         onLongClick = {
             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
             open(ActionRequest(item, place))
@@ -236,13 +241,13 @@ fun ActionSheet(
     val pins by Downloads.pins.collectAsStateWithLifecycle()
     val pin = pinKey(item)?.let { pins[it] }
     val pinned = pin != null
-    val pinNote = pinProgress(pin)?.let { p -> if (p.complete) "Downloaded" else "${p.label} · ${(p.fraction * 100).toInt()}%" }
+    val pinNote = pinProgress(pin)?.let { p -> if (p.complete) stringResource(R.string.downloaded) else stringResource(R.string.action_pin_progress, p.label, (p.fraction * 100).toInt()) }
 
     fun withSongs(shuffled: Boolean = false, then: (List<Song>) -> Unit) {
         scope.launch {
             try {
                 val songs = Library.songsOf(item, shuffled)
-                if (songs.isEmpty()) Library.post("Nothing to play") else then(songs)
+                if (songs.isEmpty()) Library.post(AppText.get(R.string.action_nothing_to_play)) else then(songs)
             } catch (e: SubsonicError) {
                 Library.post(errorMessage(e))
             }
@@ -253,9 +258,9 @@ fun ActionSheet(
         when (action) {
             ItemAction.PlayNext -> {
                 val inQueue = request.playNextInQueue
-                if (inQueue != null) inQueue() else withSongs { player.enqueue(it, next = true); Library.post(if (it.size == 1) "Playing next" else "${it.size} songs playing next") }
+                if (inQueue != null) inQueue() else withSongs { player.enqueue(it, next = true); Library.post(AppText.plural(R.plurals.action_playing_next, it.size)) }
             }
-            ItemAction.AddToQueue -> withSongs { player.enqueue(it, next = false); Library.post(if (it.size == 1) "Added to the queue" else "${it.size} songs added to the queue") }
+            ItemAction.AddToQueue -> withSongs { player.enqueue(it, next = false); Library.post(AppText.plural(R.plurals.action_added_to_queue, it.size)) }
             ItemAction.Shuffle -> withSongs(shuffled = true) { player.playSongs(it, 0) }
             ItemAction.GoToAlbum -> {
                 val id = when (item) {
@@ -279,7 +284,7 @@ fun ActionSheet(
                     // The playing song: through the service, so the notification's heart follows.
                     when (player.toggleFavourite()) {
                         FavouriteResult.ReadOnly -> Library.postReadOnly()
-                        FavouriteResult.Failed -> Library.post("Couldn't change the favourite")
+                        FavouriteResult.Failed -> Library.post(AppText.get(R.string.favourite_failed))
                         FavouriteResult.Done -> Unit
                     }
                 } else {
@@ -321,7 +326,7 @@ fun ActionSheet(
                     for (action in actions) {
                         ActionRow(
                             icon = iconOf(action, favourite),
-                            label = if (action == ItemAction.Download && pinned) "Remove download" else labelOf(action, favourite),
+                            label = if (action == ItemAction.Download && pinned) stringResource(R.string.action_remove_download) else stringResource(labelOf(action, favourite)),
                             note = if (action == ItemAction.Download && pinned) pinNote else null,
                             onClick = { run(action) },
                         )
@@ -340,10 +345,11 @@ private fun pinKey(item: Item): String? = when (item) {
     is Item.OfArtist -> null
 }
 
-private fun labelOf(action: ItemAction, favourite: Boolean): String = when (action) {
-    ItemAction.Favourite -> if (favourite) "Remove from favourites" else "Add to favourites"
-    ItemAction.AddToPlaylist -> "Add to playlist…"
-    else -> action.label
+@StringRes
+private fun labelOf(action: ItemAction, favourite: Boolean): Int = when (action) {
+    ItemAction.Favourite -> if (favourite) R.string.core_now_favourite_remove else R.string.core_now_favourite_add
+    ItemAction.AddToPlaylist -> R.string.action_add_to_playlist_more
+    else -> action.labelRes
 }
 
 private fun iconOf(action: ItemAction, favourite: Boolean): ImageVector = when (action) {
@@ -416,15 +422,15 @@ private fun PlaylistPicker(onBack: () -> Unit, onPick: (Playlist) -> Unit) {
         }
     }
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back") }
-        Text("Add to playlist", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+        IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.back)) }
+        Text(stringResource(R.string.action_add_to_playlist), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
     }
     val editable = lists?.let(Library::editable)
     when {
         editable == null -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
             if (error != null) Text(error.orEmpty(), color = MaterialTheme.colorScheme.error) else CircularProgressIndicator()
         }
-        editable.isEmpty() -> Text("No playlists of yours to add to.", color = palette.textDim, modifier = Modifier.padding(20.dp))
+        editable.isEmpty() -> Text(stringResource(R.string.action_no_playlists), color = palette.textDim, modifier = Modifier.padding(20.dp))
         else -> LazyColumn(Modifier.heightIn(max = 420.dp)) {
             items(editable, key = { it.id }) { p ->
                 Row(
@@ -443,9 +449,9 @@ private fun PlaylistPicker(onBack: () -> Unit, onPick: (Playlist) -> Unit) {
     }
 }
 
-fun albumsLabel(n: Int): String = if (n == 1) "1 album" else "$n albums"
+fun albumsLabel(n: Int): String = AppText.plural(R.plurals.albums, n)
 
-fun songCountLabel(n: Int): String = if (n == 1) "1 song" else "$n songs"
+fun songCountLabel(n: Int): String = AppText.plural(R.plurals.songs, n)
 
 fun songsLabel(count: Int, seconds: Int): String =
     listOfNotNull(songCountLabel(count), seconds.takeIf { it > 0 }?.let(::formatLength)).joinToString(" · ")

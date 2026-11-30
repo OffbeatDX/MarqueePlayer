@@ -102,6 +102,7 @@ and the log; plays and favourites not yet sent are never sent for another accoun
 | Now playing > Sound | The desktop's Sound panel as a sheet: levelling with the gain on this song, the equalizer's curve, switch and presets |
 | Now playing > Look up lyrics online | Ask LRCLIB when the server has no lyrics. Off until you turn it on (the lyrics view offers it once) |
 | Now playing > Show technical details | The quality line under the song (`FLAC · 24-bit / 96 kHz`, `Opus · 128 kbps · from FLAC`), `HI-RES`, a cloud while streaming. On by default |
+| Interface > Language | System default, or one of 15 languages (Spanish twice: Spain, Latin America), each by its own name. Android 13+ lists the same in its per-app language settings |
 | Interface > Look | Accent from the cover or fixed; pure black for OLED |
 | Interface > Home shelves | Order and show or hide them |
 | Interface > Library > Cover size | Small (three a row) or Large (two) |
@@ -221,6 +222,17 @@ the debug APK works too): a dedicated headless emulator and pushing the test con
   `files/debug-no-stall-fix` turns off the network-stall fixes for comparisons.
 - Checked on emulators at Android 12 and 15, 360 × 640 dp to 800 × 1280 dp, both navigation modes,
   both orientations, font sizes up to 2.0; on real hardware only on a Pixel.
+
+## Languages
+
+The text is in `app/src/main/res/values/strings.xml`, British English, the source: no English in the
+code (`HardcodedTextTest` fails on it). Each other language is a full catalog, `values-xx` (`values-en-rUS`,
+`values-pt-rBR`, `values-b+zh+Hant`…), listed in `res/xml/locales_config.xml`. The build also gives
+the source as en-001, so British-style English locales don't fall back to the US catalog.
+`TranslationsTest` and Lint fail on a missing string, a changed placeholder or a missing plural form.
+Adding a language: its folder with every string, and one line in `locales_config.xml`. Spanish is
+two: `values-es-rES` for Spain (offered as es-ES), and `values-es`, Latin American Spanish (offered as
+es-419), which every other Spanish locale falls back to; a change to one goes in the other too.
 
 ## Project layout
 

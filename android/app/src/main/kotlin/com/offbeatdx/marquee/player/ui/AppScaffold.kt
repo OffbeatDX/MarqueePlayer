@@ -1,5 +1,11 @@
 package com.offbeatdx.marquee.player.ui
 
+import com.offbeatdx.marquee.core.settings.AccentChoice
+import com.offbeatdx.marquee.player.ui.components.LocalPageGlow
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.ui.res.stringResource
+import com.offbeatdx.marquee.player.R
+import androidx.annotation.StringRes
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.selection.selectable
@@ -157,12 +163,12 @@ import androidx.compose.material3.MaterialTheme
 @Serializable data object DownloadsRoute
 @Serializable data class SearchAllRoute(val query: String, val kind: String)
 
-private enum class Tab(val label: String, val icon: ImageVector, val route: Any, val routeClass: KClass<*>, val optional: NavTab? = null) {
-    Home("Home", Icons.Rounded.Home, HomeRoute, HomeRoute::class),
-    Library("Library", Icons.Rounded.LibraryMusic, LibraryRoute, LibraryRoute::class),
-    Search("Search", Icons.Rounded.Search, SearchRoute, SearchRoute::class, NavTab.Search),
-    Radio("Radio", Icons.Rounded.Radio, RadioRoute, RadioRoute::class, NavTab.Radio),
-    Listening("Listening", Icons.Rounded.Insights, ListeningRoute, ListeningRoute::class, NavTab.Listening),
+private enum class Tab(@StringRes val label: Int, val icon: ImageVector, val route: Any, val routeClass: KClass<*>, val optional: NavTab? = null) {
+    Home(R.string.tab_home, Icons.Rounded.Home, HomeRoute, HomeRoute::class),
+    Library(R.string.tab_library, Icons.Rounded.LibraryMusic, LibraryRoute, LibraryRoute::class),
+    Search(R.string.tab_search, Icons.Rounded.Search, SearchRoute, SearchRoute::class, NavTab.Search),
+    Radio(R.string.tab_radio, Icons.Rounded.Radio, RadioRoute, RadioRoute::class, NavTab.Radio),
+    Listening(R.string.tab_listening, Icons.Rounded.Insights, ListeningRoute, ListeningRoute::class, NavTab.Listening),
 }
 
 /**
@@ -264,9 +270,22 @@ fun SignedInApp(session: SessionState.SignedIn, player: PlayerConnection, onSign
     val shownTabs = Tab.entries.filter { it.optional == null || barTabs.shows(it.optional) }
     val showMini = np.hasItem
 
+    // The page glow: the playing cover's accent, or the page's own (an album page's cover), gliding
+    // from one to the other as the accent does. A fixed accent (Settings) is kept everywhere.
+    val pageGlow = remember { mutableStateOf<Int?>(null) }
+    val fixedAccent = UiSettings.accent.collectAsStateWithLifecycle().value is AccentChoice.Fixed
+    val glow by animateColorAsState(
+        pageGlow.value?.takeUnless { fixedAccent }?.let { Color(0xFF000000 or it.toLong()) } ?: palette.accent,
+        tween(600),
+        label = "pageGlow",
+    )
     BoxWithConstraints(Modifier.fillMaxSize().background(palette.bg)) {
         val wide = maxWidth >= 600.dp
+        // Landscape: the glow spans the side rail too (the rail is see-through), so the rail sits in
+        // it instead of cutting it off at its edge.
+        if (wide) Box(Modifier.fillMaxSize().coverGlow(glow, palette.pureBlack))
         CompositionLocalProvider(
+            LocalPageGlow provides pageGlow,
             LocalScreenTop provides top,
             LocalWide provides wide,
             LocalPlaying provides playing,
@@ -277,18 +296,19 @@ fun SignedInApp(session: SessionState.SignedIn, player: PlayerConnection, onSign
             // the keyboard (imePadding, as Search does) only pad by what the keyboard covers beyond them.
             val chromeDp = with(LocalDensity.current) { bottomChrome.toDp() }
             val content = @Composable {
-                // The desktop's glow from the cover at the top of every page (none with pure black).
+                // The desktop's glow from the cover at the top of every page (none with pure black);
+                // in landscape it is drawn under the rail as well (above).
                 Box(
                     Modifier
                         .fillMaxSize()
-                        .coverGlow(palette.accent, palette.pureBlack)
+                        .then(if (wide) Modifier else Modifier.coverGlow(glow, palette.pureBlack))
                         .consumeWindowInsets(PaddingValues(bottom = chromeDp)),
                 ) {
-                    Graph(nav, session, onSignOut, searchTaps, hiddenTabs = Tab.entries.filter { it !in shownTabs }.map { it.label to { openTab(it) } })
+                    Graph(nav, session, onSignOut, searchTaps, hiddenTabs = Tab.entries.filter { it !in shownTabs }.map { stringResource(it.label) to { openTab(it) } })
                     // A scrim under the status bar, so its icons stay legible over scrolled text and art:
                     // opaque behind the icons (nothing ghosts under the clock), fading out just below them.
                     // It carries the same glow as the page under it, so at rest it can't be seen.
-                    Box(Modifier.fillMaxWidth().height(top + 8.dp).glowScrim(palette.bg, palette.accent, palette.pureBlack))
+                    if (!wide) Box(Modifier.fillMaxWidth().height(top + 8.dp).glowScrim(palette.bg, glow, palette.pureBlack))
                 }
             }
             val onFavourite = rememberFavouriteToggle(player)
@@ -318,7 +338,7 @@ fun SignedInApp(session: SessionState.SignedIn, player: PlayerConnection, onSign
                     {
                         if (wide) {
                             NavigationRail(
-                                containerColor = palette.bg,
+                                containerColor = Color.Transparent,
                                 windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical),
                             ) {
                                 Spacer(Modifier.height(8.dp))
@@ -327,7 +347,7 @@ fun SignedInApp(session: SessionState.SignedIn, player: PlayerConnection, onSign
                                         selected = tab == selected,
                                         onClick = { openTab(tab) },
                                         icon = { Icon(tab.icon, contentDescription = null) },
-                                        label = { Text(tab.label, style = MaterialTheme.typography.labelMedium) },
+                                        label = { Text(stringResource(tab.label), style = MaterialTheme.typography.labelMedium) },
                                         // No highlight blob: the chosen tab is just in the accent, as in the bar.
                                         colors = NavigationRailItemDefaults.colors(
                                             selectedIconColor = palette.accent,
@@ -376,6 +396,8 @@ fun SignedInApp(session: SessionState.SignedIn, player: PlayerConnection, onSign
                     bottom.forEach { it.place(railW, y); y += it.height }
                 }
             }
+            // Landscape: the status bar's scrim across the rail and the page, with the glow under both.
+            if (wide) Box(Modifier.fillMaxWidth().height(top + 8.dp).glowScrim(palette.bg, glow, palette.pureBlack))
 
             AnimatedVisibility(
                 visible = nowPlayingOpen && showMini,
@@ -536,7 +558,7 @@ private fun TabBar(tabs: List<Tab>, selected: Tab, onTab: (Tab) -> Unit) {
             ) {
                 Icon(tab.icon, contentDescription = null, tint = color, modifier = Modifier.size(22.dp))
                 Text(
-                    tab.label,
+                    stringResource(tab.label),
                     style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp, lineHeight = 14.sp),
                     color = color,
                     maxLines = 1,
@@ -560,7 +582,7 @@ private fun OfflineBanner(visible: Boolean, modifier: Modifier = Modifier) {
         ) {
             Icon(Icons.Rounded.CloudOff, contentDescription = null, tint = palette.textDim, modifier = Modifier.size(16.dp))
             Text(
-                "Offline · downloads and cached songs play",
+                stringResource(R.string.offline_banner),
                 style = MaterialTheme.typography.labelMedium,
                 color = palette.textDim,
             )

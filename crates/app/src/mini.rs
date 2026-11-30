@@ -241,7 +241,7 @@ pub fn toggle_on_top(st: &Rc<State>) {
         app.global::<Chrome>().set_on_top(on);
     }
     st.save_settings_soon();
-    crate::views::flash(st, if on { "Keep on top: on" } else { "Keep on top: off" });
+    crate::views::flash(st, &if on { tr!("Keep on top: on") } else { tr!("Keep on top: off") });
 }
 
 /// The settings to the UI, at start: Keep on top, and whether the system offers it.

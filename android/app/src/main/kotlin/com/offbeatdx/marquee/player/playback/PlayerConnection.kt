@@ -1,5 +1,7 @@
 package com.offbeatdx.marquee.player.playback
 
+import com.offbeatdx.marquee.player.R
+import com.offbeatdx.marquee.player.i18n.AppText
 import com.offbeatdx.marquee.core.radio.Station
 import com.offbeatdx.marquee.core.playback.StreamQuality
 import com.offbeatdx.marquee.core.playback.PlayedFrom
@@ -178,12 +180,12 @@ class PlayerConnection(private val context: Context) {
             // Offline: what is downloaded or cached plays, the rest is left out.
             val tapped = songs.getOrNull(startIndex)
             if (!shuffled && startIndex > 0 && tapped != null && !Availability.canPlayOffline(tapped.id)) {
-                Library.post("Not available offline")
+                Library.post(AppText.get(R.string.not_available_offline))
                 return
             }
             val q = Playable.queueFrom(songs, startIndex) { Availability.canPlayOffline(it.id) }
             if (q == null) {
-                Library.post("Nothing here is available offline")
+                Library.post(AppText.get(R.string.nothing_available_offline))
                 return
             }
             all = q.first
@@ -217,7 +219,7 @@ class PlayerConnection(private val context: Context) {
         val c = controller ?: return
         val songs = if (NetworkMonitor.online) all else all.filter { Availability.canPlayOffline(it.id) }
         if (songs.isEmpty()) {
-            if (all.isNotEmpty()) Library.post("Nothing here is available offline")
+            if (all.isNotEmpty()) Library.post(AppText.get(R.string.nothing_available_offline))
             return
         }
         if (c.mediaItemCount == 0) onBeforePlay?.invoke()
@@ -250,8 +252,8 @@ class PlayerConnection(private val context: Context) {
                 putLong(PlaybackCommands.ARG_UID, uid)
             },
         )
-        val text = if (row.title.isEmpty()) "Removed from the queue" else "Removed ${row.title}"
-        if (uid != 0L && uid == row.uid) Library.post(text, "Undo") { restoreToQueue(uid) } else Library.post(text)
+        val text = if (row.title.isEmpty()) AppText.get(R.string.queue_removed) else AppText.get(R.string.queue_removed_named, row.title)
+        if (uid != 0L && uid == row.uid) Library.post(text, AppText.get(R.string.undo)) { restoreToQueue(uid) } else Library.post(text)
     }
 
     /** Undo of [removeFromQueue]: entry [uid] back in its place. */
@@ -332,6 +334,9 @@ class PlayerConnection(private val context: Context) {
         }
     }
 
+    /** The state's text again (the quality line), in the app's language: it changed. */
+    fun languageChanged() = snapshot()
+
     private fun snapshot() {
         val c = controller ?: return
         val item = c.currentMediaItem
@@ -351,7 +356,7 @@ class PlayerConnection(private val context: Context) {
             songId = item?.mediaId.orEmpty(),
             title = if (station != null) icyTitle ?: station.name else item?.mediaMetadata?.title?.toString().orEmpty(),
             artist = if (station != null) {
-                extras.getString(PlaybackCommands.EXTRA_STATION_ARTIST) ?: if (icyTitle != null) station.name else "Live radio"
+                extras.getString(PlaybackCommands.EXTRA_STATION_ARTIST) ?: if (icyTitle != null) station.name else AppText.get(R.string.core_now_live_radio)
             } else item?.mediaMetadata?.artist?.toString().orEmpty(),
             artistId = song?.artistId,
             album = item?.mediaMetadata?.albumTitle?.toString().orEmpty(),
@@ -384,7 +389,7 @@ class PlayerConnection(private val context: Context) {
         val mine = extras.getString(PlaybackCommands.EXTRA_QUALITY_SONG) == song.id
         val played = extras.getString(PlaybackCommands.EXTRA_QUALITY)?.takeIf { mine }?.let { StreamQuality.fromId(it, StreamQuality.ORIGINAL) }
         val from = extras.getString(PlaybackCommands.EXTRA_PLAYED_FROM)?.takeIf { mine }?.let { f -> PlayedFrom.entries.firstOrNull { it.name == f } }
-        return QualityLine.of(song, played, from)
+        return QualityLine.of(song, played, from, AppText.words)
     }
 
     /** The current item's song, parsed once per item. */

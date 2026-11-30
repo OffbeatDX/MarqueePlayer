@@ -23,7 +23,10 @@ import com.offbeatdx.marquee.core.subsonic.Album
 import com.offbeatdx.marquee.core.subsonic.Playlist
 import com.offbeatdx.marquee.core.subsonic.Song
 import com.offbeatdx.marquee.player.art.Covers
+import com.offbeatdx.marquee.player.R
 import com.offbeatdx.marquee.player.data.Library
+import com.offbeatdx.marquee.player.i18n.AppText
+import com.offbeatdx.marquee.player.i18n.titleRes
 import com.offbeatdx.marquee.player.net.NetworkMonitor
 import com.offbeatdx.marquee.player.offline.Availability
 import com.offbeatdx.marquee.player.offline.Downloads
@@ -55,7 +58,7 @@ class AutoLibrary {
 
     // ---- Nodes ---------------------------------------------------------------------------
 
-    fun root(): MediaItem = folder(BrowseId.Root, "Marquee", MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
+    fun root(): MediaItem = folder(BrowseId.Root, AppText.get(R.string.app_name), MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
 
     /** The root's extras: tracks as lists, albums as a grid, unless a node says otherwise. */
     fun rootExtras(): Bundle = Bundle().apply {
@@ -80,13 +83,13 @@ class AutoLibrary {
 
     private suspend fun load(node: BrowseId): List<MediaItem>? = when (node) {
         BrowseId.Root -> listOf(
-            folder(BrowseId.Home, "Home", MediaMetadata.MEDIA_TYPE_FOLDER_MIXED, browsableStyle = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM),
-            folder(BrowseId.Playlists, "Playlists", MediaMetadata.MEDIA_TYPE_FOLDER_PLAYLISTS, browsableStyle = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM),
-            folder(BrowseId.Recent, "Recently played", MediaMetadata.MEDIA_TYPE_FOLDER_ALBUMS),
-            folder(BrowseId.Downloads, "Downloads", MediaMetadata.MEDIA_TYPE_FOLDER_MIXED),
+            folder(BrowseId.Home, AppText.get(R.string.tab_home), MediaMetadata.MEDIA_TYPE_FOLDER_MIXED, browsableStyle = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM),
+            folder(BrowseId.Playlists, AppText.get(R.string.library_playlists), MediaMetadata.MEDIA_TYPE_FOLDER_PLAYLISTS, browsableStyle = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM),
+            folder(BrowseId.Recent, AppText.get(R.string.shelf_recently_played), MediaMetadata.MEDIA_TYPE_FOLDER_ALBUMS),
+            folder(BrowseId.Downloads, AppText.get(R.string.settings_downloads), MediaMetadata.MEDIA_TYPE_FOLDER_MIXED),
         )
         BrowseId.Home -> com.offbeatdx.marquee.player.settings.UiSettings.shelves.value.visible.filter { it != ShelfId.RecentlyPlayed }.map {
-            folder(BrowseId.Shelf(it), it.title, MediaMetadata.MEDIA_TYPE_FOLDER_ALBUMS)
+            folder(BrowseId.Shelf(it), AppText.get(it.titleRes), MediaMetadata.MEDIA_TYPE_FOLDER_ALBUMS)
         }
         is BrowseId.Shelf -> shelf(node.shelf).map(::albumItem)
         BrowseId.Recent -> shelf(ShelfId.RecentlyPlayed).map(::albumItem)
@@ -175,7 +178,7 @@ class AutoLibrary {
         }
         searchSongs.put(q, songs)
         AppLog.i(TAG, "search: ${albums.size} albums, ${songs.size} songs")
-        return grouped(albums, "Albums") + grouped(tracks(songs, TrackList.Search(q)), "Songs")
+        return grouped(albums, AppText.get(R.string.library_albums)) + grouped(tracks(songs, TrackList.Search(q)), AppText.get(R.string.search_songs))
     }
 
     private fun offlineSearch(q: String): List<MediaItem> {
@@ -183,7 +186,7 @@ class AutoLibrary {
         searchSongs.put(q, r.songs)
         AppLog.i(TAG, "search (downloads only): ${r.collections.size} albums and playlists, ${r.songs.size} songs")
         val collections = r.collections.map { if (it.kind == PinKind.Album) albumItem(Downloads.albumOf(it)) else playlistItem(Downloads.playlistOf(it)) }
-        return grouped(collections, "Downloads") + grouped(tracks(r.songs, TrackList.Search(q)), "Songs")
+        return grouped(collections, AppText.get(R.string.settings_downloads)) + grouped(tracks(r.songs, TrackList.Search(q)), AppText.get(R.string.search_songs))
     }
 
     private suspend fun searchSongsFor(query: String): List<Song> {
@@ -290,7 +293,7 @@ class AutoLibrary {
         .setMediaMetadata(
             MediaMetadata.Builder()
                 .setTitle(p.name)
-                .setSubtitle(if (p.songCount == 1) "1 song" else "${p.songCount} songs")
+                .setSubtitle(AppText.plural(R.plurals.songs, p.songCount))
                 .setIsBrowsable(true)
                 .setIsPlayable(true)
                 .setMediaType(MediaMetadata.MEDIA_TYPE_PLAYLIST)
@@ -333,7 +336,7 @@ class AutoLibrary {
         item.buildUpon().setMediaMetadata(item.mediaMetadata.buildUpon().setExtras(extras).build()).build()
     }
 
-    /** Forgets the lists kept in memory (sign out, a different server). */
+    /** Forgets the lists kept in memory (sign out, a different server, another language). */
     fun clear() {
         lists.evictAll()
         searchSongs.evictAll()

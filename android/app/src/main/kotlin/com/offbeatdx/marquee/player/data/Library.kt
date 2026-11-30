@@ -1,5 +1,7 @@
 package com.offbeatdx.marquee.player.data
 
+import com.offbeatdx.marquee.player.R
+import com.offbeatdx.marquee.player.i18n.AppText
 import com.offbeatdx.marquee.player.BuildConfig
 import android.content.Context
 import com.offbeatdx.marquee.player.diag.AppLog
@@ -355,7 +357,7 @@ object Library {
      * drops it (and every read-only branch below) from the release build, which is read-write.
      */
     fun postReadOnly() {
-        if (BuildConfig.READ_ONLY) post("Read-only test build")
+        if (BuildConfig.READ_ONLY) post(AppText.get(R.string.settings_read_only_build))
     }
 
     // ---- Writes: favourites, playlist additions -------------------------------------
@@ -401,7 +403,7 @@ object Library {
         } catch (e: SubsonicError) {
             AppLog.w(TAG, "$what not changed: ${e.javaClass.simpleName}")
             ticket?.let(undo)
-            post("Couldn't save that. Check the connection.")
+            post(AppText.get(R.string.save_failed))
             false
         }
     }
@@ -449,7 +451,7 @@ object Library {
             is DirectWrite.Refused -> {
                 AppLog.w(TAG, "$what not changed: ${outcome.error.javaClass.simpleName}")
                 favouriteStates.rollback(ticket)
-                if (report) post("Couldn't save that. Check the connection.")
+                if (report) post(AppText.get(R.string.save_failed))
                 false
             }
         }
@@ -501,7 +503,7 @@ object Library {
         )
         if (ok) {
             playlists.remove(playlist.id)
-            post("Added to ${playlist.name}")
+            post(AppText.get(R.string.added_to_named, playlist.name))
         }
         return ok
     }

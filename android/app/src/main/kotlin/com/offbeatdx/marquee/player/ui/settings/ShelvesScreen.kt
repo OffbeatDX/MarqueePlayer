@@ -1,5 +1,8 @@
 package com.offbeatdx.marquee.player.ui.settings
 
+import androidx.compose.ui.res.stringResource
+import com.offbeatdx.marquee.player.R
+import com.offbeatdx.marquee.player.i18n.titleRes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -86,13 +89,13 @@ fun ShelvesScreen(onBack: () -> Unit) {
             Row(Modifier.padding(start = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 BackButton(onBack)
                 Text(
-                    "Edit shelves",
+                    stringResource(R.string.shelves_title),
                     style = MaterialTheme.typography.headlineSmall,
                     modifier = Modifier.padding(start = 12.dp).semantics { heading() },
                 )
             }
             Text(
-                "Drag a handle to reorder; switch a shelf off to hide it.",
+                stringResource(R.string.shelves_hint),
                 style = MaterialTheme.typography.bodySmall,
                 color = palette.textDim,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
@@ -162,7 +165,7 @@ fun ShelvesScreen(onBack: () -> Unit) {
                 onClick = { UiSettings.setShelves(ShelfLayout.DEFAULT) },
                 enabled = !saved.isDefault,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp).height(48.dp),
-            ) { Text("Reset to defaults") }
+            ) { Text(stringResource(R.string.shelves_reset)) }
         }
     }
 }
@@ -180,15 +183,18 @@ private fun ShelfRow(
     onMove: (Int) -> Unit,
 ) {
     val palette = Palette.current
+    val state = if (shown) stringResource(R.string.shelves_shown_position, index + 1, count) else stringResource(R.string.shelves_hidden)
+    val moveUp = stringResource(R.string.np_move_up)
+    val moveDown = stringResource(R.string.np_move_down)
     Row(
         modifier
             .fillMaxWidth()
             .height(RowHeight)
             .semantics(mergeDescendants = true) {
-                stateDescription = if (shown) "Shown, ${index + 1} of $count" else "Hidden"
+                stateDescription = state
                 customActions = buildList {
-                    if (index > 0) add(CustomAccessibilityAction("Move up") { onMove(index - 1); true })
-                    if (index < count - 1) add(CustomAccessibilityAction("Move down") { onMove(index + 1); true })
+                    if (index > 0) add(CustomAccessibilityAction(moveUp) { onMove(index - 1); true })
+                    if (index < count - 1) add(CustomAccessibilityAction(moveDown) { onMove(index + 1); true })
                 }
             },
         verticalAlignment = Alignment.CenterVertically,
@@ -202,13 +208,15 @@ private fun ShelfRow(
                 .clickable(enabled = shown.not() || canHide, role = Role.Switch) { onShown(!shown) }
                 .padding(vertical = 8.dp),
         ) {
-            Text(id.title, style = MaterialTheme.typography.bodyLarge, color = if (shown) palette.text else palette.textDim)
+            Text(stringResource(id.titleRes), style = MaterialTheme.typography.bodyLarge, color = if (shown) palette.text else palette.textDim)
             Text(
-                when {
-                    id.isHero -> "Large card"
-                    !shown -> "Hidden"
-                    else -> "Row"
-                },
+                stringResource(
+                    when {
+                        id.isHero -> R.string.shelves_large_card
+                        !shown -> R.string.shelves_hidden
+                        else -> R.string.shelves_row
+                    },
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = palette.textFaint,
             )

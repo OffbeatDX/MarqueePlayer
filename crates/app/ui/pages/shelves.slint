@@ -18,8 +18,8 @@ export component ShelvesPage inherits Rectangle {
             padding-bottom: Theme.bar-height + 32px;
             spacing: 14px;
             HorizontalLayout {
-                Text { text: "Home shelves"; font-size: Theme.font-display; font-weight: 800; color: Theme.text; }
-                HorizontalLayout { alignment: end; TextButton { y: 8px; text: "Reset to defaults"; clicked => { Actions.shelves-reset(); } } }
+                Text { text: @tr("Home shelves"); font-size: Theme.font-display; font-weight: 800; color: Theme.text; }
+                HorizontalLayout { alignment: end; TextButton { y: 8px; text: @tr("Reset to defaults"); clicked => { Actions.shelves-reset(); } } }
             }
             for s[i] in ShelfEditor.rows: Rectangle {
                 height: 60px;
@@ -32,14 +32,14 @@ export component ShelvesPage inherits Rectangle {
                     spacing: 8px;
                     VerticalLayout {
                         alignment: center;
-                        IconButton { glyph: Icons.up; size: 26px; icon-size: 18px; label: "Move " + s.title + " up"; clicked => { Actions.shelf-move(i, -1); } }
-                        IconButton { glyph: Icons.down; size: 26px; icon-size: 18px; label: "Move " + s.title + " down"; clicked => { Actions.shelf-move(i, 1); } }
+                        IconButton { glyph: Icons.up; size: 26px; icon-size: 18px; label: @tr("Move {} up", s.title); clicked => { Actions.shelf-move(i, -1); } }
+                        IconButton { glyph: Icons.down; size: 26px; icon-size: 18px; label: @tr("Move {} down", s.title); clicked => { Actions.shelf-move(i, 1); } }
                     }
                     LineField {
                         y: 12px;
                         width: 260px;
                         text: s.title;
-                        label: "Shelf title";
+                        label: @tr("Shelf title");
                         accepted(t) => { Actions.shelf-title(i, t); }
                     }
                     Text { text: s.description; vertical-alignment: center; color: Theme.text-dim; font-size: Theme.font-small; overflow: elide; horizontal-stretch: 1; }
@@ -47,8 +47,8 @@ export component ShelvesPage inherits Rectangle {
                         y: 12px;
                         width: 84px;
                         horizontal-stretch: 0;
-                        text: s.layout == ShelfLayout.row ? "Row" : s.layout == ShelfLayout.grid ? "Grid" : "Hero";
-                        label: "Layout: " + self.text;
+                        text: s.layout == ShelfLayout.row ? @tr("Row") : s.layout == ShelfLayout.grid ? @tr("Grid") : @tr("Hero");
+                        label: @tr("Layout: {}", self.text);
                         clicked => {
                             Actions.shelf-layout(i, s.layout == ShelfLayout.row ? ShelfLayout.grid : s.layout == ShelfLayout.grid ? ShelfLayout.hero : ShelfLayout.row);
                         }
@@ -58,14 +58,14 @@ export component ShelvesPage inherits Rectangle {
                         y: 12px;
                         glyph: Icons.down;
                         size: 36px;
-                        label: s.layout == ShelfLayout.grid ? "Fewer rows" : "Fewer albums";
+                        label: s.layout == ShelfLayout.grid ? @tr("Fewer rows") : @tr("Fewer albums");
                         clicked => {
                             if s.layout == ShelfLayout.grid { Actions.shelf-rows(i, s.rows - 1); } else { Actions.shelf-limit(i, s.limit - 6); }
                         }
                     }
                     Text {
                         width: 56px;
-                        text: s.layout == ShelfLayout.grid ? (s.rows == 1 ? "1 row" : s.rows + " rows") : s.limit;
+                        text: s.layout == ShelfLayout.grid ? @tr("{n} row" | "{n} rows" % s.rows) : s.limit;
                         vertical-alignment: center;
                         horizontal-alignment: center;
                         color: Theme.text;
@@ -74,16 +74,16 @@ export component ShelvesPage inherits Rectangle {
                         y: 12px;
                         glyph: Icons.up;
                         size: 36px;
-                        label: s.layout == ShelfLayout.grid ? "More rows" : "More albums";
+                        label: s.layout == ShelfLayout.grid ? @tr("More rows") : @tr("More albums");
                         clicked => {
                             if s.layout == ShelfLayout.grid { Actions.shelf-rows(i, s.rows + 1); } else { Actions.shelf-limit(i, s.limit + 6); }
                         }
                     }
-                    IconButton { y: 12px; glyph: s.visible ? Icons.eye : Icons.eye-off; size: 36px; label: s.visible ? "Hide " + s.title : "Show " + s.title; clicked => { Actions.shelf-toggle(i); } }
-                    IconButton { y: 12px; glyph: Icons.close; size: 36px; icon-size: 16px; label: "Remove " + s.title; clicked => { Actions.shelf-remove(i); } }
+                    IconButton { y: 12px; glyph: s.visible ? Icons.eye : Icons.eye-off; size: 36px; label: s.visible ? @tr("Hide {}", s.title) : @tr("Show {}", s.title); clicked => { Actions.shelf-toggle(i); } }
+                    IconButton { y: 12px; glyph: Icons.close; size: 36px; icon-size: 16px; label: @tr("Remove {}", s.title); clicked => { Actions.shelf-remove(i); } }
                 }
             }
-            SectionTitle { text: "Add a shelf"; }
+            SectionTitle { text: @tr("Add a shelf"); }
             AutoFlickable { autoscroll-x: true; autoscroll-y: false;
                 height: 44px;
                 content-width: builtins.preferred-width + 8px;
@@ -92,15 +92,15 @@ export component ShelvesPage inherits Rectangle {
                     y: 4px;
                     height: 36px;
                     spacing: 8px;
-                    TextButton { text: "Recently added"; clicked => { Actions.shelf-add("recently_added", ""); } }
-                    TextButton { text: "Recently released"; clicked => { Actions.shelf-add("recently_released", ""); } }
-                    TextButton { text: "Recently played"; clicked => { Actions.shelf-add("recently_played", ""); } }
-                    TextButton { text: "Most played"; clicked => { Actions.shelf-add("most_played", ""); } }
-                    TextButton { text: "Random"; clicked => { Actions.shelf-add("random", ""); } }
-                    TextButton { text: "Favourites"; clicked => { Actions.shelf-add("favourites", ""); } }
+                    TextButton { text: @tr("Recently added"); clicked => { Actions.shelf-add("recently_added", ""); } }
+                    TextButton { text: @tr("Recently released"); clicked => { Actions.shelf-add("recently_released", ""); } }
+                    TextButton { text: @tr("Recently played"); clicked => { Actions.shelf-add("recently_played", ""); } }
+                    TextButton { text: @tr("Most played"); clicked => { Actions.shelf-add("most_played", ""); } }
+                    TextButton { text: @tr("Random"); clicked => { Actions.shelf-add("random", ""); } }
+                    TextButton { text: @tr("Favourites"); clicked => { Actions.shelf-add("favourites", ""); } }
                 }
             }
-            if ShelfEditor.genres.length > 0: Text { text: "By genre"; color: Theme.text-dim; font-size: Theme.font-small; }
+            if ShelfEditor.genres.length > 0: Text { text: @tr("By genre"); color: Theme.text-dim; font-size: Theme.font-small; }
             if ShelfEditor.genres.length > 0: AutoFlickable { autoscroll-x: true; autoscroll-y: false;
                 height: 44px;
                 content-width: genres.preferred-width + 8px;
@@ -112,7 +112,7 @@ export component ShelvesPage inherits Rectangle {
                     for g in ShelfEditor.genres: TextButton { text: g.name + " (" + g.count + ")"; clicked => { Actions.shelf-add("genre", g.name); } }
                 }
             }
-            if ShelfEditor.labels.length > 0: Text { text: "By label or circle"; color: Theme.text-dim; font-size: Theme.font-small; }
+            if ShelfEditor.labels.length > 0: Text { text: @tr("By label or circle"); color: Theme.text-dim; font-size: Theme.font-small; }
             if ShelfEditor.labels.length > 0: AutoFlickable { autoscroll-x: true; autoscroll-y: false;
                 height: 44px;
                 content-width: labels.preferred-width + 8px;
@@ -124,7 +124,7 @@ export component ShelvesPage inherits Rectangle {
                     for l in ShelfEditor.labels: TextButton { text: l.name + " (" + l.count + ")"; clicked => { Actions.shelf-add("label", l.name); } }
                 }
             }
-            if ShelfEditor.playlists.length > 0: Text { text: "By playlist"; color: Theme.text-dim; font-size: Theme.font-small; }
+            if ShelfEditor.playlists.length > 0: Text { text: @tr("By playlist"); color: Theme.text-dim; font-size: Theme.font-small; }
             if ShelfEditor.playlists.length > 0: HorizontalLayout {
                 spacing: 8px;
                 alignment: start;

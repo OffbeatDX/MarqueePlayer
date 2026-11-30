@@ -1,5 +1,8 @@
 package com.offbeatdx.marquee.player.ui.home
 
+import androidx.compose.ui.res.stringResource
+import com.offbeatdx.marquee.player.R
+import com.offbeatdx.marquee.player.i18n.titleRes
 import com.offbeatdx.marquee.player.BuildConfig
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -97,7 +100,7 @@ fun HomeScreen(
             } else if (state.shelves.all { it.second.isEmpty() }) {
                 item(key = "nothing", contentType = "loading") {
                     Text(
-                        "No albums yet.",
+                        stringResource(R.string.home_no_albums),
                         color = Palette.current.textDim,
                         modifier = Modifier.padding(horizontal = Tokens.PageMargin),
                     )
@@ -153,7 +156,7 @@ private fun TopBar(session: SessionState.SignedIn, onSettings: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            "Home",
+            stringResource(R.string.tab_home),
             style = MaterialTheme.typography.headlineMedium,
             modifier = Modifier.semantics { heading() },
         )
@@ -164,7 +167,7 @@ private fun TopBar(session: SessionState.SignedIn, onSettings: () -> Unit) {
             if (BuildConfig.READ_ONLY && session.readOnly) ReadOnlyBadge(session.testServer)
         }
         IconButton(onClick = onSettings, modifier = Modifier.size(48.dp)) {
-            Icon(Icons.Rounded.Settings, contentDescription = "Settings")
+            Icon(Icons.Rounded.Settings, contentDescription = stringResource(R.string.settings_title))
         }
     }
 }
@@ -209,7 +212,7 @@ private fun HeroCard(
                 coverId = album.coverArt,
                 modifier = Modifier
                     .size(coverSize)
-                    .itemGestures(Item.OfAlbum(album), onClick = { onOpenAlbum(album.id) }, onClickLabel = "Open album"),
+                    .itemGestures(Item.OfAlbum(album), onClick = { onOpenAlbum(album.id) }, onClickLabel = stringResource(R.string.open_album)),
                 contentDescription = album.name,
             )
             Column(Modifier.weight(1f)) {
@@ -217,18 +220,18 @@ private fun HeroCard(
                 Box(
                     Modifier
                         .heightIn(min = 48.dp)
-                        .clickable(role = Role.Button, onClickLabel = "See all of ${shelf.title}", onClick = onSeeAll)
+                        .clickable(role = Role.Button, onClickLabel = stringResource(R.string.see_all_of, stringResource(shelf.titleRes)), onClick = onSeeAll)
                         .padding(end = 12.dp),
                     contentAlignment = Alignment.CenterStart,
                 ) {
-                    Text(shelf.title, style = MaterialTheme.typography.labelSmall, color = palette.accent)
+                    Text(stringResource(shelf.titleRes), style = MaterialTheme.typography.labelSmall, color = palette.accent)
                 }
                 Text(
                     album.name,
                     style = MaterialTheme.typography.headlineSmall,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.clickable(onClickLabel = "Open album") { onOpenAlbum(album.id) },
+                    modifier = Modifier.clickable(onClickLabel = stringResource(R.string.open_album)) { onOpenAlbum(album.id) },
                 )
                 Text(
                     listOfNotNull(album.artist?.takeIf { it.isNotBlank() }, album.year?.takeIf { it > 0 }?.toString()).joinToString(" · "),
@@ -237,7 +240,7 @@ private fun HeroCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
-                        .clickable(enabled = album.artistId != null, onClickLabel = "Open artist") { album.artistId?.let(onOpenArtist) }
+                        .clickable(enabled = album.artistId != null, onClickLabel = stringResource(R.string.open_artist)) { album.artistId?.let(onOpenArtist) }
                         .padding(vertical = 3.dp),
                 )
                 HeroButtons(album, onPlay)
@@ -255,12 +258,13 @@ private fun HeroStrip(albums: List<Album>, featured: Int, onFeature: (Int) -> Un
     LazyRow {
         itemsIndexed(albums, key = { _, a -> a.id }) { i, a ->
             val current = i == featured
+            val description = stringResource(R.string.album_by, a.name, a.artist.orEmpty())
             Box(
                 Modifier
                     .size(50.dp)
-                    .itemGestures(Item.OfAlbum(a), onClick = { onFeature(i) }, onClickLabel = "Feature")
+                    .itemGestures(Item.OfAlbum(a), onClick = { onFeature(i) }, onClickLabel = stringResource(R.string.home_feature))
                     .semantics {
-                        contentDescription = "${a.name}, ${a.artist.orEmpty()}"
+                        contentDescription = description
                         selected = current
                     },
                 contentAlignment = Alignment.CenterStart,
@@ -277,11 +281,33 @@ private fun HeroStrip(albums: List<Album>, featured: Int, onFeature: (Int) -> Un
     }
 }
 
+/**
+ * Play and Shuffle. Shuffle shows its icon alone when its word doesn't fit beside Play (longer
+ * words in German or Russian, a narrow card), rather than being cut off.
+ */
 @Composable
 private fun HeroButtons(album: Album, onPlay: (String, Boolean) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 2.dp)) {
-        AccentButton("Play", Icons.Rounded.PlayArrow, onClick = { onPlay(album.id, false) })
-        QuietButton("Shuffle", Icons.Rounded.Shuffle, onClick = { onPlay(album.id, true) })
+    val shuffle = stringResource(R.string.action_shuffle)
+    androidx.compose.ui.layout.SubcomposeLayout(Modifier.padding(top = 2.dp)) { c ->
+        val loose = c.copy(minWidth = 0)
+        val gap = 8.dp.roundToPx()
+        val play = subcompose("play") {
+            AccentButton(stringResource(R.string.play), Icons.Rounded.PlayArrow, onClick = { onPlay(album.id, false) })
+        }.map { it.measure(loose) }
+        val room = (c.maxWidth - (play.maxOfOrNull { it.width } ?: 0) - gap).coerceAtLeast(0)
+        val labelled = subcompose("shuffle") {
+            QuietButton(shuffle, Icons.Rounded.Shuffle, onClick = { onPlay(album.id, true) })
+        }.map { it.measure(androidx.compose.ui.unit.Constraints(maxHeight = c.maxHeight)) }
+        val second = if ((labelled.maxOfOrNull { it.width } ?: 0) <= room) labelled else subcompose("shuffleIcon") {
+            QuietButton("", Icons.Rounded.Shuffle, onClick = { onPlay(album.id, true) }, modifier = Modifier.semantics { contentDescription = shuffle })
+        }.map { it.measure(loose.copy(maxWidth = room)) }
+        val h = (play + second).maxOfOrNull { it.height } ?: 0
+        layout((play.maxOfOrNull { it.width } ?: 0) + gap + (second.maxOfOrNull { it.width } ?: 0), h) {
+            var x = 0
+            play.forEach { it.place(x, (h - it.height) / 2) }
+            x += (play.maxOfOrNull { it.width } ?: 0) + gap
+            second.forEach { it.place(x, (h - it.height) / 2) }
+        }
     }
 }
 
@@ -297,13 +323,13 @@ private fun ShelfRow(
 ) {
     Column {
         SectionHeader(
-            shelf.title,
+            stringResource(shelf.titleRes),
             onOpen = onSeeAll,
             modifier = Modifier.padding(start = Tokens.PageMargin, end = 8.dp),
             extra = {
                 if (onReshuffle != null) {
                     IconButton(onClick = onReshuffle, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Rounded.Shuffle, contentDescription = "Reshuffle ${shelf.title}", tint = Palette.current.textDim)
+                        Icon(Icons.Rounded.Shuffle, contentDescription = stringResource(R.string.reshuffle_shelf, stringResource(shelf.titleRes)), tint = Palette.current.textDim)
                     }
                 }
             },

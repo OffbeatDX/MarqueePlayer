@@ -60,7 +60,7 @@ thread_local! {
 
 /// "1 track", "12 tracks".
 pub fn tracks(n: usize) -> String {
-    if n == 1 { "1 track".to_owned() } else { format!("{n} tracks") }
+    tr!("{n} track" | "{n} tracks" % n)
 }
 
 /// “Name”, in the app's quotes.
@@ -103,11 +103,11 @@ pub fn later_clashes<S: AsRef<str>>(current: &str, later: &[String], names: &[S]
 pub fn holds(p: &Playlist) -> String {
     if p.smart() {
         match crate::playlists::smart::known_count(p.id) {
-            Some(n) => format!("{} is a smart playlist ({} now)", q(&p.name), tracks(n)),
-            None => format!("{} is a smart playlist", q(&p.name)),
+            Some(n) => tr!("{} is a smart playlist ({} now)", q(&p.name), tracks(n)),
+            None => tr!("{} is a smart playlist", q(&p.name)),
         }
     } else {
-        format!("{} has {}", q(&p.name), tracks(p.tracks.max(0) as usize))
+        tr!("{} has {}", q(&p.name), tracks(p.tracks.max(0) as usize))
     }
 }
 
@@ -174,13 +174,13 @@ pub fn rename(st: &Rc<State>, id: i64, name: &str) {
     let alt = numbered(&name, &taken);
     let this = all.iter().find(|p| p.id == id);
     let text = match this {
-        Some(p) => format!("{}. This one ({}) {}.", holds(other), q(&p.name), if p.smart() { "is a smart playlist".to_owned() } else { format!("has {}", tracks(p.tracks.max(0) as usize)) }),
+        Some(p) => tr!("{}. This one ({}) {}.", holds(other), q(&p.name), if p.smart() { tr!("is a smart playlist") } else { tr!("has {}", tracks(p.tracks.max(0) as usize)) }),
         None => format!("{}.", holds(other)),
     };
     let a = Ask {
-        title: format!("Another playlist is called {}", q(&other.name)),
+        title: tr!("Another playlist is called {}", q(&other.name)),
         text,
-        note: format!("Keep both names this one {}.", q(&alt)),
+        note: tr!("Keep both names this one {}.", q(&alt)),
         can_replace: false,
         rest: 0,
     };
@@ -197,7 +197,7 @@ pub fn rename(st: &Rc<State>, id: i64, name: &str) {
 fn renamed(st: &Rc<State>, id: i64, name: &str) {
     // Not renamed: the page is read again, with the name it has.
     if let Err(e) = query::rename_playlist(&st.db, id, name) {
-        views::not_written(st, "Could not rename the playlist", &e);
+        views::not_written(st, &tr!("Could not rename the playlist"), &e);
     }
     views::playlists_changed(st);
     views::reload_playlist(st, id);
@@ -216,9 +216,9 @@ pub fn create(st: &Rc<State>, name: &str) {
     };
     let alt = numbered(&name, &all.iter().map(|p| p.name.as_str()).collect::<Vec<_>>());
     let a = Ask {
-        title: format!("There is already a playlist called {}", q(&other.name)),
-        text: format!("{}. The new one would start empty.", holds(other)),
-        note: format!("Keep both makes the new one {}.", q(&alt)),
+        title: tr!("There is already a playlist called {}", q(&other.name)),
+        text: tr!("{}. The new one would start empty.", holds(other)),
+        note: tr!("Keep both makes the new one {}.", q(&alt)),
         can_replace: false,
         rest: 0,
     };
@@ -235,7 +235,7 @@ pub fn create(st: &Rc<State>, name: &str) {
 
 fn created(st: &Rc<State>, name: &str) {
     if let Err(e) = query::create_playlist(&st.db, name) {
-        return views::not_written(st, "Could not create the playlist", &e);
+        return views::not_written(st, &tr!("Could not create the playlist"), &e);
     }
     views::playlists_changed(st);
 }

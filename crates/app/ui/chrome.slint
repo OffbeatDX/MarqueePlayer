@@ -28,7 +28,7 @@ component NavItem inherits Rectangle {
         : current ? Theme.accent.with-alpha(0.16) : root.hovered ? Theme.hover : transparent;
     animate background { duration: Theme.dur-hover; }
     accessible-role: button;
-    accessible-label: root.text + (root.current ? ", current page" : "");
+    accessible-label: root.current ? @tr("{}, current page", root.text) : root.text;
     accessible-action-default => { root.clicked(); }
     fs := FocusTarget {
         enabled: root.tabbable;
@@ -92,8 +92,8 @@ component NavItem inherits Rectangle {
             glyph: Icons.play;
             size: 28px;
             icon-size: 18px;
-            tooltip: "Play";
-            label: "Play " + root.text;
+            tooltip: @tr("Play");
+            label: @tr("Play {}", root.text);
             tabbable: false;
             clicked => { root.play(); }
         }
@@ -106,8 +106,8 @@ component NavItem inherits Rectangle {
             glyph: Icons.shuffle;
             size: 28px;
             icon-size: 16px;
-            tooltip: "Shuffle";
-            label: "Shuffle " + root.text;
+            tooltip: @tr("Shuffle");
+            label: @tr("Shuffle {}", root.text);
             tabbable: false;
             clicked => { root.shuffle(); }
         }
@@ -122,16 +122,16 @@ component NavItem inherits Rectangle {
 // current page by `Sidebar.family`.
 export global SidebarEntries {
     in-out property <[SidebarEntry]> all: [
-        { id: "home", glyph: Icons.home, text: "Home", page: Page.home, fixed: true, hint: "Always shown." },
-        { id: "albums", glyph: Icons.albums, text: "Albums", page: Page.albums, hint: "" },
-        { id: "artists", glyph: Icons.person, text: "Artists", page: Page.artists, hint: "" },
-        { id: "genres", glyph: Icons.tag, text: "Genres", page: Page.genres, hint: "Only this page lists them." },
-        { id: "search", glyph: Icons.search, text: "Search", page: Page.search, hint: "Left out, its key still opens it." },
-        { id: "playlists", glyph: Icons.playlist, text: "Playlists", page: Page.playlists, hint: "" },
-        { id: "radio", glyph: Icons.radio, text: "Radio", page: Page.radio, hint: "" },
-        { id: "listening", glyph: Icons.bar-chart, text: "Listening", page: Page.listening, hint: "Only the sidebar opens it." },
-        { id: "now_playing", glyph: Icons.expand, text: "Now playing", page: Page.now-playing, hint: "" },
-        { id: "settings", glyph: Icons.settings, text: "Settings", page: Page.settings, fixed: true, hint: "Always shown." },
+        { id: "home", glyph: Icons.home, text: @tr("Home"), page: Page.home, fixed: true, hint: @tr("Always shown.") },
+        { id: "albums", glyph: Icons.albums, text: @tr("Albums"), page: Page.albums, hint: "" },
+        { id: "artists", glyph: Icons.person, text: @tr("Artists"), page: Page.artists, hint: "" },
+        { id: "genres", glyph: Icons.tag, text: @tr("Genres"), page: Page.genres, hint: @tr("Only this page lists them.") },
+        { id: "search", glyph: Icons.search, text: @tr("Search"), page: Page.search, hint: @tr("Left out, its key still opens it.") },
+        { id: "playlists", glyph: Icons.playlist, text: @tr("Playlists"), page: Page.playlists, hint: "" },
+        { id: "radio", glyph: Icons.radio, text: @tr("Radio"), page: Page.radio, hint: "" },
+        { id: "listening", glyph: Icons.bar-chart, text: @tr("Listening"), page: Page.listening, hint: @tr("Only the sidebar opens it.") },
+        { id: "now_playing", glyph: Icons.expand, text: @tr("Now playing"), page: Page.now-playing, hint: "" },
+        { id: "settings", glyph: Icons.settings, text: @tr("Settings"), page: Page.settings, fixed: true, hint: @tr("Always shown.") },
     ];
     // The entries the sidebar shows: all of them until the settings are read.
     in-out property <[SidebarEntry]> shown: all;
@@ -158,7 +158,7 @@ component StationItem inherits Rectangle {
     background: root.on-air ? Theme.accent.with-alpha(0.16) : ta.has-hover ? Theme.hover : transparent;
     animate background { duration: Theme.dur-hover; }
     accessible-role: button;
-    accessible-label: root.name + (root.on-air ? ", on air" : "") + ". Play";
+    accessible-label: root.on-air ? @tr("{}, on air. Play", root.name) : @tr("{}. Play", root.name);
     accessible-action-default => { root.clicked(); }
     fs := FocusTarget {
         enabled: root.tabbable;
@@ -303,7 +303,7 @@ export component Sidebar inherits Rectangle {
                     padding-bottom: 14px;
                     height: 48px;
                     Text {
-                        text: "Marquee";
+                        text: @tr("Marquee");
                         // Not on macOS, where the traffic lights take that corner; its space
                         // is kept, so the pin stays at the right.
                         visible: !Chrome.native-caption;
@@ -322,7 +322,7 @@ export component Sidebar inherits Rectangle {
                         active: Nav.sidebar-pinned;
                         tabbable: root.open;
                         zone: "sidebar";
-                        tooltip: Keys.with-key(Nav.sidebar-pinned ? "Unpin the sidebar" : "Pin the sidebar open", Keys.pin-sidebar);
+                        tooltip: Keys.with-key(Nav.sidebar-pinned ? @tr("Unpin the sidebar") : @tr("Pin the sidebar open"), Keys.pin-sidebar);
                         clicked => { Nav.sidebar-pinned = !Nav.sidebar-pinned; Nav.pins-changed(); }
                     }
                 }
@@ -342,7 +342,7 @@ export component Sidebar inherits Rectangle {
                     max-height: SidebarEntries.playlists-list ? 1000px : 0px;
                     padding-left: 10px;
                     padding-right: 10px;
-                    Text { text: "PLAYLISTS"; font-size: Theme.font-small; font-weight: 700; color: drop-new.has-drag ? Theme.accent : Theme.text-dim; letter-spacing: 1px; }
+                    Text { text: @tr("PLAYLISTS"); font-size: Theme.font-small; font-weight: 700; color: drop-new.has-drag ? Theme.accent : Theme.text-dim; letter-spacing: 1px; }
                 }
                 playlists := AutoFlickable {
                     vertical-stretch: 1;
@@ -381,7 +381,7 @@ export component Sidebar inherits Rectangle {
                                 padding-right: 2px;
                                 padding-top: 14px;
                                 height: 46px;
-                                Text { text: "STATIONS"; font-size: Theme.font-small; font-weight: 700; color: Theme.text-dim; letter-spacing: 1px; vertical-alignment: center; }
+                                Text { text: @tr("STATIONS"); font-size: Theme.font-small; font-weight: 700; color: Theme.text-dim; letter-spacing: 1px; vertical-alignment: center; }
                                 IconButton {
                                     horizontal-stretch: 0;
                                     glyph: Icons.plus;
@@ -389,7 +389,7 @@ export component Sidebar inherits Rectangle {
                                     icon-size: 16px;
                                     tabbable: root.open;
                                     zone: "sidebar";
-                                    tooltip: "Add a stream URL";
+                                    tooltip: @tr("Add a stream URL");
                                     clicked => { Nav.sidebar-forced = false; Radio.open-add(); }
                                 }
                             }
@@ -506,7 +506,7 @@ component QualityLine inherits Rectangle {
     // What each form needs (measured, never drawn).
     wide := Text { visible: false; text: Player.details-short; font-size: Theme.font-small; }
     narrow := Text { visible: false; text: Player.details-narrow; font-size: Theme.font-small; }
-    mark := Text { visible: false; text: "HI-RES"; font-size: 10px; font-weight: 800; letter-spacing: 0.6px; }
+    mark := Text { visible: false; text: @tr("HI-RES"); font-size: 10px; font-weight: 800; letter-spacing: 0.6px; }
     private property <length> gap: 6px;
     private property <length> badge: mark.preferred-width + 10px;
     private property <length> badge-room: Player.details-hires ? root.badge + root.gap : 0px;
@@ -540,7 +540,7 @@ component QualityLine inherits Rectangle {
             border-color: Theme.accent.with-alpha(0.55);
             accessible-role: none;
             Text {
-                text: "HI-RES";
+                text: @tr("HI-RES");
                 font-size: 10px;
                 font-weight: 800;
                 letter-spacing: 0.6px;
@@ -578,8 +578,8 @@ component SoundButton inherits Rectangle {
     background: Sound.open || ta.pressed ? Theme.press : ta.has-hover ? Theme.hover : transparent;
     animate background { duration: Theme.dur-hover; }
     accessible-role: button;
-    accessible-label: "Sound: levelling " + Player.gain-mode + ", equalizer " + (Equalizer.on ? Equalizer.preset : "off");
-    accessible-description: "Opens the Sound panel: volume levelling, equalizer, output";
+    accessible-label: @tr("Sound: levelling {}, equalizer {}", Player.gain-mode == "Off" ? @tr("off") : Player.gain-mode == "Album" ? @tr("Album") : @tr("Track"), Equalizer.on ? Equalizer.preset : @tr("off"));
+    accessible-description: @tr("Opens the Sound panel: volume levelling, equalizer, output");
     accessible-expandable: true;
     accessible-expanded: Sound.open;
     accessible-action-default => { root.show(false); }
@@ -618,7 +618,7 @@ component SoundButton inherits Rectangle {
         accessible-role: none;
     }
     FocusRing { shown: fs.has-focus; radius: root.width / 2; }
-    TipAbove { text: "Sound: levelling, equalizer, output"; hovered: ta.has-hover && !Sound.open; align-right: true; }
+    TipAbove { text: @tr("Sound: levelling, equalizer, output"); hovered: ta.has-hover && !Sound.open; align-right: true; }
 }
 
 /// Volume levelling's choice in the Sound panel: Off, Track and Album side by side across the
@@ -629,7 +629,7 @@ component LevelChoice inherits Rectangle {
     callback chosen(int);
     public function focus-choice() { fs.focus(); }
     out property <bool> focused: fs.has-focus;
-    private property <[string]> options: ["Off", "Track", "Album"];
+    private property <[string]> options: [@tr("Off"), @tr("Track"), @tr("Album")];
     function pick(i: int) {
         if i >= 0 && i < 3 && i != root.selected { root.chosen(i); }
     }
@@ -637,7 +637,7 @@ component LevelChoice inherits Rectangle {
     border-radius: 10px;
     background: Theme.bg;
     accessible-role: radio-group;
-    accessible-label: "Volume levelling (ReplayGain)";
+    accessible-label: @tr("Volume levelling (ReplayGain)");
     accessible-value: root.selected >= 0 && root.selected < 3 ? root.options[root.selected] : "";
     accessible-description: Sound.level-spoken;
     accessible-action-increment => { root.pick(root.selected + 1); }
@@ -1031,7 +1031,7 @@ component SoundFoot inherits Rectangle {
     background: ta.has-hover ? Theme.surface.mix(Theme.bg, 0.5).brighter(15%) : Theme.surface.mix(Theme.bg, 0.5);
     animate background { duration: Theme.dur-hover; }
     accessible-role: button;
-    accessible-label: "Output device: " + Sound.output-device + ", " + Sound.output-line;
+    accessible-label: @tr("Output device: {}, {}", Sound.output-device, Sound.output-line);
     accessible-description: Sound.output-spoken;
     accessible-expandable: true;
     accessible-expanded: root.expanded;
@@ -1245,7 +1245,7 @@ export component SoundPanel inherits Rectangle {
             drop-shadow-color: #00000090;
             drop-shadow-offset-y: 12px;
             accessible-role: groupbox;
-            accessible-label: "Sound";
+            accessible-label: @tr("Sound");
             // Clicks on its empty parts stay here, and so does the wheel (a list scrolls).
             TouchArea {
                 enabled: !root.leaving;
@@ -1267,7 +1267,7 @@ export component SoundPanel inherits Rectangle {
                         HorizontalLayout {
                             Text {
                                 vertical-alignment: center;
-                                text: "LEVELLING";
+                                text: @tr("LEVELLING");
                                 font-size: 12px;
                                 font-weight: 600;
                                 letter-spacing: 0.6px;
@@ -1323,7 +1323,7 @@ export component SoundPanel inherits Rectangle {
                             alignment: center;
                             spacing: 1px;
                             Text {
-                                text: "Equalizer";
+                                text: @tr("Equalizer");
                                 font-size: Theme.font-body;
                                 font-weight: 600;
                                 color: Theme.text;
@@ -1332,8 +1332,8 @@ export component SoundPanel inherits Rectangle {
                             HorizontalLayout {
                                 alignment: start;
                                 eq-open := SoundLink {
-                                    text: Equalizer.on ? Equalizer.preset : "Off \u{b7} " + Equalizer.preset;
-                                    label: "Equalizer preset: " + (Equalizer.on ? Equalizer.preset + (Equalizer.preamp != "0 dB" ? ", preamp " + Equalizer.preamp : "") : "off, " + Equalizer.preset);
+                                    text: Equalizer.on ? Equalizer.preset : @tr("Off \u{b7} {}", Equalizer.preset);
+                                    label: !Equalizer.on ? @tr("Equalizer preset: off, {}", Equalizer.preset) : Equalizer.preamp != "0 dB" ? @tr("Equalizer preset: {}, preamp {}", Equalizer.preset, Equalizer.preamp) : @tr("Equalizer preset: {}", Equalizer.preset);
                                     expanded: Sound.list == 1;
                                     toggled(k) => { root.toggle-list(1, k); }
                                 }
@@ -1342,7 +1342,7 @@ export component SoundPanel inherits Rectangle {
                     }
                     eq := Switch {
                         y: (parent.height - self.height) / 2;
-                        label: "Equalizer";
+                        label: @tr("Equalizer");
                         checked: Equalizer.on;
                         zone: "sound";
                         toggled => { Actions.eq-toggle(); }
@@ -1354,8 +1354,8 @@ export component SoundPanel inherits Rectangle {
                     checked: Sound.presets-checked;
                     shown: Sound.list == 1;
                     thumbs: true;
-                    action: "Edit equalizer\u{2026}";
-                    label: "Equalizer presets";
+                    action: @tr("Edit equalizer\u{2026}");
+                    label: @tr("Equalizer presets");
                     room: root.list-room;
                     chosen(i, k) => {
                         if i >= self.rows.length {
@@ -1373,8 +1373,8 @@ export component SoundPanel inherits Rectangle {
                     rows: Sound.devices;
                     checked: Sound.devices-checked;
                     shown: Sound.list == 2;
-                    action: "Output settings\u{2026}";
-                    label: "Output devices";
+                    action: @tr("Output settings\u{2026}");
+                    label: @tr("Output devices");
                     room: root.list-room;
                     chosen(i, k) => {
                         if i >= self.rows.length {
@@ -1475,7 +1475,7 @@ export component PlayerBar inherits Rectangle {
                 has-cover: Player.has-cover;
                 visible: Player.has-track;
                 accessible-role: button;
-                accessible-label: "Now playing";
+                accessible-label: @tr("Now playing");
                 accessible-action-default => { Nav.go(Page.now-playing); }
                 TouchArea { mouse-cursor: pointer; clicked => { Nav.go(Page.now-playing); } }
             }
@@ -1489,7 +1489,7 @@ export component PlayerBar inherits Rectangle {
                 size: 60px;
                 radius: 6px;
                 accessible-role: button;
-                accessible-label: "Now playing";
+                accessible-label: @tr("Now playing");
                 accessible-action-default => { Nav.go(Page.now-playing); }
                 TouchArea { mouse-cursor: pointer; clicked => { Nav.go(Page.now-playing); } }
             }
@@ -1525,7 +1525,7 @@ export component PlayerBar inherits Rectangle {
                     spacing: 2px;
                     Text { text: Radio.title != "" ? Radio.title : Radio.name; font-size: Theme.font-body; font-weight: 600; color: Theme.text; overflow: elide; }
                     Text {
-                        text: Radio.title != "" ? (Radio.artist != "" ? Radio.artist + " · " + Radio.name : Radio.name) : Radio.state != "" ? Radio.state : "Live radio";
+                        text: Radio.title != "" ? (Radio.artist != "" ? Radio.artist + " · " + Radio.name : Radio.name) : Radio.state != "" ? Radio.state : @tr("Live radio");
                         font-size: Theme.font-body;
                         color: Radio.failed && Radio.title == "" ? Theme.accent : Theme.text-dim;
                         overflow: elide;
@@ -1540,8 +1540,8 @@ export component PlayerBar inherits Rectangle {
                 size: 32px;
                 icon-size: 18px;
                 zone: "bar";
-                label: Radio.on-air ? Keys.with-key(Radio.saved ? "Remove the station from your stations" : "Add the station to your stations", Keys.favourite)
-                    : Keys.with-key(Player.favourite ? "Remove the playing track from favourites" : "Add the playing track to favourites", Keys.favourite);
+                label: Radio.on-air ? Keys.with-key(Radio.saved ? @tr("Remove the station from your stations") : @tr("Add the station to your stations"), Keys.favourite)
+                    : Keys.with-key(Player.favourite ? @tr("Remove the playing track from favourites") : @tr("Add the playing track to favourites"), Keys.favourite);
                 clicked => { Actions.toggle-favourite-current(); }
             }
         }
@@ -1552,14 +1552,14 @@ export component PlayerBar inherits Rectangle {
             HorizontalLayout {
                 alignment: center;
                 spacing: 10px;
-                if !Radio.on-air: IconButton { y: 4px; glyph: Icons.shuffle; size: 32px; icon-size: 18px; active: Player.shuffle; zone: "bar"; label: Keys.with-key(Player.shuffle ? "Shuffle on" : "Shuffle off", Keys.shuffle); clicked => { Actions.toggle-shuffle(); } }
-                IconButton { y: 2px; glyph: Icons.prev; zone: "bar"; label: Keys.with-key(Radio.on-air ? "Previous station" : "Previous track", Keys.previous); clicked => { Actions.previous(); } }
+                if !Radio.on-air: IconButton { y: 4px; glyph: Icons.shuffle; size: 32px; icon-size: 18px; active: Player.shuffle; zone: "bar"; label: Keys.with-key(Player.shuffle ? @tr("Shuffle on") : @tr("Shuffle off"), Keys.shuffle); clicked => { Actions.toggle-shuffle(); } }
+                IconButton { y: 2px; glyph: Icons.prev; zone: "bar"; label: Keys.with-key(Radio.on-air ? @tr("Previous station") : @tr("Previous track"), Keys.previous); clicked => { Actions.previous(); } }
                 Rectangle {
                     width: 40px;
                     height: 40px;
-                    if !Radio.on-air: IconButton { glyph: Player.playing ? Icons.pause : Icons.play; primary: true; size: 40px; icon-size: 24px; zone: "bar"; label: (Player.buffering ? "Loading from the server. " : "") + Keys.with-key(Player.playing ? "Pause" : "Play", Keys.play-pause); clicked => { Actions.toggle-play(); } }
+                    if !Radio.on-air: IconButton { glyph: Player.playing ? Icons.pause : Icons.play; primary: true; size: 40px; icon-size: 24px; zone: "bar"; label: (Player.buffering ? @tr("Loading from the server. ") : "") + Keys.with-key(Player.playing ? @tr("Pause") : @tr("Play"), Keys.play-pause); clicked => { Actions.toggle-play(); } }
                     // A station: Stop, and Play rejoins it live.
-                    if Radio.on-air: IconButton { glyph: Radio.live ? Icons.stop : Icons.play; primary: true; size: 40px; icon-size: 24px; zone: "bar"; label: Keys.with-key(Radio.live ? "Stop the station" : "Play the station live", Keys.play-pause); clicked => { Actions.toggle-play(); } }
+                    if Radio.on-air: IconButton { glyph: Radio.live ? Icons.stop : Icons.play; primary: true; size: 40px; icon-size: 24px; zone: "bar"; label: Keys.with-key(Radio.live ? @tr("Stop the station") : @tr("Play the station live"), Keys.play-pause); clicked => { Actions.toggle-play(); } }
                     // A server track loading (playback.rs): a ring that breathes around the
                     // button, only while it lasts (no frame is drawn for it otherwise).
                     if Player.buffering: Rectangle {
@@ -1573,7 +1573,7 @@ export component PlayerBar inherits Rectangle {
                         border-color: Theme.accent.with-alpha(0.25 + 0.55 * (0.5 - 0.5 * cos(self.phase * 360deg)));
                     }
                 }
-                IconButton { y: 2px; glyph: Icons.next; zone: "bar"; label: Keys.with-key(Radio.on-air ? "Next station" : "Next track", Keys.next); clicked => { Actions.next(); } }
+                IconButton { y: 2px; glyph: Icons.next; zone: "bar"; label: Keys.with-key(Radio.on-air ? @tr("Next station") : @tr("Next track"), Keys.next); clicked => { Actions.next(); } }
                 if !Radio.on-air: IconButton {
                     y: 4px;
                     glyph: Player.repeat == 2 ? Icons.repeat-one : Icons.repeat;
@@ -1581,7 +1581,7 @@ export component PlayerBar inherits Rectangle {
                     size: 32px;
                     icon-size: 18px;
                     zone: "bar";
-                    label: Keys.with-key(Player.repeat == 0 ? "Repeat off" : Player.repeat == 1 ? "Repeat all" : "Repeat one", Keys.repeat);
+                    label: Keys.with-key(Player.repeat == 0 ? @tr("Repeat off") : Player.repeat == 1 ? @tr("Repeat all") : @tr("Repeat one"), Keys.repeat);
                     clicked => { Actions.cycle-repeat(); }
                 }
             }
@@ -1609,8 +1609,8 @@ export component PlayerBar inherits Rectangle {
                         settle: Player.duration > 0 ? 0.4 / Player.duration : 0.01;
                         // The arrow keys seek 5 s while it has the focus.
                         step: Player.duration > 0 ? 5 / Player.duration : 0.05;
-                        label: "Seek";
-                        value-text: Player.position-text + " of " + Player.duration-text;
+                        label: @tr("Seek");
+                        value-text: @tr("{} of {}", Player.position-text, Player.duration-text);
                         zone: "bar";
                         changed(v) => { Actions.scrub(v * Player.duration); }
                         released(v) => { Actions.seek(v * Player.duration); }
@@ -1665,7 +1665,7 @@ export component PlayerBar inherits Rectangle {
                 size: 32px;
                 icon-size: 20px;
                 zone: "bar";
-                label: Keys.with-key(Player.muted ? "Unmute" : "Mute", Keys.mute);
+                label: Keys.with-key(Player.muted ? @tr("Unmute") : @tr("Mute"), Keys.mute);
                 clicked => { Actions.toggle-mute(); }
             }
             volume := Slider {
@@ -1673,9 +1673,9 @@ export component PlayerBar inherits Rectangle {
                 width: 110px;
                 value: Player.volume;
                 opacity: Player.muted ? 0.4 : 1;
-                label: "Volume";
+                label: @tr("Volume");
                 wheel: true;
-                value-text: round(Player.volume * 100) + "%" + (Player.muted ? ", muted" : "");
+                value-text: Player.muted ? @tr("{}%, muted", round(Player.volume * 100)) : @tr("{}%", round(Player.volume * 100));
                 zone: "bar";
                 changed(v) => { Actions.set-volume(v); }
                 keyed(v) => { Actions.set-volume(v); }
@@ -1685,7 +1685,7 @@ export component PlayerBar inherits Rectangle {
                 glyph: Icons.queue;
                 active: Nav.queue-open || Nav.queue-pinned;
                 zone: "bar";
-                label: Nav.queue-open || Nav.queue-pinned ? "Hide the queue" : "Show the queue";
+                label: Nav.queue-open || Nav.queue-pinned ? @tr("Hide the queue") : @tr("Show the queue");
                 clicked => { Nav.queue-open = !Nav.queue-open; Nav.queue-hover-open = false; }
             }
             // The mini player: the window collapses into a strip (mini.slint).
@@ -1693,7 +1693,7 @@ export component PlayerBar inherits Rectangle {
                 y: (parent.height - self.height) / 2;
                 glyph: Icons.pip;
                 zone: "bar";
-                tooltip: Keys.with-key("Mini player", Keys.mini-player);
+                tooltip: Keys.with-key(@tr("Mini player"), Keys.mini-player);
                 clicked => { Chrome.mini-toggle(); }
             }
             IconButton {
@@ -1701,7 +1701,7 @@ export component PlayerBar inherits Rectangle {
                 glyph: Nav.page == Page.now-playing ? Icons.collapse : Icons.expand;
                 active: Nav.page == Page.now-playing;
                 zone: "bar";
-                label: Keys.with-key(Nav.page == Page.now-playing ? "Leave Now playing" : "Now playing", Keys.now-playing);
+                label: Keys.with-key(Nav.page == Page.now-playing ? @tr("Leave Now playing") : @tr("Now playing"), Keys.now-playing);
                 clicked => { if Nav.page == Page.now-playing { Nav.back(); } else { Nav.go(Page.now-playing); } }
             }
         }
@@ -1794,7 +1794,7 @@ export component QueueSidebar inherits Rectangle {
                         alignment: center;
                         horizontal-stretch: 1;
                         Text {
-                            text: "Queue";
+                            text: @tr("Queue");
                             font-size: Theme.font-heading;
                             font-weight: 800;
                             color: Theme.text;
@@ -1814,7 +1814,7 @@ export component QueueSidebar inherits Rectangle {
                         active: Player.shuffle;
                         tabbable: root.open;
                         zone: "queue";
-                        tooltip: Player.shuffle ? "Shuffle on" : "Shuffle";
+                        tooltip: Player.shuffle ? @tr("Shuffle on") : @tr("Shuffle");
                         clicked => { Actions.toggle-shuffle(); }
                     }
                     // Clear asks once: the first click arms it (red), a second within 4 s
@@ -1829,7 +1829,7 @@ export component QueueSidebar inherits Rectangle {
                         zone: "queue";
                         danger: root.confirm-clear;
                         // The armed text is the longer one: a tooltip box does not shrink while shown.
-                        tooltip: root.confirm-clear ? "Click again to clear" : "Clear the queue";
+                        tooltip: root.confirm-clear ? @tr("Click again to clear") : @tr("Clear the queue");
                         clicked => {
                             if root.confirm-clear {
                                 root.confirm-clear = false;
@@ -1847,7 +1847,7 @@ export component QueueSidebar inherits Rectangle {
                         active: Nav.queue-pinned;
                         tabbable: root.open;
                         zone: "queue";
-                        tooltip: Keys.with-key(Nav.queue-pinned ? "Unpin the queue" : "Pin the queue open", Keys.pin-queue);
+                        tooltip: Keys.with-key(Nav.queue-pinned ? @tr("Unpin the queue") : @tr("Pin the queue open"), Keys.pin-queue);
                         clicked => { Nav.queue-pinned = !Nav.queue-pinned; Nav.pins-changed(); }
                     }
                 }
@@ -1891,7 +1891,7 @@ export component NavPill inherits Rectangle {
             icon-size: root.flat ? 17px : 18px;
             active: Nav.sidebar-forced || Nav.sidebar-pinned;
             zone: "pill";
-            label: Nav.sidebar-forced ? "Close the sidebar" : "Open the sidebar";
+            label: Nav.sidebar-forced ? @tr("Close the sidebar") : @tr("Open the sidebar");
             clicked => { Nav.sidebar-forced = !Nav.sidebar-forced; }
         }
         IconButton {
@@ -1989,7 +1989,7 @@ export component CaptionButtons inherits Rectangle {
     HorizontalLayout {
         CaptionButton {
             glyph: Icons.win-minimize;
-            label: "Minimize";
+            label: @tr("Minimize");
             activated => { Chrome.minimize(); }
             hovered: min-ta.has-hover;
             pressed: min-ta.pressed;
@@ -1997,14 +1997,14 @@ export component CaptionButtons inherits Rectangle {
         }
         CaptionButton {
             glyph: Chrome.maximized ? Icons.win-restore : Icons.win-maximize;
-            label: Chrome.maximized ? "Restore" : "Maximize";
+            label: Chrome.maximized ? @tr("Restore") : @tr("Maximize");
             activated => { Chrome.toggle-maximize(); }
             hovered: Chrome.max-hover;
             pressed: Chrome.max-pressed;
         }
         CaptionButton {
             glyph: Icons.win-close;
-            label: "Close";
+            label: @tr("Close");
             activated => { Chrome.close(); }
             close: true;
             hovered: close-ta.has-hover;

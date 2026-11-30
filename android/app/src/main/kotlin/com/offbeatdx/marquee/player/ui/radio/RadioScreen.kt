@@ -1,5 +1,11 @@
 package com.offbeatdx.marquee.player.ui.radio
 
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
+import com.offbeatdx.marquee.player.R
+import com.offbeatdx.marquee.player.i18n.AppText
+import com.offbeatdx.marquee.player.i18n.rememberWords
+import androidx.annotation.StringRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -155,23 +161,23 @@ fun RadioScreen() {
             item(key = "head") {
                 Column(Modifier.padding(horizontal = Tokens.PageMargin)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Radio", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f).semantics { heading() })
+                        Text(stringResource(R.string.tab_radio), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f).semantics { heading() })
                         OutlinedButton(onClick = { adding = true }, modifier = Modifier.heightIn(min = 48.dp)) {
                             Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Stream URL")
+                            Text(stringResource(R.string.radio_stream_url))
                         }
                     }
                     if (BuildConfig.READ_ONLY) {
                         Text(
-                            "Test build: stations come from a local stand-in only",
+                            stringResource(R.string.radio_test_build),
                             style = MaterialTheme.typography.bodySmall,
                             color = palette.textDim,
                             modifier = Modifier.padding(top = 4.dp),
                         )
                     }
-                    SectionHeader("Your stations", Modifier.padding(top = 4.dp), extra = {
-                        if (yours.isNotEmpty()) Text("  ${yours.size}", style = MaterialTheme.typography.labelMedium, color = palette.textFaint)
+                    SectionHeader(stringResource(R.string.radio_your_stations), Modifier.padding(top = 4.dp), extra = {
+                        if (yours.isNotEmpty()) Text("  " + rememberWords().number(yours.size.toLong()), style = MaterialTheme.typography.labelMedium, color = palette.textFaint)
                     })
                 }
             }
@@ -193,7 +199,7 @@ fun RadioScreen() {
                                     onAir = onAir?.mediaId == s.mediaId,
                                     onPlay = { player.playStation(s) },
                                     onLongPress = {
-                                        if (s.source == StationSource.Server) Library.post("Edit server stations on the server (Navidrome: Settings > Radios)")
+                                        if (s.source == StationSource.Server) Library.post(AppText.get(R.string.radio_edit_on_server))
                                         else editing = s
                                     },
                                 )
@@ -201,18 +207,18 @@ fun RadioScreen() {
                         }
                     }
                     val serverNote = when {
-                        server == null && failed -> "Couldn't load your server's stations."
-                        server == null && !NetworkMonitor.online -> "Offline: server stations show once online."
-                        server == null -> "Loading server stations…"
-                        yours.isEmpty() -> "None yet: heart a station below, or add a Stream URL."
+                        server == null && failed -> R.string.radio_server_failed
+                        server == null && !NetworkMonitor.online -> R.string.radio_server_offline
+                        server == null -> R.string.radio_server_loading
+                        yours.isEmpty() -> R.string.radio_none_yet
                         else -> null
                     }
-                    if (serverNote != null) Note(serverNote)
+                    if (serverNote != null) Note(stringResource(serverNote))
                 }
             }
             item(key = "find") {
                 Column(Modifier.padding(horizontal = Tokens.PageMargin)) {
-                    SectionHeader("Find a station", Modifier.padding(top = 12.dp))
+                    SectionHeader(stringResource(R.string.radio_find), Modifier.padding(top = 12.dp))
                     SearchField(search.query, search.searching)
                 }
             }
@@ -236,15 +242,15 @@ fun RadioScreen() {
                     Modifier.padding(horizontal = Tokens.PageMargin).fillMaxWidth().heightIn(min = 48.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("Searches go to radio-browser.info", style = MaterialTheme.typography.bodySmall, color = palette.textFaint, modifier = Modifier.weight(1f))
+                    Text(stringResource(R.string.radio_searches_go_to), style = MaterialTheme.typography.bodySmall, color = palette.textFaint, modifier = Modifier.weight(1f))
                     Row(
                         Modifier
                             .clip(RoundedCornerShape(24.dp))
-                            .clickable(role = Role.Switch, onClickLabel = if (playableOnly) "Show stations this phone can't play" else "Hide stations this phone can't play") { Stations.setPlayableOnly(!playableOnly) }
+                            .clickable(role = Role.Switch, onClickLabel = stringResource(if (playableOnly) R.string.radio_show_unplayable else R.string.radio_hide_unplayable)) { Stations.setPlayableOnly(!playableOnly) }
                             .padding(start = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text("Playable only", style = MaterialTheme.typography.labelMedium, color = palette.textDim)
+                        Text(stringResource(R.string.radio_playable_only), style = MaterialTheme.typography.labelMedium, color = palette.textDim)
                         Spacer(Modifier.width(8.dp))
                         Switch(
                             checked = playableOnly,
@@ -262,21 +268,24 @@ fun RadioScreen() {
             }
             item(key = "status") {
                 val status = when {
-                    !StationDirectory.available -> "Test build: no directory stand-in (see the README)."
-                    search.searching && results == null -> "Searching…"
-                    search.error != null -> search.error + if (NetworkMonitor.online) "." else ": you're offline."
+                    !StationDirectory.available -> stringResource(R.string.radio_no_stand_in)
+                    search.searching && results == null -> stringResource(R.string.radio_searching)
+                    search.error != null -> stringResource(if (NetworkMonitor.online) R.string.radio_search_error else R.string.radio_search_error_offline, search.error.orEmpty())
                     results == null -> null
-                    results.isEmpty() -> "Nothing found."
+                    results.isEmpty() -> stringResource(R.string.radio_nothing_found)
                     else -> {
                         val hidden = results.size - (shown?.size ?: 0)
-                        "${results.size} ${if (results.size == 1) "station" else "stations"}" +
-                            (if (hidden > 0) ", $hidden hidden" else "")
+                        if (hidden > 0) {
+                            pluralStringResource(R.plurals.radio_stations_hidden, results.size, results.size, hidden)
+                        } else {
+                            pluralStringResource(R.plurals.radio_stations, results.size, results.size)
+                        }
                     }
                 }
                 if (status != null) {
                     Row(Modifier.padding(horizontal = Tokens.PageMargin), verticalAlignment = Alignment.CenterVertically) {
                         Text(status, style = MaterialTheme.typography.bodySmall, color = palette.textDim, modifier = Modifier.weight(1f).padding(vertical = 6.dp))
-                        if (search.error != null) TextButton(onClick = StationDirectory::retry) { Text("Try again", color = palette.accent) }
+                        if (search.error != null) TextButton(onClick = StationDirectory::retry) { Text(stringResource(R.string.try_again), color = palette.accent) }
                     }
                 }
             }
@@ -288,8 +297,8 @@ fun RadioScreen() {
                     onPlay = { player.playStation(s) },
                     onHeart = {
                         when (Stations.toggleKept(s)) {
-                            true -> Library.post("Added to your stations")
-                            false -> Library.post("Removed from your stations")
+                            true -> Library.post(AppText.get(R.string.radio_added))
+                            false -> Library.post(AppText.get(R.string.radio_removed))
                             null -> Unit
                         }
                     },
@@ -297,7 +306,7 @@ fun RadioScreen() {
             }
             item(key = "foot") {
                 Text(
-                    "Stations play from their own servers; http ones aren't encrypted. Never scrobbled.",
+                    stringResource(R.string.radio_footer),
                     style = MaterialTheme.typography.bodySmall,
                     color = palette.textFaint,
                     modifier = Modifier.padding(horizontal = Tokens.PageMargin, vertical = 16.dp),
@@ -328,13 +337,13 @@ private fun SearchField(asked: String, searching: Boolean) {
     TextField(
         value = text,
         onValueChange = { text = it },
-        placeholder = { Text("Search stations") },
+        placeholder = { Text(stringResource(R.string.radio_search_hint)) },
         leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
         trailingIcon = {
             if (searching) {
                 CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = palette.accent)
             } else if (text.isNotEmpty()) {
-                IconButton(onClick = { text = ""; if (asked.isNotEmpty()) StationDirectory.searchFor("") }) { Icon(Icons.Rounded.Close, contentDescription = "Clear") }
+                IconButton(onClick = { text = ""; if (asked.isNotEmpty()) StationDirectory.searchFor("") }) { Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.settings_clear)) }
             }
         },
         singleLine = true,
@@ -357,10 +366,11 @@ private fun Note(text: String) {
 }
 
 /** Where one of Your stations comes from, in a word or three. */
-private fun sourceLine(s: Station) = when (s.source) {
-    StationSource.Server -> "From your server"
-    StationSource.Directory -> "Directory"
-    StationSource.Phone -> "By URL"
+@StringRes
+private fun sourceLine(s: Station): Int = when (s.source) {
+    StationSource.Server -> R.string.lyrics_from_server
+    StationSource.Directory -> R.string.radio_from_directory
+    StationSource.Phone -> R.string.radio_by_url
 }
 
 /** One of Your stations as a tile: its logo or tile, its name, where it comes from (or LIVE). */
@@ -374,8 +384,8 @@ private fun StationTileItem(s: Station, onAir: Boolean, onPlay: () -> Unit, onLo
             .clip(RoundedCornerShape(Tokens.RadiusCard))
             .combinedClickable(
                 role = Role.Button,
-                onClickLabel = "Play",
-                onLongClickLabel = if (s.source == StationSource.Server) null else "Rename or remove",
+                onClickLabel = stringResource(R.string.play),
+                onLongClickLabel = if (s.source == StationSource.Server) null else stringResource(R.string.radio_rename_or_remove),
                 onLongClick = onLongPress,
                 onClick = onPlay,
             )
@@ -392,7 +402,7 @@ private fun StationTileItem(s: Station, onAir: Boolean, onPlay: () -> Unit, onLo
             modifier = Modifier.padding(top = 6.dp),
         )
         if (onAir) LivePill(Modifier.padding(top = 2.dp))
-        else Text(sourceLine(s), style = MaterialTheme.typography.bodySmall, color = palette.textFaint, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        else Text(stringResource(sourceLine(s)), style = MaterialTheme.typography.bodySmall, color = palette.textFaint, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -405,7 +415,7 @@ private fun DirectoryRow(s: Station, onAir: Boolean, kept: Boolean, onPlay: () -
         Modifier
             .fillMaxWidth()
             .heightIn(min = 64.dp)
-            .clickable(enabled = why == null, role = Role.Button, onClickLabel = "Play", onClick = onPlay)
+            .clickable(enabled = why == null, role = Role.Button, onClickLabel = stringResource(R.string.play), onClick = onPlay)
             .padding(start = Tokens.PageMargin, end = 8.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -415,7 +425,7 @@ private fun DirectoryRow(s: Station, onAir: Boolean, kept: Boolean, onPlay: () -
             Text(s.name, style = MaterialTheme.typography.bodyLarge, color = if (onAir) palette.accent else palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val tags = s.tagLine
             if (tags.isNotEmpty()) Text(tags, style = MaterialTheme.typography.bodySmall, color = palette.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            val detail = if (why != null) "Android can't play $why" else s.detailLine
+            val detail = if (why != null) stringResource(R.string.radio_cant_play, why) else s.detailLine(rememberWords())
             if (detail.isNotEmpty()) {
                 Text(detail, style = MaterialTheme.typography.bodySmall, color = if (why != null) palette.textDim else palette.textFaint, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
@@ -423,7 +433,7 @@ private fun DirectoryRow(s: Station, onAir: Boolean, kept: Boolean, onPlay: () -
         IconButton(onClick = onHeart, modifier = Modifier.size(48.dp)) {
             Icon(
                 if (kept) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                contentDescription = if (kept) "Remove ${s.name} from your stations" else "Add ${s.name} to your stations",
+                contentDescription = stringResource(if (kept) R.string.radio_remove_named else R.string.radio_add_named, s.name),
                 tint = if (kept) palette.accent else palette.textDim,
             )
         }
@@ -435,7 +445,7 @@ private fun DirectoryRow(s: Station, onAir: Boolean, kept: Boolean, onPlay: () -
                     Modifier.size(34.dp).border(1.dp, palette.textFaint.copy(alpha = if (why == null) 0.6f else 0.25f), CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Rounded.PlayArrow, contentDescription = if (why == null) "Play ${s.name}" else "${s.name} can't play", modifier = Modifier.size(20.dp))
+                    Icon(Icons.Rounded.PlayArrow, contentDescription = stringResource(if (why == null) R.string.radio_play_named else R.string.radio_cant_play_named, s.name), modifier = Modifier.size(20.dp))
                 }
             }
         }
@@ -453,16 +463,16 @@ private fun EditStationDialog(s: Station, onDismiss: () -> Unit) {
         title = { Text(s.name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Name") }, singleLine = true, colors = colors)
+                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(stringResource(R.string.radio_name)) }, singleLine = true, colors = colors)
             }
         },
         confirmButton = {
-            TextButton(onClick = { Stations.rename(s, name); onDismiss() }, enabled = name.isNotBlank()) { Text("Rename", color = palette.accent) }
+            TextButton(onClick = { Stations.rename(s, name); onDismiss() }, enabled = name.isNotBlank()) { Text(stringResource(R.string.radio_rename), color = palette.accent) }
         },
         dismissButton = {
             Row {
-                TextButton(onClick = { Stations.remove(s); Library.post("Removed from your stations"); onDismiss() }) { Text("Remove", color = palette.text) }
-                TextButton(onClick = onDismiss) { Text("Cancel", color = palette.text) }
+                TextButton(onClick = { Stations.remove(s); Library.post(AppText.get(R.string.radio_removed)); onDismiss() }) { Text(stringResource(R.string.remove), color = palette.text) }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel), color = palette.text) }
             }
         },
         containerColor = palette.surfaceHi,
@@ -473,7 +483,7 @@ private fun EditStationDialog(s: Station, onDismiss: () -> Unit) {
 @Composable
 fun LivePill(modifier: Modifier = Modifier) {
     Text(
-        "LIVE",
+        stringResource(R.string.widget_preview_live),
         style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.sp, fontWeight = FontWeight.Bold),
         color = Color.White,
         modifier = modifier
@@ -490,6 +500,7 @@ fun LivePill(modifier: Modifier = Modifier) {
  */
 @Composable
 fun StationArt(s: Station, size: Dp, modifier: Modifier = Modifier, radius: Dp = Tokens.RadiusCover) {
+    val description = stringResource(R.string.radio_station_named, s.name)
     val c = remember(s.name) { Color(0xFF000000 or StationTile.colour(s.name).toLong()) }
     var logo by remember(s.favicon) { mutableStateOf(StationLogos.cached(s.favicon)) }
     LaunchedEffect(s.favicon) {
@@ -500,7 +511,7 @@ fun StationArt(s: Station, size: Dp, modifier: Modifier = Modifier, radius: Dp =
             .size(size)
             .clip(RoundedCornerShape(radius))
             .background(if (logo != null) Color(0xFFF3F0F7) else c)
-            .semantics { contentDescription = "${s.name}, radio station" },
+            .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
         logo?.let {
@@ -528,34 +539,35 @@ private fun AddStationDialog(onDismiss: () -> Unit, onAdd: (String, String) -> U
     var name by rememberSaveable { mutableStateOf("") }
     var url by rememberSaveable { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
+    val words = rememberWords()
     val colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = palette.accent, cursorColor = palette.accent, focusedLabelColor = palette.accent)
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add a stream") },
+        title = { Text(stringResource(R.string.radio_add_stream)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = url,
                     onValueChange = { url = it; error = null },
-                    label = { Text("Stream URL") },
-                    placeholder = { Text("https://…") },
+                    label = { Text(stringResource(R.string.radio_stream_url)) },
+                    placeholder = { Text(stringResource(R.string.radio_url_example)) },
                     singleLine = true,
                     isError = error != null,
-                    supportingText = { Text(error ?: "MP3, AAC, Ogg, FLAC, HLS, .pls or .m3u") },
+                    supportingText = { Text(error ?: stringResource(R.string.radio_formats)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                     colors = colors,
                 )
-                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Name") }, singleLine = true, colors = colors)
+                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(stringResource(R.string.radio_name)) }, singleLine = true, colors = colors)
             }
         },
         confirmButton = {
             TextButton(onClick = {
-                val checked = StationUrl.check(url)
+                val checked = StationUrl.check(url, words)
                 val ok = checked.url
                 if (ok == null) error = checked.error else onAdd(name, ok)
-            }) { Text("Add and play", color = palette.accent) }
+            }) { Text(stringResource(R.string.radio_add_and_play), color = palette.accent) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel", color = palette.text) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel), color = palette.text) } },
         containerColor = palette.surfaceHi,
     )
 }
@@ -578,17 +590,17 @@ fun StationSheet(np: NowPlaying, onBackToQueue: () -> Unit, onDismiss: () -> Uni
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(st.name, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
-                    Text("On this station", style = MaterialTheme.typography.bodySmall, color = palette.textDim)
+                    Text(stringResource(R.string.radio_on_this_station), style = MaterialTheme.typography.bodySmall, color = palette.textDim)
                 }
                 LivePill()
             }
             Spacer(Modifier.height(12.dp))
             if (np.queueAside) {
-                OutlinedButton(onClick = { onBackToQueue(); onDismiss() }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Back to the queue") }
+                OutlinedButton(onClick = { onBackToQueue(); onDismiss() }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.radio_back_to_queue)) }
                 Spacer(Modifier.height(12.dp))
             }
             if (np.stationHeard.isEmpty()) {
-                Text("No titles yet", style = MaterialTheme.typography.bodyMedium, color = palette.textDim)
+                Text(stringResource(R.string.radio_no_titles), style = MaterialTheme.typography.bodyMedium, color = palette.textDim)
             } else {
                 np.stationHeard.forEachIndexed { i, t ->
                     Text(

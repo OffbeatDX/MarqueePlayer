@@ -78,7 +78,7 @@ impl Client {
         }
         let path = self.part_path(key)?;
         if cached == Some(path.as_str()) {
-            return Err(Error::NotFound("Plex media part unavailable".into()));
+            return Err(Error::NotFound(tr!("Plex media part unavailable")));
         }
         if cached.is_some() && !sink.replace_part() {
             return Err(bad("Plex media changed during download"));
@@ -127,7 +127,7 @@ impl Client {
         if catalog::rating_key(track, "track")? != key {
             return Err(bad("Plex returned a different track"));
         }
-        let (_, part) = catalog::media_part(track).ok_or_else(|| Error::NotFound("no playable Plex media part".into()))?;
+        let (_, part) = catalog::media_part(track).ok_or_else(|| Error::NotFound(tr!("no playable Plex media part")))?;
         part["key"].as_str().map(str::to_owned).ok_or_else(|| bad("missing Plex media part path"))
     }
 }

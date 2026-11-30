@@ -301,19 +301,19 @@ fn show_answer(st: &Rc<State>, a: Answer) {
     s.set_period(w.period_name().into());
     s.set_can_back(stats.first_play.is_some_and(|f| f < stats.period.from) && stats.period.range != Range::All);
     s.set_can_forward(stats.period.back > 0);
-    s.set_subtitle(if stats.first_play.is_none() { SharedString::new() } else { format!("{} \u{b7} {}", words::plays(stats.totals.plays), w.period_name()).into() });
+    s.set_subtitle(if stats.first_play.is_none() { SharedString::new() } else { tr!("{} \u{b7} {}", words::plays(stats.totals.plays), w.period_name()).into() });
     s.set_kicker(w.kicker().into());
     let head = w.head();
     s.set_head(ModelRc::new(VecModel::from(head.iter().map(|h| SharedString::from(h.as_str())).collect::<Vec<_>>())));
     s.set_hero_note(
         if stats.first_play.is_none() {
-            "Play some music and this page fills in."
+            tr!("Play some music and this page fills in.")
         } else {
-            ""
+            String::new()
         }
         .into(),
     );
-    s.set_top_label(if stats.top_tracks.len() >= 50 { "Play your top 50".into() } else { format!("Play your top {}", stats.top_tracks.len()).into() });
+    s.set_top_label(tr!("Play your top {n}" | "Play your top {n}" % stats.top_tracks.len().min(50)).into());
     s.set_tiles(ModelRc::new(VecModel::from(w.tiles())));
     let chart = w.chart();
     s.set_bars(ModelRc::new(VecModel::from(chart.bars)));
@@ -340,7 +340,7 @@ fn show_answer(st: &Rc<State>, a: Answer) {
                 rank: i as i32 + 1,
                 title: x.name.as_str().into(),
                 value: words::plays(x.plays).into(),
-                extra: format!("{} h", words::hours(x.ms)).into(),
+                extra: words::hours_short(x.ms).into(),
                 share: x.plays as f32 / top_plays as f32,
                 album: al.map_or(0, |a| a.id as i32),
                 ..rank_of(al)
@@ -452,7 +452,7 @@ fn firsts_shown(stats: &ls::Stats) -> Vec<(i64, String)> {
             .years_of_firsts
             .iter()
             .take(FIRSTS_SHOWN)
-            .map(|y| (y.top, format!("{}: {} first played", y.year, words::count(y.albums, "album", "albums"))))
+            .map(|y| (y.top, tr!("{0}: {1} first played", y.year, tr!("{n} album" | "{n} albums" % y.albums))))
             .collect();
     }
     let mut most: Vec<&ls::FirstAlbum> = stats.first_albums.iter().collect();
@@ -461,8 +461,13 @@ fn firsts_shown(stats: &ls::Stats) -> Vec<(i64, String)> {
     most.sort_by_key(|f| (f.first, f.album));
     let offset = crate::platform::system::offset_at;
     let clock = ls::Clock { offset: &offset };
-    let since = if stats.period.back == 0 { " since" } else { "" };
-    most.iter().map(|f| (f.album, format!("first played {} \u{b7} {}{since}", words::day_month(clock.day_of(f.first)), words::plays(f.plays)))).collect()
+    let since = stats.period.back == 0;
+    most.iter()
+        .map(|f| {
+            let (day, plays) = (words::day_month(clock.day_of(f.first)), words::plays(f.plays));
+            (f.album, if since { tr!("first played {} \u{b7} {} since", day, plays) } else { tr!("first played {} \u{b7} {}", day, plays) })
+        })
+        .collect()
 }
 
 /// Put `rows` in a model, and each cover into its row as it loads (unless a newer answer has
@@ -491,42 +496,69 @@ fn fill(rows: Vec<(ListenRank, Option<String>)>, kind: Kind, generation: u64) ->
 
 // ---- words -----------------------------------------------------------------------------
 
-/// Everything the page says, from a period's numbers (pure: unit-tested).
+/// Everything the page says, from a period's numbers (pure: unit-tested), in the language
+/// shown.
 pub mod words {
     use library::stats::{self as ls, Clock, DAY, Range, Stats, civil_from_days, days_from_civil, weekday};
+    use marquee_i18n as i18n;
 
+    use crate::dates;
     use crate::{ListenBar, ListenCell, ListenGenre, ListenTile};
 
-    pub const MONTHS: [&str; 12] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-    pub const DAYS: [&str; 7] = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-
-    fn short(s: &str) -> &str {
-        &s[..3]
-    }
-
-    /// "1 album", "12 albums", with thousands set apart.
-    pub fn count(n: i64, one: &str, many: &str) -> String {
-        if n == 1 { format!("1 {one}") } else { format!("{} {many}", thousands(n)) }
-    }
-
     pub fn plays(n: i64) -> String {
-        count(n, "play", "plays")
+        tr!("{n} play" | "{n} plays" % n)
     }
 
     pub fn thousands(n: i64) -> String {
-        if n < 0 { format!("-{}", library::audio::thousands(n.unsigned_abs())) } else { library::audio::thousands(n as u64) }
+        i18n::int(n)
     }
 
     /// Hours of `ms`: one decimal under 10, whole above, thousands set apart.
     pub fn hours(ms: i64) -> String {
         let h = ms as f64 / 3_600_000.0;
-        if h < 10.0 { format!("{:.1}", (h * 10.0).round() / 10.0) } else { thousands(h.round() as i64) }
+        if h < 10.0 { i18n::dec((h * 10.0).round() / 10.0, 1) } else { thousands(h.round() as i64) }
+    }
+
+    /// "3.2 h".
+    pub fn hours_short(ms: i64) -> String {
+        tr!("hours, short" => "{} h", hours(ms))
     }
 
     /// "24 Nov".
     pub fn day_month(day: i64) -> String {
         let (_, m, d) = civil_from_days(day);
-        format!("{d} {}", short(MONTHS[m as usize - 1]))
+        dates::day_month(d, m)
+    }
+
+    /// "24 Nov 2026".
+    fn day_month_year(day: i64) -> String {
+        let (y, m, d) = civil_from_days(day);
+        dates::day_month_year(d, m, y)
+    }
+
+    /// The hero's sentence (its accented parts between `<em>` and `</em>`) in seven pieces:
+    /// plain, accented, plain, accented, plain, accented, plain. More accents than three are
+    /// run into the last piece.
+    pub fn pieces(text: &str) -> [String; 7] {
+        let mut out: [String; 7] = Default::default();
+        let mut i = 0;
+        let mut rest = text;
+        while !rest.is_empty() {
+            let marker = if i % 2 == 0 { "<em>" } else { "</em>" };
+            let (part, after) = match rest.split_once(marker) {
+                Some((a, b)) if i < 6 => (a, Some(b)),
+                _ => (rest, None),
+            };
+            out[i].push_str(&part.replace("<em>", "").replace("</em>", ""));
+            match after {
+                Some(b) => {
+                    rest = b;
+                    i += 1;
+                }
+                None => break,
+            }
+        }
+        out
     }
 
     /// The numbers of one period, in words, at `now` in the local time of `offset`.
@@ -566,26 +598,30 @@ pub mod words {
                 Range::Week => {
                     let (y1, m1, d1) = civil_from_days(p.first_day);
                     let (y2, m2, d2) = civil_from_days(p.first_day + 6);
-                    let year = |y: i64| if y == this_year { String::new() } else { format!(" {y}") };
+                    let (s1, s2) = (dates::month_short(m1), dates::month_short(m2));
                     if y1 != y2 {
-                        format!("{d1} {} {y1} \u{2013} {d2} {} {y2}", short(MONTHS[m1 as usize - 1]), short(MONTHS[m2 as usize - 1]))
+                        tr!("week" => "{0} {1} {2} \u{2013} {3} {4} {5}", d1, s1, y1, d2, s2, y2)
+                    } else if m1 != m2 && y2 == this_year {
+                        tr!("week" => "{0} {1} \u{2013} {2} {3}", d1, s1, d2, s2)
                     } else if m1 != m2 {
-                        format!("{d1} {} \u{2013} {d2} {}{}", short(MONTHS[m1 as usize - 1]), short(MONTHS[m2 as usize - 1]), year(y2))
+                        tr!("week" => "{0} {1} \u{2013} {2} {3} {4}", d1, s1, d2, s2, y2)
+                    } else if y2 == this_year {
+                        tr!("week" => "{0} \u{2013} {1} {2}", d1, d2, s2)
                     } else {
-                        format!("{d1} \u{2013} {d2} {}{}", short(MONTHS[m2 as usize - 1]), year(y2))
+                        tr!("week" => "{0} \u{2013} {1} {2} {3}", d1, d2, s2, y2)
                     }
                 }
                 Range::Month => {
                     let (y, m, _) = civil_from_days(p.first_day);
-                    format!("{} {y}", MONTHS[m as usize - 1])
+                    dates::month_year(m, y)
                 }
                 Range::Year => format!("{}", self.year_of(p.first_day)),
                 Range::All => match self.s.first_play {
                     Some(_) => {
                         let (y, m, _) = civil_from_days(p.first_day);
-                        format!("Since {} {y}", MONTHS[m as usize - 1])
+                        tr!("Since {0} {1}", dates::month(m), y)
                     }
-                    None => "Nothing played yet".into(),
+                    None => tr!("Nothing played yet"),
                 },
             }
         }
@@ -594,11 +630,11 @@ pub mod words {
         fn previous_name(&self) -> String {
             let p = self.p();
             match p.range {
-                Range::Week if p.back == 0 => "last week".into(),
-                Range::Week => "the week before".into(),
+                Range::Week if p.back == 0 => tr!("last week"),
+                Range::Week => tr!("the week before"),
                 Range::Month => {
                     let (y, m, _) = civil_from_days(p.first_day - 1);
-                    if y == self.year_of(p.first_day) { MONTHS[m as usize - 1].into() } else { format!("{} {y}", MONTHS[m as usize - 1]) }
+                    if y == self.year_of(p.first_day) { dates::month(m) } else { dates::month_year(m, y) }
                 }
                 Range::Year => format!("{}", self.year_of(p.first_day) - 1),
                 Range::All => String::new(),
@@ -611,12 +647,12 @@ pub mod words {
             let p = self.p();
             let (y, m, _) = civil_from_days(p.first_day);
             match (p.range, p.back) {
-                (Range::Week, 0) => "this week".into(),
-                (Range::Week, _) => format!("in the week of {}", day_month(p.first_day)),
-                (Range::Month, _) if y == self.year_of(self.today) => format!("in {}", MONTHS[m as usize - 1]),
-                (Range::Month, _) => format!("in {} {y}", MONTHS[m as usize - 1]),
-                (Range::Year, 0) => "this year".into(),
-                (Range::Year, _) => format!("in {y}"),
+                (Range::Week, 0) => tr!("this week"),
+                (Range::Week, _) => tr!("in the week of {}", day_month(p.first_day)),
+                (Range::Month, _) if y == self.year_of(self.today) => tr!("in a month" => "in {}", dates::month(m)),
+                (Range::Month, _) => tr!("in a month" => "in {0} {1}", dates::month(m), y),
+                (Range::Year, 0) => tr!("this year"),
+                (Range::Year, _) => tr!("in a year" => "in {}", y),
                 (Range::All, _) => String::new(),
             }
         }
@@ -624,38 +660,42 @@ pub mod words {
         pub fn kicker(&self) -> String {
             let p = self.p();
             if self.s.first_play.is_none() {
-                return "LISTENING".into();
+                return tr!("LISTENING");
             }
             let (y, m, _) = civil_from_days(p.first_day);
             match (p.range, p.back) {
-                (Range::Week, 0) => "THIS WEEK".into(),
-                (Range::Week, _) => format!("THE WEEK OF {}", day_month(p.first_day).to_uppercase()),
-                (Range::Month, 0) => format!("{} SO FAR", MONTHS[m as usize - 1].to_uppercase()),
-                (Range::Month, _) => format!("{} {y}", MONTHS[m as usize - 1].to_uppercase()),
-                (Range::Year, 0) => format!("YOUR {y} SO FAR"),
-                (Range::Year, _) => format!("YOUR {y}"),
+                (Range::Week, 0) => tr!("THIS WEEK"),
+                (Range::Week, _) => tr!("THE WEEK OF {}", day_month(p.first_day).to_uppercase()),
+                (Range::Month, 0) => tr!("{} SO FAR", dates::month(m).to_uppercase()),
+                (Range::Month, _) => dates::month_year(m, y).to_uppercase(),
+                (Range::Year, 0) => tr!("YOUR {} SO FAR", y),
+                (Range::Year, _) => tr!("YOUR {}", y),
                 (Range::All, _) => self.period_name().to_uppercase(),
             }
         }
 
-        /// "126 hours", "40 minutes", "about 126 hours" when some are estimated.
-        fn heard(&self) -> (String, String) {
+        /// "126 hours", "40 minutes"; and whether some of it is estimated ("about").
+        fn heard(&self) -> (bool, String) {
             let t = &self.s.totals;
-            let about = if t.estimated > 0 { "about " } else { "" };
             let text = if t.ms < 3_600_000 {
-                count((t.ms as f64 / 60_000.0).round() as i64, "minute", "minutes")
+                let m = (t.ms as f64 / 60_000.0).round() as i64;
+                tr!("{n} minute" | "{n} minutes" % m)
             } else {
-                let h = hours(t.ms);
-                if h == "1.0" { "1 hour".into() } else { format!("{h} hours") }
+                let h = t.ms as f64 / 3_600_000.0;
+                if h < 10.0 && (h * 10.0).round() != 10.0 {
+                    tr!("{} hours", hours(t.ms))
+                } else {
+                    let whole = if h < 10.0 { 1 } else { h.round() as i64 };
+                    tr!("{n} hour" | "{n} hours" % whole)
+                }
             };
-            (about.into(), text)
+            (t.estimated > 0, text)
         }
 
         /// The weekday and part of the day most played ("Sunday evenings"): mornings 5 to 12,
         /// afternoons 12 to 17, evenings 17 to 22, nights 22 to 5 (a night's small hours count
         /// for the day it began).
         pub fn busiest_time(&self) -> Option<String> {
-            const PARTS: [&str; 4] = ["mornings", "afternoons", "evenings", "nights"];
             let mut sums = [[0i64; 4]; 7];
             for (d, hours) in self.s.heat.iter().enumerate() {
                 for (h, &n) in hours.iter().enumerate() {
@@ -677,51 +717,60 @@ pub mod words {
                     }
                 }
             }
-            (best.2 > 0).then(|| format!("{} {}", DAYS[best.0], PARTS[best.1]))
+            let part = match best.1 {
+                0 => tr!("mornings"),
+                1 => tr!("afternoons"),
+                2 => tr!("evenings"),
+                _ => tr!("nights"),
+            };
+            (best.2 > 0).then(|| tr!("busiest time" => "{0} {1}", dates::weekday(best.0), part))
         }
 
         /// The hero's sentence in seven pieces: plain, accented, plain, accented, plain,
         /// accented, plain.
         pub fn head(&self) -> [String; 7] {
             let s = self.s;
-            let piece = |a: &str, b: &str, c: &str, d: &str, e: &str, f: &str, g: &str| [a, b, c, d, e, f, g].map(String::from);
             if s.first_play.is_none() {
-                return piece("Nothing played yet", "", "", "", "", "", "");
+                return pieces(&tr!("Nothing played yet"));
             }
             let within = self.within();
             if s.totals.plays == 0 {
-                let yet = if self.p().back == 0 && self.p().range != Range::All { " yet" } else { "" };
-                return piece(&format!("Nothing played {within}{yet}."), "", "", "", "", "", "");
+                let yet = self.p().back == 0 && self.p().range != Range::All;
+                return pieces(&if yet { tr!("Nothing played {} yet.", within) } else { tr!("Nothing played {}.", within) });
             }
             let (about, heard) = self.heard();
             let artist = s.top_artists.first().map(|a| a.name.clone());
-            match self.p().range {
+            let text = match self.p().range {
                 Range::All => {
-                    let since = self.period_name().replacen("Since", "since", 1);
-                    match artist {
-                        Some(a) => piece(&about_cap(&about), &heard, &format!(" of music {since}; "), &a, " is the artist you played most.", "", ""),
-                        None => piece(&about_cap(&about), &heard, &format!(" of music {since}."), "", "", "", ""),
+                    let (y, m, _) = civil_from_days(self.p().first_day);
+                    let since = tr!("since {0} {1}", dates::month(m), y);
+                    match (artist, about) {
+                        (Some(a), false) => tr!("<em>{0}</em> of music {1}; <em>{2}</em> is the artist you played most.", heard, since, a),
+                        (Some(a), true) => tr!("About <em>{0}</em> of music {1}; <em>{2}</em> is the artist you played most.", heard, since, a),
+                        (None, false) => tr!("<em>{0}</em> of music {1}.", heard, since),
+                        (None, true) => tr!("About <em>{0}</em> of music {1}.", heard, since),
                     }
                 }
                 Range::Year if s.new_artists > 0 => {
-                    let new = count(s.new_artists, "artist", "artists");
-                    let never = " you had never played";
-                    if s.longest_streak.days >= 3 {
-                        piece(&about_cap(&about), &heard, &format!(" {within}: "), &new, &format!("{never}, and a "), &format!("{}-day streak", s.longest_streak.days), ".")
-                    } else {
-                        piece(&about_cap(&about), &heard, &format!(" {within}: "), &new, &format!("{never}."), "", "")
+                    let new = tr!("{n} artist" | "{n} artists" % s.new_artists);
+                    let days = s.longest_streak.days;
+                    match (days >= 3, about) {
+                        (true, false) => tr!("<em>{0}</em> {1}: <em>{2}</em> you had never played, and a <em>{n}-day streak</em>." | "<em>{0}</em> {1}: <em>{2}</em> you had never played, and a <em>{n}-day streak</em>." % days, heard, within, new),
+                        (true, true) => tr!("About <em>{0}</em> {1}: <em>{2}</em> you had never played, and a <em>{n}-day streak</em>." | "About <em>{0}</em> {1}: <em>{2}</em> you had never played, and a <em>{n}-day streak</em>." % days, heard, within, new),
+                        (false, false) => tr!("<em>{0}</em> {1}: <em>{2}</em> you had never played.", heard, within, new),
+                        (false, true) => tr!("About <em>{0}</em> {1}: <em>{2}</em> you had never played.", heard, within, new),
                     }
                 }
-                _ => {
-                    let lead = format!("You listened {about}");
-                    let busiest = self.busiest_time();
-                    match (artist, busiest) {
-                        (Some(a), Some(b)) => piece(&lead, &heard, &format!(" {within}, mostly to "), &a, ", mostly on ", &b, "."),
-                        (Some(a), None) => piece(&lead, &heard, &format!(" {within}, mostly to "), &a, ".", "", ""),
-                        _ => piece(&lead, &heard, &format!(" {within}."), "", "", "", ""),
-                    }
-                }
-            }
+                _ => match (artist, self.busiest_time(), about) {
+                    (Some(a), Some(b), false) => tr!("You listened <em>{0}</em> {1}, mostly to <em>{2}</em>, mostly on <em>{3}</em>.", heard, within, a, b),
+                    (Some(a), Some(b), true) => tr!("You listened about <em>{0}</em> {1}, mostly to <em>{2}</em>, mostly on <em>{3}</em>.", heard, within, a, b),
+                    (Some(a), None, false) => tr!("You listened <em>{0}</em> {1}, mostly to <em>{2}</em>.", heard, within, a),
+                    (Some(a), None, true) => tr!("You listened about <em>{0}</em> {1}, mostly to <em>{2}</em>.", heard, within, a),
+                    (None, _, false) => tr!("You listened <em>{0}</em> {1}.", heard, within),
+                    (None, _, true) => tr!("You listened about <em>{0}</em> {1}.", heard, within),
+                },
+            };
+            pieces(&text)
         }
 
         /// The change of `now` from `before`: its trend, its percentage and the words after it.
@@ -729,13 +778,13 @@ pub mod words {
             let Some(before) = before else { return (0, String::new(), String::new()) };
             let prev = self.previous_name();
             if before == 0 {
-                return (0, String::new(), if now == 0 { format!("none {prev} either") } else { format!("none {prev}") });
+                return (0, String::new(), if now == 0 { tr!("none {} either", prev) } else { tr!("none {}", prev) });
             }
             let pct = ((now - before) as f64 / before as f64 * 100.0).round() as i64;
             if pct == 0 {
-                (0, String::new(), format!("same as {prev}"))
+                (0, String::new(), tr!("same as {}", prev))
             } else {
-                (pct.signum() as i32, format!("{}%", thousands(pct.abs())), format!("vs {prev}"))
+                (pct.signum() as i32, tr!("{}%", thousands(pct.abs())), tr!("vs {}", prev))
             }
         }
 
@@ -743,7 +792,7 @@ pub mod words {
             let s = self.s;
             let t = &s.totals;
             let prev = s.previous.as_ref();
-            let tile = |glyph: &str, label: &str, value: String, unit: &str, (trend, change, note): (i32, String, String), tip: &str| ListenTile {
+            let tile = |glyph: &str, label: String, value: String, unit: String, (trend, change, note): (i32, String, String), tip: String| ListenTile {
                 glyph: glyph.into(),
                 label: label.into(),
                 value: value.into(),
@@ -754,24 +803,25 @@ pub mod words {
                 tip: tip.into(),
             };
             let tip = if t.estimated == 0 {
-                "The time heard, pauses and skips left out"
+                tr!("The time heard, pauses and skips left out")
             } else if t.estimated == t.plays {
-                "Estimated from the tracks' lengths"
+                tr!("Estimated from the tracks' lengths")
             } else {
-                "Partly estimated from the tracks' lengths"
+                tr!("Partly estimated from the tracks' lengths")
             };
             let longest = s.longest_streak.days;
+            let days = |n: i64| tr!("days after a number" => "day" | "days" % n);
             let mut tiles = vec![
-                tile("clock", "Hours listened", hours(t.ms), "h", self.change(t.ms, prev.map(|p| p.ms)), tip),
-                tile("play", "Plays", thousands(t.plays), "", self.change(t.plays, prev.map(|p| p.plays)), ""),
-                tile("person", "Artists", thousands(t.artists), "", self.change(t.artists, prev.map(|p| p.artists)), ""),
-                tile("albums", "Albums", thousands(t.albums), "", self.change(t.albums, prev.map(|p| p.albums)), ""),
-                tile("flame", "Current streak", thousands(s.current_streak), if s.current_streak == 1 { "day" } else { "days" }, (0, String::new(), format!("longest {}", count(longest, "day", "days"))), ""),
+                tile("clock", tr!("Hours listened"), hours(t.ms), tr!("hours, short" => "h"), self.change(t.ms, prev.map(|p| p.ms)), tip),
+                tile("play", tr!("Plays"), thousands(t.plays), String::new(), self.change(t.plays, prev.map(|p| p.plays)), String::new()),
+                tile("person", tr!("Artists"), thousands(t.artists), String::new(), self.change(t.artists, prev.map(|p| p.artists)), String::new()),
+                tile("albums", tr!("Albums"), thousands(t.albums), String::new(), self.change(t.albums, prev.map(|p| p.albums)), String::new()),
+                tile("flame", tr!("Current streak"), thousands(s.current_streak), days(s.current_streak), (0, String::new(), tr!("longest {n} day" | "longest {n} days" % longest)), String::new()),
             ];
             tiles.push(if s.period.range == Range::All {
-                tile("sparkle", "Longest streak", thousands(longest), if longest == 1 { "day" } else { "days" }, (0, String::new(), self.streak_dates()), "")
+                tile("sparkle", tr!("Longest streak"), thousands(longest), days(longest), (0, String::new(), self.streak_dates()), String::new())
             } else {
-                tile("sparkle", "New to you", thousands(s.new_artists), if s.new_artists == 1 { "artist" } else { "artists" }, (0, String::new(), "first played".into()), "")
+                tile("sparkle", tr!("New to you"), thousands(s.new_artists), tr!("artists after a number" => "artist" | "artists" % s.new_artists), (0, String::new(), tr!("first played")), String::new())
             });
             tiles
         }
@@ -782,8 +832,7 @@ pub mod words {
             if st.days == 0 {
                 return String::new();
             }
-            let (y, _, _) = civil_from_days(st.first_day);
-            format!("from {} {y}", day_month(st.first_day))
+            tr!("from {}", day_month_year(st.first_day))
         }
 
         /// "When you listened".
@@ -798,8 +847,15 @@ pub mod words {
                 .find(|&st| st * 4.0 >= max_h)
                 .unwrap_or_else(|| (max_h / 4.0).ceil());
             let top = step * 4.0;
-            let tick = |v: f64| if v.fract() == 0.0 { thousands(v as i64) } else { format!("{v}") };
-            let ticks: Vec<String> = (0..=4).map(|i| if i == 4 { format!("{} h", tick(step * 4.0)) } else { tick(step * i as f64) }).collect();
+            let tick = |v: f64| {
+                if v.fract() == 0.0 {
+                    thousands(v as i64)
+                } else {
+                    let places = if (v * 10.0).fract() == 0.0 { 1 } else { 2 };
+                    i18n::dec(v, places)
+                }
+            };
+            let ticks: Vec<String> = (0..=4).map(|i| if i == 4 { tr!("hours, short" => "{} h", tick(step * 4.0)) } else { tick(step * i as f64) }).collect();
             let n = s.series.len();
             let bars: Vec<ListenBar> = s
                 .series
@@ -808,19 +864,20 @@ pub mod words {
                 .map(|(i, b)| {
                     let start = p.bucket_start(i);
                     let (y, m, d) = civil_from_days(start);
+                    let wd = weekday(start);
                     let (label, full) = match p.range {
-                        Range::Week => (short(DAYS[weekday(start)]).to_owned(), format!("{} {}", short(DAYS[weekday(start)]), day_month(start))),
-                        Range::Month => (format!("{d}"), format!("{} {}", short(DAYS[weekday(start)]), day_month(start))),
-                        Range::Year => (short(MONTHS[m as usize - 1]).to_owned(), format!("{} {y}", MONTHS[m as usize - 1])),
+                        Range::Week => (dates::weekday_short(wd), tr!("weekday and date" => "{0} {1}", dates::weekday_short(wd), day_month(start))),
+                        Range::Month => (format!("{d}"), tr!("weekday and date" => "{0} {1}", dates::weekday_short(wd), day_month(start))),
+                        Range::Year => (dates::month_short(m), dates::month_year(m, y)),
                         Range::All => {
-                            let note = if i == 0 && (m, d) != (1, 1) {
-                                format!(" (from {})", MONTHS[m as usize - 1])
+                            let full = if i == 0 && (m, d) != (1, 1) {
+                                tr!("{0} (from {1})", y, dates::month(m))
                             } else if i + 1 == n && p.back == 0 {
-                                " (so far)".into()
+                                tr!("{} (so far)", y)
                             } else {
-                                String::new()
+                                format!("{y}")
                             };
-                            (format!("{y}"), format!("{y}{note}"))
+                            (format!("{y}"), full)
                         }
                     };
                     ListenBar {
@@ -828,7 +885,7 @@ pub mod words {
                         label: label.into(),
                         full: full.into(),
                         value: (b.ms as f64 / 3_600_000.0 / top) as f32,
-                        hours: format!("{} h", hours(b.ms)).into(),
+                        hours: hours_short(b.ms).into(),
                         plays: plays(b.plays).into(),
                         future: b.future,
                     }
@@ -837,26 +894,27 @@ pub mod words {
             let past: Vec<&ls::Bucket> = s.series.iter().filter(|b| !b.future).collect();
             let avg_ms = if past.is_empty() { 0 } else { past.iter().map(|b| b.ms).sum::<i64>() / past.len() as i64 };
             let unit = match p.range {
-                Range::Week | Range::Month => "hours per day",
-                Range::Year => "hours per month",
-                Range::All => "hours per year",
+                Range::Week | Range::Month => tr!("hours per day"),
+                Range::Year => tr!("hours per month"),
+                Range::All => tr!("hours per year"),
             };
             Chart {
                 bars,
                 ticks,
                 average: if s.totals.plays == 0 { 0.0 } else { (avg_ms as f64 / 3_600_000.0 / top) as f32 },
-                average_text: format!("{} h", hours(avg_ms)),
-                unit: unit.into(),
+                average_text: hours_short(avg_ms),
+                unit,
             }
         }
 
         pub fn heat(&self) -> Vec<ListenCell> {
-            const PLURAL: [&str; 7] = ["Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays", "Sundays"];
+            let days: Vec<String> = (0..7).map(dates::weekdays).collect();
             let max = self.s.heat.iter().flatten().copied().max().unwrap_or(0).max(1);
             let mut cells = Vec::with_capacity(168);
             for (d, hours) in self.s.heat.iter().enumerate() {
                 for (h, &n) in hours.iter().enumerate() {
-                    cells.push(ListenCell { value: n as f32 / max as f32, text: format!("{}, {h:02}:00\u{2013}{:02}:00: {}", PLURAL[d], (h + 1) % 24, plays(n)).into() });
+                    let text = tr!("{0}, {1}:00\u{2013}{2}:00: {3}", days[d], format!("{h:02}"), format!("{:02}", (h + 1) % 24), plays(n));
+                    cells.push(ListenCell { value: n as f32 / max as f32, text: text.into() });
                 }
             }
             cells
@@ -877,9 +935,9 @@ pub mod words {
             }
             let by_hour: Vec<i64> = (0..24).map(|h| heat.iter().map(|d| d[h]).sum()).collect();
             let quiet = (0..24).min_by_key(|&h| (by_hour[h], h)).unwrap_or(4);
-            let share = |n: i64| if total == 0 { "0%".to_owned() } else { format!("{}%", (n as f64 * 100.0 / total as f64).round() as i64) };
+            let share = |n: i64| tr!("{}%", if total == 0 { 0 } else { (n as f64 * 100.0 / total as f64).round() as i64 });
             vec![
-                if total == 0 { "none".into() } else { format!("{} {:02}:00", short(DAYS[busiest.0]), busiest.1) },
+                if total == 0 { tr!("none") } else { tr!("weekday and hour" => "{0} {1}:00", dates::weekday_short(busiest.0), format!("{:02}", busiest.1)) },
                 share(by_hour[18..].iter().sum()),
                 share(heat[5].iter().chain(heat[6].iter()).sum()),
                 format!("{quiet:02}:00"),
@@ -895,16 +953,16 @@ pub mod words {
             }
             let pct = |w: f64| {
                 let p = w * 100.0 / total;
-                if p > 0.0 && p < 1.0 { "<1%".to_owned() } else { format!("{}%", p.round() as i64) }
+                if p > 0.0 && p < 1.0 { tr!("<1%") } else { tr!("{}%", p.round() as i64) }
             };
             // (name, plays, the rest), the longest bar the whole width.
             let mut rows: Vec<(String, f64, bool)> = s.genres.iter().take(8).map(|(name, w)| (name.clone(), *w, false)).collect();
             let rest: Vec<&(String, f64)> = s.genres.iter().skip(8).collect();
             if !rest.is_empty() {
-                rows.push((format!("Other ({})", count(rest.len() as i64, "genre", "genres")), rest.iter().map(|g| g.1).sum(), true));
+                rows.push((tr!("Other ({n} genre)" | "Other ({n} genres)" % rest.len()), rest.iter().map(|g| g.1).sum(), true));
             }
             if s.untagged >= 0.5 {
-                rows.push(("No genre tag".into(), s.untagged, true));
+                rows.push((tr!("No genre tag"), s.untagged, true));
             }
             let top = rows.iter().map(|r| r.1).fold(1e-9, f64::max);
             rows.into_iter().map(|(name, w, other)| ListenGenre { name: name.into(), share: (w / top) as f32, text: pct(w).into(), other }).collect()
@@ -912,15 +970,15 @@ pub mod words {
 
         pub fn firsts_side(&self) -> String {
             match self.p().range {
-                Range::All => "albums first played, by year".into(),
-                _ => format!("albums you first played {}", self.within()),
+                Range::All => tr!("albums first played, by year"),
+                _ => tr!("albums you first played {}", self.within()),
             }
         }
 
         pub fn firsts_empty(&self) -> String {
             match self.p().range {
-                Range::All => "Nothing played yet.".into(),
-                _ => format!("No album was new to you {}.", self.within()),
+                Range::All => tr!("Nothing played yet."),
+                _ => tr!("No album was new to you {}.", self.within()),
             }
         }
 
@@ -928,17 +986,12 @@ pub mod words {
         /// played, a favourite for 7 months".
         pub fn silent(&self, f: &ls::Forgotten) -> String {
             let months = ((self.now - f.since) as f64 / (30.44 * DAY as f64)).floor() as i64;
-            let span = if months >= 24 { count(months / 12, "year", "years") } else { count(months, "month", "months") };
+            let span = if months >= 24 { tr!("{n} year" | "{n} years" % (months / 12)) } else { tr!("{n} month" | "{n} months" % months) };
             match f.last {
-                Some(_) => format!("not played for {span}"),
-                None => format!("never played, a favourite for {span}"),
+                Some(_) => tr!("not played for {}", span),
+                None => tr!("never played, a favourite for {}", span),
             }
         }
-
-    }
-
-    fn about_cap(about: &str) -> String {
-        if about.is_empty() { String::new() } else { "About ".into() }
     }
 
     /// A day of a year, for the tests.

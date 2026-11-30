@@ -2,8 +2,17 @@ package com.offbeatdx.marquee.player.widget
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Typeface
+import android.text.Spannable
+import android.text.SpannableString
+import android.text.style.LocaleSpan
+import android.text.style.StyleSpan
+import android.util.TypedValue
+import android.widget.RemoteViews
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -15,6 +24,7 @@ import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.action.Action
 import androidx.glance.action.clickable
+import androidx.glance.appwidget.AndroidRemoteViews
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.appWidgetBackground
@@ -30,14 +40,14 @@ import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
+import androidx.glance.layout.wrapContentSize
 import androidx.glance.semantics.contentDescription
 import androidx.glance.semantics.semantics
-import androidx.glance.text.FontWeight
-import androidx.glance.text.Text
-import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.offbeatdx.marquee.core.art.Accent
 import com.offbeatdx.marquee.player.R
+import com.offbeatdx.marquee.player.i18n.AndroidWords
+import com.offbeatdx.marquee.player.i18n.AppLanguage
 import com.offbeatdx.marquee.player.ui.theme.Tokens
 
 /*
@@ -146,33 +156,70 @@ fun Pill(text: String, icon: Int?, action: Action, look: WidgetLook, filled: Boo
                 Icon(icon, content, 16.dp)
                 Spacer(GlanceModifier.width(5.dp))
             }
-            Text(text, maxLines = 1, style = TextStyle(color = ColorProvider(content), fontSize = 12.5.sp, fontWeight = FontWeight.Bold))
+            WidgetText(text, 12.5.sp, content, bold = true)
         }
     }
 }
+
+/**
+ * The widget's context in the app's language (the one chosen in Settings, on Android 12 too). It
+ * reads [AppLanguage.changes], so a widget composes again in a new language (Glance recomposes on a
+ * state change only, not on an update by itself).
+ */
+@Composable
+fun widgetText(): Context {
+    AppLanguage.changes.collectAsState().value
+    return AppLanguage.localized(androidx.glance.LocalContext.current)
+}
+
+/** The widget's [com.offbeatdx.marquee.core.text.Words], in the app's language. */
+@Composable
+fun widgetWords(): AndroidWords = AndroidWords(widgetText())
 
 /** The red LIVE pill (a station on air). */
 @Composable
 fun LivePill() {
     Box(GlanceModifier.cornerRadius(8.dp).background(Widgets.LiveRed).padding(horizontal = 6.dp, vertical = 1.dp)) {
-        Text("LIVE", maxLines = 1, style = TextStyle(color = ColorProvider(Color.White), fontSize = 10.sp, fontWeight = FontWeight.Bold))
+        WidgetText(widgetText().getString(R.string.live), 10.sp, Color.White, bold = true)
     }
 }
 
 /** A small label in the accent ("Now playing", "Recently played", "Today"). */
 @Composable
 fun AccentLabel(text: String, look: WidgetLook, size: TextUnit = 11.5.sp) {
-    Text(text, maxLines = 1, style = TextStyle(color = ColorProvider(look.accentColor), fontSize = size, fontWeight = FontWeight.Bold))
+    WidgetText(text, size, look.accentColor, bold = true)
 }
 
 @Composable
 fun TitleText(text: String, size: TextUnit = 14.sp, maxLines: Int = 1, color: Color = Tokens.Text) {
-    Text(text, maxLines = maxLines, style = TextStyle(color = ColorProvider(color), fontSize = size, fontWeight = FontWeight.Bold))
+    WidgetText(text, size, color, bold = true, maxLines = maxLines)
 }
 
 @Composable
 fun DimText(text: String, size: TextUnit = 12.sp, maxLines: Int = 1, color: Color = Tokens.TextDim) {
-    Text(text, maxLines = maxLines, style = TextStyle(color = ColorProvider(color), fontSize = size))
+    WidgetText(text, size, color, bold = false, maxLines = maxLines)
+}
+
+/**
+ * A line of widget text, drawn as Glance's Text draws it but carrying the app's language. The
+ * launcher draws widgets in the system's language, so without it Han characters take that
+ * language's shapes: Japanese 今日 came out with the Chinese 今 under an English (US) system.
+ */
+@Composable
+fun WidgetText(text: String, size: TextUnit, color: Color, bold: Boolean, maxLines: Int = 1) {
+    val locale = AppLanguage.locale(widgetText())
+    val styled = SpannableString(text).apply {
+        setSpan(LocaleSpan(locale), 0, length, Spannable.SPAN_INCLUSIVE_INCLUSIVE)
+        if (bold) setSpan(StyleSpan(Typeface.BOLD), 0, length, Spannable.SPAN_INCLUSIVE_INCLUSIVE)
+    }
+    val views = RemoteViews(androidx.glance.LocalContext.current.packageName, R.layout.widget_text).apply {
+        setTextViewText(R.id.widget_text, styled)
+        setTextViewTextSize(R.id.widget_text, TypedValue.COMPLEX_UNIT_SP, size.value)
+        setTextColor(R.id.widget_text, color.toArgb())
+        setInt(R.id.widget_text, "setMaxLines", maxLines)
+    }
+    // Wrapped explicitly: without a size, Glance's frame around it fills its row or column.
+    AndroidRemoteViews(views, GlanceModifier.wrapContentSize())
 }
 
 /** A cover (or logo) with rounded corners, or the album mark on the raised surface without one. */

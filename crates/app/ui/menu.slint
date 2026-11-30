@@ -41,7 +41,7 @@ component MenuRow inherits Rectangle {
     }
     if !root.entry.separator && !root.entry.heading: Rectangle {
         accessible-role: list-item;
-        accessible-label: root.entry.label + (root.entry.checked ? ", selected" : "") + (root.entry.submenu ? ", submenu" : "");
+        accessible-label: root.entry.label + (root.entry.checked ? @tr(", selected") : "") + (root.entry.submenu ? @tr(", submenu") : "");
         accessible-enabled: root.entry.enabled;
         accessible-item-index: root.index;
         accessible-item-selected: root.entry.checked;

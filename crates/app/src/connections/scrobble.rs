@@ -110,21 +110,20 @@ pub fn needs_attention(s: &Status) -> bool {
 pub fn describe(s: &Status) -> (String, bool, bool, String) {
     let queued = match s.queued {
         0 => String::new(),
-        1 => " 1 scrobble waiting to be sent.".into(),
-        n => format!(" {n} scrobbles waiting to be sent."),
+        n => tr!(" {n} scrobble waiting to be sent." | " {n} scrobbles waiting to be sent." % n),
     };
     let note = if s.note.is_empty() { String::new() } else { format!(" {}.", s.note.trim_end_matches('.')) };
     match &s.state {
         LfState::NoCredentials => (queued.trim().to_owned(), false, false, String::new()),
-        LfState::Disconnected => (format!("Not connected.{queued}"), false, false, String::new()),
+        LfState::Disconnected => (tr!("Not connected.{}", queued), false, false, String::new()),
         LfState::Authorising { .. } => (
-            "Allow Marquee Player on the Last.fm page in your browser.".into(),
+            tr!("Allow Marquee Player on the Last.fm page in your browser."),
             false,
             true,
             String::new(),
         ),
-        LfState::Connected { user } => (format!("Scrobbling as {user}.{note}{queued}"), true, false, user.clone()),
-        LfState::Reconnect => (format!("Last.fm refused this connection. Connect again.{queued}"), false, false, String::new()),
+        LfState::Connected { user } => (tr!("Scrobbling as {}.{}{}", user, note, queued), true, false, user.clone()),
+        LfState::Reconnect => (tr!("Last.fm refused this connection. Connect again.{}", queued), false, false, String::new()),
         LfState::Error(e) => (format!("{e}{queued}"), false, false, String::new()),
     }
 }

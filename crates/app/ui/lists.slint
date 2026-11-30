@@ -88,7 +88,7 @@ export component CoverGrid inherits Rectangle {
     in property <length> size: Theme.cover-size;
     in property <length> gap: 24px;
     // What a screen reader calls the list.
-    in property <string> label: "Albums";
+    in property <string> label: @tr("Albums");
     // A shelf's grid: at most this many rows, each one full (0: every album, as the album pages).
     in property <int> max-rows: 0;
     // The covers a row holds, each time it changes once the grid has a width (a shelf's grid:
@@ -157,7 +157,7 @@ export component CoverGrid inherits Rectangle {
 // "See all" at the right of a shelf's header: a small outlined pill.
 export component SeeAll inherits Rectangle {
     // What a screen reader says ("See all albums").
-    in property <string> label: "See all";
+    in property <string> label: @tr("See all");
     callback clicked();
     width: label.preferred-width + 28px;
     height: 30px;
@@ -171,7 +171,7 @@ export component SeeAll inherits Rectangle {
     accessible-action-default => { root.clicked(); }
     fs := FocusTarget { activated => { root.clicked(); } }
     label := Text {
-        text: "See all";
+        text: @tr("See all");
         font-size: Theme.font-small;
         font-weight: 600;
         color: ta.has-hover || fs.has-focus ? Theme.text : Theme.text-dim;
@@ -200,7 +200,7 @@ export component TrackList inherits Rectangle {
     in property <string> ctx;
     in property <bool> show-cover;
     in property <bool> show-album;
-    in property <string> label: "Tracks";
+    in property <string> label: @tr("Tracks");
     // A technical details column (album pages leave it out when the summary says it).
     in property <bool> details-column: true;
     private property <int> cursor;
@@ -424,7 +424,7 @@ export component LongTrackList inherits Rectangle {
                     glyph: Icons.close;
                     size: 32px;
                     icon-size: 16px;
-                    label: "Remove from playlist";
+                    label: @tr("Remove from playlist");
                     tabbable: false;
                     opacity: row.hovered || self.has-hover || row.focused ? 1 : 0;
                     clicked => { Actions.playlist-remove(parent.i); }
@@ -554,7 +554,7 @@ export component QueueList inherits Rectangle {
         }
     }
     accessible-role: AccessibleRole.list;
-    accessible-label: "Queue";
+    accessible-label: @tr("Queue");
     accessible-delegate-focus: root.at;
     accessible-item-count: Queue.rows.length;
     fs := FocusScope {
@@ -613,7 +613,7 @@ export component QueueList inherits Rectangle {
                 border-radius: Theme.radius-control;
                 background: q.selected ? RowLook.background(true, qta.has-hover) : q.current ? Theme.accent.with-alpha(0.14) : RowLook.background(false, qta.has-hover);
                 accessible-role: list-item;
-                accessible-label: q.title + ", " + q.artist + ", " + q.duration + (q.current ? ", playing" : "") + (q.remote ? ", from the server" : "");
+                accessible-label: q.title + ", " + q.artist + ", " + q.duration + (q.current ? @tr(", playing") : "") + (q.remote ? @tr(", from the server") : "");
                 accessible-item-index: i;
                 accessible-item-selectable: true;
                 accessible-item-selected: q.selected;
@@ -660,7 +660,7 @@ export component QueueList inherits Rectangle {
                         ArtistLinks { text: q.artist; ref-id: q.track-id; context-requested(x, y) => { Actions.menu-request("queue", "", i, 0, x, y); } }
                     }
                     Text { width: 40px; text: q.duration; vertical-alignment: center; horizontal-alignment: right; font-size: Theme.font-small; color: Theme.text-dim; }
-                    IconButton { y: 10px; glyph: Icons.close; size: 32px; icon-size: 16px; label: "Remove from queue"; tabbable: false; opacity: qta.has-hover || (root.ring && i == root.at) ? 1 : 0; clicked => { Actions.queue-remove(i); } }
+                    IconButton { y: 10px; glyph: Icons.close; size: 32px; icon-size: 16px; label: @tr("Remove from queue"); tabbable: false; opacity: qta.has-hover || (root.ring && i == root.at) ? 1 : 0; clicked => { Actions.queue-remove(i); } }
                 }
                     }
                 }
@@ -701,7 +701,7 @@ export component QueueList inherits Rectangle {
     }
     if Queue.rows.length == 0: Text {
         y: 8px;
-        text: "Nothing queued. Drag albums or tracks here.";
+        text: @tr("Nothing queued. Drag albums or tracks here.");
         color: Theme.text-dim;
         font-size: Theme.font-body;
         wrap: word-wrap;
