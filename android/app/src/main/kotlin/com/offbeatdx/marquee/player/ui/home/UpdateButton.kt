@@ -47,7 +47,7 @@ fun UpdateButton() {
 /** Composed only while a check is on its way: the animation stops with it (nothing ticks at rest). */
 @Composable
 private fun SpinningRefresh() {
-    val spin = rememberInfiniteTransition(label = "update check")
+    val spin = rememberInfiniteTransition(label = "updateCheck")
     val angle by spin.animateFloat(0f, 360f, infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Restart), label = "spin")
     Icon(Icons.Rounded.Refresh, stringResource(R.string.settings_updates_checking), Modifier.rotate(angle))
 }
