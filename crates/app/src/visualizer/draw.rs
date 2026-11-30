@@ -984,8 +984,11 @@ fn bars<S: Sink>(p: &mut S, look: &Look, stage: &Stage, levels: &[f32], peaks: &
 }
 
 /// A smooth curve through points (Catmull-Rom, as cubic Béziers), its control points kept
-/// within `lo..hi` so it never dips under the baseline. Continues `out` (no move-to).
+/// within `lo..hi` so it never dips under the baseline. Continues `out` (no move-to). A stage
+/// too small for its room (`hi` under `lo`, a bonfire's foot on a stage under 2 px) keeps them
+/// at `lo`.
 fn curve(out: &mut String, pts: &[(f32, f32)], lo: f32, hi: f32) {
+    let hi = hi.max(lo);
     for i in 0..pts.len().saturating_sub(1) {
         let p0 = pts[i.saturating_sub(1)];
         let (p1, p2) = (pts[i], pts[i + 1]);
@@ -3373,6 +3376,24 @@ mod tests {
         let b = brushes(&l, &st, 104.0, 0.0, &s, 1.0);
         let Brush::LinearGradient(g) = &b.fill else { panic!("linear") };
         assert!((g.stops().last().unwrap().position - 100.0 / 104.0).abs() < 1e-4);
+    }
+
+    #[test]
+    fn every_preset_survives_a_stage_with_no_room() {
+        // The stage while the layout settles: no height, or less than a bar's foot (a bonfire's
+        // foot was at -1 px on a 1 px stage, and its curve's bounds crossed).
+        let t = ThemeViz::default();
+        for preset in Preset::ALL {
+            let l = preset.look(&t);
+            for s in [stage(300.0, 0.0), stage(300.0, 1.0), stage(300.0, 2.0), stage(1.0, 1.0)] {
+                let (_, bands) = layout(&l, &s);
+                let levels = vec![0.9; bands];
+                let mut d = Draw::default();
+                let p = d.draw(&l, &s, true, &levels, &levels).clone();
+                let stops = base_stops(&l, [200, 120, 80], &[[40, 60, 200], [220, 80, 140], [240, 200, 90]]);
+                let _ = brushes(&l, &s, p.top_h, p.refl_h, &stops, 0.8);
+            }
+        }
     }
 
     #[test]

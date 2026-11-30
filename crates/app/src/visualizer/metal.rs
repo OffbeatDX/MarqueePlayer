@@ -2311,8 +2311,9 @@ fn flatten_open_curve(out: &mut Vec<(f32, f32)>, oc: &OpenCurve) {
         let p0 = pts[i.saturating_sub(1)];
         let (p1, p2) = (pts[i], pts[i + 1]);
         let p3 = pts[(i + 2).min(pts.len() - 1)];
-        let c1 = (p1.0 + (p2.0 - p0.0) / 6.0, (p1.1 + (p2.1 - p0.1) / 6.0).clamp(oc.lo, oc.hi));
-        let c2 = (p2.0 - (p3.0 - p1.0) / 6.0, (p2.1 - (p3.1 - p1.1) / 6.0).clamp(oc.lo, oc.hi));
+        // A stage too small for its room (`hi` under `lo`): kept at `lo` (draw.rs, `curve`).
+        let c1 = (p1.0 + (p2.0 - p0.0) / 6.0, (p1.1 + (p2.1 - p0.1) / 6.0).clamp(oc.lo, oc.hi.max(oc.lo)));
+        let c2 = (p2.0 - (p3.0 - p1.0) / 6.0, (p2.1 - (p3.1 - p1.1) / 6.0).clamp(oc.lo, oc.hi.max(oc.lo)));
         let subdivs = span_subdivs(p1, p2);
         for s in 1..=subdivs {
             let t = s as f32 / subdivs as f32;
@@ -2337,8 +2338,8 @@ fn flatten_refl_curve(out: &mut Vec<(f32, f32)>, rc: &ReflCurve, y_off: f32) {
         let p0 = pts[i.saturating_sub(1)];
         let (p1, p2) = (pts[i], pts[i + 1]);
         let p3 = pts[(i + 2).min(pts.len() - 1)];
-        let c1 = (p1.0 + (p2.0 - p0.0) / 6.0, (p1.1 + (p2.1 - p0.1) / 6.0).clamp(rc.lo, rc.hi));
-        let c2 = (p2.0 - (p3.0 - p1.0) / 6.0, (p2.1 - (p3.1 - p1.1) / 6.0).clamp(rc.lo, rc.hi));
+        let c1 = (p1.0 + (p2.0 - p0.0) / 6.0, (p1.1 + (p2.1 - p0.1) / 6.0).clamp(rc.lo, rc.hi.max(rc.lo)));
+        let c2 = (p2.0 - (p3.0 - p1.0) / 6.0, (p2.1 - (p3.1 - p1.1) / 6.0).clamp(rc.lo, rc.hi.max(rc.lo)));
         let subdivs = span_subdivs(p1, p2);
         for s in 1..=subdivs {
             let t = s as f32 / subdivs as f32;
