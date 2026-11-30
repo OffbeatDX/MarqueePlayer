@@ -5187,6 +5187,14 @@ msgstr "Redefinir todas as teclas"
 msgid "Version"
 msgstr "Versão"
 
+#: crates/app/src/settings/nav.rs crates/app/src/updates.rs crates/app/ui/pages/settings/about.slint
+msgid "Check for updates"
+msgstr "Verificar atualizações"
+
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/about.slint
+msgid "Check for updates automatically"
+msgstr "Verificar atualizações automaticamente"
+
 #: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/about.slint
 msgid "Report a problem"
 msgstr "Informar um problema"
@@ -5609,6 +5617,38 @@ msgstr "nunca ouvida, favorita há {}"
 #: crates/app/src/tray/mod.rs
 msgid "Marquee Player {}"
 msgstr "Marquee Player {}"
+
+#: crates/app/src/updates.rs
+msgid "Marquee Player {} is available: see Settings > About"
+msgstr "Marquee Player {} está disponível: veja Configurações > Sobre"
+
+#: crates/app/src/updates.rs
+msgid "Could not open the browser"
+msgstr "Não foi possível abrir o navegador"
+
+#: crates/app/src/updates.rs crates/app/ui/pages/radio.slint crates/app/ui/pages/settings/connections.slint
+msgid "Checking…"
+msgstr "Verificando…"
+
+#: crates/app/src/updates.rs
+msgid "Version {} is available."
+msgstr "A versão {} está disponível."
+
+#: crates/app/src/updates.rs
+msgid "You have the latest version."
+msgstr "Você tem a versão mais recente."
+
+#: crates/app/src/updates.rs
+msgid "No release has been published yet."
+msgstr "Nenhuma versão foi publicada ainda."
+
+#: crates/app/src/updates.rs
+msgid "Could not reach GitHub. Try again later."
+msgstr "Não foi possível acessar o GitHub. Tente mais tarde."
+
+#: crates/app/src/updates.rs
+msgid "GitHub did not give an answer the app understands. Try again later."
+msgstr "O GitHub deu uma resposta que o app não entende. Tente mais tarde."
 
 #: crates/app/src/views.rs
 msgid "Nothing to go back to"
@@ -6333,6 +6373,10 @@ msgstr "Fechar a barra lateral"
 #: crates/app/ui/chrome.slint
 msgid "Open the sidebar"
 msgstr "Abrir a barra lateral"
+
+#: crates/app/ui/chrome.slint
+msgid "Marquee Player {} is available"
+msgstr "Marquee Player {} está disponível"
 
 #: crates/app/ui/chrome.slint crates/app/ui/platform/macos/window.slint
 msgid "Minimize"
@@ -7405,10 +7449,6 @@ msgstr "MP3, AAC, Ogg, Opus ou FLAC, ou uma playlist .pls ou .m3u."
 msgid "Stream URL"
 msgstr "URL do stream"
 
-#: crates/app/ui/pages/radio.slint crates/app/ui/pages/settings/connections.slint
-msgid "Checking…"
-msgstr "Verificando…"
-
 #: crates/app/ui/pages/radio.slint
 msgid "Check"
 msgstr "Verificar"
@@ -7560,6 +7600,30 @@ msgstr "Copiar diagnóstico"
 #: crates/app/ui/pages/settings/about.slint
 msgid "Copy diagnostics for a problem report"
 msgstr "Copiar o diagnóstico para um relatório de problema"
+
+#: crates/app/ui/pages/settings/about.slint
+msgid "Updates"
+msgstr "Atualizações"
+
+#: crates/app/ui/pages/settings/about.slint
+msgid "Asks github.com for the latest release. Nothing else is sent, and nothing is downloaded."
+msgstr "Pergunta ao github.com qual é a versão mais recente. Nada mais é enviado, e nada é baixado."
+
+#: crates/app/ui/pages/settings/about.slint
+msgid "Open release page"
+msgstr "Abrir página da versão"
+
+#: crates/app/ui/pages/settings/about.slint
+msgid "Open the new version's release page in the browser"
+msgstr "Abrir no navegador a página da nova versão"
+
+#: crates/app/ui/pages/settings/about.slint
+msgid "Check now"
+msgstr "Verificar agora"
+
+#: crates/app/ui/pages/settings/about.slint
+msgid "At each start and once a day. A new version is announced once."
+msgstr "Ao iniciar e uma vez por dia. Cada nova versão é anunciada uma vez."
 
 #: crates/app/ui/pages/settings/about.slint
 msgid "Where your files are"
@@ -9743,6 +9807,7 @@ msgstr "Brilhante"
 #: crates/player-core/src/eq/presets.rs
 msgid "Spoken word"
 msgstr "Voz falada"
+
 
 #~ msgid "To Last.fm and ListenBrainz."
 #~ msgstr "Para o Last.fm e o ListenBrainz."

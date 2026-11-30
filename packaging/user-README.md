@@ -100,6 +100,7 @@ Nothing, until you use one of these:
 | A **music server** (Settings > Library > Server) | Requests to your Plex, Navidrome or Subsonic server; with Plex, also to plex.tv (signing in, finding your servers) |
 | **Last.fm**, **ListenBrainz** (Settings > Connections) | What you play: artist, title, album, length, track number, the time and MusicBrainz ids |
 | **Show on Discord** (Settings > Connections) | The playing track to the Discord app on your computer, which shows it on your profile |
+| **Check for updates automatically** (Settings > About; off), and **Check now** there | Asks GitHub (api.github.com) for the latest release, at each start and once a day, with the app's name and version; nothing is downloaded |
 
 ## Where your data is kept
 

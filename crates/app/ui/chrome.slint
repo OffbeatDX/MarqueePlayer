@@ -1,6 +1,6 @@
 import { Theme } from "theme.slint";
 import { Page, SidebarEntry, SoundChoice } from "types.slint";
-import { Nav, Player, Queue, Playlists, Backdrop, Actions, Chrome, Library, Server, Focus, Keys, Equalizer, Visualizer, Radio, Sound, Output } from "stores.slint";
+import { Nav, Player, Queue, Playlists, Backdrop, Actions, AboutView, Chrome, Library, Server, Focus, Keys, Equalizer, Visualizer, Radio, Sound, Output } from "stores.slint";
 import { Icon, Icons, IconButton, Cover, Slider, ArtistLinks, LinkText, FocusRing, FocusTarget, MarqueeText, TipAbove, TextButton, Segmented, Switch } from "widgets.slint";
 import { StationLogo, LivePill, LiveCard } from "radio.slint";
 import { QueueList } from "lists.slint";
@@ -1913,6 +1913,26 @@ export component NavPill inherits Rectangle {
             zone: "pill";
             label: Keys.with-key("Forward", Keys.forward);
             clicked => { Nav.forward(); }
+        }
+        // Updates (updates.rs): check now (the icon spins while it does), or, once a newer
+        // version is known, a download button that opens its release page.
+        IconButton {
+            private property <bool> available: AboutView.update-version != "";
+            private property <bool> checking: AboutView.update-state == "checking";
+            // Ticks only while checking: nothing is redrawn otherwise.
+            private property <duration> tick: self.checking ? animation-tick() : 0ms;
+            y: (root.height - self.height) / 2;
+            glyph: self.available ? Icons.download : Icons.refresh;
+            size: root.button;
+            icon-size: root.flat ? 17px : 18px;
+            active: self.available;
+            spin: self.checking ? mod(self.tick / 900ms, 1) * 360deg : 0deg;
+            zone: "pill";
+            tooltip: self.available ? @tr("Marquee Player {} is available", AboutView.update-version)
+                : self.checking ? @tr("Checking\u{2026}") : @tr("Check for updates");
+            clicked => {
+                if self.available { Actions.update-open(); } else { Actions.update-check(); }
+            }
         }
         // The flat row's room between the arrows and the title.
         if root.flat: Rectangle { width: 6px; }

@@ -4,7 +4,7 @@
 //! The version is `APP_VERSION` from `build.rs`: `YYYY.M.D.count` for a release made by
 //! `cargo xtask release`, `YYYY.M.D-dev` for any other build.
 //!
-//! Nothing here goes online. Sizes and counts are measured each time the section is shown,
+//! Nothing here goes online (the Updates card is `updates.rs`). Sizes and counts are measured each time the section is shown,
 //! on a thread of their own (a read-only database connection, a walk of the two caches),
 //! and that work stops as soon as the section or the page is left; nothing runs otherwise.
 

@@ -50,9 +50,35 @@ sets the strength (`blur`, 0 turns it off) and the tint. Without blur the panels
 Settings > About shows:
 
 - the version, with **Copy** (one line for a bug report: name, version, OS version, the renderer);
+- **Updates** (see [Updates](#updates));
 - where the app keeps its files (settings, theme, database, caches, log), with sizes and
   **Open folder**;
 - the library's totals (and, with a server, tracks in the folders, on the server and in both);
 - the licence (GPL-3.0 or later), the source code's address and the open-source components used.
 
-Nothing goes online.
+Nothing in About goes online except Updates.
+
+### Updates
+
+The app tells you when a newer release is published; it never downloads or installs one. Open
+release page shows the release on GitHub, where you take the download for your edition
+(portable, installer, AppImage, disk image) as the first time.
+
+- **Check now** asks GitHub once, then says what it found: a newer version (with **Open
+  release page**), the latest already, no release yet, or that GitHub could not be reached.
+- **Check for updates automatically** (off unless turned on) asks a few seconds after each start, then each hour looks whether a day
+  has gone by since the last check. A newer version is announced once, in the pill ("Marquee
+  Player 2026.12.3.1 is available: see Settings > About"). A failed automatic check says nothing.
+- **The navigation pill** has an update button after Back and Forward: a refresh icon that
+  checks now (it spins while it does, at least 0.7 s; away from About the answer shows in the
+  pill), and, while a newer version is known (found by either check), a download icon that
+  opens the release page, as Open release page does.
+- **What is sent**: `GET https://api.github.com/repos/OffbeatDX/MarqueePlayer/releases/latest`
+  with the client name `MarqueePlayer/<version>`, nothing else (no cookie, no id). GitHub sees
+  the computer's address, as for any request. When it was last asked is kept in `settings.json`
+  (`update_checked_at`), and the last version announced (`update_announced`).
+- **Which release**: the newest published one (drafts and pre-releases never count), compared
+  by number. The link opened is made from the repository and the release's tag, not taken from
+  GitHub's answer. A development build (`-dev`) is offered releases dated after its build day.
+- In bench and test builds `MP_UPDATES_API` sends the request to a stand-in instead
+  (`crates/app/src/updates.rs`).

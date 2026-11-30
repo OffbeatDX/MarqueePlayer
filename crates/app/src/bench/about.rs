@@ -10,6 +10,11 @@
 //!   setting" finding About's rows;
 //! - the tray's "About Marquee Player" (the same function the menu entry calls), and the
 //!   tooltip with the version while nothing is loaded;
+//! - Updates, against a stand-in for GitHub on 127.0.0.1 (`updates::set_bench_api`): Check for
+//!   updates finds a newer release (one request, to `/releases/latest`) and the pill's button turns
+//!   into a download button, the switch (off by default; a bench run never asks GitHub itself) turned
+//!   on checks at once and its announcement shows once, an older release is "the latest", a stand-in
+//!   that does not answer is "could not reach"; Open release page opens nothing in a bench run;
 //! - snapshots at the window's size and at 960 x 620 (`platform::devwindow::resize_client`, only
 //!   under `MP_WINDOW=secondary`).
 //!
@@ -31,6 +36,63 @@ type Report = Rc<RefCell<String>>;
 
 thread_local! {
     static FAILS: Cell<u32> = const { Cell::new(0) };
+}
+
+/// A stand-in for GitHub's API on 127.0.0.1: answers every request with the answer set last,
+/// and counts them.
+#[derive(Clone)]
+struct StandIn {
+    root: String,
+    answer: std::sync::Arc<std::sync::Mutex<(u16, String)>>,
+    paths: std::sync::Arc<std::sync::Mutex<Vec<String>>>,
+}
+
+impl StandIn {
+    fn start() -> StandIn {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("a loopback port");
+        let root = format!("http://{}", listener.local_addr().expect("its address"));
+        let s = StandIn { root, answer: Default::default(), paths: Default::default() };
+        let (answer, paths) = (s.answer.clone(), s.paths.clone());
+        std::thread::Builder::new()
+            .name("bench-github".into())
+            .spawn(move || {
+                for mut c in listener.incoming().flatten() {
+                    let mut req = Vec::new();
+                    let mut buf = [0u8; 4096];
+                    while !req.windows(4).any(|w| w == b"\r\n\r\n") {
+                        match c.read(&mut buf) {
+                            Ok(0) | Err(_) => break,
+                            Ok(n) => req.extend_from_slice(&buf[..n]),
+                        }
+                    }
+                    let first = String::from_utf8_lossy(&req).lines().next().unwrap_or_default().to_owned();
+                    paths.lock().unwrap().push(first.split(' ').nth(1).unwrap_or_default().to_owned());
+                    let (status, body) = answer.lock().unwrap().clone();
+                    let _ = write!(c, "HTTP/1.1 {status} X\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+                }
+            })
+            .expect("the stand-in's thread");
+        s
+    }
+
+    /// An address nothing listens on.
+    fn closed() -> String {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").expect("a loopback port");
+        format!("http://{}", l.local_addr().expect("its address"))
+    }
+
+    fn answer(&self, status: u16, body: &str) {
+        *self.answer.lock().unwrap() = (status, body.to_owned());
+    }
+
+    fn count(&self) -> usize {
+        self.paths.lock().unwrap().len()
+    }
+
+    fn last_path(&self) -> String {
+        self.paths.lock().unwrap().last().cloned().unwrap_or_default()
+    }
 }
 
 fn line(r: &Report, text: String) {
@@ -226,6 +288,94 @@ pub fn run() {
     step!(600, |st, app, r| {
         check(r, "Enter goes to the database row", on_about(st) && app.global::<SettingsView>().get_highlight() == "Library database", String::new());
         snapshot(app, "about-find-04-database-outlined");
+    });
+
+    // ---- Updates --------------------------------------------------------------------------
+    let github = StandIn::start();
+    {
+        let github = github.clone();
+        step!(300, move |st, app, r| {
+            views::settings_section(st, nav::ABOUT);
+            app.global::<Nav>().set_page_scroll(0.0);
+            let v = app.global::<AboutView>();
+            check(r, "Updates: nothing asked before a click", v.get_update_state().is_empty() && github.count() == 0, format!("state {:?}, requests {}", v.get_update_state().to_string(), github.count()));
+            check(r, "Updates: the automatic check is off by default", !v.get_update_auto() && !st.settings.borrow().update_check, String::new());
+            check(r, "Updates: no download button before a newer version is known", v.get_update_version().is_empty(), String::new());
+            crate::updates::set_bench_api(Some(github.root.clone()));
+            github.answer(200, r#"{"tag_name":"v2099.1.2.1","draft":false,"prerelease":false}"#);
+            app.global::<crate::Actions>().invoke_update_check();
+            line(r, format!("[updates] clicked: {:?}", v.get_update_line().to_string()));
+        });
+    }
+    {
+        let github = github.clone();
+        step!(1500, move |_st, app, r| {
+            let v = app.global::<AboutView>();
+            line(r, format!("[updates] {:?}: {:?}", v.get_update_state().to_string(), v.get_update_line().to_string()));
+            check(r, "Updates: a newer release is offered", v.get_update_state() == "available" && v.get_update_line().contains("2099.1.2.1"), String::new());
+            check(r, "Updates: one request, for the latest release", github.count() == 1 && github.last_path() == "/repos/OffbeatDX/MarqueePlayer/releases/latest", format!("{} requests, last {:?}", github.count(), github.last_path()));
+            check(r, "Updates: the pill's download button shows", v.get_update_version() == "2099.1.2.1", v.get_update_version().to_string());
+            snapshot(app, "about-05-update-available");
+            // A bench run opens no browser (updates::open).
+            app.global::<crate::Actions>().invoke_update_open();
+        });
+    }
+    {
+        let github = github.clone();
+        step!(300, move |st, app, r| {
+            github.answer(200, r#"{"tag_name":"v2099.1.3.1","draft":false,"prerelease":false}"#);
+            {
+                let mut s = st.settings.borrow_mut();
+                s.update_checked_at = 0;
+                s.update_announced.clear();
+            }
+            app.global::<Nav>().set_flash("".into());
+            app.global::<crate::Actions>().invoke_update_auto_toggle();
+            let v = app.global::<AboutView>();
+            check(r, "Updates: the switch turns the automatic check on", v.get_update_auto() && st.settings.borrow().update_check, String::new());
+        });
+    }
+    {
+        let github = github.clone();
+        step!(1500, move |st, app, r| {
+            let flash = app.global::<Nav>().get_flash().to_string();
+            line(r, format!("[updates] automatic, due: pill {flash:?}"));
+            check(r, "Updates: turned on and due, it asks at once and announces the new version", github.count() == 2 && flash.contains("2099.1.3.1"), format!("{} requests", github.count()));
+            check(r, "Updates: announced once", st.settings.borrow().update_announced == "2099.1.3.1", st.settings.borrow().update_announced.clone());
+            app.global::<Nav>().set_flash("".into());
+            // Asked again a day later: the same version is not announced again.
+            st.settings.borrow_mut().update_checked_at = 0;
+            app.global::<crate::Actions>().invoke_update_auto_toggle();
+            app.global::<crate::Actions>().invoke_update_auto_toggle();
+        });
+    }
+    {
+        let github = github.clone();
+        step!(1500, move |st, app, r| {
+            let flash = app.global::<Nav>().get_flash().to_string();
+            check(r, "Updates: the same version is not announced twice", github.count() == 3 && !flash.contains("2099"), format!("{} requests, pill {flash:?}", github.count()));
+            app.global::<crate::Actions>().invoke_update_auto_toggle();
+            check(r, "Updates: the switch turns it off again", !st.settings.borrow().update_check, String::new());
+            github.answer(200, r#"{"tag_name":"v2000.1.1.1","draft":false,"prerelease":false}"#);
+            app.global::<crate::Actions>().invoke_update_check();
+        });
+    }
+    step!(1500, |_st, app, r| {
+        let v = app.global::<AboutView>();
+        line(r, format!("[updates] older release: {:?}", v.get_update_line().to_string()));
+        check(r, "Updates: an older release is the latest already", v.get_update_state() == "current", v.get_update_state().to_string());
+        check(r, "Updates: no download button once this is the latest", v.get_update_version().is_empty(), v.get_update_version().to_string());
+        snapshot(app, "about-06-update-current");
+        // Nothing listens there any more.
+        crate::updates::set_bench_api(Some(StandIn::closed()));
+        app.global::<crate::Actions>().invoke_update_check();
+    });
+    step!(2500, |_st, app, r| {
+        let v = app.global::<AboutView>();
+        line(r, format!("[updates] no answer: {:?}", v.get_update_line().to_string()));
+        check(r, "Updates: no answer says so", v.get_update_state() == "failed", v.get_update_state().to_string());
+        snapshot(app, "about-07-update-failed");
+        crate::updates::set_bench_api(None);
     });
 
     // ---- 960 x 620 --------------------------------------------------------------------------

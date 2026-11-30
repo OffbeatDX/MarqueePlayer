@@ -443,6 +443,19 @@ pub struct Settings {
     /// have follows the system's too, and is kept.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub language: String,
+    /// Settings > About > Check for updates automatically (`updates.rs`): GitHub asked for the
+    /// latest release at each start and once a day. Off unless turned on.
+    pub update_check: bool,
+    /// When GitHub was last asked (seconds since 1970; 0: never), by either check.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub update_checked_at: u64,
+    /// The newest version the automatic check announced in the pill: each is announced once.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub update_announced: String,
+}
+
+fn is_zero(n: &u64) -> bool {
+    *n == 0
 }
 
 /// `shortcuts` as written, or whatever of it makes sense: each value a list of strings
@@ -481,6 +494,9 @@ impl Default for Settings {
         Self {
             folders: Vec::new(),
             language: String::new(),
+            update_check: false,
+            update_checked_at: 0,
+            update_announced: String::new(),
             volume: 0.8,
             muted: false,
             gain: GainSetting::Track,
@@ -772,6 +788,7 @@ mod tests {
         assert!(s.output_device.is_none() && !s.exclusive, "the system default, shared, as before");
         assert!(s.shortcuts.is_empty(), "the default keys");
         assert!(!s.lyrics_online, "nothing is looked up online unless turned on");
+        assert!(!s.update_check, "GitHub is not asked about updates unless turned on");
         assert!(!s.lyrics_offer_dismissed, "the Lyrics tab offers the lookup once, also to a file from before the offer");
         assert!(s.server_marks && s.server_plays && s.server_lastfm, "a server signed in to syncs favourites, reports plays, and Last.fm hears of them as before");
         assert!(!s.listenbrainz_love, "nothing is loved on ListenBrainz unless turned on");

@@ -115,7 +115,9 @@ const SETTINGS: &[(&str, usize, &str)] = &[
     (tr_noop!("Show on Discord"), CONNECTIONS, "discord rich presence rpc status activity listening to profile now playing services accounts"),
     (tr_noop!("Application ID"), CONNECTIONS, "discord rich presence rpc client id app developer portal own name custom"),
     (tr_noop!("Reset all keys"), KEYS, "shortcuts hotkeys keyboard remap bindings defaults"),
-    (tr_noop!("Version"), ABOUT, "about version number build release update copy bug report system windows renderer edition portable installed copyright"),
+    (tr_noop!("Version"), ABOUT, "about version number build release copy bug report system windows renderer edition portable installed copyright"),
+    (tr_noop!("Check for updates"), ABOUT, "update updates upgrade new version latest release download github check"),
+    (tr_noop!("Check for updates automatically"), ABOUT, "update updates automatic daily new version notify notification github privacy internet network online"),
     (tr_noop!("Report a problem"), ABOUT, "diagnostics copy diagnostics crash crashed closed problem bug report support help log send error"),
     (tr_noop!("Settings"), ABOUT, "where files data folder location appdata settings.json config configuration open folder"),
     (tr_noop!("Theme"), ABOUT, "where files theme.toml colours colors accent glass blur motion look appdata"),
@@ -265,6 +267,8 @@ mod tests {
         assert_eq!(labels("licenses"), vec!["Built with"]);
         assert_eq!(labels("bug report"), vec!["Version", "Report a problem", "Log"]);
         assert_eq!(labels("crash"), vec!["Report a problem"]);
+        assert!(labels("updates").starts_with(&["Check for updates".to_owned(), "Check for updates automatically".to_owned()]));
+        assert_eq!(labels("new version"), vec!["Check for updates", "Check for updates automatically"]);
         assert_eq!(labels("disk space"), vec!["Undo history", "Library database", "Art cache", "Lyrics cache"]);
         assert_eq!(labels("tag editing"), vec!["Allow tag editing", "Undo history"], "the setting and its history");
         assert!(labels("tag edits").contains(&"Review and save tag edits".to_owned()), "and its key");

@@ -131,7 +131,7 @@ folder, so a run on another `MP_DATA_DIR` never touches the real one.
 | `MP_VIZ_AA=all\|fills\|strokes\|passes\|none` | Which visualizer paths are anti-aliased (unset: `visualizer::aa_policy`) |
 | `MP_HALO_SHAPE=square` | The halo follows a rounded square (tried and left out) |
 | `MP_BARS_WITH=flash` | The bars' beat flash (off by default: too jarring) |
-| `MP_LASTFM_API`, `MP_LISTENBRAINZ_API`, `MP_LRCLIB_API`, `MP_RADIO_DIRECTORY` `=<url>` | Bench and test builds only: send those requests to a local mock. A release build ignores them |
+| `MP_LASTFM_API`, `MP_LISTENBRAINZ_API`, `MP_LRCLIB_API`, `MP_RADIO_DIRECTORY`, `MP_UPDATES_API` `=<url>` | Bench and test builds only: send those requests to a local mock. A release build ignores them |
 | `MP_POWER=battery\|mains\|low-power` | macOS, bench and test builds: the power source for the visualizer's Auto frame rate |
 | `MP_BENCH=<mode>` | Run a scripted mode, write results and snapshots to `MP_BENCH_OUT`, then quit (`bench/mod.rs`). Frame timings (`grid`, `sidebar`, `playlist`) come from Slint's rendering notifier (`unstable-wgpu-30`, turned on by the feature); `SLINT_BACKEND=winit-skia-opengl` with `--features bench-opengl` times OpenGL instead. Memory is the physical footprint on macOS, private bytes on Windows, resident size on Linux |
 | `MP_BENCH_GRID_PAGE=genres`, `MP_BENCH_GRID_SIZE=<w>x<h>` | `grid`: scroll Genres; resize the client area first (`2560x1392` for a maximized 1440p window) |

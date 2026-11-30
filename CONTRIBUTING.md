@@ -109,8 +109,11 @@ modes, the fixtures and every environment variable are in [docs/testing.md](docs
 - **Nothing goes online except a service the user set up or a page they open.** The Radio page
   asks radio-browser.info when opened; Plex (plex.tv and the server), the Navidrome server, Last.fm,
   ListenBrainz and LRCLIB (off by default; the Lyrics tab offers it once, and sends nothing before
-  a yes) are reached only once the user has connected or turned them on; Discord is a local pipe. The API overrides (`MP_LASTFM_API`, `MP_LISTENBRAINZ_API`,
-  `MP_LRCLIB_API`) work only in bench and test builds, and tests use stand-ins on 127.0.0.1.
+  a yes) are reached only once the user has connected or turned them on; Discord is a local pipe.
+  GitHub is asked for the latest release (and nothing else) when the user clicks Check now, and
+  at each start and once a day with Check for updates automatically on (off by default);
+  nothing is downloaded. The API overrides (`MP_LASTFM_API`, `MP_LISTENBRAINZ_API`,
+  `MP_LRCLIB_API`, `MP_UPDATES_API`) work only in bench and test builds, and tests use stand-ins on 127.0.0.1.
 - **What goes back to a server is configurable per kind.** The reporting worker checks
   separate permissions for favourites and plays. Plex playback timelines use the plays
   permission. Both switches default to off for Plex. See [Music servers](docs/features/navidrome.md).

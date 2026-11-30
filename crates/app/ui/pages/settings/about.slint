@@ -3,7 +3,7 @@
 import { AboutSlint } from "std-widgets.slint";
 import { Theme } from "../../theme.slint";
 import { Player, Actions, AboutView, PlatformWords } from "../../stores.slint";
-import { Icons, IconButton, TextButton, SettingCard, SettingRow, Hairline } from "../../widgets.slint";
+import { Icons, IconButton, TextButton, SettingCard, SettingRow, SwitchRow, Hairline } from "../../widgets.slint";
 import { SectionHead } from "parts.slint";
 
 // ---- About ---------------------------------------------------------------------
@@ -65,6 +65,33 @@ export component AboutSection inherits VerticalLayout {
                 label: @tr("Copy diagnostics for a problem report");
                 clicked => { Actions.about-diagnostics(); }
             }
+        }
+    }
+    SettingCard {
+        title: @tr("Updates");
+        SettingRow {
+            label: AboutView.update-state == "available" ? AboutView.update-line : @tr("Check for updates");
+            find-key: @tr("Check for updates");
+            hint: AboutView.update-state == "" || AboutView.update-state == "available"
+                ? @tr("Asks github.com for the latest release. Nothing else is sent, and nothing is downloaded.")
+                : AboutView.update-line;
+            if AboutView.update-state == "available": TextButton {
+                text: @tr("Open release page");
+                glyph: Icons.link;
+                label: @tr("Open the new version's release page in the browser");
+                clicked => { Actions.update-open(); }
+            }
+            if AboutView.update-state != "available": TextButton {
+                text: @tr("Check now");
+                label: @tr("Check for updates");
+                clicked => { Actions.update-check(); }
+            }
+        }
+        SwitchRow {
+            label: @tr("Check for updates automatically");
+            hint: @tr("At each start and once a day. A new version is announced once.");
+            checked: AboutView.update-auto;
+            toggled => { Actions.update-auto-toggle(); }
         }
     }
     SettingCard {

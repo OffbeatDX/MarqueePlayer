@@ -54,6 +54,7 @@ mod stats;
 mod theme;
 mod ticker;
 mod tray;
+mod updates;
 mod views;
 mod visualizer;
 mod wakes;
@@ -306,6 +307,7 @@ fn run() {
     visualizer::install(&st);
     tray::anim::install();
     about::install(&st);
+    updates::install(&st);
     eq::install(&st);
     // The installed edition: setup and uninstall can find it and ask it to quit.
     platform::integration::installed_running(edition::get(), || {
@@ -670,6 +672,7 @@ pub fn refresh_words(st: &Rc<State>) {
     playback::refresh_now_playing(st);
     views::refresh_folders(st);
     views::refresh_all(st);
+    updates::show(st);
     sync_tray();
 }
 
@@ -1685,6 +1688,15 @@ fn wire(app: &AppWindow) {
     });
     a.on_about_open(|i| {
         state::with(|st| about::open(st, i.max(0) as usize));
+    });
+    a.on_update_check(|| {
+        state::with(updates::check_now);
+    });
+    a.on_update_open(|| {
+        state::with(updates::open);
+    });
+    a.on_update_auto_toggle(|| {
+        state::with(updates::toggle_automatic);
     });
     a.on_toggle_autoscroll(|| {
         state::with(|st| {

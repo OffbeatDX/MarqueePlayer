@@ -977,6 +977,13 @@ export global AboutView {
     in property <string> sources;
     in property <[AboutCredit]> credits;
     in property <string> credits-note;
+    // Updates (updates.rs): "" (not checked this run), "checking", "current", "available" or
+    // "failed"; the line that says so; Check for updates automatically.
+    in property <string> update-state;
+    in property <string> update-line;
+    // The newer version while one is known ("2026.12.3.1"), else "": the pill's download button.
+    in property <string> update-version;
+    in property <bool> update-auto;
 }
 
 // Settings > Playback (output.rs).
@@ -1420,6 +1427,11 @@ export global Actions {
     // Settings > About: everything a problem report needs, on the clipboard (`about::diagnostics`).
     callback about-diagnostics();
     callback about-open(int);
+    // Settings > About > Updates and the navigation pill's update button: ask GitHub now, open
+    // the newer release's page, switch the daily check (updates.rs).
+    callback update-check();
+    callback update-open();
+    callback update-auto-toggle();
 
     // Settings > Keys: wait for a key for a row's slot; the key pressed meanwhile (text
     // and Ctrl, Shift, Alt); stop waiting; leave the slot without a key; take the key

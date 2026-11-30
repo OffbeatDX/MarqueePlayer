@@ -5145,6 +5145,14 @@ msgstr "重設所有按鍵"
 msgid "Version"
 msgstr "版本"
 
+#: crates/app/src/settings/nav.rs crates/app/src/updates.rs crates/app/ui/pages/settings/about.slint
+msgid "Check for updates"
+msgstr "檢查更新"
+
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/about.slint
+msgid "Check for updates automatically"
+msgstr "自動檢查更新"
+
 #: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/about.slint
 msgid "Report a problem"
 msgstr "回報問題"
@@ -5555,6 +5563,38 @@ msgstr "從未播放，已收藏 {}"
 #: crates/app/src/tray/mod.rs
 msgid "Marquee Player {}"
 msgstr "Marquee Player {}"
+
+#: crates/app/src/updates.rs
+msgid "Marquee Player {} is available: see Settings > About"
+msgstr "Marquee Player {} 已發布：請見「設定 > 關於」"
+
+#: crates/app/src/updates.rs
+msgid "Could not open the browser"
+msgstr "無法開啟瀏覽器"
+
+#: crates/app/src/updates.rs crates/app/ui/pages/radio.slint crates/app/ui/pages/settings/connections.slint
+msgid "Checking…"
+msgstr "正在檢查…"
+
+#: crates/app/src/updates.rs
+msgid "Version {} is available."
+msgstr "版本 {} 已發布。"
+
+#: crates/app/src/updates.rs
+msgid "You have the latest version."
+msgstr "已是最新版本。"
+
+#: crates/app/src/updates.rs
+msgid "No release has been published yet."
+msgstr "尚未發布任何版本。"
+
+#: crates/app/src/updates.rs
+msgid "Could not reach GitHub. Try again later."
+msgstr "無法連線至 GitHub。請稍後再試。"
+
+#: crates/app/src/updates.rs
+msgid "GitHub did not give an answer the app understands. Try again later."
+msgstr "GitHub 傳回了應用程式無法辨識的回應。請稍後再試。"
 
 #: crates/app/src/views.rs
 msgid "Nothing to go back to"
@@ -6279,6 +6319,10 @@ msgstr "關閉側邊欄"
 #: crates/app/ui/chrome.slint
 msgid "Open the sidebar"
 msgstr "開啟側邊欄"
+
+#: crates/app/ui/chrome.slint
+msgid "Marquee Player {} is available"
+msgstr "Marquee Player {} 已發布"
 
 #: crates/app/ui/chrome.slint crates/app/ui/platform/macos/window.slint
 msgid "Minimize"
@@ -7344,10 +7388,6 @@ msgstr "MP3、AAC、Ogg、Opus 或 FLAC，或 .pls / .m3u 播放清單。"
 msgid "Stream URL"
 msgstr "串流 URL"
 
-#: crates/app/ui/pages/radio.slint crates/app/ui/pages/settings/connections.slint
-msgid "Checking…"
-msgstr "正在檢查…"
-
 #: crates/app/ui/pages/radio.slint
 msgid "Check"
 msgstr "檢查"
@@ -7499,6 +7539,30 @@ msgstr "複製診斷資訊"
 #: crates/app/ui/pages/settings/about.slint
 msgid "Copy diagnostics for a problem report"
 msgstr "複製診斷資訊以回報問題"
+
+#: crates/app/ui/pages/settings/about.slint
+msgid "Updates"
+msgstr "更新"
+
+#: crates/app/ui/pages/settings/about.slint
+msgid "Asks github.com for the latest release. Nothing else is sent, and nothing is downloaded."
+msgstr "向 github.com 查詢最新版本。不會傳送其他內容，也不會下載任何東西。"
+
+#: crates/app/ui/pages/settings/about.slint
+msgid "Open release page"
+msgstr "開啟發布頁面"
+
+#: crates/app/ui/pages/settings/about.slint
+msgid "Open the new version's release page in the browser"
+msgstr "在瀏覽器中開啟新版本的發布頁面"
+
+#: crates/app/ui/pages/settings/about.slint
+msgid "Check now"
+msgstr "立即檢查"
+
+#: crates/app/ui/pages/settings/about.slint
+msgid "At each start and once a day. A new version is announced once."
+msgstr "每次啟動時及每天一次。每個新版本只提醒一次。"
 
 #: crates/app/ui/pages/settings/about.slint
 msgid "Where your files are"
@@ -9665,6 +9729,7 @@ msgstr "明亮"
 #: crates/player-core/src/eq/presets.rs
 msgid "Spoken word"
 msgstr "語音"
+
 
 #~ msgid "To Last.fm and ListenBrainz."
 #~ msgstr "傳送到 Last.fm 和 ListenBrainz。"

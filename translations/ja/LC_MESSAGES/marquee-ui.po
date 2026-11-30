@@ -5145,6 +5145,14 @@ msgstr "すべてのキーをリセット"
 msgid "Version"
 msgstr "バージョン"
 
+#: crates/app/src/settings/nav.rs crates/app/src/updates.rs crates/app/ui/pages/settings/about.slint
+msgid "Check for updates"
+msgstr "アップデートを確認"
+
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/about.slint
+msgid "Check for updates automatically"
+msgstr "アップデートを自動で確認"
+
 #: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/about.slint
 msgid "Report a problem"
 msgstr "問題を報告"
@@ -5555,6 +5563,38 @@ msgstr "未再生、お気に入り歴 {}"
 #: crates/app/src/tray/mod.rs
 msgid "Marquee Player {}"
 msgstr "Marquee Player {}"
+
+#: crates/app/src/updates.rs
+msgid "Marquee Player {} is available: see Settings > About"
+msgstr "Marquee Player {} が公開されています：「設定 > 情報」を参照"
+
+#: crates/app/src/updates.rs
+msgid "Could not open the browser"
+msgstr "ブラウザを開けません"
+
+#: crates/app/src/updates.rs crates/app/ui/pages/radio.slint crates/app/ui/pages/settings/connections.slint
+msgid "Checking…"
+msgstr "確認中…"
+
+#: crates/app/src/updates.rs
+msgid "Version {} is available."
+msgstr "バージョン {} が公開されています。"
+
+#: crates/app/src/updates.rs
+msgid "You have the latest version."
+msgstr "最新バージョンです。"
+
+#: crates/app/src/updates.rs
+msgid "No release has been published yet."
+msgstr "まだリリースが公開されていません。"
+
+#: crates/app/src/updates.rs
+msgid "Could not reach GitHub. Try again later."
+msgstr "GitHub に接続できません。後でもう一度お試しください。"
+
+#: crates/app/src/updates.rs
+msgid "GitHub did not give an answer the app understands. Try again later."
+msgstr "GitHub から理解できない応答がありました。後でもう一度お試しください。"
 
 #: crates/app/src/views.rs
 msgid "Nothing to go back to"
@@ -6279,6 +6319,10 @@ msgstr "サイドバーを閉じる"
 #: crates/app/ui/chrome.slint
 msgid "Open the sidebar"
 msgstr "サイドバーを開く"
+
+#: crates/app/ui/chrome.slint
+msgid "Marquee Player {} is available"
+msgstr "Marquee Player {} が公開されています"
 
 #: crates/app/ui/chrome.slint crates/app/ui/platform/macos/window.slint
 msgid "Minimize"
@@ -7344,10 +7388,6 @@ msgstr "MP3、AAC、Ogg、Opus、FLAC、または .pls / .m3u プレイリスト
 msgid "Stream URL"
 msgstr "ストリームの URL"
 
-#: crates/app/ui/pages/radio.slint crates/app/ui/pages/settings/connections.slint
-msgid "Checking…"
-msgstr "確認中…"
-
 #: crates/app/ui/pages/radio.slint
 msgid "Check"
 msgstr "確認"
@@ -7499,6 +7539,30 @@ msgstr "診断情報をコピー"
 #: crates/app/ui/pages/settings/about.slint
 msgid "Copy diagnostics for a problem report"
 msgstr "問題報告用に診断情報をコピー"
+
+#: crates/app/ui/pages/settings/about.slint
+msgid "Updates"
+msgstr "アップデート"
+
+#: crates/app/ui/pages/settings/about.slint
+msgid "Asks github.com for the latest release. Nothing else is sent, and nothing is downloaded."
+msgstr "github.com に最新リリースを問い合わせます。それ以外は何も送信せず、何もダウンロードしません。"
+
+#: crates/app/ui/pages/settings/about.slint
+msgid "Open release page"
+msgstr "リリースページを開く"
+
+#: crates/app/ui/pages/settings/about.slint
+msgid "Open the new version's release page in the browser"
+msgstr "新しいバージョンのリリースページをブラウザで開く"
+
+#: crates/app/ui/pages/settings/about.slint
+msgid "Check now"
+msgstr "今すぐ確認"
+
+#: crates/app/ui/pages/settings/about.slint
+msgid "At each start and once a day. A new version is announced once."
+msgstr "起動時と1日に1回。新しいバージョンは一度だけお知らせします。"
 
 #: crates/app/ui/pages/settings/about.slint
 msgid "Where your files are"
@@ -9665,6 +9729,7 @@ msgstr "ブライト"
 #: crates/player-core/src/eq/presets.rs
 msgid "Spoken word"
 msgstr "話し声"
+
 
 #~ msgid "To Last.fm and ListenBrainz."
 #~ msgstr "Last.fm と ListenBrainz へ。"
