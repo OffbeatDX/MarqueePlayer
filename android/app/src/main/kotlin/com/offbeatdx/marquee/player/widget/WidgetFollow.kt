@@ -1,12 +1,12 @@
 package com.offbeatdx.marquee.player.widget
 
-import com.offbeatdx.marquee.player.i18n.AppLanguage
-import androidx.glance.appwidget.updateAll
 import android.content.Context
+import androidx.glance.appwidget.updateAll
 import com.offbeatdx.marquee.player.data.Library
 import com.offbeatdx.marquee.player.data.PlayHistory
 import com.offbeatdx.marquee.player.data.Stations
 import com.offbeatdx.marquee.player.diag.AppLog
+import com.offbeatdx.marquee.player.i18n.AppLanguage
 import com.offbeatdx.marquee.player.offline.Downloads
 import com.offbeatdx.marquee.player.session.AppSession
 import com.offbeatdx.marquee.player.settings.UiSettings
@@ -19,7 +19,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import androidx.glance.appwidget.updateAll
 
 /**
  * What the widgets follow besides playback (which the service pushes, [WidgetPusher]): each one is
@@ -39,9 +38,17 @@ object WidgetFollow {
     private const val TAG = "MarqueeWidget"
     private const val STARTUP_DRAW_DELAY_MS = 5_000L
 
-    fun start(context: Context) {
+    fun start(context: Context, languageChanged: Boolean = false) {
         val app = context.applicationContext
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+        suspend fun redrawForLanguage() {
+            AppLog.i(TAG, "widgets: language changed")
+            ListeningLive.data.value = ListeningWidget.load(app).takeIf { Widgets.anyPlaced(app, ListeningWidget::class.java) }
+            PlayerWidget.updateAll(app)
+            AlbumsWidget().updateAll(app)
+            RadioWidget().updateAll(app)
+            ListeningWidget().updateAll(app)
+        }
         scope.launch {
             // After WorkManager's own start-up (it cancels the session work of a force-stopped app,
             // which Glance's would be if started at once).
@@ -70,16 +77,12 @@ object WidgetFollow {
                     ListeningWidget.refresh(app, "look changed")
                 }
         }
+        if (languageChanged) {
+            scope.launch { redrawForLanguage() }
+        }
         scope.launch {
             // The app's language changed: every placed widget is drawn again in it.
-            AppLanguage.changes.drop(1).collect {
-                AppLog.i(TAG, "widgets: language changed")
-                ListeningLive.data.value = ListeningWidget.load(app).takeIf { Widgets.anyPlaced(app, ListeningWidget::class.java) }
-                PlayerWidget.updateAll(app)
-                AlbumsWidget().updateAll(app)
-                RadioWidget().updateAll(app)
-                ListeningWidget().updateAll(app)
-            }
+            AppLanguage.changes.drop(1).collect { redrawForLanguage() }
         }
         scope.launch { Library.shelfFetched.collect { AlbumsWidget.onShelf(app, it) } }
         scope.launch {

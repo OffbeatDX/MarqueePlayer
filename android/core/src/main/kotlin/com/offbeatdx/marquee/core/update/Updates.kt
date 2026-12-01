@@ -25,7 +25,7 @@ object Updates {
         val t = s.trim().removePrefix("v")
         val parts = t.split('.')
         if (parts.size != 4) return null
-        val v = parts.map { p -> if (p.isEmpty() || p.length > 4 || !p.all(Char::isDigit)) return null else p.toInt() }
+        val v = parts.map { p -> if (p.isEmpty() || p.length > 4 || !p.all { it in '0'..'9' }) return null else p.toInt() }
         return if (v[1] in 1..12 && v[2] in 1..31 && v[3] >= 1) v else null
     }
 

@@ -161,7 +161,7 @@
         <item quantity="other">Todas as %1$d, reordenadas</item>
     </plurals>
     <plurals name="settings_shelves_shown">
-        <item quantity="one">%1$d de %2$d seção visível</item>
+        <item quantity="one">%1$d de %2$d seções visíveis</item>
         <item quantity="many">%1$d de %2$d seções visíveis</item>
         <item quantity="other">%1$d de %2$d seções visíveis</item>
     </plurals>

@@ -175,9 +175,9 @@
         <item quantity="one">All %1$d, reordered</item>
         <item quantity="other">All %1$d, reordered</item>
     </plurals>
-    <!-- Counted by the total (%2$d): "4 of 6 shelves shown". -->
+    <!-- Counted by shown (%1$d); total (%2$d) is plural: "1 of 6 shelves shown", "4 of 6 shelves shown". -->
     <plurals name="settings_shelves_shown">
-        <item quantity="one">%1$d of %2$d shelf shown</item>
+        <item quantity="one">%1$d of %2$d shelves shown</item>
         <item quantity="other">%1$d of %2$d shelves shown</item>
     </plurals>
     <string name="settings_lyrics">Lyrics</string>

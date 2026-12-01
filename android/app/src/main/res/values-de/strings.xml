@@ -155,7 +155,7 @@
         <item quantity="other">Alle %1$d, umsortiert</item>
     </plurals>
     <plurals name="settings_shelves_shown">
-        <item quantity="one">%1$d von %2$d Regal sichtbar</item>
+        <item quantity="one">%1$d von %2$d Regalen sichtbar</item>
         <item quantity="other">%1$d von %2$d Regalen sichtbar</item>
     </plurals>
     <string name="settings_lyrics">Songtexte</string>

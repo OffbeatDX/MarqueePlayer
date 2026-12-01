@@ -23,7 +23,7 @@ class UpdatesTest {
     fun versions() {
         assertEquals(listOf(2026, 12, 3, 1), Updates.parseVersion("2026.12.3.1"))
         assertEquals(listOf(2026, 12, 3, 12), Updates.parseVersion("v2026.12.3.12"))
-        for (bad in listOf("", "v", "2026.12.3", "2026.12.3.1.1", "2026.13.3.1", "2026.12.0.1", "2026.12.3.0", "2026.12.3.x", "2026.12.3.1-beta", "latest")) {
+        for (bad in listOf("", "v", "2026.12.3", "2026.12.3.1.1", "2026.13.3.1", "2026.12.0.1", "2026.12.3.0", "2026.12.3.x", "2026.12.3.1-beta", "latest", "2026.\u0661\u0662.1.1", "v\u0662\u0660\u0662\u0666.1.1.1")) {
             assertNull(bad, Updates.parseVersion(bad))
         }
         assertTrue("compared as numbers, not text", Updates.newer(listOf(2026, 12, 10, 1), listOf(2026, 12, 9, 3)))
@@ -55,6 +55,7 @@ class UpdatesTest {
         assertEquals(UpdateOutcome.Current, Updates.readAnswer(200, latest("v2026.12.3.1", apk = "MarqueePlayer-2026.12.2.1-android.apk"), repo, at))
         assertEquals(UpdateOutcome.NoRelease, Updates.readAnswer(200, """{"tag_name":"v2026.12.3.1","prerelease":true}""", repo, at))
         assertEquals(UpdateOutcome.Failed(network = false), Updates.readAnswer(200, latest("nightly"), repo, at))
+        assertEquals(UpdateOutcome.Failed(network = false), Updates.readAnswer(200, latest("v2026.\u0661\u0662.3.1"), repo, at))
         assertEquals(UpdateOutcome.Failed(network = false), Updates.readAnswer(200, "<html>", repo, at))
         assertEquals(UpdateOutcome.NoRelease, Updates.readAnswer(404, """{"message":"Not Found"}""", repo, at))
         assertEquals(UpdateOutcome.Failed(network = false), Updates.readAnswer(403, """{"message":"API rate limit exceeded"}""", repo, at))

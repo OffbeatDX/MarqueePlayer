@@ -167,7 +167,7 @@
         <item quantity="other">Все %1$d, порядок изменён</item>
     </plurals>
     <plurals name="settings_shelves_shown">
-        <item quantity="one">Показано %1$d из %2$d раздела</item>
+        <item quantity="one">Показано %1$d из %2$d разделов</item>
         <item quantity="few">Показано %1$d из %2$d разделов</item>
         <item quantity="many">Показано %1$d из %2$d разделов</item>
         <item quantity="other">Показано %1$d из %2$d разделов</item>

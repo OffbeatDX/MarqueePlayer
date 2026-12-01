@@ -30,12 +30,12 @@ import java.util.concurrent.TimeUnit
  * on GitHub ([Updates], as the desktop asks), and a way to open its page. Nothing is downloaded or
  * installed by the app.
  *
- * GitHub is asked when the user taps Check now or Home's refresh button, and, with **Check
+ * GitHub is asked when the user taps Check now in Settings > Updates, and, with **Check
  * automatically** on (off unless turned on), when the app comes to the screen and a day has gone
  * since the last check ([Updates.due]): never while the UI is hidden (the battery rules, no
- * polling, no background job). A newer version found automatically is announced once, in a
- * snackbar with Open. Test builds have no GitHub address ([BuildConfig.UPDATES_API] is empty): they
- * never ask, and the button and rows say so.
+ * polling, no background job). Once a newer version is found, Home shows a download button beside
+ * Settings; an automatic find is also announced once, in a snackbar with Open. Test builds have no
+ * GitHub address ([BuildConfig.UPDATES_API] is empty): they never ask, and the rows say so.
  */
 object AppUpdates {
     private const val TAG = "MarqueeUpdates"
@@ -43,7 +43,7 @@ object AppUpdates {
     private const val KEY_CHECKED_AT = "checked_at"
     private const val KEY_ANNOUNCED = "announced"
 
-    /** A tapped check shows as checking (the refresh icon spinning) at least this long. */
+    /** A tapped check shows as checking at least this long. */
     private const val MIN_SPIN_MS = 700L
 
     /** What the screens show: a check on its way (tapped), and what the last one found (this run). */
@@ -93,29 +93,34 @@ object AppUpdates {
     }
 
     /**
-     * Ask GitHub. [tapped]: Check now or Home's button (the icon spins; [say] puts the answer in a
-     * snackbar, for Home, where no row shows it). Otherwise the automatic check, which says only a
-     * newer version, once.
+     * Ask GitHub. [tapped]: Check now in Settings > Updates ([say] also posts the answer in a
+     * snackbar). Otherwise the automatic check, which says only a newer version, once.
      */
     fun check(tapped: Boolean, say: Boolean = false) {
         if (!possibleInBuild || busy) return
         busy = true
         val started = SystemClock.elapsedRealtime()
         if (tapped) _state.value = _state.value.copy(checking = true)
-        prefs.edit().putLong(KEY_CHECKED_AT, System.currentTimeMillis()).apply()
         AppScope.launch {
-            val outcome = try {
-                withContext(Dispatchers.IO) { client.latest(Updates.running(BuildConfig.VERSION_NAME)) }
+            try {
+                val outcome = withContext(Dispatchers.IO) { client.latest(Updates.running(BuildConfig.VERSION_NAME)) }
+                AppLog.i(TAG, "check: ${outcome.javaClass.simpleName}")
+                if (tapped) {
+                    val remaining = MIN_SPIN_MS - (SystemClock.elapsedRealtime() - started)
+                    if (remaining > 0) delay(remaining)
+                }
+                finish(tapped, say, outcome)
             } finally {
                 busy = false
+                if (tapped && _state.value.checking) _state.value = _state.value.copy(checking = false)
             }
-            AppLog.i(TAG, "check: ${outcome.javaClass.simpleName}")
-            if (tapped) delay(MIN_SPIN_MS - (SystemClock.elapsedRealtime() - started))
-            finish(tapped, say, outcome)
         }
     }
 
     private fun finish(tapped: Boolean, say: Boolean, outcome: UpdateOutcome) {
+        if (outcome !is UpdateOutcome.Failed || !outcome.network) {
+            prefs.edit().putLong(KEY_CHECKED_AT, System.currentTimeMillis()).apply()
+        }
         if (!tapped) {
             // An automatic check that failed says nothing, and keeps what was found before.
             if (outcome is UpdateOutcome.Failed) return

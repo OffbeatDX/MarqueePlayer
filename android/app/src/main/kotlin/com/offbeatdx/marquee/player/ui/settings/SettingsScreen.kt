@@ -517,7 +517,7 @@ private fun HomeSection(onOpenShelves: () -> Unit) {
             hint = when {
                 layout.isDefault -> pluralStringResource(R.plurals.settings_shelves_all, total, total)
                 shown == total -> pluralStringResource(R.plurals.settings_shelves_reordered, total, total)
-                else -> pluralStringResource(R.plurals.settings_shelves_shown, total, shown, total)
+                else -> pluralStringResource(R.plurals.settings_shelves_shown, shown, shown, total)
             },
             onClick = onOpenShelves,
         )

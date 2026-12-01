@@ -55,11 +55,11 @@ class MarqueeApp : Application(), SingletonImageLoader.Factory {
         StationDirectory.init(this)
         StationLogos.init(this)
         Art.init(this)
+        // In another language than last time (changed while the app wasn't running): redrawn in it.
+        val languageChanged = AppLanguage.configurationChanged()
         // The widgets follow the look, the shelves, the downloads, Your stations and the plays
         // (each redrawn only when what it shows changes).
-        WidgetFollow.start(this)
-        // In another language than last time (changed while the app wasn't running): redrawn in it.
-        AppLanguage.configurationChanged()
+        WidgetFollow.start(this, languageChanged)
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {

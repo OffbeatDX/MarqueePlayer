@@ -155,7 +155,7 @@
         <item quantity="other">All %1$d, reordered</item>
     </plurals>
     <plurals name="settings_shelves_shown">
-        <item quantity="one">%1$d of %2$d shelf shown</item>
+        <item quantity="one">%1$d of %2$d shelves shown</item>
         <item quantity="other">%1$d of %2$d shelves shown</item>
     </plurals>
     <string name="settings_lyrics">Lyrics</string>

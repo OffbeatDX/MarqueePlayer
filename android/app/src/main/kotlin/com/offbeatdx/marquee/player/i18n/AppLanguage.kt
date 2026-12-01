@@ -94,17 +94,19 @@ object AppLanguage {
      * The process's configuration changed (Application.onConfigurationChanged, or the system's
      * LOCALE_CHANGED broadcast, which Android 13+ also sends to an app whose own language was set in
      * system Settings): when the language is another, what draws outside the activity redraws.
+     * Returns true when the active language differed from the last drawn language.
      */
-    fun configurationChanged() {
-        if (!::app.isInitialized) return
+    fun configurationChanged(): Boolean {
+        if (!::app.isInitialized) return false
         _chosen.value = readChosen()
         val now = locale(localized(app)).toLanguageTag()
         val drawn = prefs.getString(KEY_DRAWN, null)
-        if (now == drawn) return
+        if (now == drawn) return false
         prefs.edit().putString(KEY_DRAWN, now).apply()
-        if (drawn == null) return // the first run: nothing was drawn in another language
+        if (drawn == null) return false // the first run: nothing was drawn in another language
         AppLog.i(TAG, "language: now $now (was $drawn), redrawing the widgets, the notification and Auto's lists")
         _changes.value++
+        return true
     }
 
     /**

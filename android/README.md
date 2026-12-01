@@ -107,7 +107,7 @@ and the log; plays and favourites not yet sent are never sent for another accoun
 | Interface > Home shelves | Order and show or hide them |
 | Interface > Library > Cover size | Small (three a row) or Large (two) |
 | Interface > Bottom bar | Leave out Search, Radio or Listening (they still open from Library's header) |
-| Updates | **Check now** asks GitHub for the latest release; a newer one with an APK shows its version and **Open** (its release page, where the APK is; nothing is downloaded by the app). **Check automatically** (off): when the app opens, at most once a day, a newer version announced once. Home's button beside Settings checks too (it spins), and becomes a download button that opens the release page. Test builds never ask |
+| Updates | **Check now** asks GitHub for the latest release; a newer one with an APK shows its version and **Open** (its release page, where the APK is; nothing is downloaded by the app). **Check automatically** (off): when the app opens, at most once a day, a newer version announced once. When a newer release is found, Home shows a download button beside Settings that opens its release page (Home refreshes the library via pull-to-refresh). Test builds never ask |
 | About | Version, server, licence, source code, **Share diagnostics**, open-source licences |
 
 ## Using it
