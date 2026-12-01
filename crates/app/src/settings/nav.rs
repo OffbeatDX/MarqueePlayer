@@ -99,6 +99,7 @@ const SETTINGS: &[(&str, usize, &str)] = &[
     (tr_noop!("Your playlists"), INTERFACE, "home sidebar playlists list under the entries show hide drop drag"),
     (tr_noop!("Your stations"), INTERFACE, "home sidebar radio stations internet radio streams list under the playlists show hide"),
     (tr_noop!("Interface size"), INTERFACE, "window zoom zoom in zoom out scale scaling bigger smaller larger text size font size magnify ui dpi display pinch ctrl plus minus 100% accessibility"),
+    (tr_noop!("Language"), INTERFACE, "language locale translation english french german spanish italian portuguese dutch polish russian japanese korean chinese"),
     (tr_noop!("Closing the window"), SYSTEM, "window close button hide to tray keep playing quit exit minimize close window background"),
     (tr_noop!("Clicking the tray icon"), SYSTEM, "window click on the tray icon tray notification area taskbar icon click double click play pause show hide window middle wheel scroll volume next"),
     // Its name is the platform's (`find_in`'s `named`).
@@ -170,6 +171,11 @@ pub fn find(query: &str) -> Vec<Hit> {
 
 /// `find` among the settings `offered` says are shown.
 fn find_in(query: &str, offered: impl Fn(&str) -> bool) -> Vec<Hit> {
+    find_with_words(query, offered, &crate::platform::system::words())
+}
+
+/// `find_in` with explicit `platform_words` (already translated once by the platform module).
+fn find_with_words(query: &str, offered: impl Fn(&str) -> bool, platform_words: &crate::platform::Words) -> Vec<Hit> {
     let words: Vec<String> = fold(query).split_whitespace().map(str::to_owned).collect();
     if words.is_empty() {
         return Vec::new();
@@ -179,21 +185,16 @@ fn find_in(query: &str, offered: impl Fn(&str) -> bool) -> Vec<Hit> {
     // other words are in too; the hit is the shown name, as the page's row is labelled.
     // The exclusive setting's name is the platform's ("Bit-perfect playback" on Linux), and so
     // is starting with the system's ("Start with Windows", "Open at login" on macOS).
-    let named = |(label, section, other): (&'static str, usize, &'static str)| {
-        let words = crate::platform::system::words();
-        let label = match label {
-            "Exclusive mode" => words.exclusive_title,
-            "Start with Windows" => words.autostart,
-            _ => label,
-        };
-        (label, section, other)
-    };
-    let all: Vec<(&str, usize, &str)> = SETTINGS.iter().copied().filter(|(label, ..)| offered(label)).map(named).chain(actions).collect();
+    let all: Vec<(&str, usize, &str)> = SETTINGS.iter().copied().filter(|(label, ..)| offered(label)).chain(actions).collect();
     let mut by_name = Vec::new();
     let mut by_other = Vec::new();
     for (label, section, other) in all {
-        let shown = marquee_i18n::tr_static(label);
-        let name = if shown == label { fold(label) } else { format!("{} {}", fold(shown), fold(label)) };
+        let (source, shown) = match label {
+            "Exclusive mode" => (crate::platform::system::WORDS.exclusive_title, platform_words.exclusive_title),
+            "Start with Windows" => (crate::platform::system::WORDS.autostart, platform_words.autostart),
+            _ => (label, marquee_i18n::tr_static(label)),
+        };
+        let name = if shown == source { fold(source) } else { format!("{} {}", fold(shown), fold(source)) };
         let hay = format!("{} {} {} {}", name, fold(marquee_i18n::tr_static(SECTIONS[section])), fold(SECTIONS[section]), fold(other));
         if !words.iter().all(|w| hay.contains(w.as_str())) {
             continue;
@@ -345,5 +346,26 @@ mod tests {
         for (s, name) in SECTIONS.iter().enumerate() {
             assert!(SETTINGS.iter().any(|(_, sec, _)| *sec == s), "section {name}");
         }
+    }
+
+    #[test]
+    fn language_setting_is_found_and_platform_rows_are_not_double_translated() {
+        assert_eq!(find("language"), vec![Hit { label: "Language".into(), section: INTERFACE }]);
+        assert_eq!(labels("locale"), vec!["Language"]);
+        assert_eq!(labels("translation"), vec!["Language"]);
+        // Platform rows come already translated from `platform::system::words()` and must be
+        // returned as-is (not passed through `tr_static` a second time), while staying findable
+        // by both their translated label and their English source label.
+        let mut translated = crate::platform::system::WORDS;
+        translated.exclusive_title = "Mode exclusif";
+        translated.autostart = "Démarrer avec Windows";
+        let hits = find_with_words("mode exclusif", |_| true, &translated);
+        assert_eq!(hits, vec![Hit { label: "Mode exclusif".into(), section: PLAYBACK }]);
+        let by_source = find_with_words(crate::platform::system::WORDS.exclusive_title, |_| true, &translated);
+        assert_eq!(by_source, vec![Hit { label: "Mode exclusif".into(), section: PLAYBACK }]);
+        let start_hits = find_with_words("demarrer avec windows", |_| true, &translated);
+        assert_eq!(start_hits, vec![Hit { label: "Démarrer avec Windows".into(), section: SYSTEM }]);
+        let start_by_source = find_with_words(crate::platform::system::WORDS.autostart, |_| true, &translated);
+        assert_eq!(start_by_source, vec![Hit { label: "Démarrer avec Windows".into(), section: SYSTEM }]);
     }
 }

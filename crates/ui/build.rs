@@ -25,6 +25,16 @@ fn main() {
     let paths = std::collections::HashMap::from([("platform".to_owned(), ui.join("platform").join(platform))]);
     let translations = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../translations");
     println!("cargo:rerun-if-changed={}", translations.display());
+    let pot = translations.join("marquee-ui.pot");
+    if pot.is_file() {
+        println!("cargo:rerun-if-changed={}", pot.display());
+    }
+    for d in std::fs::read_dir(&translations).expect("translations/").filter_map(Result::ok) {
+        let po = d.path().join("LC_MESSAGES").join("marquee-ui.po");
+        if po.is_file() {
+            println!("cargo:rerun-if-changed={}", po.display());
+        }
+    }
     let bundle = if std::env::var_os("CARGO_FEATURE_PSEUDO").is_some() { with_pseudo(&translations) } else { translations };
     let config = slint_build::CompilerConfiguration::new()
         .with_style("fluent-dark".into())

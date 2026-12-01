@@ -89,15 +89,22 @@ fn global_default(key: &str) -> Option<String> {
     objc2_foundation::NSUserDefaults::standardUserDefaults().stringForKey(&objc2_foundation::NSString::from_str(key)).map(|s| s.to_string())
 }
 
-/// "macOS 15.1.1 (Apple silicon)", read once.
-pub fn os_version() -> &'static str {
-    static V: OnceLock<String> = OnceLock::new();
-    V.get_or_init(|| {
-        let v = objc2_foundation::NSProcessInfo::processInfo().operatingSystemVersion();
-        let patch = if v.patchVersion > 0 { format!(".{}", v.patchVersion) } else { String::new() };
-        let chip = if cfg!(target_arch = "aarch64") { "Apple silicon" } else { "Intel" };
-        tr!("macOS {}.{}{} ({})", v.majorVersion, v.minorVersion, patch, chip)
-    })
+struct MacosVersion {
+    major: isize,
+    minor: isize,
+    patch: isize,
+}
+
+/// "macOS 15.1.1 (Apple silicon)": raw OS facts read once, formatted in the active language.
+pub fn os_version() -> String {
+    static V: OnceLock<MacosVersion> = OnceLock::new();
+    let v = V.get_or_init(|| {
+        let o = objc2_foundation::NSProcessInfo::processInfo().operatingSystemVersion();
+        MacosVersion { major: o.majorVersion, minor: o.minorVersion, patch: o.patchVersion }
+    });
+    let patch = if v.patch > 0 { format!(".{}", v.patch) } else { String::new() };
+    let chip = if cfg!(target_arch = "aarch64") { "Apple silicon" } else { "Intel" };
+    tr!("macOS {}.{}{} ({})", v.major, v.minor, patch, chip)
 }
 
 /// System Settings > Accessibility > Display > Reduce motion.

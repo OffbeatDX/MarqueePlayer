@@ -66,13 +66,13 @@ release page shows the release on GitHub, where you take the download for your e
 
 - **Check now** asks GitHub once, then says what it found: a newer version (with **Open
   release page**), the latest already, no release yet, or that GitHub could not be reached.
-- **Check for updates automatically** (off unless turned on) asks a few seconds after each start, then each hour looks whether a day
-  has gone by since the last check. A newer version is announced once, in the pill ("Marquee
-  Player 2026.12.3.1 is available: see Settings > About"). A failed automatic check says nothing.
-- **The navigation pill** has an update button after Back and Forward: a refresh icon that
-  checks now (it spins while it does, at least 0.7 s; away from About the answer shows in the
-  pill), and, while a newer version is known (found by either check), a download icon that
-  opens the release page, as Open release page does.
+- **Check for updates automatically** (off unless turned on) checks a few seconds after start and
+  then once a day (each hour looking whether a day has gone by since the last successful check).
+  A newer version is announced once, in the pill ("Marquee Player 2026.12.3.1 is available: see
+  Settings > About"). A failed automatic check says nothing.
+- **The navigation pill** shows an accent download icon after Refresh library only while a newer
+  version is known (found by either check); clicking it opens the release page, as Open release
+  page does. Manual update checks live in Settings > About.
 - **What is sent**: `GET https://api.github.com/repos/OffbeatDX/MarqueePlayer/releases/latest`
   with the client name `MarqueePlayer/<version>`, nothing else (no cookie, no id). GitHub sees
   the computer's address, as for any request. When it was last asked is kept in `settings.json`

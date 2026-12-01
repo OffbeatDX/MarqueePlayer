@@ -575,10 +575,6 @@ msgstr "依目前取樣率 {} kHz 繪製"
 msgid "Now ten sliders, close to the bands that were"
 msgstr "現在是十個滑桿，接近原本的頻段"
 
-#: crates/app/src/eq.rs crates/app/src/settings/mod.rs crates/player-core/src/eq/presets.rs
-msgid "Flat"
-msgstr "平坦"
-
 #: crates/app/src/eq.rs
 msgid "This device"
 msgstr "此裝置"
@@ -3320,6 +3316,10 @@ msgid "The clipboard is in use by another program: try again"
 msgstr "剪貼簿正被其他程式使用：請重試"
 
 #: crates/app/src/platform/windows/system.rs
+msgid "Windows (version unknown)"
+msgstr "Windows（版本不明）"
+
+#: crates/app/src/platform/windows/system.rs
 msgid "Windows 11"
 msgstr "Windows 11"
 
@@ -3334,10 +3334,6 @@ msgstr "Windows {}.{}"
 #: crates/app/src/platform/windows/system.rs
 msgid "{}{} (build {})"
 msgstr "{}{}（組建 {}）"
-
-#: crates/app/src/platform/windows/system.rs
-msgid "Windows (version unknown)"
-msgstr "Windows（版本不明）"
 
 #: crates/app/src/platform/windows/system.rs
 msgid "Sound output through Windows"
@@ -4157,7 +4153,7 @@ msgstr "列出較慢：{}"
 msgid "Adding music"
 msgstr "正在加入音樂"
 
-#: crates/app/src/scanning.rs
+#: crates/app/src/scanning.rs crates/app/ui/chrome.slint
 msgid "Scanning…"
 msgstr "正在掃描…"
 
@@ -4268,6 +4264,18 @@ msgstr "，{} 個檔案無法讀取"
 #: crates/app/src/scanning.rs
 msgid "Scan failed: {}"
 msgstr "掃描失敗：{}"
+
+#: crates/app/src/scanning.rs
+msgid "Library is up to date"
+msgstr "音樂庫已是最新"
+
+#: crates/app/src/scanning.rs
+msgid "Library refreshed"
+msgstr "已重新整理音樂庫"
+
+#: crates/app/src/scanning.rs
+msgid "Scan failed"
+msgstr "掃描失敗"
 
 #: crates/app/src/scanning.rs
 msgid "Removing {} from the library…"
@@ -4853,6 +4861,10 @@ msgstr "精選"
 msgid "Explore"
 msgstr "探索"
 
+#: crates/app/src/settings/mod.rs crates/player-core/src/eq/presets.rs
+msgid "Flat"
+msgstr "平坦"
+
 #: crates/app/src/settings/mod.rs
 msgid "the file cannot be read ({})"
 msgstr "無法讀取檔案（{}）"
@@ -5085,6 +5097,10 @@ msgstr "你的播放清單"
 msgid "Your stations"
 msgstr "你的電台"
 
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/interface.slint crates/library/src/meta.rs
+msgid "Language"
+msgstr "語言"
+
 #: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/system.slint
 msgid "Closing the window"
 msgstr "關閉視窗時"
@@ -5145,7 +5161,7 @@ msgstr "重設所有按鍵"
 msgid "Version"
 msgstr "版本"
 
-#: crates/app/src/settings/nav.rs crates/app/ui/chrome.slint crates/app/ui/pages/settings/about.slint
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/about.slint
 msgid "Check for updates"
 msgstr "檢查更新"
 
@@ -5572,7 +5588,7 @@ msgstr "Marquee Player {} 已發布：請見「設定 > 關於」"
 msgid "Could not open the browser"
 msgstr "無法開啟瀏覽器"
 
-#: crates/app/src/updates.rs crates/app/ui/chrome.slint crates/app/ui/pages/radio.slint crates/app/ui/pages/settings/connections.slint
+#: crates/app/src/updates.rs crates/app/ui/pages/radio.slint crates/app/ui/pages/settings/connections.slint
 msgid "Checking…"
 msgstr "正在檢查…"
 
@@ -6319,6 +6335,14 @@ msgstr "關閉側邊欄"
 #: crates/app/ui/chrome.slint
 msgid "Open the sidebar"
 msgstr "開啟側邊欄"
+
+#: crates/app/ui/chrome.slint
+msgid "Syncing with the server…"
+msgstr "正在與伺服器同步…"
+
+#: crates/app/ui/chrome.slint
+msgid "Refresh library"
+msgstr "重新整理音樂庫"
 
 #: crates/app/ui/chrome.slint
 msgid "Marquee Player {} is available"
@@ -7783,10 +7807,6 @@ msgstr "儲存 Discord 應用程式 ID"
 #: crates/app/ui/pages/settings/interface.slint
 msgid "Display"
 msgstr "顯示"
-
-#: crates/app/ui/pages/settings/interface.slint crates/library/src/meta.rs
-msgid "Language"
-msgstr "語言"
 
 #: crates/app/ui/pages/settings/interface.slint
 msgid "Language: {}. Choose another"

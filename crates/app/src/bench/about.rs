@@ -11,8 +11,8 @@
 //! - the tray's "About Marquee Player" (the same function the menu entry calls), and the
 //!   tooltip with the version while nothing is loaded;
 //! - Updates, against a stand-in for GitHub on 127.0.0.1 (`updates::set_bench_api`): Check for
-//!   updates finds a newer release (one request, to `/releases/latest`) and the pill's button turns
-//!   into a download button, the switch (off by default; a bench run never asks GitHub itself) turned
+//!   updates finds a newer release (one request, to `/releases/latest`) and the pill shows a
+//!   download button, the switch (off by default; a bench run never asks GitHub itself) turned
 //!   on checks at once and its announcement shows once, an older release is "the latest", a stand-in
 //!   that does not answer is "could not reach"; Open release page opens nothing in a bench run;
 //! - snapshots at the window's size and at 960 x 620 (`platform::devwindow::resize_client`, only
@@ -169,7 +169,7 @@ pub fn run() {
         check(r, "every path is under the data folder", !data.is_empty() && files.iter().all(|f| f.path.replace('\u{200b}', "").starts_with(data.as_str())), data);
         let rep = about::this_report_line();
         line(r, format!("[copy] the line Copy puts on the clipboard (not copied here): {rep}"));
-        check(r, "it names the version, the system and the renderer", rep.contains(about::VERSION) && rep.contains(about::os_version()) && rep.contains(about::renderer()), about::renderer().into());
+        check(r, "it names the version, the system and the renderer", rep.contains(about::VERSION) && rep.contains(about::os_version().as_str()) && rep.contains(about::renderer()), about::renderer().into());
         snapshot(app, "about-01-top");
         app.global::<Nav>().set_page_scroll(-560.0);
     });
@@ -360,20 +360,22 @@ pub fn run() {
             app.global::<crate::Actions>().invoke_update_check();
         });
     }
-    step!(1500, |_st, app, r| {
+    step!(1500, |st, app, r| {
         let v = app.global::<AboutView>();
         line(r, format!("[updates] older release: {:?}", v.get_update_line().to_string()));
         check(r, "Updates: an older release is the latest already", v.get_update_state() == "current", v.get_update_state().to_string());
         check(r, "Updates: no download button once this is the latest", v.get_update_version().is_empty(), v.get_update_version().to_string());
         snapshot(app, "about-06-update-current");
-        // Nothing listens there any more.
+        // Nothing listens there any more: a network failure must not stamp `update_checked_at`.
+        st.settings.borrow_mut().update_checked_at = 1234;
         crate::updates::set_bench_api(Some(StandIn::closed()));
         app.global::<crate::Actions>().invoke_update_check();
     });
-    step!(2500, |_st, app, r| {
+    step!(2500, |st, app, r| {
         let v = app.global::<AboutView>();
         line(r, format!("[updates] no answer: {:?}", v.get_update_line().to_string()));
         check(r, "Updates: no answer says so", v.get_update_state() == "failed", v.get_update_state().to_string());
+        check(r, "Updates: network failure does not stamp update_checked_at", st.settings.borrow().update_checked_at == 1234, st.settings.borrow().update_checked_at.to_string());
         snapshot(app, "about-07-update-failed");
         crate::updates::set_bench_api(None);
     });

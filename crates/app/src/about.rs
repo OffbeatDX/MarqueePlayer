@@ -76,8 +76,8 @@ pub fn renderer() -> &'static str {
     RENDERER.get().map_or("renderer not chosen yet", String::as_str)
 }
 /// "Windows 11 24H2 (build 26100.2605)", "Ubuntu 24.04.1 LTS (Linux 6.8), KDE on Wayland":
-/// what the app runs on, read once (`platform::system::os_version`).
-pub fn os_version() -> &'static str {
+/// what the app runs on (`platform::system::os_version`, formatted in the active language).
+pub fn os_version() -> String {
     crate::platform::system::os_version()
 }
 
@@ -89,7 +89,7 @@ pub fn report_line(version: &str, edition: &str, windows: &str, renderer: &str) 
 
 /// This run's report line.
 pub fn this_report_line() -> String {
-    report_line(VERSION, crate::edition::get().short(), os_version(), renderer())
+    report_line(VERSION, crate::edition::get().short(), &os_version(), renderer())
 }
 
 // ---- where the files are ----------------------------------------------------------------
@@ -270,21 +270,37 @@ pub fn leave() {
     GENERATION.fetch_add(1, Ordering::Relaxed);
 }
 
-/// What never changes during a run: the version, the paths, the credits. Set at start.
+/// What never changes during a run: the icon, version, and initial translated copy. Set at start.
 pub fn install(st: &Rc<State>) {
     let Some(app) = st.app.upgrade() else { return };
     let v = app.global::<AboutView>();
     v.set_icon(crate::tray::icon::app_icon(128));
     v.set_name(NAME.into());
+    v.set_version(VERSION.into());
+    v.set_dev(is_dev());
+    refresh_words(st);
+}
+
+/// The language changed (or at start): About's translated lines, credits, file rows and system line.
+pub fn refresh_words(st: &Rc<State>) {
+    let Some(app) = st.app.upgrade() else { return };
+    let v = app.global::<AboutView>();
     v.set_description(description().into());
     v.set_copyright(legal().into());
     v.set_edition(crate::edition::get().describe().into());
-    v.set_version(VERSION.into());
-    v.set_dev(is_dev());
     let credits: Vec<AboutCredit> = credits().map(|c| AboutCredit { name: c.name.into(), what: marquee_i18n::tr_static(c.what).into(), licence: c.licence.into() }).collect();
     v.set_credits(ModelRc::new(VecModel::from(credits)));
     v.set_credits_note(marquee_i18n::tr_static(CREDITS_NOTE).into());
-    show_files(st, None);
+    if !v.get_system().is_empty() {
+        v.set_system(format!("{} \u{b7} {}", os_version(), renderer()).into());
+    }
+    if app.global::<crate::Nav>().get_page() == crate::Page::Settings
+        && app.global::<crate::SettingsView>().get_section() as usize == crate::settings::nav::ABOUT
+    {
+        refresh(st);
+    } else {
+        show_files(st, None);
+    }
 }
 
 /// The file rows, with sizes once measured.

@@ -78,14 +78,14 @@ component ServerSettings inherits VerticalLayout {
         SwitchRow {
             divider: false;
             label: @tr("Sync favourites with the server");
-            enabled: !Server.plex || Server.signed-in;
+            enabled: !Server.plex || (Server.signed-in && Server.catalog-active);
             hint: Server.plex ? @tr("A heart is a five-star Plex rating.") : @tr("Hearts sync both ways. Files never change.");
             checked: Server.sync-marks;
             toggled => { Actions.server-toggle(0); }
         }
         SwitchRow {
             label: @tr("Report plays to the server");
-            enabled: !Server.plex || Server.signed-in;
+            enabled: !Server.plex || (Server.signed-in && Server.catalog-active);
             hint: @tr("Plays and now playing go to the server.");
             checked: Server.report-plays;
             toggled => { Actions.server-toggle(1); }

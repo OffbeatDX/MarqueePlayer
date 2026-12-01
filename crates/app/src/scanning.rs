@@ -9,7 +9,7 @@
 //! The start-up scan and Rescan look at everything; a change the folder watcher reports
 //! is scanned only where it happened (`library::scan::scopes`), unless it needs more.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -54,6 +54,16 @@ struct Live {
 
 thread_local! {
     static LIVE: RefCell<Live> = RefCell::default();
+    /// A navigation-pill Refresh started this scan and should sync the connected server after it.
+    static SYNC_AFTER_SCAN: Cell<bool> = const { Cell::new(false) };
+    /// A navigation-pill Refresh started this scan (flash a short summary when it finishes alone).
+    static MANUAL_REFRESH: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Drop any pending server sync / summary flash chained onto a running scan (e.g. on sign-out).
+pub fn clear_chained_refresh() {
+    SYNC_AFTER_SCAN.with(|c| c.set(false));
+    MANUAL_REFRESH.with(|c| c.set(false));
 }
 
 /// "29,047".
@@ -225,9 +235,11 @@ fn progressed(st: &Rc<State>, p: Progress) {
     }
 }
 
-/// Stop the running scan (Settings): what it has read is written and stays; the next scan
-/// (Rescan, or the next start) reads the rest.
-pub fn stop(st: &Rc<State>) {
+/// Stop the running local scan (and clear any queued/chained scans) without touching server sync.
+pub(crate) fn stop_scan_only(st: &Rc<State>) {
+    clear_chained_refresh();
+    st.rescan_pending.set(false);
+    st.pending_paths.borrow_mut().clear();
     let asked = LIVE.with(|l| l.borrow().cancel.as_ref().map(|c| !c.swap(true, Ordering::Relaxed)).unwrap_or(false));
     if asked && let Some(app) = st.app.upgrade() {
         let l = app.global::<Library>();
@@ -235,6 +247,13 @@ pub fn stop(st: &Rc<State>) {
         l.set_status(tr!("Stopping…").into());
         log::info!("scan: stop asked for");
     }
+}
+
+/// Stop the running scan (Settings) and any running/queued server sync: what was read stays;
+/// the next scan (Rescan, or the next start) reads the rest.
+pub fn stop(st: &Rc<State>) {
+    stop_scan_only(st);
+    crate::server::stop_sync_only(st);
 }
 
 /// The mass-removal guard's note (empty when it held nothing back).
@@ -285,6 +304,27 @@ pub fn confirm_removal(st: &Rc<State>) {
 /// after it).
 pub fn rescan(st: &Rc<State>) {
     start(st, None);
+}
+
+/// Refresh library (navigation pill): if a local scan or server sync is already running, open
+/// Settings > Library; otherwise scan local folders first and then check the connected server
+/// (or check the server directly when there are no local folders).
+pub fn refresh_library(st: &Rc<State>) {
+    if st.scanning.get() || crate::server::syncing() {
+        views::settings_section(st, crate::settings::nav::LIBRARY);
+        return;
+    }
+    let has_folders = !st.settings.borrow().folders.is_empty();
+    let has_server = crate::server::signed_in_ready();
+    if has_folders {
+        MANUAL_REFRESH.with(|c| c.set(true));
+        SYNC_AFTER_SCAN.with(|c| c.set(has_server));
+        start(st, None);
+    } else if has_server {
+        crate::server::refresh(st);
+    } else {
+        views::settings_section(st, crate::settings::nav::LIBRARY);
+    }
 }
 
 /// The folder watcher saw changes: scan where they happened (or everything, if that is
@@ -405,6 +445,14 @@ fn reconcile(conn: &mut rusqlite::Connection) {
 fn finish(st: &Rc<State>, result: Result<library::scan::Report, String>) {
     st.scanning.set(false);
     LIVE.with(|l| *l.borrow_mut() = Live::default());
+    let sync_after = SYNC_AFTER_SCAN.with(|c| c.replace(false));
+    let manual = MANUAL_REFRESH.with(|c| c.replace(false));
+    let stopped = matches!(&result, Ok(r) if r.interrupted || r.covers_cut);
+    let manual_outcome = match &result {
+        Ok(r) if r.read == 0 && r.removed == 0 && r.moved == 0 && r.albums_changed == 0 && r.details == 0 => 0u8,
+        Ok(_) => 1u8,
+        Err(_) => 2u8,
+    };
     match result {
         Ok(r) => {
             let (albums, tracks) = library::query::counts(&st.db).unwrap_or((0, 0));
@@ -464,7 +512,26 @@ fn finish(st: &Rc<State>, result: Result<library::scan::Report, String>) {
         }
         Err(e) => set_status(st, false, &tr!("Scan failed: {}", e)),
     }
+    if stopped {
+        st.rescan_pending.set(false);
+        st.pending_paths.borrow_mut().clear();
+    }
     next_job(st);
+    if !stopped {
+        if st.scanning.get() {
+            SYNC_AFTER_SCAN.with(|c| c.set(sync_after));
+            MANUAL_REFRESH.with(|c| c.set(manual));
+        } else if sync_after && crate::server::signed_in_ready() {
+            crate::server::refresh(st);
+        } else if manual {
+            let msg = match manual_outcome {
+                0 => tr!("Library is up to date"),
+                1 => tr!("Library refreshed"),
+                _ => tr!("Scan failed"),
+            };
+            views::flash(st, &msg);
+        }
+    }
 }
 
 /// After a library job: folders removed meanwhile first, then a rescan asked for (of
@@ -527,6 +594,13 @@ fn finish_forget(st: &Rc<State>, names: &[String], result: Result<usize, String>
     set_held(st, &[]);
     views::refresh_all(st);
     next_job(st);
+    if !st.scanning.get() {
+        let sync_after = SYNC_AFTER_SCAN.with(|c| c.replace(false));
+        MANUAL_REFRESH.with(|c| c.set(false));
+        if sync_after && crate::server::signed_in_ready() {
+            crate::server::refresh(st);
+        }
+    }
 }
 
 /// Settings lists the files a scan could not read (all of them; the log has the first 20).

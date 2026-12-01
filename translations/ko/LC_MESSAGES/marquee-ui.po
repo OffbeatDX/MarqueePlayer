@@ -575,10 +575,6 @@ msgstr "재생 중인 {} kHz 기준으로 그림"
 msgid "Now ten sliders, close to the bands that were"
 msgstr "이제 이전 밴드에 가까운 슬라이더 10개"
 
-#: crates/app/src/eq.rs crates/app/src/settings/mod.rs crates/player-core/src/eq/presets.rs
-msgid "Flat"
-msgstr "플랫"
-
 #: crates/app/src/eq.rs
 msgid "This device"
 msgstr "이 장치"
@@ -3320,6 +3316,10 @@ msgid "The clipboard is in use by another program: try again"
 msgstr "다른 프로그램이 클립보드를 사용 중입니다: 다시 시도하세요"
 
 #: crates/app/src/platform/windows/system.rs
+msgid "Windows (version unknown)"
+msgstr "Windows(버전 알 수 없음)"
+
+#: crates/app/src/platform/windows/system.rs
 msgid "Windows 11"
 msgstr "Windows 11"
 
@@ -3334,10 +3334,6 @@ msgstr "Windows {}.{}"
 #: crates/app/src/platform/windows/system.rs
 msgid "{}{} (build {})"
 msgstr "{}{}(빌드 {})"
-
-#: crates/app/src/platform/windows/system.rs
-msgid "Windows (version unknown)"
-msgstr "Windows(버전 알 수 없음)"
 
 #: crates/app/src/platform/windows/system.rs
 msgid "Sound output through Windows"
@@ -4157,7 +4153,7 @@ msgstr "목록을 느리게 읽는 중: {}"
 msgid "Adding music"
 msgstr "음악 추가 중"
 
-#: crates/app/src/scanning.rs
+#: crates/app/src/scanning.rs crates/app/ui/chrome.slint
 msgid "Scanning…"
 msgstr "스캔 중…"
 
@@ -4268,6 +4264,18 @@ msgstr ", 읽을 수 없는 파일 {}개"
 #: crates/app/src/scanning.rs
 msgid "Scan failed: {}"
 msgstr "스캔 실패: {}"
+
+#: crates/app/src/scanning.rs
+msgid "Library is up to date"
+msgstr "라이브러리가 최신 상태입니다"
+
+#: crates/app/src/scanning.rs
+msgid "Library refreshed"
+msgstr "라이브러리를 새로 고쳤습니다"
+
+#: crates/app/src/scanning.rs
+msgid "Scan failed"
+msgstr "스캔 실패"
 
 #: crates/app/src/scanning.rs
 msgid "Removing {} from the library…"
@@ -4853,6 +4861,10 @@ msgstr "추천"
 msgid "Explore"
 msgstr "둘러보기"
 
+#: crates/app/src/settings/mod.rs crates/player-core/src/eq/presets.rs
+msgid "Flat"
+msgstr "플랫"
+
 #: crates/app/src/settings/mod.rs
 msgid "the file cannot be read ({})"
 msgstr "파일을 읽을 수 없음({})"
@@ -5085,6 +5097,10 @@ msgstr "내 플레이리스트"
 msgid "Your stations"
 msgstr "내 방송국"
 
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/interface.slint crates/library/src/meta.rs
+msgid "Language"
+msgstr "언어"
+
 #: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/system.slint
 msgid "Closing the window"
 msgstr "창을 닫을 때"
@@ -5145,7 +5161,7 @@ msgstr "모든 키 초기화"
 msgid "Version"
 msgstr "버전"
 
-#: crates/app/src/settings/nav.rs crates/app/ui/chrome.slint crates/app/ui/pages/settings/about.slint
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/about.slint
 msgid "Check for updates"
 msgstr "업데이트 확인"
 
@@ -5572,7 +5588,7 @@ msgstr "Marquee Player {} 버전이 나왔습니다: 설정 > 정보 참고"
 msgid "Could not open the browser"
 msgstr "브라우저를 열 수 없음"
 
-#: crates/app/src/updates.rs crates/app/ui/chrome.slint crates/app/ui/pages/radio.slint crates/app/ui/pages/settings/connections.slint
+#: crates/app/src/updates.rs crates/app/ui/pages/radio.slint crates/app/ui/pages/settings/connections.slint
 msgid "Checking…"
 msgstr "확인 중…"
 
@@ -6319,6 +6335,14 @@ msgstr "사이드바 닫기"
 #: crates/app/ui/chrome.slint
 msgid "Open the sidebar"
 msgstr "사이드바 열기"
+
+#: crates/app/ui/chrome.slint
+msgid "Syncing with the server…"
+msgstr "서버와 동기화 중…"
+
+#: crates/app/ui/chrome.slint
+msgid "Refresh library"
+msgstr "라이브러리 새로 고침"
 
 #: crates/app/ui/chrome.slint
 msgid "Marquee Player {} is available"
@@ -7783,10 +7807,6 @@ msgstr "Discord 애플리케이션 ID 저장"
 #: crates/app/ui/pages/settings/interface.slint
 msgid "Display"
 msgstr "표시"
-
-#: crates/app/ui/pages/settings/interface.slint crates/library/src/meta.rs
-msgid "Language"
-msgstr "언어"
 
 #: crates/app/ui/pages/settings/interface.slint
 msgid "Language: {}. Choose another"

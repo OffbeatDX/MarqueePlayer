@@ -579,10 +579,6 @@ msgstr "Trazado para {} kHz, la frecuencia actual"
 msgid "Now ten sliders, close to the bands that were"
 msgstr "Ahora diez controles, cercanos a las bandas anteriores"
 
-#: crates/app/src/eq.rs crates/app/src/settings/mod.rs crates/player-core/src/eq/presets.rs
-msgid "Flat"
-msgstr "Plano"
-
 #: crates/app/src/eq.rs
 msgid "This device"
 msgstr "Este dispositivo"
@@ -3344,6 +3340,10 @@ msgid "The clipboard is in use by another program: try again"
 msgstr "Otro programa está usando el portapapeles: vuelve a intentarlo"
 
 #: crates/app/src/platform/windows/system.rs
+msgid "Windows (version unknown)"
+msgstr "Windows (versión desconocida)"
+
+#: crates/app/src/platform/windows/system.rs
 msgid "Windows 11"
 msgstr "Windows 11"
 
@@ -3358,10 +3358,6 @@ msgstr "Windows {}.{}"
 #: crates/app/src/platform/windows/system.rs
 msgid "{}{} (build {})"
 msgstr "{}{} (compilación {})"
-
-#: crates/app/src/platform/windows/system.rs
-msgid "Windows (version unknown)"
-msgstr "Windows (versión desconocida)"
 
 #: crates/app/src/platform/windows/system.rs
 msgid "Sound output through Windows"
@@ -4191,7 +4187,7 @@ msgstr "Lento al listar: {}"
 msgid "Adding music"
 msgstr "Añadiendo música"
 
-#: crates/app/src/scanning.rs
+#: crates/app/src/scanning.rs crates/app/ui/chrome.slint
 msgid "Scanning…"
 msgstr "Analizando…"
 
@@ -4306,6 +4302,18 @@ msgstr ", {} archivos ilegibles"
 #: crates/app/src/scanning.rs
 msgid "Scan failed: {}"
 msgstr "Falló el análisis: {}"
+
+#: crates/app/src/scanning.rs
+msgid "Library is up to date"
+msgstr "La biblioteca está al día"
+
+#: crates/app/src/scanning.rs
+msgid "Library refreshed"
+msgstr "Biblioteca actualizada"
+
+#: crates/app/src/scanning.rs
+msgid "Scan failed"
+msgstr "Falló el análisis"
 
 #: crates/app/src/scanning.rs
 msgid "Removing {} from the library…"
@@ -4895,6 +4903,10 @@ msgstr "Destacados"
 msgid "Explore"
 msgstr "Explorar"
 
+#: crates/app/src/settings/mod.rs crates/player-core/src/eq/presets.rs
+msgid "Flat"
+msgstr "Plano"
+
 #: crates/app/src/settings/mod.rs
 msgid "the file cannot be read ({})"
 msgstr "no se puede leer el archivo ({})"
@@ -5127,6 +5139,10 @@ msgstr "Tus playlists"
 msgid "Your stations"
 msgstr "Tus emisoras"
 
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/interface.slint crates/library/src/meta.rs
+msgid "Language"
+msgstr "Idioma"
+
 #: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/system.slint
 msgid "Closing the window"
 msgstr "Al cerrar la ventana"
@@ -5187,7 +5203,7 @@ msgstr "Restablecer todas las teclas"
 msgid "Version"
 msgstr "Versión"
 
-#: crates/app/src/settings/nav.rs crates/app/ui/chrome.slint crates/app/ui/pages/settings/about.slint
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/about.slint
 msgid "Check for updates"
 msgstr "Buscar actualizaciones"
 
@@ -5626,7 +5642,7 @@ msgstr "Marquee Player {} está disponible: consulta Ajustes > Acerca de"
 msgid "Could not open the browser"
 msgstr "No se ha podido abrir el navegador"
 
-#: crates/app/src/updates.rs crates/app/ui/chrome.slint crates/app/ui/pages/radio.slint crates/app/ui/pages/settings/connections.slint
+#: crates/app/src/updates.rs crates/app/ui/pages/radio.slint crates/app/ui/pages/settings/connections.slint
 msgid "Checking…"
 msgstr "Comprobando…"
 
@@ -6373,6 +6389,14 @@ msgstr "Cerrar la barra lateral"
 #: crates/app/ui/chrome.slint
 msgid "Open the sidebar"
 msgstr "Abrir la barra lateral"
+
+#: crates/app/ui/chrome.slint
+msgid "Syncing with the server…"
+msgstr "Sincronizando con el servidor…"
+
+#: crates/app/ui/chrome.slint
+msgid "Refresh library"
+msgstr "Actualizar biblioteca"
 
 #: crates/app/ui/chrome.slint
 msgid "Marquee Player {} is available"
@@ -7844,10 +7868,6 @@ msgstr "Guardar el ID de aplicación de Discord"
 #: crates/app/ui/pages/settings/interface.slint
 msgid "Display"
 msgstr "Pantalla"
-
-#: crates/app/ui/pages/settings/interface.slint crates/library/src/meta.rs
-msgid "Language"
-msgstr "Idioma"
 
 #: crates/app/ui/pages/settings/interface.slint
 msgid "Language: {}. Choose another"

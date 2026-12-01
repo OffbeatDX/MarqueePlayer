@@ -81,7 +81,7 @@ export component AboutSection inherits VerticalLayout {
                 label: @tr("Open the new version's release page in the browser");
                 clicked => { Actions.update-open(); }
             }
-            if AboutView.update-state != "available": TextButton {
+            if AboutView.update-state != "available" && AboutView.update-state != "checking": TextButton {
                 text: @tr("Check now");
                 label: @tr("Check for updates");
                 clicked => { Actions.update-check(); }

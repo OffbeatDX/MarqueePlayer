@@ -575,10 +575,6 @@ msgstr "再生中のレート {} kHz で描画"
 msgid "Now ten sliders, close to the bands that were"
 msgstr "元のバンドに近い 10 本のスライダーになりました"
 
-#: crates/app/src/eq.rs crates/app/src/settings/mod.rs crates/player-core/src/eq/presets.rs
-msgid "Flat"
-msgstr "フラット"
-
 #: crates/app/src/eq.rs
 msgid "This device"
 msgstr "このデバイス"
@@ -3320,6 +3316,10 @@ msgid "The clipboard is in use by another program: try again"
 msgstr "クリップボードは別のプログラムが使用中です。もう一度お試しください"
 
 #: crates/app/src/platform/windows/system.rs
+msgid "Windows (version unknown)"
+msgstr "Windows（バージョン不明）"
+
+#: crates/app/src/platform/windows/system.rs
 msgid "Windows 11"
 msgstr "Windows 11"
 
@@ -3334,10 +3334,6 @@ msgstr "Windows {}.{}"
 #: crates/app/src/platform/windows/system.rs
 msgid "{}{} (build {})"
 msgstr "{}{}（ビルド {}）"
-
-#: crates/app/src/platform/windows/system.rs
-msgid "Windows (version unknown)"
-msgstr "Windows（バージョン不明）"
 
 #: crates/app/src/platform/windows/system.rs
 msgid "Sound output through Windows"
@@ -4157,7 +4153,7 @@ msgstr "一覧の取得が遅い: {}"
 msgid "Adding music"
 msgstr "音楽を追加中"
 
-#: crates/app/src/scanning.rs
+#: crates/app/src/scanning.rs crates/app/ui/chrome.slint
 msgid "Scanning…"
 msgstr "スキャン中…"
 
@@ -4268,6 +4264,18 @@ msgstr "、読み込めないファイル {} 件"
 #: crates/app/src/scanning.rs
 msgid "Scan failed: {}"
 msgstr "スキャンに失敗しました: {}"
+
+#: crates/app/src/scanning.rs
+msgid "Library is up to date"
+msgstr "ライブラリは最新です"
+
+#: crates/app/src/scanning.rs
+msgid "Library refreshed"
+msgstr "ライブラリを更新しました"
+
+#: crates/app/src/scanning.rs
+msgid "Scan failed"
+msgstr "スキャンに失敗しました"
 
 #: crates/app/src/scanning.rs
 msgid "Removing {} from the library…"
@@ -4853,6 +4861,10 @@ msgstr "注目"
 msgid "Explore"
 msgstr "探索"
 
+#: crates/app/src/settings/mod.rs crates/player-core/src/eq/presets.rs
+msgid "Flat"
+msgstr "フラット"
+
 #: crates/app/src/settings/mod.rs
 msgid "the file cannot be read ({})"
 msgstr "ファイルを読み込めません（{}）"
@@ -5085,6 +5097,10 @@ msgstr "マイプレイリスト"
 msgid "Your stations"
 msgstr "マイステーション"
 
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/interface.slint crates/library/src/meta.rs
+msgid "Language"
+msgstr "言語"
+
 #: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/system.slint
 msgid "Closing the window"
 msgstr "ウィンドウを閉じたとき"
@@ -5145,7 +5161,7 @@ msgstr "すべてのキーをリセット"
 msgid "Version"
 msgstr "バージョン"
 
-#: crates/app/src/settings/nav.rs crates/app/ui/chrome.slint crates/app/ui/pages/settings/about.slint
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/about.slint
 msgid "Check for updates"
 msgstr "アップデートを確認"
 
@@ -5572,7 +5588,7 @@ msgstr "Marquee Player {} が公開されています：「設定 > 情報」を
 msgid "Could not open the browser"
 msgstr "ブラウザを開けません"
 
-#: crates/app/src/updates.rs crates/app/ui/chrome.slint crates/app/ui/pages/radio.slint crates/app/ui/pages/settings/connections.slint
+#: crates/app/src/updates.rs crates/app/ui/pages/radio.slint crates/app/ui/pages/settings/connections.slint
 msgid "Checking…"
 msgstr "確認中…"
 
@@ -6319,6 +6335,14 @@ msgstr "サイドバーを閉じる"
 #: crates/app/ui/chrome.slint
 msgid "Open the sidebar"
 msgstr "サイドバーを開く"
+
+#: crates/app/ui/chrome.slint
+msgid "Syncing with the server…"
+msgstr "サーバーと同期中…"
+
+#: crates/app/ui/chrome.slint
+msgid "Refresh library"
+msgstr "ライブラリを更新"
 
 #: crates/app/ui/chrome.slint
 msgid "Marquee Player {} is available"
@@ -7783,10 +7807,6 @@ msgstr "Discord のアプリケーション ID を保存"
 #: crates/app/ui/pages/settings/interface.slint
 msgid "Display"
 msgstr "表示"
-
-#: crates/app/ui/pages/settings/interface.slint crates/library/src/meta.rs
-msgid "Language"
-msgstr "言語"
 
 #: crates/app/ui/pages/settings/interface.slint
 msgid "Language: {}. Choose another"

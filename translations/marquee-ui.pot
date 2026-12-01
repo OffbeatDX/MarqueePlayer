@@ -577,10 +577,6 @@ msgstr ""
 msgid "Now ten sliders, close to the bands that were"
 msgstr ""
 
-#: crates/app/src/eq.rs crates/app/src/settings/mod.rs crates/player-core/src/eq/presets.rs
-msgid "Flat"
-msgstr ""
-
 #: crates/app/src/eq.rs
 msgid "This device"
 msgstr ""
@@ -3342,6 +3338,10 @@ msgid "The clipboard is in use by another program: try again"
 msgstr ""
 
 #: crates/app/src/platform/windows/system.rs
+msgid "Windows (version unknown)"
+msgstr ""
+
+#: crates/app/src/platform/windows/system.rs
 msgid "Windows 11"
 msgstr ""
 
@@ -3355,10 +3355,6 @@ msgstr ""
 
 #: crates/app/src/platform/windows/system.rs
 msgid "{}{} (build {})"
-msgstr ""
-
-#: crates/app/src/platform/windows/system.rs
-msgid "Windows (version unknown)"
 msgstr ""
 
 #: crates/app/src/platform/windows/system.rs
@@ -4189,7 +4185,7 @@ msgstr ""
 msgid "Adding music"
 msgstr ""
 
-#: crates/app/src/scanning.rs
+#: crates/app/src/scanning.rs crates/app/ui/chrome.slint
 msgid "Scanning…"
 msgstr ""
 
@@ -4303,6 +4299,18 @@ msgstr ""
 
 #: crates/app/src/scanning.rs
 msgid "Scan failed: {}"
+msgstr ""
+
+#: crates/app/src/scanning.rs
+msgid "Library is up to date"
+msgstr ""
+
+#: crates/app/src/scanning.rs
+msgid "Library refreshed"
+msgstr ""
+
+#: crates/app/src/scanning.rs
+msgid "Scan failed"
 msgstr ""
 
 #: crates/app/src/scanning.rs
@@ -4893,6 +4901,10 @@ msgstr ""
 msgid "Explore"
 msgstr ""
 
+#: crates/app/src/settings/mod.rs crates/player-core/src/eq/presets.rs
+msgid "Flat"
+msgstr ""
+
 #: crates/app/src/settings/mod.rs
 msgid "the file cannot be read ({})"
 msgstr ""
@@ -5125,6 +5137,10 @@ msgstr ""
 msgid "Your stations"
 msgstr ""
 
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/interface.slint crates/library/src/meta.rs
+msgid "Language"
+msgstr ""
+
 #: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/system.slint
 msgid "Closing the window"
 msgstr ""
@@ -5185,7 +5201,7 @@ msgstr ""
 msgid "Version"
 msgstr ""
 
-#: crates/app/src/settings/nav.rs crates/app/ui/chrome.slint crates/app/ui/pages/settings/about.slint
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/about.slint
 msgid "Check for updates"
 msgstr ""
 
@@ -5624,7 +5640,7 @@ msgstr ""
 msgid "Could not open the browser"
 msgstr ""
 
-#: crates/app/src/updates.rs crates/app/ui/chrome.slint crates/app/ui/pages/radio.slint crates/app/ui/pages/settings/connections.slint
+#: crates/app/src/updates.rs crates/app/ui/pages/radio.slint crates/app/ui/pages/settings/connections.slint
 msgid "Checking…"
 msgstr ""
 
@@ -6370,6 +6386,14 @@ msgstr ""
 
 #: crates/app/ui/chrome.slint
 msgid "Open the sidebar"
+msgstr ""
+
+#: crates/app/ui/chrome.slint
+msgid "Syncing with the server…"
+msgstr ""
+
+#: crates/app/ui/chrome.slint
+msgid "Refresh library"
 msgstr ""
 
 #: crates/app/ui/chrome.slint
@@ -7841,10 +7865,6 @@ msgstr ""
 
 #: crates/app/ui/pages/settings/interface.slint
 msgid "Display"
-msgstr ""
-
-#: crates/app/ui/pages/settings/interface.slint crates/library/src/meta.rs
-msgid "Language"
 msgstr ""
 
 #: crates/app/ui/pages/settings/interface.slint

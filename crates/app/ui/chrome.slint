@@ -1914,25 +1914,35 @@ export component NavPill inherits Rectangle {
             label: Keys.with-key("Forward", Keys.forward);
             clicked => { Nav.forward(); }
         }
-        // Updates (updates.rs): check now (the icon spins while it does), or, once a newer
-        // version is known, a download button that opens its release page.
-        IconButton {
-            private property <bool> available: AboutView.update-version != "";
-            private property <bool> checking: AboutView.update-state == "checking";
-            // Ticks only while checking: nothing is redrawn otherwise.
-            private property <duration> tick: self.checking ? animation-tick() : 0ms;
+        // Refresh library (scanning.rs): scans local folders then checks the connected server;
+        // spins during any scan or server sync (clicking while busy opens Settings > Library).
+        if Library.folders.length > 0 || Server.signed-in || Library.scanning || Server.syncing: IconButton {
+            private property <bool> refreshing: Library.scanning || Server.syncing;
+            private property <bool> spinning: self.refreshing && !Theme.reduced-motion;
+            // Ticks only while spinning: nothing is redrawn otherwise.
+            private property <duration> tick: self.spinning ? animation-tick() : 0ms;
             y: (root.height - self.height) / 2;
-            glyph: self.available ? Icons.download : Icons.refresh;
+            glyph: Icons.refresh;
             size: root.button;
             icon-size: root.flat ? 17px : 18px;
-            active: self.available;
-            spin: self.checking ? mod(self.tick / 900ms, 1) * 360deg : 0deg;
+            active: self.refreshing && Theme.reduced-motion;
+            spin: self.spinning ? mod(self.tick / 900ms, 1) * 360deg : 0deg;
             zone: "pill";
-            tooltip: self.available ? @tr("Marquee Player {} is available", AboutView.update-version)
-                : self.checking ? @tr("Checking\u{2026}") : @tr("Check for updates");
-            clicked => {
-                if self.available { Actions.update-open(); } else { Actions.update-check(); }
-            }
+            tooltip: Library.scanning ? (Library.status != "" ? Library.status : @tr("Scanning\u{2026}"))
+                : Server.syncing ? (Server.short != "" ? Server.short : @tr("Syncing with the server\u{2026}"))
+                : @tr("Refresh library");
+            clicked => { Actions.refresh-library(); }
+        }
+        // Updates (updates.rs): shown only once a newer version is known; opens its release page.
+        if AboutView.update-version != "": IconButton {
+            y: (root.height - self.height) / 2;
+            glyph: Icons.download;
+            size: root.button;
+            icon-size: root.flat ? 17px : 18px;
+            active: true;
+            zone: "pill";
+            tooltip: @tr("Marquee Player {} is available", AboutView.update-version);
+            clicked => { Actions.update-open(); }
         }
         // The flat row's room between the arrows and the title.
         if root.flat: Rectangle { width: 6px; }

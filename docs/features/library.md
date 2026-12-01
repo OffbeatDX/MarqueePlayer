@@ -6,8 +6,14 @@ A scan reads the tags of new and changed files in the library folders. Albums ap
 in Albums and in search within seconds of adding a folder, and play while the rest is read;
 covers follow a moment later. Music files are never written by a scan.
 
-- **Stop** (Settings > Library) keeps what was read. **Resume**, or the next start, reads
-  only the rest. Quitting, a crash or a lost drive mid-scan loses under a second of work.
+- **Refresh library** in the navigation pill (shown once a folder or server is set up) scans your
+  local folders and, once finished, checks the connected server for changes (or checks the server
+  directly when no folders are set up). The icon spins during any local scan or server sync (or
+  highlights under reduced motion), with live progress in its tooltip; clicking it while busy
+  opens Settings > Library.
+- **Stop** (Settings > Library) stops any running local scan and server sync and keeps what was
+  read. **Resume**, or the next start, reads only the rest. Quitting, a crash or a lost drive
+  mid-scan loses under a second of work.
 - A stopped scan removes nothing; the next whole scan does.
 - Changes the folder watcher reports are scanned only where they happened.
 

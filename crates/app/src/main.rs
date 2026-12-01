@@ -670,6 +670,8 @@ pub fn refresh_words(st: &Rc<State>) {
     // The equalizer's preset name, note and rate line; the Now playing lines (output, levelling).
     eq::refresh(st);
     playback::refresh_now_playing(st);
+    visualizer::publish(st);
+    about::refresh_words(st);
     views::refresh_folders(st);
     views::refresh_all(st);
     updates::show(st);
@@ -1632,6 +1634,9 @@ fn wire(app: &AppWindow) {
     });
     a.on_rescan(|| {
         state::with(scanning::rescan);
+    });
+    a.on_refresh_library(|| {
+        state::with(scanning::refresh_library);
     });
     a.on_stop_scan(|| {
         state::with(scanning::stop);

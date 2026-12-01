@@ -145,14 +145,20 @@ fn gnome_font() -> Option<String> {
     Some(family.to_owned()).filter(|f| !f.is_empty())
 }
 
-/// "Ubuntu 24.04.1 LTS, Linux 6.8.0, KDE on Wayland", read once.
-pub fn os_version() -> &'static str {
-    static V: OnceLock<String> = OnceLock::new();
-    V.get_or_init(|| {
+struct LinuxVersion {
+    os: Option<String>,
+    kernel: String,
+    desktop: String,
+    session: &'static str,
+}
+
+/// "Ubuntu 24.04.1 LTS, Linux 6.8.0, KDE on Wayland": raw OS facts read once, formatted in the active language.
+pub fn os_version() -> String {
+    static V: OnceLock<LinuxVersion> = OnceLock::new();
+    let v = V.get_or_init(|| {
         let os = std::fs::read_to_string("/etc/os-release")
             .ok()
-            .and_then(|t| t.lines().find_map(|l| l.strip_prefix("PRETTY_NAME=").map(|v| v.trim_matches('"').to_owned())))
-            .unwrap_or_else(|| tr!("Linux"));
+            .and_then(|t| t.lines().find_map(|l| l.strip_prefix("PRETTY_NAME=").map(|v| v.trim_matches('"').to_owned())));
         let kernel = {
             // SAFETY: a plain struct for uname to fill.
             let mut u: libc::utsname = unsafe { std::mem::zeroed() };
@@ -173,9 +179,11 @@ pub fn os_version() -> &'static str {
             "no display"
         };
         let d = desktop();
-        let desktop = d.split(':').next().filter(|d| !d.is_empty()).unwrap_or("a desktop");
-        tr!("{}, Linux {}, {} on {}", os, kernel, desktop, session)
-    })
+        let desktop = d.split(':').next().filter(|d| !d.is_empty()).unwrap_or("a desktop").to_owned();
+        LinuxVersion { os, kernel, desktop, session }
+    });
+    let os = v.os.clone().unwrap_or_else(|| tr!("Linux"));
+    tr!("{}, Linux {}, {} on {}", os, v.kernel, v.desktop, v.session)
 }
 
 /// The desktop asks for less motion: the settings portal's `reduced-motion`, GNOME's

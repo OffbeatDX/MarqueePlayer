@@ -72,6 +72,7 @@ pub enum Reason {
     Start,
     SignIn,
     Manual,
+    Refresh,
     Shown,
     Confirm,
 }
@@ -83,7 +84,7 @@ impl Reason {
     }
     /// The outcome goes in the pill too.
     fn told(self) -> bool {
-        matches!(self, Reason::SignIn | Reason::Manual | Reason::Confirm)
+        matches!(self, Reason::SignIn | Reason::Manual | Reason::Refresh | Reason::Confirm)
     }
 }
 
@@ -396,9 +397,20 @@ pub fn syncing() -> bool {
     with(|c| c.sync.is_some())
 }
 
+/// Signed in to a server and not currently signing out (eligible for a library refresh).
+pub fn signed_in_ready() -> bool {
+    with(|c| c.signed_in.is_some() && !c.signing_out)
+}
+
 /// Sync now (Settings).
 pub fn sync_now(st: &Rc<State>) {
     sync(st, Reason::Manual);
+}
+
+/// Refresh the server catalog from the navigation pill: checks whether the server changed first
+/// (`Reason::Refresh`, smart check), and announces the outcome in the pill.
+pub fn refresh(st: &Rc<State>) {
+    sync(st, Reason::Refresh);
 }
 
 /// Remove what the server no longer lists, which the shrink guard kept.
@@ -406,15 +418,24 @@ pub fn confirm_removal(st: &Rc<State>) {
     sync(st, Reason::Confirm);
 }
 
-/// Stop the running sync: what it wrote stays.
-pub fn stop(st: &Rc<State>) {
-    let stopped = with(|c| c.sync.as_ref().map(|(cancel, ..)| !cancel.swap(true, Ordering::Relaxed)).unwrap_or(false));
+/// Stop the running server sync (and clear any queued sync) without touching local scans.
+pub(crate) fn stop_sync_only(st: &Rc<State>) {
+    let stopped = with(|c| {
+        c.pending = None;
+        c.sync.as_ref().map(|(cancel, ..)| !cancel.swap(true, Ordering::Relaxed)).unwrap_or(false)
+    });
     if stopped {
         log::info!("server sync: stop asked for");
         if let Some(app) = st.app.upgrade() {
             app.global::<crate::Server>().set_stopping(true);
         }
     }
+}
+
+/// Stop the running sync and any running/queued local scan: what was written stays.
+pub fn stop(st: &Rc<State>) {
+    stop_sync_only(st);
+    crate::scanning::stop_scan_only(st);
 }
 
 pub fn sync(st: &Rc<State>, reason: Reason) {
@@ -624,6 +645,7 @@ pub fn sign_out(st: &Rc<State>) {
     if with(|c| c.signing_out) {
         return;
     }
+    crate::scanning::clear_chained_refresh();
     browser::cancel(st);
     with(|c| {
         if let Some((cancel, ..)) = &c.sync {
@@ -922,8 +944,10 @@ pub fn show(st: &Rc<State>) {
             s.set_plex(session.account.is_plex());
         }
         s.set_signed_in(c.signed_in.is_some());
+        s.set_catalog_active(c.catalog_active);
         s.set_signing_in(c.signing_in);
         s.set_busy(c.sync.is_some() || c.signing_out);
+        s.set_syncing(c.sync.is_some());
         s.set_stopping(c.sync.as_ref().is_some_and(|s| s.0.load(Ordering::Relaxed)));
         s.set_held(c.held.as_ref().map(hold_text).unwrap_or_default().into());
         // The cloud's tooltip: the server signed in to, or the one whose music is still shown.
@@ -1065,7 +1089,7 @@ mod tests {
 
     #[test]
     fn a_pending_sync_keeps_the_stronger_reason() {
-        assert!(Reason::Manual.force() && Reason::SignIn.force() && !Reason::Start.force() && !Reason::Shown.force());
-        assert!(!Reason::Start.told() && Reason::Manual.told());
+        assert!(Reason::Manual.force() && Reason::SignIn.force() && !Reason::Start.force() && !Reason::Shown.force() && !Reason::Refresh.force());
+        assert!(!Reason::Start.told() && Reason::Manual.told() && Reason::Refresh.told());
     }
 }

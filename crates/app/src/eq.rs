@@ -519,7 +519,7 @@ pub fn reset(st: &Rc<State>) {
             c.bands = flat_bands();
             c.preamp_auto = true;
             c.preamp_db = 0.0;
-            c.preset = Some(tr!("Flat"));
+            c.preset = Some("Flat".to_owned());
         });
     }
     VIEW.with(|p| p.set(None));
@@ -1095,7 +1095,7 @@ pub fn save_prompt(st: &Rc<State>) {
         let s = st.settings.borrow();
         match current(&s).preset.clone() {
             Some(n) if presets::built_in(&n).is_none() => n,
-            Some(n) => tr!("{} (mine)", n),
+            Some(n) => tr!("{} (mine)", shown_name(&n)),
             None => tr!("My preset"),
         }
     };

@@ -76,7 +76,14 @@ fn xdg_open(what: &std::ffi::OsStr) -> bool {
 
 /// `what` handed to `program` as its one argument (a link with spaces, `&` or quotes stays one).
 fn open_with(program: &std::ffi::OsStr, what: &std::ffi::OsStr) -> bool {
-    match std::process::Command::new(program).arg(what).stdin(std::process::Stdio::null()).spawn() {
+    let mut cmd = std::process::Command::new(program);
+    cmd.arg(what).stdin(std::process::Stdio::null());
+    // AppRun exports FONTCONFIG_FILE into the ephemeral AppImage mount; clear it before
+    // launching external programs (the browser, the file manager) so they do not inherit it.
+    if std::env::var_os("APPDIR").is_some() {
+        cmd.env_remove("FONTCONFIG_FILE");
+    }
+    match cmd.spawn() {
         Ok(mut child) => {
             // Reaped on a thread of its own (xdg-open exits once it handed the job over).
             let _ = std::thread::Builder::new().name("mp-xdg-open".into()).spawn(move || child.wait());

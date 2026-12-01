@@ -583,10 +583,6 @@ msgstr "Narysowano dla {} kHz, bieżącej częstotliwości"
 msgid "Now ten sliders, close to the bands that were"
 msgstr "Teraz dziesięć suwaków, bliskich poprzednim pasmom"
 
-#: crates/app/src/eq.rs crates/app/src/settings/mod.rs crates/player-core/src/eq/presets.rs
-msgid "Flat"
-msgstr "Płaski"
-
 #: crates/app/src/eq.rs
 msgid "This device"
 msgstr "To urządzenie"
@@ -3368,6 +3364,10 @@ msgid "The clipboard is in use by another program: try again"
 msgstr "Schowek jest używany przez inny program: spróbuj ponownie"
 
 #: crates/app/src/platform/windows/system.rs
+msgid "Windows (version unknown)"
+msgstr "Windows (wersja nieznana)"
+
+#: crates/app/src/platform/windows/system.rs
 msgid "Windows 11"
 msgstr "Windows 11"
 
@@ -3382,10 +3382,6 @@ msgstr "Windows {}.{}"
 #: crates/app/src/platform/windows/system.rs
 msgid "{}{} (build {})"
 msgstr "{}{} (kompilacja {})"
-
-#: crates/app/src/platform/windows/system.rs
-msgid "Windows (version unknown)"
-msgstr "Windows (wersja nieznana)"
 
 #: crates/app/src/platform/windows/system.rs
 msgid "Sound output through Windows"
@@ -4225,7 +4221,7 @@ msgstr "Wolne listowanie: {}"
 msgid "Adding music"
 msgstr "Dodawanie muzyki"
 
-#: crates/app/src/scanning.rs
+#: crates/app/src/scanning.rs crates/app/ui/chrome.slint
 msgid "Scanning…"
 msgstr "Skanowanie…"
 
@@ -4344,6 +4340,18 @@ msgstr ", nieczytelne pliki: {}"
 #: crates/app/src/scanning.rs
 msgid "Scan failed: {}"
 msgstr "Skanowanie nie powiodło się: {}"
+
+#: crates/app/src/scanning.rs
+msgid "Library is up to date"
+msgstr "Biblioteka jest aktualna"
+
+#: crates/app/src/scanning.rs
+msgid "Library refreshed"
+msgstr "Biblioteka odświeżona"
+
+#: crates/app/src/scanning.rs
+msgid "Scan failed"
+msgstr "Skanowanie nie powiodło się"
 
 #: crates/app/src/scanning.rs
 msgid "Removing {} from the library…"
@@ -4937,6 +4945,10 @@ msgstr "Polecane"
 msgid "Explore"
 msgstr "Odkrywaj"
 
+#: crates/app/src/settings/mod.rs crates/player-core/src/eq/presets.rs
+msgid "Flat"
+msgstr "Płaski"
+
 #: crates/app/src/settings/mod.rs
 msgid "the file cannot be read ({})"
 msgstr "nie można odczytać pliku ({})"
@@ -5169,6 +5181,10 @@ msgstr "Twoje playlisty"
 msgid "Your stations"
 msgstr "Twoje stacje"
 
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/interface.slint crates/library/src/meta.rs
+msgid "Language"
+msgstr "Język"
+
 #: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/system.slint
 msgid "Closing the window"
 msgstr "Zamykanie okna"
@@ -5229,7 +5245,7 @@ msgstr "Resetuj wszystkie klawisze"
 msgid "Version"
 msgstr "Wersja"
 
-#: crates/app/src/settings/nav.rs crates/app/ui/chrome.slint crates/app/ui/pages/settings/about.slint
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/about.slint
 msgid "Check for updates"
 msgstr "Sprawdź aktualizacje"
 
@@ -5680,7 +5696,7 @@ msgstr "Marquee Player {} jest dostępny: zobacz Ustawienia > O programie"
 msgid "Could not open the browser"
 msgstr "Nie można otworzyć przeglądarki"
 
-#: crates/app/src/updates.rs crates/app/ui/chrome.slint crates/app/ui/pages/radio.slint crates/app/ui/pages/settings/connections.slint
+#: crates/app/src/updates.rs crates/app/ui/pages/radio.slint crates/app/ui/pages/settings/connections.slint
 msgid "Checking…"
 msgstr "Sprawdzanie…"
 
@@ -6427,6 +6443,14 @@ msgstr "Zamknij pasek boczny"
 #: crates/app/ui/chrome.slint
 msgid "Open the sidebar"
 msgstr "Otwórz pasek boczny"
+
+#: crates/app/ui/chrome.slint
+msgid "Syncing with the server…"
+msgstr "Synchronizacja z serwerem…"
+
+#: crates/app/ui/chrome.slint
+msgid "Refresh library"
+msgstr "Odśwież bibliotekę"
 
 #: crates/app/ui/chrome.slint
 msgid "Marquee Player {} is available"
@@ -7905,10 +7929,6 @@ msgstr "Zapisz identyfikator aplikacji Discord"
 #: crates/app/ui/pages/settings/interface.slint
 msgid "Display"
 msgstr "Wyświetlanie"
-
-#: crates/app/ui/pages/settings/interface.slint crates/library/src/meta.rs
-msgid "Language"
-msgstr "Język"
 
 #: crates/app/ui/pages/settings/interface.slint
 msgid "Language: {}. Choose another"

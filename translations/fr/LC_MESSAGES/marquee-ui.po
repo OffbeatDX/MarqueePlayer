@@ -579,10 +579,6 @@ msgstr "Tracé pour {} kHz, la fréquence en cours"
 msgid "Now ten sliders, close to the bands that were"
 msgstr "Désormais dix curseurs, proches des bandes d'avant"
 
-#: crates/app/src/eq.rs crates/app/src/settings/mod.rs crates/player-core/src/eq/presets.rs
-msgid "Flat"
-msgstr "Plat"
-
 #: crates/app/src/eq.rs
 msgid "This device"
 msgstr "Cet appareil"
@@ -3344,6 +3340,10 @@ msgid "The clipboard is in use by another program: try again"
 msgstr "Le presse-papiers est utilisé par un autre programme : réessayez"
 
 #: crates/app/src/platform/windows/system.rs
+msgid "Windows (version unknown)"
+msgstr "Windows (version inconnue)"
+
+#: crates/app/src/platform/windows/system.rs
 msgid "Windows 11"
 msgstr "Windows 11"
 
@@ -3358,10 +3358,6 @@ msgstr "Windows {}.{}"
 #: crates/app/src/platform/windows/system.rs
 msgid "{}{} (build {})"
 msgstr "{}{} (build {})"
-
-#: crates/app/src/platform/windows/system.rs
-msgid "Windows (version unknown)"
-msgstr "Windows (version inconnue)"
 
 #: crates/app/src/platform/windows/system.rs
 msgid "Sound output through Windows"
@@ -4191,7 +4187,7 @@ msgstr "Lent à lister : {}"
 msgid "Adding music"
 msgstr "Ajout de musique"
 
-#: crates/app/src/scanning.rs
+#: crates/app/src/scanning.rs crates/app/ui/chrome.slint
 msgid "Scanning…"
 msgstr "Analyse…"
 
@@ -4306,6 +4302,18 @@ msgstr ", {} fichiers illisibles"
 #: crates/app/src/scanning.rs
 msgid "Scan failed: {}"
 msgstr "Échec de l'analyse : {}"
+
+#: crates/app/src/scanning.rs
+msgid "Library is up to date"
+msgstr "La bibliothèque est à jour"
+
+#: crates/app/src/scanning.rs
+msgid "Library refreshed"
+msgstr "Bibliothèque actualisée"
+
+#: crates/app/src/scanning.rs
+msgid "Scan failed"
+msgstr "Échec de l'analyse"
 
 #: crates/app/src/scanning.rs
 msgid "Removing {} from the library…"
@@ -4895,6 +4903,10 @@ msgstr "À la une"
 msgid "Explore"
 msgstr "Explorer"
 
+#: crates/app/src/settings/mod.rs crates/player-core/src/eq/presets.rs
+msgid "Flat"
+msgstr "Plat"
+
 #: crates/app/src/settings/mod.rs
 msgid "the file cannot be read ({})"
 msgstr "le fichier ne peut pas être lu ({})"
@@ -5127,6 +5139,10 @@ msgstr "Vos playlists"
 msgid "Your stations"
 msgstr "Vos stations"
 
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/interface.slint crates/library/src/meta.rs
+msgid "Language"
+msgstr "Langue"
+
 #: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/system.slint
 msgid "Closing the window"
 msgstr "Fermeture de la fenêtre"
@@ -5187,7 +5203,7 @@ msgstr "Réinitialiser toutes les touches"
 msgid "Version"
 msgstr "Version"
 
-#: crates/app/src/settings/nav.rs crates/app/ui/chrome.slint crates/app/ui/pages/settings/about.slint
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/about.slint
 msgid "Check for updates"
 msgstr "Rechercher des mises à jour"
 
@@ -5626,7 +5642,7 @@ msgstr "Marquee Player {} est disponible : voir Paramètres > À propos"
 msgid "Could not open the browser"
 msgstr "Impossible d'ouvrir le navigateur"
 
-#: crates/app/src/updates.rs crates/app/ui/chrome.slint crates/app/ui/pages/radio.slint crates/app/ui/pages/settings/connections.slint
+#: crates/app/src/updates.rs crates/app/ui/pages/radio.slint crates/app/ui/pages/settings/connections.slint
 msgid "Checking…"
 msgstr "Vérification…"
 
@@ -6373,6 +6389,14 @@ msgstr "Fermer la barre latérale"
 #: crates/app/ui/chrome.slint
 msgid "Open the sidebar"
 msgstr "Ouvrir la barre latérale"
+
+#: crates/app/ui/chrome.slint
+msgid "Syncing with the server…"
+msgstr "Synchronisation avec le serveur…"
+
+#: crates/app/ui/chrome.slint
+msgid "Refresh library"
+msgstr "Actualiser la bibliothèque"
 
 #: crates/app/ui/chrome.slint
 msgid "Marquee Player {} is available"
@@ -7844,10 +7868,6 @@ msgstr "Enregistrer l'ID d'application Discord"
 #: crates/app/ui/pages/settings/interface.slint
 msgid "Display"
 msgstr "Affichage"
-
-#: crates/app/ui/pages/settings/interface.slint crates/library/src/meta.rs
-msgid "Language"
-msgstr "Langue"
 
 #: crates/app/ui/pages/settings/interface.slint
 msgid "Language: {}. Choose another"

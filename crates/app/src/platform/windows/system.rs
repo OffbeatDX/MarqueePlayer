@@ -77,10 +77,21 @@ fn segoe_variable() -> bool {
     *HAS.get_or_init(|| registry_string(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts", "Segoe UI Variable (TrueType)").is_some())
 }
 
-/// "Windows 11 24H2 (build 26100.2605)", read once.
-pub fn os_version() -> &'static str {
-    static V: OnceLock<String> = OnceLock::new();
-    V.get_or_init(read_windows_version)
+struct WindowsVersion {
+    major: u32,
+    minor: u32,
+    build: u32,
+    display: String,
+    ubr: Option<u32>,
+}
+
+/// "Windows 11 24H2 (build 26100.2605)": raw OS facts read once, formatted in the active language.
+pub fn os_version() -> String {
+    static V: OnceLock<Option<WindowsVersion>> = OnceLock::new();
+    match V.get_or_init(read_windows_facts) {
+        Some(v) => windows_name(v.major, v.minor, v.build, &v.display, v.ubr),
+        None => tr!("Windows (version unknown)"),
+    }
 }
 
 /// The Windows release by its build number: Windows 11 reports itself as 10.0, from
@@ -99,7 +110,7 @@ pub fn windows_name(major: u32, minor: u32, build: u32, display: &str, ubr: Opti
     tr!("{}{} (build {})", name, display, build)
 }
 
-fn read_windows_version() -> String {
+fn read_windows_facts() -> Option<WindowsVersion> {
     #[repr(C)]
     struct OsVersionInfoW {
         size: u32,
@@ -117,10 +128,10 @@ fn read_windows_version() -> String {
     let mut v = OsVersionInfoW { size: std::mem::size_of::<OsVersionInfoW>() as u32, major: 0, minor: 0, build: 0, platform: 0, service_pack: [0; 128] };
     // SAFETY: RtlGetVersion fills the structure it is given, whose size field is set.
     if unsafe { RtlGetVersion(&mut v) } != 0 {
-        return tr!("Windows (version unknown)");
+        return None;
     }
     const KEY: &str = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion";
-    windows_name(v.major, v.minor, v.build, &registry_string(KEY, "DisplayVersion").unwrap_or_default(), registry_dword(KEY, "UBR"))
+    Some(WindowsVersion { major: v.major, minor: v.minor, build: v.build, display: registry_string(KEY, "DisplayVersion").unwrap_or_default(), ubr: registry_dword(KEY, "UBR") })
 }
 
 fn wide(s: &str) -> Vec<u16> {

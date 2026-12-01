@@ -6,15 +6,15 @@
 //! is `about::SOURCE`), with the client name `MarqueePlayer/<version>` and nothing else; GitHub
 //! answers with the newest published release (never a draft or a pre-release). It is sent:
 //!
-//! - when the user clicks **Check for updates** (a page they open, in the README's terms);
-//! - with **Check for updates automatically** on (off unless turned on): at each start (`LAUNCH` after it), then whenever
-//!   the hourly tick finds a day gone since the last check (`due`). A newer version found this
-//!   way is announced once, in the pill (`update_announced`).
+//! - when the user clicks **Check now** in Settings > About (a page they open, in the README's terms);
+//! - with **Check for updates automatically** on (off unless turned on): a few seconds after start
+//!   (`LAUNCH`) and on an hourly tick whenever a day has gone since the last check (`due`). A newer
+//!   version found this way is announced once, in the pill (`update_announced`).
 //!
-//! The navigation pill's update button checks now (a refresh icon, spinning while it does;
-//! `MIN_SPIN`). While a newer version is known (from either check, for the rest of the run), it
-//! is a download button instead, that opens the release page like About's Open release page. A bench run never asks
-//! GitHub itself: only the bench's stand-in (`set_bench_api`).
+//! While a newer version is known (from either check, for the rest of the run), the navigation
+//! pill shows a download button that opens the release page like About's Open release page; when
+//! already up to date (or before checking), no update button is shown in the pill. A bench run
+//! never asks GitHub itself: only the bench's stand-in (`set_bench_api`).
 //!
 //! The link opened is made here from the repository and the release's tag (`release_url`), never
 //! taken from the answer. A development build compares by date only (`running`): a release
@@ -216,16 +216,12 @@ fn now_secs() -> u64 {
 
 // ---- the app -------------------------------------------------------------------------------
 
-/// The check at the start (with the automatic check on), then the hourly look at whether
-/// another is due. Call once, with the settings loaded.
+/// The check after start (when the automatic check is on and due), then the hourly look at
+/// whether another is due. Call once, with the settings loaded.
 pub fn install(st: &Rc<State>) {
     show(st);
     Timer::single_shot(LAUNCH, || {
-        state::with(|st| {
-            if st.settings.borrow().update_check {
-                start(st, true);
-            }
-        });
+        state::with(check_if_due);
         let t = Timer::default();
         t.start(TimerMode::Repeated, TICK, || {
             state::with(check_if_due);
@@ -267,8 +263,6 @@ fn start(st: &Rc<State>, automatic: bool) {
         STARTED.with(|s| s.set(Some(Instant::now())));
         set(st, Shown::Checking);
     }
-    st.settings.borrow_mut().update_checked_at = now_secs();
-    st.save_settings_soon();
     let agent = crate::about::agent();
     let current = running(crate::about::VERSION);
     std::thread::Builder::new()
@@ -280,6 +274,10 @@ fn start(st: &Rc<State>, automatic: bool) {
         .map_err(|e| {
             log::warn!("updates: cannot start the check: {e}");
             BUSY.with(|b| b.set(false));
+            STARTED.with(|s| s.set(None));
+            if !automatic {
+                set(st, Shown::Done(Outcome::Failed(Failure::Answer)));
+            }
         })
         .ok();
 }
@@ -298,6 +296,10 @@ fn done(st: &Rc<State>, automatic: bool, outcome: Outcome) {
 
 fn finish(st: &Rc<State>, automatic: bool, outcome: Outcome) {
     BUSY.with(|b| b.set(false));
+    if !matches!(outcome, Outcome::Failed(Failure::Network)) {
+        st.settings.borrow_mut().update_checked_at = now_secs();
+        st.save_settings_soon();
+    }
     match &outcome {
         Outcome::Newer(r) => log::info!("updates: {} is available", r.version),
         Outcome::Current => log::info!("updates: this is the latest release"),
@@ -321,7 +323,7 @@ fn finish(st: &Rc<State>, automatic: bool, outcome: Outcome) {
         set(st, Shown::Done(outcome));
         return;
     }
-    // Clicked in the navigation pill, away from About: the answer in the pill.
+    // If the user left About while the check ran, flash the answer in the pill.
     let shown = Shown::Done(outcome);
     if st.history.borrow().current != crate::nav::Route::Settings(crate::settings::nav::ABOUT) {
         crate::views::flash_long(st, &said(&shown).1);

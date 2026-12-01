@@ -583,10 +583,6 @@ msgstr "Построено для {} кГц, текущей частоты"
 msgid "Now ten sliders, close to the bands that were"
 msgstr "Теперь десять ползунков, близких к прежним полосам"
 
-#: crates/app/src/eq.rs crates/app/src/settings/mod.rs crates/player-core/src/eq/presets.rs
-msgid "Flat"
-msgstr "Ровный"
-
 #: crates/app/src/eq.rs
 msgid "This device"
 msgstr "Это устройство"
@@ -3368,6 +3364,10 @@ msgid "The clipboard is in use by another program: try again"
 msgstr "Буфер обмена занят другой программой: попробуйте снова"
 
 #: crates/app/src/platform/windows/system.rs
+msgid "Windows (version unknown)"
+msgstr "Windows (версия неизвестна)"
+
+#: crates/app/src/platform/windows/system.rs
 msgid "Windows 11"
 msgstr "Windows 11"
 
@@ -3382,10 +3382,6 @@ msgstr "Windows {}.{}"
 #: crates/app/src/platform/windows/system.rs
 msgid "{}{} (build {})"
 msgstr "{}{} (сборка {})"
-
-#: crates/app/src/platform/windows/system.rs
-msgid "Windows (version unknown)"
-msgstr "Windows (версия неизвестна)"
 
 #: crates/app/src/platform/windows/system.rs
 msgid "Sound output through Windows"
@@ -4225,7 +4221,7 @@ msgstr "Медленно составляется список: {}"
 msgid "Adding music"
 msgstr "Добавление музыки"
 
-#: crates/app/src/scanning.rs
+#: crates/app/src/scanning.rs crates/app/ui/chrome.slint
 msgid "Scanning…"
 msgstr "Сканирование…"
 
@@ -4344,6 +4340,18 @@ msgstr ", нечитаемых файлов: {}"
 #: crates/app/src/scanning.rs
 msgid "Scan failed: {}"
 msgstr "Ошибка сканирования: {}"
+
+#: crates/app/src/scanning.rs
+msgid "Library is up to date"
+msgstr "Медиатека актуальна"
+
+#: crates/app/src/scanning.rs
+msgid "Library refreshed"
+msgstr "Медиатека обновлена"
+
+#: crates/app/src/scanning.rs
+msgid "Scan failed"
+msgstr "Ошибка сканирования"
 
 #: crates/app/src/scanning.rs
 msgid "Removing {} from the library…"
@@ -4937,6 +4945,10 @@ msgstr "Подборка"
 msgid "Explore"
 msgstr "Обзор"
 
+#: crates/app/src/settings/mod.rs crates/player-core/src/eq/presets.rs
+msgid "Flat"
+msgstr "Ровный"
+
 #: crates/app/src/settings/mod.rs
 msgid "the file cannot be read ({})"
 msgstr "не удаётся прочитать файл ({})"
@@ -5169,6 +5181,10 @@ msgstr "Ваши плейлисты"
 msgid "Your stations"
 msgstr "Ваши станции"
 
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/interface.slint crates/library/src/meta.rs
+msgid "Language"
+msgstr "Язык"
+
 #: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/system.slint
 msgid "Closing the window"
 msgstr "Закрытие окна"
@@ -5229,7 +5245,7 @@ msgstr "Сбросить все клавиши"
 msgid "Version"
 msgstr "Версия"
 
-#: crates/app/src/settings/nav.rs crates/app/ui/chrome.slint crates/app/ui/pages/settings/about.slint
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/about.slint
 msgid "Check for updates"
 msgstr "Проверить обновления"
 
@@ -5680,7 +5696,7 @@ msgstr "Доступен Marquee Player {}: см. Настройки > О про
 msgid "Could not open the browser"
 msgstr "Не удалось открыть браузер"
 
-#: crates/app/src/updates.rs crates/app/ui/chrome.slint crates/app/ui/pages/radio.slint crates/app/ui/pages/settings/connections.slint
+#: crates/app/src/updates.rs crates/app/ui/pages/radio.slint crates/app/ui/pages/settings/connections.slint
 msgid "Checking…"
 msgstr "Проверка…"
 
@@ -6427,6 +6443,14 @@ msgstr "Закрыть боковую панель"
 #: crates/app/ui/chrome.slint
 msgid "Open the sidebar"
 msgstr "Открыть боковую панель"
+
+#: crates/app/ui/chrome.slint
+msgid "Syncing with the server…"
+msgstr "Синхронизация с сервером…"
+
+#: crates/app/ui/chrome.slint
+msgid "Refresh library"
+msgstr "Обновить медиатеку"
 
 #: crates/app/ui/chrome.slint
 msgid "Marquee Player {} is available"
@@ -7905,10 +7929,6 @@ msgstr "Сохранить ID приложения Discord"
 #: crates/app/ui/pages/settings/interface.slint
 msgid "Display"
 msgstr "Отображение"
-
-#: crates/app/ui/pages/settings/interface.slint crates/library/src/meta.rs
-msgid "Language"
-msgstr "Язык"
 
 #: crates/app/ui/pages/settings/interface.slint
 msgid "Language: {}. Choose another"

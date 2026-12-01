@@ -287,10 +287,12 @@ pub fn apply<S: AsRef<str>>(app: &AppWindow, language: &str, system: &[S]) {
     APPLIED.with(|a| *a.borrow_mut() = Some(language.to_owned()));
     // Text already shaped keeps the fonts it was shaped with until a property it depends on
     // changes: the window's font family, here set to another value and back, so every text is
-    // shaped again (none is drawn in between).
+    // shaped again (none is drawn in between). Flip to a non-empty name when the theme uses the
+    // empty default (non-KDE/GNOME Linux), so the property actually changes.
     let theme = app.global::<Theme>();
     let family = theme.get_font_family();
-    theme.set_font_family(slint::SharedString::new());
+    let nudge: slint::SharedString = if family.is_empty() { "sans-serif".into() } else { slint::SharedString::new() };
+    theme.set_font_family(nudge);
     theme.set_font_family(family);
 }
 

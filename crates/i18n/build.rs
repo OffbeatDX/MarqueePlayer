@@ -13,8 +13,10 @@ use std::path::Path;
 
 fn main() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../translations");
+    let pot_path = root.join("marquee-ui.pot");
     println!("cargo:rerun-if-changed={}", root.display());
-    let template = std::fs::read_to_string(root.join("marquee-ui.pot")).unwrap_or_else(|e| panic!("translations/marquee-ui.pot: {e}"));
+    println!("cargo:rerun-if-changed={}", pot_path.display());
+    let template = std::fs::read_to_string(&pot_path).unwrap_or_else(|e| panic!("translations/marquee-ui.pot: {e}"));
     let template = po::parse(&template).unwrap_or_else(|e| panic!("translations/marquee-ui.pot: {e}"));
 
     // The messages Rust code uses, sorted by context and source (the order `lookup` searches).
@@ -43,6 +45,7 @@ fn main() {
     let mut rules = String::new();
     for (li, code) in dirs.iter().enumerate() {
         let path = root.join(code).join("LC_MESSAGES").join("marquee-ui.po");
+        println!("cargo:rerun-if-changed={}", path.display());
         let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
         let catalog = po::parse(&text).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
         let translated = catalog.entries.iter().filter(|e| !e.obsolete && e.translated()).count();

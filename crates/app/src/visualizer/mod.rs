@@ -589,9 +589,9 @@ pub fn publish(st: &Rc<State>) {
     swatches(&app, &l);
 }
 
-/// A look in a few words, for a user preset's tooltip: "Ring, cover colours".
+/// A look in a few words, for a user preset's tooltip: "Ring, Cover colours".
 pub fn describe(l: &Look) -> String {
-    tr!("{}, {} colours", l.style.full_label(), l.colours.label().to_lowercase())
+    tr!("{}, {} colours", l.style.full_label(), l.colours.label())
 }
 
 /// The colour schemes' swatches (the cover's change with the track).

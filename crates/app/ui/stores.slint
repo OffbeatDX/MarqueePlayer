@@ -1067,6 +1067,8 @@ export global Server {
     // The address typed is plain http: the connection is not encrypted.
     in-out property <bool> plain-http;
     in-out property <bool> signed-in;
+    // The signed-in connection's catalog is the one currently shown in the library.
+    in-out property <bool> catalog-active;
     // Where the server's music in the library comes from, as the cloud's tooltip says it:
     // the address without its scheme ("music.example.org/nd"); "" with no server's music.
     in-out property <string> host;
@@ -1075,6 +1077,8 @@ export global Server {
     in-out property <string> error;
     // A sync, or signing out's removal, is running.
     in-out property <bool> busy;
+    // A sync is running (not signing out): the navigation pill's refresh button spins for this.
+    in-out property <bool> syncing;
     in-out property <bool> stopping;
     // The status card: who and what, the counts and when last synced (or what it does now),
     // and a quieter line (what is wrong, quietly).
@@ -1389,6 +1393,8 @@ export global Actions {
     callback server-open-sign-in();
     callback remove-folder(int);
     callback rescan();
+    // Refresh the library from the navigation pill: local folders first, then the server if connected.
+    callback refresh-library();
     // Stop the running scan: what it has read stays, the rest is read at the next scan.
     callback stop-scan();
     // Remove the missing tracks the guard held back.
@@ -1427,8 +1433,8 @@ export global Actions {
     // Settings > About: everything a problem report needs, on the clipboard (`about::diagnostics`).
     callback about-diagnostics();
     callback about-open(int);
-    // Settings > About > Updates and the navigation pill's update button: ask GitHub now, open
-    // the newer release's page, switch the daily check (updates.rs).
+    // Settings > About > Updates (and the navigation pill's download button when a newer
+    // version is known): ask GitHub now, open the release page, switch the daily check (updates.rs).
     callback update-check();
     callback update-open();
     callback update-auto-toggle();
