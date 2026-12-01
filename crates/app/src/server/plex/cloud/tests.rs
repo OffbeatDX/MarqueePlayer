@@ -31,11 +31,35 @@ fn a_claimed_pin_discovers_servers_and_only_the_matching_machine_receives_its_to
     assert_eq!(servers[0].name, "Music");
     assert!(servers[0].connect(&AtomicBool::new(true)).is_err());
     let (client, info, sealed_secret) = servers[0].connect(&AtomicBool::new(false)).unwrap();
-    assert_eq!((client.base_url().as_str(), client.client_id(), info.machine_id.as_str(), sealed_secret.as_str()), (music_url.as_str(), "desktop", "music-id", SERVER_TOKEN));
-    assert_eq!(client.alternate_urls().unwrap(), [wrong_url]);
+    // Priority order is preserved (urls[0] stays primary) while runtime selection points to the verified route.
+    assert_eq!((client.base_url().as_str(), client.client_id(), info.machine_id.as_str(), sealed_secret.as_str()), (wrong_url.as_str(), "desktop", "music-id", SERVER_TOKEN));
+    assert_eq!(client.alternate_urls().unwrap(), std::slice::from_ref(&music_url));
+    assert_eq!(client.routes().selected_url(), music_url);
     for handle in [cloud, wrong, music] {
         handle.join().unwrap();
     }
+}
+
+#[test]
+fn connecting_via_fallback_preserves_higher_priority_url_as_primary() {
+    let (lan_url, lan) = server(vec![reply("GET", "/identity", None, 503, json!({}))]);
+    let (relay_url, relay) = server(vec![
+        reply("GET", "/identity", None, 200, json!({"MediaContainer":{"machineIdentifier":"music-id"}})),
+        reply("GET", "/library/sections", Some(SERVER_TOKEN), 200, json!({"MediaContainer":{"size":1,"Directory":[{"key":"1","type":"artist"}]}})),
+    ]);
+    let resource = Resource {
+        name: "Music".into(),
+        machine_id: "music-id".into(),
+        token: SERVER_TOKEN.into(),
+        client_id: "desktop".into(),
+        urls: vec![lan_url.clone(), relay_url.clone()],
+    };
+    let (client, _, _) = resource.connect(&AtomicBool::new(false)).unwrap();
+    assert_eq!(client.base_url(), lan_url, "fallback connection must not overwrite urls[0]");
+    assert_eq!(client.alternate_urls().unwrap(), std::slice::from_ref(&relay_url));
+    assert_eq!(client.routes().selected_url(), relay_url);
+    lan.join().unwrap();
+    relay.join().unwrap();
 }
 
 #[test]

@@ -54,6 +54,7 @@ struct State {
     /// Readers waiting, and the offset each waits for.
     waiting: Vec<(u64, u64)>,
     readers: usize,
+    on_zero_readers: Option<Arc<dyn Fn() + Send + Sync>>,
 }
 
 impl State {
@@ -136,7 +137,7 @@ static READER_IDS: AtomicU64 = AtomicU64::new(1);
 impl Feed {
     pub fn new() -> Self {
         Feed(Arc::new(Inner {
-            state: Mutex::new(State { length: Length::Undecided, filled: Vec::new(), complete: false, failed: None, waiting: Vec::new(), readers: 0 }),
+            state: Mutex::new(State { length: Length::Undecided, filled: Vec::new(), complete: false, failed: None, waiting: Vec::new(), readers: 0, on_zero_readers: None }),
             changed: Condvar::new(),
         }))
     }
@@ -205,6 +206,11 @@ impl Feed {
     /// changed), every waiting read having returned.
     pub fn readers(&self) -> usize {
         self.0.lock().readers
+    }
+
+    /// Invoked (outside the feed's lock) whenever the reader count drops from 1 to 0.
+    pub fn on_zero_readers(&self, f: impl Fn() + Send + Sync + 'static) {
+        self.0.lock().on_zero_readers = Some(Arc::new(f));
     }
 
     // Both sides.
@@ -323,10 +329,16 @@ pub struct FeedReader {
 
 impl Drop for FeedReader {
     fn drop(&mut self) {
-        self.feed.update(|s| {
+        let notify = {
+            let mut s = self.feed.0.lock();
             s.readers -= 1;
             s.waiting.retain(|w| w.0 != self.id);
-        });
+            (s.readers == 0).then(|| s.on_zero_readers.clone()).flatten()
+        };
+        self.feed.0.changed.notify_all();
+        if let Some(f) = notify {
+            f();
+        }
     }
 }
 
@@ -572,6 +584,27 @@ mod tests {
         assert_eq!(r.read(&mut b).unwrap(), 64);
         assert_eq!(r.read(&mut b).unwrap_err().to_string(), "the server went away");
         drop(w);
+        let _ = std::fs::remove_file(p);
+    }
+
+    #[test]
+    fn on_zero_readers_fires_only_on_last_drop_and_outside_the_lock() {
+        let p = file("zero-readers", &[1u8; 16]);
+        let f = Feed::new();
+        let hits = Arc::new(AtomicU64::new(0));
+        let (f_cb, hits_cb) = (f.clone(), hits.clone());
+        f.on_zero_readers(move || {
+            // Re-acquiring the feed's lock inside the callback proves it runs unlocked.
+            assert_eq!(f_cb.readers(), 0);
+            hits_cb.fetch_add(1, Ordering::SeqCst);
+        });
+        let c = f.canceller();
+        let r1 = f.reader(&p, &c);
+        let r2 = f.reader(&p, &c);
+        drop(r1);
+        assert_eq!(hits.load(Ordering::SeqCst), 0, "still one reader open");
+        drop(r2);
+        assert_eq!(hits.load(Ordering::SeqCst), 1, "last reader dropped");
         let _ = std::fs::remove_file(p);
     }
 }

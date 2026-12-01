@@ -2,6 +2,7 @@
 
 use std::cell::RefCell;
 use std::collections::VecDeque;
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use crate::state::State;
@@ -9,13 +10,40 @@ use player_core::{PlayState, Status};
 
 const HEARTBEAT: Duration = Duration::from_secs(10);
 const MAX_PENDING: usize = 32;
+const MAX_COUNTED: usize = 64;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Event {
+    pub token: u64,
     pub song_id: String,
     pub state: &'static str,
     pub time_ms: u64,
     pub duration_ms: u64,
+}
+
+static COUNTED: Mutex<VecDeque<u64>> = Mutex::new(VecDeque::new());
+
+/// Whether a successfully sent Plex timeline event has crossed Plex's play-counting threshold
+/// (half the track or four minutes), so a separate `/:/scrobble` would count the play twice.
+pub(super) fn counts(event: &Event) -> bool {
+    event.duration_ms > 0 && (event.time_ms.saturating_mul(2) >= event.duration_ms || event.time_ms >= 240_000)
+}
+
+/// Record that `/:/timeline` already reported `token` past the play-counting threshold while online.
+pub(crate) fn mark_counted(token: u64) {
+    let mut g = COUNTED.lock().unwrap_or_else(|e| e.into_inner());
+    if g.contains(&token) {
+        return;
+    }
+    if g.len() == MAX_COUNTED {
+        g.pop_front();
+    }
+    g.push_back(token);
+}
+
+/// Whether `token` was already counted online via `/:/timeline` (so `/:/scrobble` should be skipped).
+pub(crate) fn was_counted(token: u64) -> bool {
+    COUNTED.lock().unwrap_or_else(|e| e.into_inner()).contains(&token)
 }
 
 /// A slow or offline server only needs recent live state. Never accumulate an offline timeline.
@@ -25,6 +53,7 @@ pub(super) struct Pending(VecDeque<Event>);
 impl Pending {
     pub fn push(&mut self, event: Event) {
         if let Some(last) = self.0.back_mut()
+            && last.token == event.token
             && last.song_id == event.song_id
             && last.state == event.state
         {
@@ -93,7 +122,7 @@ impl Timeline {
             return;
         }
         self.stop(send);
-        let event = Event { song_id: song.into(), state, time_ms, duration_ms };
+        let event = Event { token, song_id: song.into(), state, time_ms, duration_ms };
         send(event.clone());
         self.0 = Some(Playing { token, event, sent: now });
     }
@@ -179,7 +208,7 @@ mod tests {
         let mut pending = Pending::default();
         for n in 0..MAX_PENDING + 1 {
             for time_ms in [0, 10_000] {
-                pending.push(Event { song_id: n.to_string(), state: "playing", time_ms, duration_ms: 20_000 });
+                pending.push(Event { token: n as u64, song_id: n.to_string(), state: "playing", time_ms, duration_ms: 20_000 });
             }
         }
         let events: Vec<_> = std::iter::from_fn(|| pending.pop()).collect();
@@ -187,5 +216,25 @@ mod tests {
         assert_eq!(events[0].song_id, "1");
         assert!(events.iter().all(|e| e.time_ms == 10_000));
         assert!(pending.is_empty());
+    }
+
+    #[test]
+    fn counted_tokens_track_online_threshold_and_evict_oldest() {
+        let short = Event { token: 900_001, song_id: "plex:s:1".into(), state: "playing", time_ms: 29_999, duration_ms: 60_000 };
+        let half = Event { time_ms: 30_000, ..short.clone() };
+        let four_min = Event { token: 900_002, song_id: "plex:s:2".into(), state: "playing", time_ms: 240_000, duration_ms: 900_000 };
+        let zero_dur = Event { duration_ms: 0, ..half.clone() };
+        assert!(!counts(&short) && !counts(&zero_dur));
+        assert!(counts(&half) && counts(&four_min));
+
+        let base = 10_000_000u64;
+        assert!(!was_counted(base));
+        mark_counted(base);
+        assert!(was_counted(base));
+        for i in 1..=MAX_COUNTED as u64 {
+            mark_counted(base + i);
+        }
+        assert!(!was_counted(base), "bounded ring evicts oldest token");
+        assert!(was_counted(base + MAX_COUNTED as u64));
     }
 }

@@ -909,12 +909,15 @@ fn count_listening(st: &Rc<State>, token: u64, position: f64, duration: f64, pla
     }
     if count {
         let uid = st.tokens.borrow().get(&token).copied();
-        let track_id = uid.and_then(|uid| st.queue.borrow().items().iter().find(|i| i.uid == uid).map(|i| i.track.id));
+        let track = uid.and_then(|uid| st.queue.borrow().items().iter().find(|i| i.uid == uid).map(|i| (i.track.id, i.track.remote_id.clone())));
         // A file played from outside the library (negative id) records nothing.
-        if let Some(id) = track_id.filter(|&id| id > 0) {
+        if let Some((id, remote_id)) = track.filter(|(id, _)| *id > 0) {
+            // Skip queueing `/:/scrobble` when Plex already counted this token online via `/:/timeline`.
+            let report = !remote_id.as_deref().is_some_and(crate::server::provider::is_plex_identity)
+                || !crate::server::timeline::was_counted(token);
             // Kept and tried again if the library cannot take it now.
             let ms = heard_ms(l.listened);
-            l.play = Some((id, crate::session::record_play(st, id, ms)));
+            l.play = Some((id, crate::session::record_play_with(st, id, ms, report)));
             l.written_ms = ms;
         }
     }

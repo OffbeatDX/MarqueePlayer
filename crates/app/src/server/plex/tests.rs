@@ -15,7 +15,7 @@ const PART: &str = "/library/parts/81/1708080808/file.flac";
 const MP3: &str = "/music/:/transcode/universal/start.mp3";
 const STOP: &str = "/video/:/transcode/universal/stop";
 
-pub(super) struct Response {
+pub(in crate::server) struct Response {
     method: &'static str,
     token: Option<&'static str>,
     path: &'static str,
@@ -24,7 +24,7 @@ pub(super) struct Response {
     data: Vec<u8>,
 }
 
-pub(super) fn reply(method: &'static str, path: &'static str, token: Option<&'static str>, status: u16, data: Value) -> Response {
+pub(in crate::server) fn reply(method: &'static str, path: &'static str, token: Option<&'static str>, status: u16, data: Value) -> Response {
     Response { method, path, token, status, headers: "Content-Type: application/json\r\n", data: data.to_string().into_bytes() }
 }
 
@@ -44,7 +44,7 @@ fn public_identity(machine: &str) -> Response {
     reply("GET", "/identity", None, 200, json!({"MediaContainer":{"machineIdentifier":machine}}))
 }
 
-pub(super) fn server(responses: Vec<Response>) -> (String, std::thread::JoinHandle<()>) {
+pub(in crate::server) fn server(responses: Vec<Response>) -> (String, std::thread::JoinHandle<()>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
     let thread = std::thread::spawn(move || {
@@ -75,6 +75,9 @@ pub(super) fn server(responses: Vec<Response>) -> (String, std::thread::JoinHand
             if reply.path == PART {
                 assert!(request.iter().any(|h| h.eq_ignore_ascii_case("Range: bytes=2-")));
                 assert!(request.iter().any(|h| h.eq_ignore_ascii_case("If-Range: \"abc\"")));
+            }
+            if reply.path.starts_with("/:/timeline?") {
+                assert!(request.iter().any(|h| h.eq_ignore_ascii_case("X-Plex-Session-Identifier: mock-77")), "missing session header: {request:?}");
             }
             write!(conn, "HTTP/1.1 {} Test\r\n{}", reply.status, reply.headers).unwrap();
             if reply.path != MP3 {
@@ -371,9 +374,11 @@ fn a_library_the_server_does_not_date_is_listed_at_every_sync() {
 
 #[test]
 fn hearts_preserve_other_ratings_and_play_reports_use_scoped_tracks() {
+    use std::sync::atomic::AtomicBool;
+
     let track = |rating: f64| json!({"size":1,"Metadata":[{"type":"track","ratingKey":"20","userRating":rating}]});
     let id = "plex:server-1:20";
-    let library = "/library/sections/3/all?type=10&X-Plex-Container-Start=0&X-Plex-Container-Size=500";
+    let library = "/library/sections/3/all?type=10&userRating=10&X-Plex-Container-Start=0&X-Plex-Container-Size=500";
     let (url, join) = server(vec![
         container("/identity", json!({"machineIdentifier":MACHINE})),
         container(library, json!({"size":3,"totalSize":3,"Metadata":[
@@ -383,21 +388,57 @@ fn hearts_preserve_other_ratings_and_play_reports_use_scoped_tracks() {
         container("/library/metadata/20", track(8.0)),
         container("/library/metadata/20", track(10.0)),
         reply("PUT", "/:/rate?identifier=com.plexapp.plugins.library&key=20&rating=-1", Some(TOKEN), 200, Value::Null),
-        reply("POST", "/:/timeline?ratingKey=20&key=%2Flibrary%2Fmetadata%2F20&state=playing&time=42000&duration=90000", Some(TOKEN), 200, Value::Null),
+        reply("POST", "/:/timeline?identifier=com.plexapp.plugins.library&ratingKey=20&key=%2Flibrary%2Fmetadata%2F20&state=playing&time=42000&duration=90000", Some(TOKEN), 200, Value::Null),
         reply("PUT", "/:/scrobble?identifier=com.plexapp.plugins.library&key=20", Some(TOKEN), 200, Value::Null),
     ]);
     let mut c = Client::new(&url, TOKEN, MACHINE, "mock").unwrap();
     c.select_library(Some("3")).unwrap();
     assert!(c.favourite("plex:other:20", true, &|| true).is_err());
     assert!(c.mark_played("plex:other:20", &|| true).is_err());
-    let view = c.favourites().unwrap();
-    assert_eq!(view[id].starred, Some(Some(123000)));
-    assert_eq!((view["plex:server-1:21"].starred, view["plex:server-1:22"].starred), (Some(None), Some(None)));
+    let starred = c.favourites(&AtomicBool::new(false)).unwrap().unwrap();
+    assert_eq!(starred.len(), 1);
+    assert_eq!(starred.get(id), Some(&123000));
     assert!(matches!(c.favourite(id, true, &|| false), Err(Error::ReadOnly(_))));
     c.favourite(id, true, &|| true).unwrap();
     c.favourite(id, false, &|| true).unwrap(); // another app's four stars
     c.favourite(id, false, &|| true).unwrap(); // five stars can be cleared
-    c.timeline(&crate::server::timeline::Event { song_id: id.into(), state: "playing", time_ms: 42000, duration_ms: 90000 }, &|| true).unwrap();
+    c.timeline(&crate::server::timeline::Event { token: 77, song_id: id.into(), state: "playing", time_ms: 42000, duration_ms: 90000 }, &|| true).unwrap();
     c.mark_played(id, &|| true).unwrap();
+    join.join().unwrap();
+}
+
+#[test]
+fn favourites_stops_early_when_cancelled() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    // Already cancelled before the first page: makes zero requests.
+    let (unused_url, unused_join) = server(vec![]);
+    let mut c = Client::new(&unused_url, TOKEN, MACHINE, "mock").unwrap();
+    c.select_library(Some("3")).unwrap();
+    assert_eq!(c.favourites(&AtomicBool::new(true)).unwrap(), None);
+    unused_join.join().unwrap();
+
+    // Cancelled mid-flight during page 1 of a 2-page listing: stops before requesting page 2.
+    let cancel = Arc::new(AtomicBool::new(false));
+    let cancel_in_server = cancel.clone();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let join = std::thread::spawn(move || {
+        for expected in ["/identity", "/library/sections/3/all?type=10&userRating=10&X-Plex-Container-Start=0&X-Plex-Container-Size=500"] {
+            let (mut conn, _) = listener.accept().unwrap();
+            let req: Vec<String> = BufReader::new(&conn).lines().map(Result::unwrap).take_while(|l| !l.is_empty()).collect();
+            assert_eq!(req[0], format!("GET {expected} HTTP/1.1"));
+            let body = if expected == "/identity" {
+                json!({"MediaContainer":{"machineIdentifier":MACHINE}}).to_string()
+            } else {
+                cancel_in_server.store(true, Ordering::Relaxed);
+                json!({"MediaContainer":{"size":1,"totalSize":2,"offset":0,"Metadata":[{"type":"track","ratingKey":"20","userRating":10.0,"lastRatedAt":123}]}}).to_string()
+            };
+            write!(conn, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).unwrap();
+        }
+    });
+    let mut c = Client::new(&url, TOKEN, MACHINE, "mock").unwrap();
+    c.select_library(Some("3")).unwrap();
+    assert_eq!(c.favourites(&cancel).unwrap(), None);
     join.join().unwrap();
 }

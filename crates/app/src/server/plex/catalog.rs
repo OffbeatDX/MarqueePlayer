@@ -1,8 +1,9 @@
 //! Map Plex library sections, albums and tracks into the existing remote catalog.
 //! Plex serializes some integer fields as strings, especially in older libraries.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use library::remote::{RemoteAlbum, RemoteSong};
 use serde_json::Value;
@@ -63,7 +64,7 @@ impl Client {
         }
         let path = format!("/library/sections/{section}/all?type=9");
         let mut albums = Vec::new();
-        self.pages(&path, offset, size, None, |row| {
+        self.pages(&path, offset, size, None, None, |row| {
             let id = self.scoped(&rating_key(row, "album")?);
             let album = RemoteAlbum {
                 id,
@@ -91,7 +92,7 @@ impl Client {
         let mut album = listed.album.clone();
         let path = format!("/library/metadata/{key}/children");
         let mut seen = HashSet::new();
-        self.pages(&path, 0, u32::MAX, Some(listed.song_count), |row| {
+        self.pages(&path, 0, u32::MAX, Some(listed.song_count), None, |row| {
             let id = self.scoped(&rating_key(row, "track")?);
             if !seen.insert(id.clone()) {
                 return Err(bad("duplicate track in Plex album listing"));
@@ -127,18 +128,20 @@ impl Client {
     }
 
     /// Ratings are personal changes and may leave the library's scan revision unchanged.
-    /// Record only tracks actually listed in the selected section. A failed page discards the view.
-    pub(in crate::server) fn favourites(&self) -> Result<crate::server::write::View, Error> {
+    /// Query only five-star tracks (`userRating=10`); returns `Ok(None)` when cancelled.
+    pub(in crate::server) fn favourites(&self, cancel: &AtomicBool) -> Result<Option<HashMap<String, i64>>, Error> {
         let key = self.library_key.as_deref().filter(|key| is_id(key)).ok_or_else(|| bad("missing Plex music library"))?;
-        let mut view = crate::server::write::View::new();
-        self.pages(&format!("/library/sections/{key}/all?type=10"), 0, u32::MAX, None, |row| {
+        let mut starred_tracks = HashMap::new();
+        let completed = self.pages(&format!("/library/sections/{key}/all?type=10&userRating=10"), 0, u32::MAX, None, Some(cancel), |row| {
             let id = self.scoped(&rating_key(row, "track")?);
-            if view.insert(id, library::marks::Seen { starred: Some(starred(row)) }).is_some() {
+            if let Some(at) = starred(row)
+                && starred_tracks.insert(id, at).is_some()
+            {
                 return Err(bad("duplicate track in Plex rating listing"));
             }
             Ok(())
         })?;
-        Ok(view)
+        Ok(completed.then_some(starred_tracks))
     }
 
     fn thumb(&self, item: &Value) -> Option<String> {
@@ -147,14 +150,21 @@ impl Client {
 
     // Fill the caller's requested window even if Plex caps a response below our page size.
     // A server ignoring offsets or returning fewer rows than it counts cannot authorize removal.
-    fn pages(&self, path: &str, mut offset: u32, mut remaining: u32, expected: Option<u32>, mut visit: impl FnMut(&Value) -> Result<(), Error>) -> Result<(), Error> {
+    // Returns `Ok(false)` when stopped via `cancel`.
+    fn pages(&self, path: &str, mut offset: u32, mut remaining: u32, expected: Option<u32>, cancel: Option<&AtomicBool>, mut visit: impl FnMut(&Value) -> Result<(), Error>) -> Result<bool, Error> {
         const PAGE_SIZE: u32 = 500;
         let sep = if path.contains('?') { '&' } else { '?' };
         let mut previous_total = None;
         while remaining > 0 {
+            if cancel.is_some_and(|c| c.load(Ordering::Relaxed)) {
+                return Ok(false);
+            }
             let ask = remaining.min(PAGE_SIZE);
             let url = format!("{path}{sep}X-Plex-Container-Start={offset}&X-Plex-Container-Size={ask}");
             let container = self.json(&url)?;
+            if cancel.is_some_and(|c| c.load(Ordering::Relaxed)) {
+                return Ok(false);
+            }
             let rows = items(&container, "Metadata")?;
             let count = u32::try_from(rows.len()).map_err(|_| bad("invalid Plex page size"))?;
             let end = offset.checked_add(count).ok_or_else(|| bad("invalid Plex page range"))?;
@@ -181,7 +191,7 @@ impl Client {
             previous_total = total;
             offset = end;
         }
-        Ok(())
+        Ok(true)
     }
 }
 

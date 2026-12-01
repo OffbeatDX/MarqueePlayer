@@ -98,6 +98,12 @@ impl Client {
         Ok(())
     }
 
+    pub(super) fn set_discovered_routes(&mut self, urls: &[String], active_index: usize) -> Result<(), Error> {
+        let routes = routes::Routes::discovered_at(urls, active_index)?;
+        *self.routes.lock().unwrap_or_else(|e| e.into_inner()) = Arc::new(routes);
+        Ok(())
+    }
+
     pub(super) fn refresh_routes_from(&self, verified: &Self) -> Result<(), Error> {
         if !self.same_credentials(verified) {
             return Err(bad("Plex sign-in changed during address refresh"));
@@ -133,17 +139,21 @@ impl Client {
     }
 
     fn request_at<T>(&self, base: &str, path: &str, accept: &str, timeout_ms: u32, token: Option<&str>, send: impl FnOnce(&Request) -> T) -> T {
+        self.request_at_headers(base, path, &[accept], timeout_ms, token, send)
+    }
+
+    fn request_at_headers<T>(&self, base: &str, path: &str, extra: &[&str], timeout_ms: u32, token: Option<&str>, send: impl FnOnce(&Request) -> T) -> T {
         let url = format!("{base}{path}");
-        with_headers(accept, &self.client_id, token, |headers| {
+        with_headers(extra, &self.client_id, token, |headers| {
             send(&Request { method: "GET", url: &url, headers, body: &[], user_agent: subsonic::CLIENT_NAME, timeout_ms })
         })
     }
 
     /// A write may have reached PMS even if the reply was lost. Select a verified origin
     /// first and send only once. Other operations can rediscover a failed route afterwards.
-    pub(in crate::server) fn verified_request<T>(&self, method: &str, path: &str, accept: &str, send: impl FnOnce(&Request) -> Result<T, Error>) -> Result<T, Error> {
+    pub(in crate::server) fn verified_request<T>(&self, method: &str, path: &str, extra: &[&str], send: impl FnOnce(&Request) -> Result<T, Error>) -> Result<T, Error> {
         let base = self.verified_route()?;
-        let result = self.request_at(&base, path, accept, subsonic::TIMEOUT_MS, Some(&self.token), |r| send(&Request { method, ..*r }));
+        let result = self.request_at_headers(&base, path, extra, subsonic::TIMEOUT_MS, Some(&self.token), |r| send(&Request { method, ..*r }));
         if result.as_ref().is_err_and(routes::lost_route) {
             self.route_failed(&base);
         }
@@ -223,11 +233,13 @@ fn bad(message: &'static str) -> Error {
 }
 
 /// The same device identity appears in account authorization, discovery and PMS requests.
-fn with_headers<T>(accept: &str, client_id: &str, token: Option<&str>, send: impl FnOnce(&[&str]) -> T) -> T {
+fn with_headers<T>(extra: &[&str], client_id: &str, token: Option<&str>, send: impl FnOnce(&[&str]) -> T) -> T {
     let id = format!("X-Plex-Client-Identifier: {}", client_id);
     let platform = format!("X-Plex-Platform: {}", std::env::consts::OS);
     let token = token.map(|t| format!("X-Plex-Token: {}", t));
-    let mut headers = vec![accept, "X-Plex-Product: Marquee Player", concat!("X-Plex-Version: ", env!("APP_VERSION")), &platform, &id];
+    let mut headers = Vec::with_capacity(extra.len() + 5);
+    headers.extend_from_slice(extra);
+    headers.extend(["X-Plex-Product: Marquee Player", concat!("X-Plex-Version: ", env!("APP_VERSION")), &platform, &id]);
     headers.extend(token.as_deref());
     send(&headers)
 }
@@ -251,4 +263,4 @@ fn media_path(path: &str, prefix: &str) -> bool {
 }
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;

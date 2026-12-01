@@ -18,6 +18,7 @@ pub(super) struct Routes {
 struct Selection {
     index: usize,
     verified: bool,
+    epoch: u64,
 }
 
 impl Routes {
@@ -26,21 +27,35 @@ impl Routes {
     }
 
     pub(super) fn discovered(primary: &str, alternatives: &[String]) -> Result<Self, Error> {
+        let mut all = Vec::with_capacity(1 + alternatives.len());
+        all.push(primary.to_owned());
+        all.extend(alternatives.iter().cloned());
+        Self::discovered_at(&all, 0).inspect(|r| {
+            r.selection.lock().unwrap_or_else(|e| e.into_inner()).verified = false;
+        })
+    }
+
+    /// Preserve discovered URLs in original priority order (LAN/direct before relay) while
+    /// marking `active_index` (in `candidates`) as the currently verified runtime route.
+    pub(super) fn discovered_at(candidates: &[String], active_index: usize) -> Result<Self, Error> {
         let eligible = |url: &str| {
             !url.contains(['?', '#', '\\'])
                 && http_client::normalize_base_url(url, &[]).as_deref() == Some(url)
                 && (url.starts_with("https://") || super::cloud::lan_address(url))
         };
-        if !eligible(primary) {
+        let Some(first) = candidates.first() else { return Err(Error::BadUrl) };
+        if !eligible(first) {
             return Err(Error::BadUrl);
         }
-        let mut urls = vec![primary.to_owned()];
-        for url in alternatives {
+        let active_url = candidates.get(active_index).map(String::as_str);
+        let mut urls = vec![first.clone()];
+        for url in &candidates[1..] {
             if eligible(url) && !urls.contains(url) {
                 urls.push(url.clone());
             }
         }
-        Ok(Self { urls, discovered: true, selection: Mutex::default() })
+        let index = active_url.and_then(|u| urls.iter().position(|x| x == u)).unwrap_or(0);
+        Ok(Self { urls, discovered: true, selection: Mutex::new(Selection { index, verified: true, epoch: 0 }) })
     }
 
     pub(super) fn primary(&self) -> &str {
@@ -49,6 +64,12 @@ impl Routes {
 
     pub(super) fn alternatives(&self) -> Option<&[String]> {
         self.discovered.then_some(&self.urls[1..])
+    }
+
+    #[cfg(test)]
+    pub(super) fn selected_url(&self) -> String {
+        let index = self.selection.lock().unwrap_or_else(|e| e.into_inner()).index;
+        self.urls[index].clone()
     }
 
     pub(super) fn connected(&self) {
@@ -65,25 +86,33 @@ impl Routes {
         if self.urls[selected.index] == url {
             selected.verified = false;
             selected.index = (selected.index + 1) % self.urls.len();
+            selected.epoch += 1;
         }
     }
 
-    // Serialize discovery across catalog, cover, reporting and playback workers. Network
-    // requests to an already verified server do not hold this lock.
+    // Probe outside `self.selection` so blocking `/identity` network I/O never stalls other
+    // workers reading or updating route state. When `force_check` is true (e.g. `verify_machine`),
+    // probe from index 0 (LAN/direct first) so returning to LAN moves off a relay.
     fn resolve(&self, client: &Client, force_check: bool, tried: &[&str], deadline: Instant) -> Result<&str, Error> {
-        let mut selected = self.selection.lock().unwrap_or_else(|e| e.into_inner());
-        let current = self.urls[selected.index].as_str();
-        if selected.verified && !force_check && !self.recheck_on_reuse(current) && !tried.contains(&current) {
-            return Ok(current);
-        }
-        selected.verified = false;
+        let (start, start_epoch) = {
+            let selected = self.selection.lock().unwrap_or_else(|e| e.into_inner());
+            let current = self.urls[selected.index].as_str();
+            if selected.verified && !force_check && !self.recheck_on_reuse(current) && !tried.contains(&current) {
+                return Ok(current);
+            }
+            (if force_check { 0 } else { selected.index }, selected.epoch)
+        };
         let mut last = Error::Network("no reachable address for this Plex server".into());
         for offset in 0..self.urls.len() {
-            let index = (selected.index + offset) % self.urls.len();
+            let index = (start + offset) % self.urls.len();
             let url = self.urls[index].as_str();
             if Instant::now() >= deadline {
                 // A long list of dead LAN addresses must not starve the later relay.
-                selected.index = index;
+                let mut selected = self.selection.lock().unwrap_or_else(|e| e.into_inner());
+                if selected.epoch == start_epoch {
+                    selected.index = index;
+                    selected.verified = false;
+                }
                 break;
             }
             if tried.contains(&url) {
@@ -95,12 +124,19 @@ impl Routes {
             let timeout = if self.discovered && self.urls.len() > 1 { 1500 } else { 5000 };
             match client.check_identity_at(url, timeout, token) {
                 Ok(()) => {
-                    selected.index = index;
-                    selected.verified = true;
+                    let mut selected = self.selection.lock().unwrap_or_else(|e| e.into_inner());
+                    if selected.epoch == start_epoch {
+                        selected.index = index;
+                        selected.verified = true;
+                    }
                     return Ok(url);
                 }
                 Err(e) => last = e,
             }
+        }
+        let mut selected = self.selection.lock().unwrap_or_else(|e| e.into_inner());
+        if selected.epoch == start_epoch {
+            selected.verified = false;
         }
         Err(last)
     }
@@ -234,7 +270,7 @@ mod tests {
         let (alternate, b) = server(vec![identity("music"), reply("GET", "/next", Some("token"), 200, json!({"MediaContainer":{"size":0}}))]);
         let mut client = Client::new(&primary, "token", "music", "desktop").unwrap();
         client.restore_routes(&[alternate]).unwrap();
-        let result = client.verified_request("POST", "/event", "Accept: application/json", |req| {
+        let result = client.verified_request("POST", "/event", &["Accept: application/json"], |req| {
             let response = http_client::request_bytes_same_server(req).map_err(|e| Error::Network(e.to_string()))?;
             Err::<(), _>(super::super::status_error(response.status))
         });
@@ -243,5 +279,30 @@ mod tests {
         for thread in [a, b] {
             thread.join().unwrap();
         }
+    }
+
+    #[test]
+    fn verify_machine_recovers_from_relay_back_to_lan_when_lan_returns() {
+        let (lan, a) = server(vec![
+            reply("GET", "/identity", None, 503, json!({})),
+            identity("music"),
+            identity("music"),
+            reply("GET", "/back-on-lan", Some("token"), 200, json!({"MediaContainer":{"size":2}})),
+        ]);
+        let (relay, b) = server(vec![
+            identity("music"),
+            reply("GET", "/while-away", Some("token"), 200, json!({"MediaContainer":{"size":1}})),
+        ]);
+        let mut client = Client::new(&lan, "token", "music", "desktop").unwrap();
+        client.restore_routes(std::slice::from_ref(&relay)).unwrap();
+        // LAN fails, so reads fall back to the relay.
+        assert_eq!(client.json("/while-away").unwrap()["size"], 1);
+        assert_eq!(client.routes().selected_url(), relay);
+        // LAN is reachable again: verify_machine() probes index 0 first and switches back off the relay.
+        client.verify_machine().unwrap();
+        assert_eq!(client.routes().selected_url(), lan);
+        assert_eq!(client.json("/back-on-lan").unwrap()["size"], 2);
+        a.join().unwrap();
+        b.join().unwrap();
     }
 }

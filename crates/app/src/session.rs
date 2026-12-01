@@ -80,10 +80,17 @@ impl Saved {
 /// A play counted of track `id` (in the library), heard for `listened_ms` so far: written now,
 /// waiting for a scan's batch as the app's writes do; if it cannot be, the pill says so once and
 /// later saves write it. Returns its time (`plays.played_at`), which `heard` finds it by.
+#[cfg(feature = "bench")]
 pub fn record_play(st: &Rc<State>, id: i64, listened_ms: i64) -> i64 {
+    record_play_with(st, id, listened_ms, true)
+}
+
+/// Like `record_play`, letting the caller suppress queueing a server scrobble (e.g. when a Plex
+/// track was already counted online via `/:/timeline`).
+pub fn record_play_with(st: &Rc<State>, id: i64, listened_ms: i64, report_to_server: bool) -> i64 {
     let at = library::db::now();
     let play = library::query::Play { track: id, at, listened_ms: Some(listened_ms) };
-    let destination = play_destination(&st.settings.borrow(), &st.db).ok().flatten();
+    let destination = if report_to_server { play_destination(&st.settings.borrow(), &st.db).ok().flatten() } else { None };
     st.session.borrow_mut().plays.push_back((play, destination));
     if !save_plays(st, true) {
         crate::views::flash(st, &tr!("Could not count the play: the library cannot be written now. It is tried again"));
@@ -318,5 +325,35 @@ mod tests {
         let queued = library::marks::queued_plays(&db, 10).unwrap();
         assert_eq!(queued.len(), 1);
         assert_eq!(queued[0].played_at, 2_000);
+    }
+
+    #[test]
+    fn plex_online_timeline_counted_play_skips_scrobble_queue_while_offline_queues_it() {
+        let db = library::db::open_in_memory().unwrap();
+        db.execute_batch(
+            "INSERT INTO remote_server (id, identity, connected_at) VALUES (1, 'plex:machine', 0);
+             INSERT INTO albums (id, key, title, album_artist, folder, added_at, first_seen) VALUES (1, 'a', 'Album', 'Artist', '/a', 1, 1);
+             INSERT INTO tracks (id, path, album_id, title, artist, duration, mtime, size, added_at, remote_id)
+                 VALUES (1, '/a/1.flac', 1, 'Track', 'Artist', 60, 1, 1, 1, 'plex:machine:7');",
+        ).unwrap();
+        let settings = Settings { plex_plays: true, plex_write_scope: "user-a".into(), ..Settings::default() };
+        let mut saved = Saved::default();
+
+        // Online: `/:/timeline` already crossed the threshold for token 42001 -> report = false.
+        crate::server::timeline::mark_counted(42_001);
+        assert!(crate::server::timeline::was_counted(42_001));
+        saved.plays.push_back(((1, 10).into(), None));
+        assert_eq!(saved.persist_plays(&db, &settings).unwrap(), (1, false));
+        assert_eq!(library::query::play_count(&db, 1).unwrap(), 1);
+        assert_eq!(library::marks::queued_plays(&db, 10).unwrap().len(), 0);
+
+        // Offline / timeline failed for token 42002 -> report = true -> queues `/:/scrobble`.
+        assert!(!crate::server::timeline::was_counted(42_002));
+        saved.plays.push_back(((1, 20).into(), play_destination(&settings, &db).unwrap()));
+        assert_eq!(saved.persist_plays(&db, &settings).unwrap(), (1, true));
+        assert_eq!(library::query::play_count(&db, 1).unwrap(), 2);
+        let queued = library::marks::queued_plays(&db, 10).unwrap();
+        assert_eq!(queued.len(), 1);
+        assert_eq!(queued[0].played_at, 20_000);
     }
 }

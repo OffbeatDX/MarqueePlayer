@@ -76,7 +76,7 @@ impl Pin {
 
 fn request(api: &str, client_id: &str, method: &str, path: &str, token: Option<&str>) -> Result<Value, &'static str> {
     let url = format!("{api}{path}");
-    let reply = with_headers("Accept: application/json", client_id, token, |headers| {
+    let reply = with_headers(&["Accept: application/json"], client_id, token, |headers| {
         http_client::request_bytes_same_server(&Request { method, url: &url, headers, body: &[], user_agent: subsonic::CLIENT_NAME, timeout_ms: 8000 })
     }).map_err(|_| tr_noop!("Could not reach Plex. Check your connection and try again."))?;
     match reply.status {
@@ -209,8 +209,7 @@ impl Resource {
             client.routes().connected();
             match client.check_music_access(read_ms) {
                 Ok(_) => {
-                    client.restore_routes(&self.urls).map_err(|_| BAD_REPLY)?;
-                    client.routes().connected();
+                    client.set_discovered_routes(&self.urls, index).map_err(|_| BAD_REPLY)?;
                     return Ok((client, info, self.token.clone()));
                 }
                 Err(Error::NotPermitted(message)) if message == "no accessible Plex music libraries" => return Err(tr_noop!("This Plex server has no music library you can access.")),

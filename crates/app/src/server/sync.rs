@@ -246,10 +246,11 @@ pub fn run(job: &Job, tell: &(dyn Fn(Step) + Sync)) -> Outcome {
         && s.server_scan == status.last_scan
     {
         return match up_to_date_view(job, &conn) {
-            Ok(values) => {
+            Ok(Some(values)) => {
                 snapshot.values = values;
                 Outcome::UpToDate(snapshot)
             }
+            Ok(None) => Outcome::Stopped,
             Err(e) => Outcome::Server(e),
         };
     }
@@ -492,26 +493,39 @@ fn same_server(client: &Client, earlier: &str, conn: &rusqlite::Connection, list
 }
 
 /// The stars the server has now, when the catalog is not listed again (favourites synced): every
-/// song kept known starred or not. A sign-in refused is the sync's error; any other leaves the
-/// view empty (the pass then only sends what changed here).
-fn up_to_date_view(job: &Job, conn: &rusqlite::Connection) -> Result<View, Error> {
+/// song kept known starred or not. `Ok(None)` when stopped; a sign-in refused is the sync's error;
+/// any other leaves the view empty (the pass then only sends what changed here).
+fn up_to_date_view(job: &Job, conn: &rusqlite::Connection) -> Result<Option<View>, Error> {
     if !job.marks {
-        return Ok(View::new());
+        return Ok(Some(View::new()));
     }
-    let client = match &job.client {
-        Client::Plex(c) => return c.favourites(),
-        Client::Subsonic(c) => c,
+    let kept = || -> Vec<String> {
+        conn.prepare("SELECT id FROM remote_songs").and_then(|mut st| st.query_map([], |r| r.get(0))?.collect()).unwrap_or_default()
     };
-    match client.starred2(None) {
-        Ok(s) => {
-            let kept: Vec<String> = conn.prepare("SELECT id FROM remote_songs").and_then(|mut st| st.query_map([], |r| r.get(0))?.collect()).unwrap_or_default();
-            Ok(crate::server::write::view_of_starred(kept, &s.song))
-        }
-        Err(e) if is_sign_in(&e) => Err(e),
-        Err(e) => {
-            log::info!("server sync: the server's stars not read ({})", crate::server::class(&e));
-            Ok(View::new())
-        }
+    match &job.client {
+        Client::Plex(c) => match c.favourites(&job.cancel) {
+            Ok(Some(starred)) => {
+                let mut v: View = kept().into_iter().map(|id| (id, library::marks::Seen { starred: Some(None) })).collect();
+                for (id, at) in starred {
+                    v.insert(id, library::marks::Seen { starred: Some(Some(at)) });
+                }
+                Ok(Some(v))
+            }
+            Ok(None) => Ok(None),
+            Err(e) if is_sign_in(&e) => Err(e),
+            Err(e) => {
+                log::info!("server sync: the server's stars not read ({})", crate::server::class(&e));
+                Ok(Some(View::new()))
+            }
+        },
+        Client::Subsonic(c) => match c.starred2(None) {
+            Ok(s) => Ok(Some(crate::server::write::view_of_starred(kept(), &s.song))),
+            Err(e) if is_sign_in(&e) => Err(e),
+            Err(e) => {
+                log::info!("server sync: the server's stars not read ({})", crate::server::class(&e));
+                Ok(Some(View::new()))
+            }
+        },
     }
 }
 

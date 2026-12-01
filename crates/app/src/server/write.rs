@@ -329,14 +329,7 @@ fn flush_plays_while(conn: &Connection, client: &Reporter, live: &dyn Fn() -> bo
                     return Ok((sent, Some(e)));
                 }
             }
-            if matches!(&client.client, Client::Plex(_)) {
-                let tx = library::db::write(conn)?;
-                if !live() { return Ok((sent, None)); }
-                marks::unqueue_play(&tx, p.id)?;
-                tx.commit()?;
-            } else {
-                marks::unqueue_play(conn, p.id)?;
-            }
+            marks::unqueue_play(conn, p.id)?;
         }
     }
 }
@@ -435,6 +428,22 @@ impl Work {
         }
         self.sending_timeline = false;
     }
+
+    fn apply_writes(&mut self, writes: Writes) {
+        // A kind turned off stops what is being sent at once (not after the pass or the plays
+        // under way); what the switches still allow goes again.
+        let marks_off = self.writes.marks && !writes.marks;
+        let plays_off = self.writes.plays && !writes.plays;
+        if marks_off || plays_off {
+            self.generation += 1;
+            if plays_off {
+                self.timelines = Pending::default();
+                self.now_playing = None;
+            }
+            self.plays = true;
+        }
+        self.writes = Writes { playlists: false, ..writes };
+    }
 }
 
 struct Shared {
@@ -468,7 +477,11 @@ fn send_timelines() {
             }
         };
         let live = || lock().is_some_and(|g| g.generation == generation);
-        let result = if live() { client.timeline(&event, &live) } else { Ok(()) };
+        let sent = live();
+        let result = if sent { client.timeline(&event, &live) } else { Ok(()) };
+        if sent && result.is_ok() && super::timeline::counts(&event) {
+            super::timeline::mark_counted(event.token);
+        }
         if let Err(e) = &result {
             log::debug!("server: timeline not reported ({})", crate::server::class(e));
         }
@@ -574,17 +587,7 @@ pub fn set_client(client: Option<Client>, writes: Writes) {
 
 /// The kinds of write the switches allow (Settings > Library > Server).
 pub fn set_writes(writes: Writes) {
-    kick(|w| {
-        // A kind turned off stops what is being sent at once (not after the pass or the plays
-        // under way); what the switches still allow goes again.
-        if (w.writes.marks && !writes.marks) || (w.writes.plays && !writes.plays) {
-            w.generation += 1;
-            w.timelines = Pending::default();
-            w.now_playing = None;
-            w.plays = true;
-        }
-        w.writes = Writes { playlists: false, ..writes };
-    });
+    kick(|w| w.apply_writes(writes));
 }
 
 /// The writes the settings allow.
@@ -763,7 +766,7 @@ mod tests {
     fn live_timelines_run_independently_and_shed_stale_events_after_failure() {
         let client = super::super::plex::Client::new("http://127.0.0.1:1", "token", "machine", "test-client").unwrap();
         let mut work = Work { client: Some(Client::Plex(client)), writes: Writes { plays: true, ..Writes::NONE }, ..Work::default() };
-        let event = |state| Event { song_id: "plex:machine:7".into(), state, time_ms: 1, duration_ms: 10 };
+        let event = |state| Event { token: 1, song_id: "plex:machine:7".into(), state, time_ms: 1, duration_ms: 10 };
         work.timelines.push(event("buffering"));
         assert!(work.idle(), "a live event alone need not wake the durable writer");
         work.plays = true;
@@ -1157,5 +1160,49 @@ mod tests {
         assert_eq!(f.mock.requests(), ["getScanStatus"]);
         assert_eq!(f.writes_sent(), 0);
         assert_eq!((f.server("al1-1"), f.server("al1-2")), (false, false), "nothing changed there");
+    }
+
+    #[test]
+    fn turning_off_marks_alone_preserves_pending_timelines_and_now_playing() {
+        let mut w = Work { writes: Writes { marks: true, plays: true, playlists: false }, ..Work::default() };
+        w.timelines.push(Event { token: 7, song_id: "plex:m:1".into(), state: "playing", time_ms: 1000, duration_ms: 30_000 });
+        w.now_playing = Some("song-1".into());
+        w.apply_writes(Writes { marks: false, plays: true, playlists: false });
+        assert_eq!(w.generation, 1);
+        assert!(!w.timelines.is_empty(), "marks off must not drop live Plex timelines");
+        assert_eq!(w.now_playing.as_deref(), Some("song-1"));
+
+        w.apply_writes(Writes { marks: false, plays: false, playlists: false });
+        assert_eq!(w.generation, 2);
+        assert!(w.timelines.is_empty(), "plays off clears live timelines");
+        assert!(w.now_playing.is_none());
+    }
+
+    #[test]
+    fn plex_scrobble_unqueues_even_when_generation_bumps_mid_flight() {
+        let db = library::db::open_in_memory().unwrap();
+        db.execute_batch(
+            "INSERT INTO remote_server (id, identity, connected_at) VALUES (1, 'plex:server-1', 0);
+             INSERT INTO albums (id, key, title, album_artist, folder, added_at, first_seen) VALUES (1, 'a', 'Album', 'Artist', '/a', 1, 1);
+             INSERT INTO tracks (id, path, album_id, title, artist, duration, mtime, size, added_at, remote_id)
+                 VALUES (1, '/a/1.flac', 1, 'Track', 'Artist', 60, 1, 1, 1, 'plex:server-1:20');",
+        ).unwrap();
+        library::marks::queue_play(&db, 1, 1_700_000_000).unwrap();
+        let (url, join) = crate::server::plex::tests::server(vec![
+            crate::server::plex::tests::reply("GET", "/identity", Some("tok"), 200, serde_json::json!({"MediaContainer":{"machineIdentifier":"server-1"}})),
+            crate::server::plex::tests::reply("PUT", "/:/scrobble?identifier=com.plexapp.plugins.library&key=20", Some("tok"), 200, serde_json::Value::Null),
+        ]);
+        let plex = crate::server::plex::Client::new(&url, "tok", "server-1", "mock").unwrap();
+        let reporter = Reporter::new(Client::Plex(plex), Writes { marks: false, plays: true, playlists: false }, SentFavourites::default());
+        // live() returns true for the pre-loop check and the transport check inside report_with, then false.
+        let calls = std::cell::Cell::new(0);
+        let live = || {
+            let n = calls.get() + 1;
+            calls.set(n);
+            n <= 2
+        };
+        assert_eq!(flush_plays_while(&db, &reporter, &live).unwrap(), (1, None));
+        assert_eq!(library::marks::queued_count(&db).unwrap(), 0, "already-sent play must be unqueued");
+        join.join().unwrap();
     }
 }

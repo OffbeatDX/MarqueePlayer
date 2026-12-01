@@ -20,7 +20,11 @@ impl Client {
     }
 
     fn report(&self, method: &str, path: &str, live: &dyn Fn() -> bool) -> Result<(), Error> {
-        self.verified_request(method, path, "Accept: application/json", |req| {
+        self.report_with(method, path, &["Accept: application/json"], live)
+    }
+
+    fn report_with(&self, method: &str, path: &str, headers: &[&str], live: &dyn Fn() -> bool) -> Result<(), Error> {
+        self.verified_request(method, path, headers, |req| {
             // Rediscovering a route can take time. Check the account and switch after that
             // work, immediately before handing a write to the transport.
             if !live() { return Err(Error::ReadOnly("reporting disabled")); }
@@ -57,6 +61,12 @@ impl Client {
         let key = self.track_key(&event.song_id)?;
         let state = event.state;
         let path = http_client::encode(&format!("/library/metadata/{key}"));
-        self.report("POST", &format!("/:/timeline?ratingKey={key}&key={path}&state={state}&time={}&duration={}", event.time_ms, event.duration_ms), live)
+        let session = format!("X-Plex-Session-Identifier: {}-{}", self.client_id(), event.token);
+        self.report_with(
+            "POST",
+            &format!("/:/timeline?identifier={LIBRARY}&ratingKey={key}&key={path}&state={state}&time={}&duration={}", event.time_ms, event.duration_ms),
+            &["Accept: application/json", session.as_str()],
+            live,
+        )
     }
 }

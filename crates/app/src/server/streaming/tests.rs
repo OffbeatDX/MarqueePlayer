@@ -985,3 +985,78 @@ fn a_chunked_mp3_transcode_can_play_before_the_encoding_finishes() {
     assert_eq!(mock.streams().len(), 1);
     assert!(s.shutdown_and_wait(Duration::from_secs(5)));
 }
+
+#[test]
+fn dropping_last_reader_after_keep_stops_a_stalled_plex_transcode() {
+    use std::io::{BufRead, BufReader};
+    use std::net::TcpListener;
+
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let started_session: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));
+    let stopped_session: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));
+    let release = Arc::new((Mutex::new(false), Condvar::new()));
+    let (started_s, stopped_s, rel_s) = (started_session.clone(), stopped_session.clone(), release.clone());
+    let server = std::thread::spawn(move || {
+        let mut workers = Vec::new();
+        for _ in 0..3 {
+            let (mut conn, _) = listener.accept().unwrap();
+            let req: Vec<String> = BufReader::new(&conn).lines().map(Result::unwrap).take_while(|l| !l.is_empty()).collect();
+            let path = req[0].strip_prefix("GET ").unwrap().strip_suffix(" HTTP/1.1").unwrap().to_owned();
+            if path == "/identity" {
+                let body = r#"{"MediaContainer":{"machineIdentifier":"m1"}}"#;
+                write!(conn, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).unwrap();
+            } else if path.starts_with("/music/:/transcode/universal/start.mp3") {
+                let (_, sess) = path.rsplit_once("&session=").unwrap();
+                *started_s.lock().unwrap() = Some(sess.to_owned());
+                let rel = rel_s.clone();
+                workers.push(std::thread::spawn(move || {
+                    let _ = write!(conn, "HTTP/1.1 200 OK\r\nContent-Type: audio/mpeg\r\nConnection: close\r\n\r\n");
+                    let _ = conn.flush();
+                    let (lock, cv) = &*rel;
+                    let mut done = lock.lock().unwrap();
+                    let until = Instant::now() + Duration::from_secs(10);
+                    while !*done && Instant::now() < until {
+                        done = cv.wait_timeout(done, until.saturating_duration_since(Instant::now())).unwrap().0;
+                    }
+                }));
+            } else if path.starts_with("/video/:/transcode/universal/stop?session=") {
+                let sess = path.strip_prefix("/video/:/transcode/universal/stop?session=").unwrap().to_owned();
+                *stopped_s.lock().unwrap() = Some(sess);
+                write!(conn, "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").unwrap();
+                let (lock, cv) = &*rel_s;
+                *lock.lock().unwrap() = true;
+                cv.notify_all();
+            } else {
+                panic!("unexpected Plex request: {path}");
+            }
+        }
+        for w in workers {
+            let _ = w.join();
+        }
+    });
+
+    let plex = crate::server::plex::Client::new(&url, "tok", "m1", "mock").unwrap();
+    let mut cfg = Config::new(dir("plex-skip-stalled"), DEFAULT_CAP);
+    cfg.read_timeout_ms = 5_000;
+    let s = Streamer::new(cfg);
+    s.set_client(Some(Client::Plex(plex)));
+    s.set_quality(Some(128));
+    let i = StreamInfo { song_id: "plex:m1:20".into(), suffix: Some("flac".into()), size: 500_000, ..Default::default() };
+    let req = s.request(1, &i).unwrap();
+    let feed = feed_of(&req);
+    let cancel = feed.canceller();
+    let reader = feed.reader(&req.path, &cancel);
+    assert_eq!(feed.readers(), 1);
+    wait_until(Duration::from_secs(5), "transcode started", || started_session.lock().unwrap().is_some());
+    // Skip while stalled: removed from `kept`, but reader is still open so keep() does not stop yet.
+    s.keep(&[], None);
+    let file_key = CachedFile::new(s.dir(), &i, Some(128)).key;
+    assert!(!s.lock().downloads.get(&file_key).unwrap().stopping());
+    // Dropping the last reader fires `on_zero_readers`, stopping the download and the Plex transcode.
+    drop(reader);
+    wait_until(Duration::from_secs(3), "transcode stop sent", || stopped_session.lock().unwrap().is_some());
+    assert_eq!(*stopped_session.lock().unwrap(), *started_session.lock().unwrap());
+    assert!(s.shutdown_and_wait(Duration::from_secs(5)));
+    server.join().unwrap();
+}

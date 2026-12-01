@@ -665,6 +665,18 @@ impl Streamer {
             ended: AtomicBool::new(false),
             thread: Mutex::new(None),
         });
+        let (sw, dw) = (Arc::downgrade(self), Arc::downgrade(&d));
+        d.feed.on_zero_readers(move || {
+            if let (Some(s), Some(d)) = (sw.upgrade(), dw.upgrade()) {
+                let stop = {
+                    let g = s.lock();
+                    !g.kept.contains(&d.file.key) && d.feed.readers() == 0
+                };
+                if stop {
+                    d.set_stop(Stop::Quit);
+                }
+            }
+        });
         g.downloads.insert(key, d.clone());
         self.running.fetch_add(1, Ordering::SeqCst);
         let (s, dd) = (self.clone(), d.clone());
