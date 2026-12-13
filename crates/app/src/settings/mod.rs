@@ -324,6 +324,9 @@ impl Default for MiniSettings {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
+    /// Round-trip settings from a newer build when switching versions.
+    #[serde(flatten)]
+    pub unknown: std::collections::BTreeMap<String, serde_json::Value>,
     pub folders: Vec<PathBuf>,
     pub volume: f32,
     /// Muted keeps `volume`, so unmuting restores it.
@@ -492,6 +495,7 @@ fn lenient_shortcuts<'de, D: serde::Deserializer<'de>>(d: D) -> Result<BTreeMap<
 impl Default for Settings {
     fn default() -> Self {
         Self {
+            unknown: Default::default(),
             folders: Vec::new(),
             language: String::new(),
             update_check: false,
@@ -715,6 +719,10 @@ mod tests {
         // Unknown keys (a newer build's settings) are no problem at all.
         let (s, problems) = Settings::from_text(r#"{ "folders": ["M:/Music"], "a_newer_setting": { "x": 1 } }"#);
         assert!(problems.is_empty() && s.folders.len() == 1);
+        assert_eq!(serde_json::to_value(&s).unwrap()["a_newer_setting"]["x"], 1);
+        let (s, problems) = Settings::from_text(r#"{ "volume": "bad", "later": [true, null] }"#);
+        assert_eq!(problems.len(), 1);
+        assert_eq!(serde_json::to_value(&s).unwrap()["later"], serde_json::json!([true, null]));
     }
 
     #[test]

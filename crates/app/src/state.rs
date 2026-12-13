@@ -253,20 +253,31 @@ impl State {
     }
 
     fn write_settings(&self) {
-        self.settings_delay.set(SaveDelay::default());
+        let mut delay = self.settings_delay.take();
         if self.settings_held {
             self.settings_dirty.set(false);
             return;
         }
-        if self.settings_dirty.replace(false) && !self.settings.borrow().save(&self.paths.settings()) {
-            // Said once a run: a read-only data folder or a full disk would say it every time.
-            static SAID: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-            if !SAID.swap(true, std::sync::atomic::Ordering::Relaxed) {
+        if self.settings_dirty.get() && !self.settings.borrow().save(&self.paths.settings()) {
+            // A hidden, idle player stops ticking. Wake once at the deadline, even then.
+            let first_failure = delay.retry_at.is_none();
+            let wait = delay.failed(Instant::now());
+            self.settings_delay.set(delay);
+            slint::Timer::single_shot(wait, move || {
+                with(|st| {
+                    if st.settings_dirty.get() && st.settings_delay.get().retry_at == delay.retry_at {
+                        st.write_settings();
+                    }
+                });
+            });
+            if first_failure {
                 let folder = self.paths.config.display().to_string();
                 crate::state::post(move |st| {
                     crate::views::flash_long(st, &tr!("Settings cannot be saved in {}: the folder is read-only or the disk is full", folder));
                 });
             }
+        } else {
+            self.settings_dirty.set(false);
         }
     }
 }
@@ -279,6 +290,8 @@ impl State {
 pub struct SaveDelay {
     first: Option<Instant>,
     last: Option<Instant>,
+    retry_at: Option<Instant>,
+    retry_wait: Duration,
 }
 
 impl SaveDelay {
@@ -290,7 +303,16 @@ impl SaveDelay {
         self.last = Some(now);
     }
 
+    fn failed(&mut self, now: Instant) -> Duration {
+        self.retry_wait = (self.retry_wait * 2).clamp(Duration::from_secs(2), Duration::from_secs(60));
+        self.retry_at = Some(now + self.retry_wait);
+        self.retry_wait
+    }
+
     pub fn due(&self, now: Instant) -> bool {
+        if let Some(retry) = self.retry_at {
+            return now >= retry;
+        }
         match (self.first, self.last) {
             (Some(first), Some(last)) => now >= last + Self::QUIET || now >= first + Self::LONGEST,
             _ => true,
@@ -309,6 +331,19 @@ fn prune_tokens(tokens: &mut HashMap<u64, u64>, oldest: u64) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn failed_settings_writes_back_off_even_when_more_settings_change() {
+        let mut d = SaveDelay::default();
+        let mut now = Instant::now();
+        for seconds in [2, 4, 8, 16, 32, 60, 60] {
+            assert_eq!(d.failed(now), Duration::from_secs(seconds));
+            d.changed(now);
+            now += Duration::from_secs(seconds);
+            assert!(!d.due(now - Duration::from_millis(1)));
+            assert!(d.due(now));
+        }
+    }
 
     #[test]
     fn tokens_older_than_the_track_started_are_forgotten() {
