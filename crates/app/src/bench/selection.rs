@@ -225,20 +225,21 @@ pub fn run(report: String, pid: i64) {
         check(c, "Shift+click takes the range from it", rows(st, "playlist") == [0, 1, 2, 3, 4], format!("{:?}", rows(st, "playlist")));
         click(app, x, row_y(c, 2), &[Key::Control]);
         check(c, "Ctrl+click takes a row away", rows(st, "playlist") == [0, 1, 3, 4], format!("{:?}", rows(st, "playlist")));
+        // Extend upwards from the new anchor. Row 8 is behind the player bar on a laptop.
         click(app, x, row_y(c, 6), &[Key::Control]);
-        click(app, x, row_y(c, 8), &[Key::Shift]);
-        check(c, "Shift+click from the anchor Ctrl+click moved", rows(st, "playlist") == [6, 7, 8], format!("{:?}", rows(st, "playlist")));
-        check(c, "the rows are drawn chosen (the model's flag)", drawn(app) == [6, 7, 8], format!("{:?}", drawn(app)));
-        let playing_marked = app.global::<Playlists>().get_tracks().row_data(7).is_some_and(|r| r.selected && !r.playing);
+        click(app, x, row_y(c, 4), &[Key::Shift]);
+        check(c, "Shift+click from the anchor Ctrl+click moved", rows(st, "playlist") == [4, 5, 6], format!("{:?}", rows(st, "playlist")));
+        check(c, "the rows are drawn chosen (the model's flag)", drawn(app) == [4, 5, 6], format!("{:?}", drawn(app)));
+        let playing_marked = app.global::<Playlists>().get_tracks().row_data(5).is_some_and(|r| r.selected && !r.playing);
         check(c, "chosen is apart from playing", playing_marked, "");
     });
     step!(300, |st, app, c| {
         snapshot(app, "select-playlist");
         let x = c.borrow().x;
-        right_click(app, x + 40.0, row_y(c, 7));
+        right_click(app, x + 40.0, row_y(c, 5));
         let labels = menu_labels(app);
         check(c, "a right click on a chosen row: the menu for all of them", labels.first().map(String::as_str) == Some("3 tracks") && labels.iter().any(|l| l == "Remove from playlist"), format!("{labels:?}"));
-        check(c, "the selection stays", rows(st, "playlist") == [6, 7, 8], format!("{:?}", rows(st, "playlist")));
+        check(c, "the selection stays", rows(st, "playlist") == [4, 5, 6], format!("{:?}", rows(st, "playlist")));
     });
     step!(400, |st, app, c| {
         snapshot(app, "select-playlist-menu");
@@ -250,19 +251,26 @@ pub fn run(report: String, pid: i64) {
         crate::menus::key(st, "escape");
     });
     // ---- the keyboard, and the long list's cost ------------------------------------------------
-    step!(200, |st, app, c| {
+    step!(200, |_st, app, c| {
         let x = c.borrow().x;
         click(app, x, row_y(c, 1), &[]);
-        let t = Instant::now();
         ctrl_a(app);
-        let all_ms = t.elapsed().as_secs_f64() * 1000.0;
+    });
+    // macOS dispatches the Edit menu shortcut on the next event-loop turn.
+    // Check the real shortcut first, then time the same handler separately.
+    step!(50, |st, app, c| {
+        let x = c.borrow().x;
         let n = rows(st, "playlist").len();
         let len = slint::Model::row_count(&*st.lists.playlist);
         check(c, "Ctrl+A chooses every row of the list that has the keyboard", n == len && len > 2000, format!("{n} of {len}"));
-        line(c, format!("  Ctrl+A on {len} rows: {all_ms:.2} ms in the handler"));
         key(app, Key::Escape, &[]);
         check(c, "Esc clears it", rows(st, "playlist").is_empty(), format!("{:?}", rows(st, "playlist").len()));
         check(c, "and stays on the page", app.global::<Nav>().get_page() == Page::Playlist, format!("{:?}", app.global::<Nav>().get_page()));
+        let t = Instant::now();
+        app.global::<Actions>().invoke_select_all("playlist".into());
+        let all_ms = t.elapsed().as_secs_f64() * 1000.0;
+        line(c, format!("  Select All on {len} rows: {all_ms:.2} ms in the handler"));
+        key(app, Key::Escape, &[]);
         click(app, x, row_y(c, 3), &[]);
         key(app, Key::DownArrow, &[]);
         check(c, "Down moves the selection", rows(st, "playlist") == [4], format!("{:?}", rows(st, "playlist")));
