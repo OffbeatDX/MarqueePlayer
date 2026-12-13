@@ -288,7 +288,7 @@ pub fn run(report: String, big: i64) {
         verdict(&mut r, "it offers Replace over an ordinary playlist", dl.get_clash_can_replace(), "");
         let text = dl.get_clash_text().to_string();
         let n = track_ids(st, big).len();
-        verdict(&mut r, "it says how many tracks each has", text.contains(&format!("has {n} tracks")) && text.contains("brings 10 tracks"), &text);
+        verdict(&mut r, "it says how many tracks each has", text.contains(&format!("has {} tracks", marquee_i18n::count(n))) && text.contains("brings 10 tracks"), &text);
         verdict(&mut r, "Keep both says the name it would take", dl.get_clash_note().contains(&format!("\u{201c}{big_name} (2)\u{201d}")), dl.get_clash_note());
         verdict(&mut r, "the clashes still to come are counted (two: both small lists)", dl.get_clash_rest() == 2, dl.get_clash_rest());
     }));

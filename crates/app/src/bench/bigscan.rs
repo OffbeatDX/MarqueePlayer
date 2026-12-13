@@ -122,7 +122,10 @@ pub fn run_bigscan() {
         });
     });
     let tracks_at_start = crate::state::with(|st| library::query::counts(&st.db).map(|c| c.1).unwrap_or(0)).unwrap_or(0);
-    if tracks_at_start > 0 {
+    // A fast scanner can commit its first batch before this callback on a fresh library.
+    // The runner knows which launch must find a previously interrupted scan.
+    let expect_resume = std::env::var("MP_BENCH_EXPECT_RESUME").as_deref() == Ok("1");
+    if expect_resume {
         report.borrow_mut().push_str(&format!("{tracks_at_start} tracks already in the library at the start (a scan stopped before)\n"));
     }
     let titles: Rc<RefCell<Vec<String>>> = Rc::default();
@@ -138,7 +141,8 @@ pub fn run_bigscan() {
     let pending: Rc<Cell<Option<usize>>> = Rc::default();
     let sampler = Rc::new(Timer::default());
     let s2 = sampler.clone();
-    sampler.start(TimerMode::Repeated, Duration::from_secs(1), move || {
+    let interval = if quit_at.is_some() { Duration::from_millis(250) } else { Duration::from_secs(1) };
+    sampler.start(TimerMode::Repeated, interval, move || {
         let _keep = (&lag_timer, &write_timer, &shown_timer);
         crate::state::with(|st| {
             let Some(app) = st.app.upgrade() else { return };
@@ -224,7 +228,7 @@ pub fn run_bigscan() {
                     return;
                 }
             }
-            let quit = quit_after.is_some_and(|q| secs >= q as f64) || quit_at.is_some_and(|q| scanning && progress >= q);
+            let quit = quit_after.is_some_and(|q| secs >= q as f64) || quit_at.is_some_and(|q| scanning && first_albums.get().is_some() && progress >= q);
             // Over: seen running and now not, or (a library already read) over before the first look.
             let done = !scanning && secs > 2.0 && (seen_scan.get() || library::query::counts(&st.db).is_ok_and(|c| c.1 > 0));
             if !(quit || done) {
@@ -257,14 +261,15 @@ pub fn run_bigscan() {
             let worst_ms = worst.get().as_secs_f64() * 1000.0;
             verdict(&mut r, "the window stays responsive during the scan (UI thread never late by 250 ms or more)", worst_ms < 250.0, format!("{worst_ms:.0} ms at worst"));
             verdict(&mut r, "a write of the app's own never waits long for the scan (under 150 ms)", pct(1.0) < 150.0, format!("{:.1} ms at worst", pct(1.0)));
-            if tracks_at_start > 0 && seen_scan.get() {
+            if expect_resume {
+                verdict(&mut r, "the previous launch committed tracks before it quit", tracks_at_start > 0, tracks_at_start);
                 verdict(&mut r, "the restart picks up the stopped scan, and says so", titles.borrow().iter().any(|t| t.starts_with("Resuming")), format!("{:?}", titles.borrow()));
             }
             if done {
                 verdict(&mut r, "the scan finished and the library holds the music", counts.1 > 0, counts.1);
                 verdict(&mut r, "memory stays reasonable (peak working set under 1.5 GB)", peak.get() < 1536.0, format!("{:.0} MB", peak.get()));
                 // On a slow disk, the music comes in long before the end.
-                if tracks_at_start == 0 && secs > 10.0 {
+                if !expect_resume && secs > 10.0 {
                     let first = first_albums.get().unwrap_or(f64::MAX);
                     verdict(&mut r, "the first albums are on the screen within the first tenth of the scan", first <= secs * 0.1 + 1.0, format!("at {first:.1} s of {secs:.1} s"));
                 }

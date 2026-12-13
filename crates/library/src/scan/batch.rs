@@ -51,8 +51,31 @@ use super::*;
 /// Files read ahead of the writing at most (and at least one unit): what a scan holds in memory
 /// besides the walk's list of files, however large the library.
 const READ_AHEAD: usize = 2048;
-/// A batch is written when this many files are ready...
-const BATCH_FILES: usize = 512;
+/// Yield the write lock between smaller batches so playback and queue writes
+/// can get through even when the scanner has a full backlog.
+const BATCH_FILES: usize = 256;
+
+/// Keep transactions short when the disk is busy. Grow slowly after recovery
+/// to avoid repeatedly hitting the same expensive batch size.
+fn next_batch_size(files: usize, elapsed: Duration) -> usize {
+    if elapsed >= Duration::from_millis(32) {
+        (files / 2).max(32)
+    } else if elapsed < Duration::from_millis(8) {
+        (files + 16).min(BATCH_FILES)
+    } else {
+        files
+    }
+}
+
+#[test]
+fn slow_scan_writes_reduce_the_next_batch_and_recover_gradually() {
+    let ms = Duration::from_millis;
+    assert_eq!(next_batch_size(256, ms(100)), 128);
+    assert_eq!(next_batch_size(32, ms(100)), 32);
+    assert_eq!(next_batch_size(64, ms(16)), 64);
+    assert_eq!(next_batch_size(64, ms(5)), 80);
+    assert_eq!(next_batch_size(256, ms(1)), 256);
+}
 /// ...or this long after the last one, with whatever is ready (the first as soon as one album is).
 const BATCH_EVERY: Duration = Duration::from_millis(1000);
 /// While the walk is still going in a first scan (read as it is found), only this many files are
@@ -394,6 +417,7 @@ fn run_inner(
         unsettled: Default::default(),
         last_settle: None,
         last_checkpoint: None,
+        batch_size: BATCH_FILES,
     };
     // What the walk found: every file (path -> mtime, size), for the prune and the fills.
     let mut walked: HashMap<String, (i64, i64)> = HashMap::new();
@@ -507,12 +531,12 @@ fn run_inner(
                         || all_read
                         || match opts.batch_files {
                             Some(n) => ready_files >= n,
-                            None => last_write.is_none_or(|t| ready_files >= BATCH_FILES || t.elapsed() >= BATCH_EVERY),
+                            None => last_write.is_none_or(|t| ready_files >= w.batch_size || t.elapsed() >= BATCH_EVERY),
                         });
                 if due {
                     // At most `BATCH_FILES` (and whole units) in one transaction, so the database is
                     // held only briefly; the rest goes in the next, at once.
-                    let cap = opts.batch_files.unwrap_or(BATCH_FILES);
+                    let cap = opts.batch_files.unwrap_or(w.batch_size);
                     let (mut n, mut take) = (0, 0);
                     while take < ready.len() && (take == 0 || n < cap) {
                         n += ready[take].files.len();
@@ -1105,6 +1129,7 @@ struct Writer<'a> {
     unsettled: (HashSet<i64>, HashSet<i64>),
     last_settle: Option<Instant>,
     last_checkpoint: Option<Instant>,
+    batch_size: usize,
 }
 
 impl Writer<'_> {
@@ -1152,6 +1177,7 @@ impl Writer<'_> {
             }
         }
         tx.commit()?;
+        self.batch_size = next_batch_size(self.batch_size, t0.elapsed());
         self.report.longest_write = self.report.longest_write.max(t0.elapsed().as_secs_f64());
         timing(&format!("batch {} written in {:.1} ms", self.report.batches + 1, t0.elapsed().as_secs_f64() * 1000.0), t0);
         // The WAL into the database, here and now, outside any transaction (`run` turned the

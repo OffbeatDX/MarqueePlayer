@@ -938,6 +938,8 @@ impl Run<'_> {
             .env("MP_BENCH_OUT", &self.out)
             .env("MP_DATA_DIR", &self.data)
             .env("MP_MUSIC", &self.music)
+            // Label assertions use the source strings. Keep explicit language runs possible.
+            .env("MP_LANG", std::env::var("MP_LANG").unwrap_or_else(|_| "en-GB".to_owned()))
             .env("MP_VOLUME", "0")
             .env("MP_WINDOW", "secondary")
             .env("MP_LRCLIB_API", &self.lrclib)
@@ -1261,19 +1263,20 @@ fn run_mode(ctx: &ModeCtx, m: &Mode, slot: Option<(usize, usize)>) -> Outcome {
             // Scanned where it is (read only), never copied: tens of thousands of files.
             let big = ctx.fixtures.join("big");
             let run = Run { music: big, ..run.clone() };
-            let (c1, s1) = run.launch("bigscan", &[("MP_BENCH_QUIT_AFTER", "3")], m.limit, &[]);
+            // A warm disk can finish importing all tracks within three seconds.
+            // Interrupt during import, before the independent cover pass starts.
+            let (c1, s1) = run.launch("bigscan", &[("MP_BENCH_QUIT_AT", "0.1")], m.limit, &[]);
             let _ = std::fs::rename(out.join("bench-bigscan.txt"), out.join("bench-bigscan-quit.txt"));
             keep_as_quit(&out);
             if c1 != Some(0) {
                 note = format!("quitting mid-scan: exit {c1:?} after {s1:.1} s");
                 (c1, s1)
             } else {
-                // Quit 3 s in (mid-scan, even with the files in the system's cache): the process should be
-                // gone promptly, not after the scan.
+                // The interrupted process should exit promptly, without finishing the scan.
                 if s1 > 20.0 {
                     note = format!("quitting mid-scan took the process {s1:.1} s to end");
                 }
-                let (c2, s2) = run.launch("bigscan", &[], m.limit, &[]);
+                let (c2, s2) = run.launch("bigscan", &[("MP_BENCH_EXPECT_RESUME", "1")], m.limit, &[]);
                 (if s1 > 20.0 && c2 == Some(0) { Some(3) } else { c2 }, s1 + s2)
             }
         }
@@ -1286,7 +1289,8 @@ fn run_mode(ctx: &ModeCtx, m: &Mode, slot: Option<(usize, usize)>) -> Outcome {
                 note = format!("quitting 40% through: exit {c1:?} after {s1:.1} s");
                 (c1, s1)
             } else {
-                let (c2, s2) = run.launch("bigscan", m.env, m.limit, &[]);
+                let resume: Vec<_> = m.env.iter().copied().chain([("MP_BENCH_EXPECT_RESUME", "1")]).collect();
+                let (c2, s2) = run.launch("bigscan", &resume, m.limit, &[]);
                 (c2, s1 + s2)
             }
         }

@@ -119,6 +119,7 @@ folder, so a run on another `MP_DATA_DIR` never touches the real one.
 | `MP_DATA_DIR=<dir>` | Everything in one folder instead of `%APPDATA%` / `%LOCALAPPDATA%` |
 | `MP_MUSIC=<dir>` | Add a library folder at start |
 | `MP_VOLUME=0` | Start at this volume |
+| `MP_LANG=en-GB` | The runner defaults to the source language so label checks are repeatable. Set another language for localized snapshots. |
 | `MP_WINDOW=secondary` | Open maximized on a non-primary monitor, never taking the focus (Linux: maximized, no focus) |
 | `MP_WINDOW_SLOT=k/n` | macOS, with `secondary`: stagger parallel windows so none is occluded |
 | `--minimized`, `--version` (arguments) | Start in the tray; print `Marquee Player <version>` and exit |
