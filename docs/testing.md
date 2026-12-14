@@ -144,8 +144,10 @@ folder, so a run on another `MP_DATA_DIR` never touches the real one.
 | `MP_BENCH_EDITION=installed\|installed-all` | Act as the installed edition without registering anything |
 | `MP_BENCH_STATS_AS_IS=1` | `stats`: first the page on the library as it came |
 | `MP_BENCH_SKIP_ALBUM=<title>`, `MP_BENCH_MOVED=<text>` | `skip`: the album to play; `session-check`: the moved track's path must contain this |
-| `MP_BENCH_QUIT_AFTER=<s>`, `MP_BENCH_QUIT_AT=<fraction>`, `MP_BENCH_STOP_AT=<fraction>` | `bigscan`: quit after a time or a share of the scan; press Stop, then Resume |
-| `MP_BENCH_ANSWER=yes` | The answer to "start with a new library?" for a damaged database |
+| `MP_BENCH_QUIT_AFTER=<s>`, `MP_BENCH_QUIT_AT=<fraction>`, `MP_BENCH_STOP_AT=<fraction>` | `bigscan` can quit after a time or a share of the scan, or press Stop and Resume |
+| `MP_BENCH_EXPECT_RESUME=1` | The second launch of `bigscan` and `slowscan` must find saved tracks and report that the interrupted scan resumed |
+| `MP_BENCH_ANSWER=yes` | Start a new library after damage in the isolated `db-garbage` scenario |
+| `MP_BENCH_ANSWER=restore` | Restore the newest validated backup in the same scenario |
 | `MP_BENCH_REAL_CLIPBOARD=1` | Linux, `eq-paste`: also the real clipboard (private headless session only) |
 | `MP_BENCH_DEVICE_NAMES=generic` | Name the sound devices "Speakers", "Headphones", "Output 3"... (`cargo xtask media` sets it) |
 | `MP_BENCH_README_ONLY`, `_SIZE`, `_ZOOM`, `_FPS`, `_LOGOS`, `_SWITCH` | `readme`: only these pictures; window size (default 1600x1000); interface size; loop frame rate (30); logos folder; a language to change to after the album, which is taken again |

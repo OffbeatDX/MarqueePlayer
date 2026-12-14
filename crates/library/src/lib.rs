@@ -6,6 +6,7 @@
 pub mod accent;
 pub mod art;
 pub mod audio;
+pub mod backup;
 pub mod db;
 pub mod dirwatch;
 pub mod edit;

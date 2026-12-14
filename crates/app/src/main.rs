@@ -288,6 +288,9 @@ fn run() {
     });
     state::install(st.clone());
     check_database_soon(&st.paths.database());
+    if let Some(note) = RESTORED.take() {
+        state::post(move |st| views::flash_long(st, &note));
+    }
     if !settings_problems.is_empty() {
         // Said once the window is up: what was reset, and that the old file is kept.
         let what = settings_problems.join("; ");
@@ -439,35 +442,63 @@ fn run() {
 /// SQLite's check of the whole library database, off the UI thread at a low priority, once a
 /// start. A file damaged inside (its header still reads, so it opened) is not used on: the
 /// damage is recorded beside it (`library::db::damaged_marker`), the user is told, and the app
-/// closes the normal way; the next start then offers a new library (`open_database`), the
-/// damaged file kept. Writing on into a damaged file can only lose more.
+/// closes the normal way; the next start then offers a backup or a new library (`open_database`),
+/// the damaged file kept. Writing on into a damaged file can only lose more.
+///
+/// A healthy library is then copied beside itself on the same thread, once a day while the app
+/// runs (`library::backup::routine`; docs/troubleshooting.md, "Backups of the library").
 fn check_database_soon(path: &std::path::Path) {
     let path = path.to_path_buf();
     let _ = std::thread::Builder::new().name("mp-dbcheck".into()).spawn(move || {
         library::background_thread();
         let t0 = std::time::Instant::now();
-        let Err(found) = library::db::check(&path) else {
-            log::info!("library.db checked in {:.0} ms: ok", t0.elapsed().as_secs_f64() * 1000.0);
-            return;
-        };
-        // A busy file is not a damaged one (another program reading it): nothing to say.
-        if found.contains("locked") || found.contains("busy") {
-            log::warn!("library.db could not be checked: {found}");
+        match library::db::check(&path) {
+            Ok(()) => log::info!("library.db checked in {:.0} ms: ok", t0.elapsed().as_secs_f64() * 1000.0),
+            // A busy file is not a damaged one (another program reading it): nothing to say.
+            Err(found) if found.contains("locked") || found.contains("busy") => log::warn!("library.db could not be checked: {found}"),
+            Err(found) => {
+                log::error!("library.db is damaged: {found}");
+                let _ = std::fs::write(library::db::damaged_marker(&path), &found);
+                let text = tr!(
+                    "Marquee Player found its library database damaged ({}):\n{}\n\n\
+                     It closes now, before anything more is written into it. When you start it again, it offers to restore a backup \
+                     or to start with a new library, keeping the damaged file beside it; your music files are not touched.",
+                    found,
+                    path.display()
+                );
+                state::post(move |_| {
+                    crash::show(&text);
+                    let _ = slint::quit_event_loop();
+                });
+                return;
+            }
+        }
+        // Not in a bench run: a copy of the library would disturb what it measures at start
+        // and at idle.
+        if bench_run() {
             return;
         }
-        log::error!("library.db is damaged: {found}");
-        let _ = std::fs::write(library::db::damaged_marker(&path), &found);
-        let text = format!(
-            "Marquee Player found its library database damaged ({found}):\n{}\n\n\
-             It closes now, before anything more is written into it. When you start it again, it offers to start with a new \
-             library, keeping the damaged file beside it; your music files are not touched.",
-            path.display()
-        );
-        state::post(move |_| {
-            crash::show(&text);
-            let _ = slint::quit_event_loop();
-        });
+        loop {
+            let t0 = std::time::Instant::now();
+            let hours = match library::backup::routine(&path) {
+                Ok(Some(copy)) => {
+                    log::info!("library.db copied to {} in {:.0} ms", copy.display(), t0.elapsed().as_secs_f64() * 1000.0);
+                    1
+                }
+                Ok(None) => 1,
+                Err(e) => {
+                    log::warn!("library.db could not be copied for a backup: {e}");
+                    24
+                }
+            };
+            std::thread::sleep(Duration::from_secs(hours * 3600));
+        }
     });
+}
+
+thread_local! {
+    /// The library was restored from a backup at this start: said in the pill once the window is up.
+    static RESTORED: RefCell<Option<String>> = const { RefCell::new(None) };
 }
 
 /// Open the library database, or say plainly why it cannot be and what to do (None: the app
@@ -507,44 +538,80 @@ fn open_database(path: &std::path::Path) -> Option<rusqlite::Connection> {
             file
         ),
         OpenProblem::Full => tr!("The disk holding Marquee Player's library is full:\n{}\n\nMake some room on it and start Marquee Player again.", file),
-        OpenProblem::Damaged(why) => {
-            let ask = format!(
-                "The library database is damaged and cannot be read ({why}):\n{file}\n\n\
-                 Start with a new library? Your music files are not touched; the damaged file is kept beside the new one, renamed, \
-                 and your music folders are read again. Plays, favourites and playlists start afresh.{backup_note}\n\n\
-                 Choose No to close Marquee Player and leave everything as it is."
-            );
-            log::error!("{ask}");
-            // A bench run answers as MP_BENCH_ANSWER says (no dialog opens).
-            let yes = if bench_run() {
-                std::env::var("MP_BENCH_ANSWER").as_deref() == Ok("yes")
-            } else {
-                rfd::MessageDialog::new()
-                    .set_level(rfd::MessageLevel::Error)
-                    .set_title("Marquee Player")
-                    .set_description(&ask)
-                    .set_buttons(rfd::MessageButtons::YesNo)
-                    .show()
-                    == rfd::MessageDialogResult::Yes
-            };
-            if yes {
-                match library::db::set_aside(path) {
-                    Ok(aside) => {
-                        log::warn!("the damaged library database is kept as {}; starting a new one", aside.display());
-                        match library::db::open(path) {
-                            Ok(c) => return Some(c),
-                            Err(e) => crash::show(&tr!("A new library database could not be made either ({}):\n{}", e, file)),
-                        }
-                    }
-                    Err(e) => crash::show(&tr!("The damaged library database could not be renamed ({}):\n{}\n\nQuit any program using it and try again.", e, file)),
-                }
-            }
-            return None;
-        }
+        OpenProblem::Damaged(why) => return recover_damaged(path, &why),
         OpenProblem::Other(why) => tr!("Marquee Player cannot open its library database ({}):\n{}", why, file),
     };
     crash::show(&text);
     None
+}
+
+/// The library database is damaged: ask whether to go back to the newest backup that is whole
+/// (`library::backup::restorable`), to start with a new library, or to close and leave everything
+/// as it is.
+fn recover_damaged(path: &std::path::Path, why: &str) -> Option<rusqlite::Connection> {
+    enum Answer {
+        Restore,
+        New,
+        Close,
+    }
+    let file = path.display();
+    let backup = library::backup::restorable(path);
+    let date = backup.as_ref().map(|b| metadata::details::date_text(b.made));
+    let ask = match &date {
+        Some(date) => tr!(
+            "The library database is damaged and cannot be read ({}):\n{}\n\n\
+             Restore the backup from {}? Plays, favourites and playlists changed since then are lost.\n\n\
+             Yes: restore the backup.\n\
+             No: start with a new library, where plays, favourites and playlists start afresh.\n\
+             Cancel: close Marquee Player and leave everything as it is.\n\n\
+             Your music files are not touched, and the damaged file is kept beside the library, renamed.",
+            why,
+            file,
+            date
+        ),
+        None => tr!(
+            "The library database is damaged and cannot be read ({}):\n{}\n\n\
+             Start with a new library? Your music files are not touched; the damaged file is kept beside the new one, renamed, \
+             and your music folders are read again. Plays, favourites and playlists start afresh.\n\n\
+             Choose No to close Marquee Player and leave everything as it is.",
+            why,
+            file
+        ),
+    };
+    log::error!("{ask}");
+    let answer = if bench_run() {
+        match std::env::var("MP_BENCH_ANSWER").as_deref() {
+            Ok("restore") if backup.is_some() => Answer::Restore,
+            Ok("yes") => Answer::New,
+            _ => Answer::Close,
+        }
+    } else {
+        let dialog = rfd::MessageDialog::new().set_level(rfd::MessageLevel::Error).set_title("Marquee Player").set_description(&ask);
+        match (dialog.set_buttons(if backup.is_some() { rfd::MessageButtons::YesNoCancel } else { rfd::MessageButtons::YesNo }).show(), &backup) {
+            (rfd::MessageDialogResult::Yes, Some(_)) => Answer::Restore,
+            (rfd::MessageDialogResult::Yes, None) | (rfd::MessageDialogResult::No, Some(_)) => Answer::New,
+            _ => Answer::Close,
+        }
+    };
+    let opened = match (answer, backup) {
+        (Answer::Restore, Some(backup)) => match library::backup::restore(path, &backup) {
+            Ok(aside) => {
+                log::warn!("the damaged library database is kept as {}; restored {}", aside.display(), backup.file.display());
+                RESTORED.set(date.map(|date| tr!("Library restored from the backup of {}", date)));
+                library::db::open(path).map_err(|e| tr!("The restored library database could not be opened ({}):\n{}", e, file))
+            }
+            Err(e) => Err(tr!("The backup could not be restored ({}):\n{}\n\nRestart Marquee Player.", e, file)),
+        },
+        (Answer::New, _) => match library::backup::start_new(path) {
+            Ok(aside) => {
+                log::warn!("the damaged library database is kept as {}; starting a new one", aside.display());
+                library::db::open(path).map_err(|e| tr!("A new library database could not be made either ({}):\n{}", e, file))
+            }
+            Err(e) => Err(tr!("The damaged library database could not be renamed ({}):\n{}\n\nQuit any program using it and try again.", e, file)),
+        },
+        _ => return None,
+    };
+    opened.map_err(|text| crash::show(&text)).ok()
 }
 
 /// A scripted bench run (`MP_BENCH`, in a build with the `bench` feature): closing quits,

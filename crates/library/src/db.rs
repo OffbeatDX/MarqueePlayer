@@ -464,8 +464,19 @@ pub fn damaged_marker(path: &Path) -> std::path::PathBuf {
 /// of it overwritten, a disk error) though its header still reads. Reads the whole file: run
 /// it off the UI thread.
 pub fn check(path: &Path) -> Result<(), String> {
+    quick_check(&read_only(path)?)
+}
+
+/// A read-only connection to the database file at `path` (it must exist), waiting up to 10 s
+/// for another connection's write.
+pub(crate) fn read_only(path: &Path) -> Result<Connection, String> {
     let conn = Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX).map_err(|e| e.to_string())?;
     let _ = conn.busy_timeout(std::time::Duration::from_secs(10));
+    Ok(conn)
+}
+
+/// `PRAGMA quick_check` of `conn`: `Err` with what it found.
+pub(crate) fn quick_check(conn: &Connection) -> Result<(), String> {
     let mut st = conn.prepare("PRAGMA quick_check(3)").map_err(|e| e.to_string())?;
     let found: Vec<String> = st.query_map([], |r| r.get(0)).map_err(|e| e.to_string())?.collect::<Result<_, _>>().map_err(|e| e.to_string())?;
     if found.len() == 1 && found[0] == "ok" { Ok(()) } else { Err(found.join("; ")) }
@@ -597,20 +608,21 @@ fn backup_before_migration(conn: &Connection, path: &Path) {
     // Written under a temporary name and renamed when whole: a copy cut short by a crash or a
     // kill must never be taken for the backup (the next start would skip making one).
     let partial = path.with_extension(format!("v{version}.bak.partial"));
-    let _ = std::fs::remove_file(&partial);
-    let target = partial.to_string_lossy().replace('\'', "''");
-    match conn.execute_batch(&format!("VACUUM INTO '{target}'")).map_err(|e| e.to_string()).and_then(|()| {
-        if let Ok(f) = std::fs::File::open(&partial) {
-            let _ = f.sync_all();
-        }
-        std::fs::rename(&partial, &backup).map_err(|e| e.to_string())
-    }) {
+    match copy_into(conn, &partial).and_then(|()| std::fs::rename(&partial, &backup).map_err(|e| e.to_string())) {
         Ok(()) => log::info!("library.db is schema {version}; kept a copy at {}", backup.display()),
         Err(e) => {
             let _ = std::fs::remove_file(&partial);
             log::warn!("could not back up library.db before migrating: {e}");
         }
     }
+}
+
+/// Write a consistent snapshot of `conn` (including WAL) to `partial` and sync it to disk.
+pub(crate) fn copy_into(conn: &Connection, partial: &Path) -> Result<(), String> {
+    let _ = std::fs::remove_file(partial);
+    let target = partial.to_str().ok_or("backup path is not valid UTF-8")?;
+    conn.execute("VACUUM INTO ?1", [target]).map_err(|e| e.to_string())?;
+    std::fs::OpenOptions::new().write(true).open(partial).and_then(|f| f.sync_all()).map_err(|e| e.to_string())
 }
 
 /// Why `open` failed, in the terms the user can act on (`main` words each one).
@@ -669,15 +681,23 @@ pub fn backups(path: &Path) -> Vec<std::path::PathBuf> {
 /// `library.damaged-<unix seconds>.db`, so the next `open` starts a new library. The damaged
 /// file is kept, never deleted. Returns where it went.
 pub fn set_aside(path: &Path) -> std::io::Result<std::path::PathBuf> {
-    let aside = path.with_extension(format!("damaged-{}.db", now()));
+    let mut t = now();
+    let aside = loop {
+        let candidate = path.with_extension(format!("damaged-{t}.db"));
+        if !candidate.exists() {
+            break candidate;
+        }
+        t = t.saturating_add(1);
+    };
     std::fs::rename(path, &aside)?;
     let _ = std::fs::remove_file(damaged_marker(path));
-    for ext in ["db-wal", "db-shm"] {
+    for ext in ["db-wal", "db-journal"] {
         let side = path.with_extension(ext);
         if side.exists() {
             let _ = std::fs::rename(&side, aside.with_extension(format!("db{}", &ext[2..])));
         }
     }
+    let _ = std::fs::remove_file(path.with_extension("db-shm"));
     Ok(aside)
 }
 

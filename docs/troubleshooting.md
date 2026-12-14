@@ -9,7 +9,7 @@ covered by a test, a fuzz test or a bench scenario ([The bench runner](testing.m
 | Reporting a problem | Settings > About > **Copy diagnostics**: the version, the sound device, the library's size, the settings that change what plays and the end of the last two logs, with your user name and home folder taken out |
 | The log | `marquee-player.log` starts afresh at each start; the previous run's is kept as `marquee-player.previous.log` |
 | No window can open, the data folder is read-only, the library is held by another program or the disk is full | It says why at start and what to do |
-| The library database is damaged | It offers a new library and keeps the damaged file as `library.damaged-<time>.db` |
+| The library database is damaged | It offers to restore the newest backup that is whole, or a new library, and keeps the damaged file as `library.damaged-<time>.db` ([Backups of the library](#backups-of-the-library)) |
 | The library is from a newer version | It refuses to open it and names the backup copy kept at the last update |
 | An update of the library is interrupted | Nothing is lost; it goes on at the next start |
 | `settings.json` is damaged | Only the bad settings reset (the pill names them); the old file is kept as `settings.json.bad`. `lastfm.json`, `scrobbles.json` and `navidrome.json` the same (a damaged `navidrome.json` starts signed out) |
@@ -20,3 +20,27 @@ covered by a test, a fuzz test or a bench scenario ([The bench runner](testing.m
 | No sound device | The pill and Settings > Playback say so; it retries and plays once a device is back |
 | Quitting with unsaved tag edits | The window comes back asking about them (Windows shutting down still closes at once) |
 | A list changes under an open menu | The menu acts on the item it was opened on, or says it is gone |
+
+## Backups of the library
+
+Beside `library.db` ([where](architecture.md#files)); `<time>` is in Unix seconds:
+
+| File | What it is | Kept |
+| --- | --- | --- |
+| `library.backup-<time>.db` | A copy of the library, made in the background once a day while the app runs | The newest 3 |
+| `library.v<n>.bak.db` | The library as it was before an update changed its format | Until you delete it |
+| `library.damaged-<time>.db` (and its `-wal`) | A damaged library, set aside when a backup was restored or a new library started | Until you delete it |
+| `library.previous-<time>.db` | The daily copies of a library that was replaced by a new one | Until you delete it |
+
+Each copy is one whole file, written under a `.partial` name and checked before it gets its
+name. A copy that cannot be made or does not pass its check removes none of the older ones, and
+a library found damaged is not copied.
+
+When the library is damaged, the app asks at start. **Yes** restores the newest copy that passes
+its check: plays, favourites and playlists changed since that day are lost, pending server plays
+and favourite changes from the older copy are cleared so they are not re-sent, and the music
+folders are read again. **No** starts a new library. **Cancel** closes the app and leaves
+everything as it is.
+
+By hand: quit the app, move `library.db`, `library.db-wal` and `library.db-shm` out of the folder,
+copy the file to go back to as `library.db`, and start the app.

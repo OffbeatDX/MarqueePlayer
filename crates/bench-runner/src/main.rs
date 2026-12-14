@@ -1036,6 +1036,19 @@ fn scenario(s: Scenario, run: &Run, m: &Mode) -> (Option<i32>, f64) {
             secs += t;
             let aside = std::fs::read_dir(data).map(|d| d.flatten().filter(|e| e.file_name().to_string_lossy().starts_with("library.damaged-")).count()).unwrap_or(0);
             check("\"start with a new library\": it starts, scans, and keeps the damaged file aside", c == Some(0) && aside == 1, format!("exit {c:?}, {aside} kept aside"));
+            // The app has closed cleanly. Keep its known-good database as a routine
+            // copy and damage the live file again to exercise the other dialog action.
+            let db = data.join("library.db");
+            let backup = data.join("library.backup-1700000000.db");
+            let saved = std::fs::read(&db).unwrap_or_default();
+            if saved.starts_with(b"SQLite format 3") && std::fs::copy(&db, &backup).is_ok() && std::fs::write(&db, &junk).is_ok() {
+                let (c, t) = run.launch_tagged("idle-stopped", &[("MP_BENCH_IDLE_SECS", "2"), ("MP_BENCH_ANSWER", "restore")], m.limit, &[], "-restore");
+                secs += t;
+                check("the damaged library is restored from a validated backup", c == Some(0) && log().contains("; restored ") && std::fs::read(&db).is_ok_and(|b| b.starts_with(b"SQLite format 3")), format!("exit {c:?}"));
+                check("the selected backup survives restore unchanged", std::fs::read(backup).is_ok_and(|b| b == saved), String::new());
+            } else {
+                check("a restore fixture was prepared", false, String::new());
+            }
         }
         Scenario::DbNewer => {
             let (c, t) = run.launch("idle-stopped", &idle, m.limit, &[]);
