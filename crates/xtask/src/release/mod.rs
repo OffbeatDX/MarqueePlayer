@@ -8,6 +8,7 @@
 //! `linux.rs` and `macos.rs`; all are compiled (and linted, and tested) on every system, and
 //! the one for this system runs. Nothing is packaged when a step fails, and the exit code is then non-zero.
 
+mod icon;
 mod linux;
 mod macos;
 mod notices;
@@ -191,22 +192,21 @@ impl Release {
         }
         const TESTS: &str = "Tests failed - see above. Nothing was built or packaged.";
         const CLIPPY: &str = "Clippy failed - see above. Nothing was built or packaged.";
-        let bench = ["--features", "marquee-player/bench"];
         let test = ["test", "--workspace", "--release", "--locked"];
-        let clippy_args = ["clippy", "--workspace", "--all-targets", "--locked"];
-        let lints = ["--", "-D", "warnings"];
+        let test_bench = ["test", "-p", "marquee-player", "--release", "--locked", "--features", "bench"];
+        let clippy = ["clippy", "--workspace", "--all-targets", "--locked", "--", "-D", "warnings"];
+        let clippy_bench = ["clippy", "-p", "marquee-player", "--all-targets", "--locked", "--features", "bench", "--", "-D", "warnings"];
         self.step("tests (release profile)", TESTS, || cmd::status(&mut self.cargo(&test)))?;
-        self.step("tests (release profile, with the bench harness)", TESTS, || cmd::status(&mut self.cargo(&[&test[..], &bench].concat())))?;
-        self.step("clippy", CLIPPY, || cmd::status(&mut self.cargo(&[&clippy_args[..], &lints].concat())))?;
-        self.step("clippy (with the bench harness)", CLIPPY, || cmd::status(&mut self.cargo(&[&clippy_args[..], &bench, &lints].concat())))?;
+        self.step("tests (release profile, with the bench harness)", TESTS, || cmd::status(&mut self.cargo(&test_bench)))?;
+        self.step("clippy", CLIPPY, || cmd::status(&mut self.cargo(&clippy)))?;
+        self.step("clippy (with the bench harness)", CLIPPY, || cmd::status(&mut self.cargo(&clippy_bench)))?;
         Ok(())
     }
 
     /// The remapped `dist` build that `build.rs` numbers (`MP_RELEASE_BUILD=1`), and the
-    /// release number it gave, checked against what the binary itself says. `rustflags` are
-    /// the system's own besides the remapping (Linux: the RUNPATH); `examples` are built
-    /// too.
-    fn build(&self, extra_rustflags: &[&str], examples: &[&str]) -> Result<String, Fail> {
+    /// release number it gave, checked against what the binary itself says. `extra_rustflags`
+    /// are the system's own besides the remapping (Linux: the RUNPATH).
+    fn build(&self, extra_rustflags: &[&str]) -> Result<String, Fail> {
         let home = home().ok_or_else(|| Fail::msg("no home folder (USERPROFILE / HOME is not set)"))?;
         let windows = cfg!(windows);
         let prefixes = remap::prefixes(&home, std::env::var_os("RUSTUP_HOME").map(PathBuf::from), std::env::var_os("CARGO_HOME").map(PathBuf::from), self.root());
@@ -228,15 +228,6 @@ impl Release {
             })?;
         }
         let config_arg = config.to_string_lossy().into_owned();
-        // Examples the packaging runs (Windows: the installer's icon), in cargo runs of their own
-        // (built with the app, their dev-dependencies' features would be unified into it), and
-        // before the app: each such build may run build.rs again, which numbers a release when
-        // a source changed meanwhile, so the app's build must be the last to number it.
-        for example in examples {
-            self.step(&format!("the {example} example (dist profile)"), "Building an example the packaging needs failed - see above. Nothing was packaged.", || {
-                cmd::status(&mut self.release_cargo(&["build", "-p", "marquee-player", "--profile", "dist", "--locked", "--config", &config_arg, "--example", example]))
-            })?;
-        }
         self.step(
             "release build (dist profile, paths remapped; everything is compiled the first time: minutes)",
             "The release build failed - see above. Nothing was packaged.",

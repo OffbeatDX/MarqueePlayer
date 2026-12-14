@@ -9,7 +9,7 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use super::{Release, copy, create_dir, notices, remove_dir, remove_file, which};
+use super::{Release, copy, create_dir, icon, notices, remove_dir, remove_file, which, write};
 use crate::cmd;
 use crate::report::{self, Fail};
 use crate::workspace::Workspace;
@@ -47,7 +47,7 @@ pub fn run(r: &mut Release) -> Result<(), Fail> {
     println!("Visual C++ runtime:  {}", crt.display());
 
     r.checks()?;
-    let ver = r.build(&[], &["windows_icon"])?;
+    let ver = r.build(&[])?;
 
     // The version resource too: Explorer's Properties, and what the installer and updates read.
     let product = product_version(&powershell, &built)?;
@@ -127,13 +127,10 @@ Marquee Player's LICENSE.txt as part of it, and by no other licence here."
     println!("ok: portable edition: {}", zip.display());
 
     // ---- The installer ----
-    // Its icon: the exe's artwork as an .ico, from the windows_icon example (built with the release
-    // build, `Release::build`).
+    // Its icon: the exe's artwork as an .ico, drawn directly inside xtask.
     let ico = stage.join("MarqueePlayer.ico");
-    let out = cmd::output(Command::new(r.profile_dir().join("examples").join(Workspace::exe("windows_icon"))).arg(&ico))?;
-    if !out.status.success() || !ico.is_file() {
-        return Err(Fail::msg(format!("windows_icon did not write {}: {}", ico.display(), String::from_utf8_lossy(&out.stderr).trim())));
-    }
+    let ico_bytes = icon::windows_ico().map_err(Fail::msg)?;
+    write(&ico, &ico_bytes)?;
     report::heading("installer (Inno Setup)");
     let setup = r.dist().join(format!("MarqueePlayer-{ver}-setup.exe"));
     remove_file(&setup)?;

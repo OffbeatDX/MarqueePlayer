@@ -129,7 +129,7 @@ pub fn run(r: &mut Release) -> Result<(), Fail> {
 
     // ---- The release binary. It finds the libraries the AppImage carries through its RUNPATH
     // ($ORIGIN/../lib), not through LD_LIBRARY_PATH, which the programs it starts would inherit.
-    let ver = r.build(&["-C", "link-arg=-Wl,-rpath,$ORIGIN/../lib"], &[])?;
+    let ver = r.build(&["-C", "link-arg=-Wl,-rpath,$ORIGIN/../lib"])?;
     let built = r.built();
 
     // What it needs from the system: the newest glibc and libstdc++ symbol versions it uses,

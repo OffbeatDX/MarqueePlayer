@@ -26,7 +26,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use super::linux::{copy_tree, run_ok, set_executable, symlink, text_of};
-use super::{Release, copy, create_dir, remove_dir, remove_file, version, write};
+use super::{Release, copy, create_dir, icon, remove_dir, remove_file, version, write};
 use crate::cmd;
 use crate::report::{self, Fail};
 
@@ -79,7 +79,7 @@ pub fn run(r: &mut Release) -> Result<(), Fail> {
     r.set_env("MACOSX_DEPLOYMENT_TARGET", MIN_MACOS);
     r.set_env("CARGO_PROFILE_DIST_SPLIT_DEBUGINFO", "packed");
     r.checks()?;
-    let ver = r.build(&[], &["macos_icon"])?;
+    let ver = r.build(&[])?;
     let built = r.built();
 
     // What it needs from the system: macOS' own libraries and frameworks only (a Homebrew
@@ -143,17 +143,18 @@ pub fn run(r: &mut Release) -> Result<(), Fail> {
     run_ok(Command::new(tool("plutil")).arg("-lint").arg(&plist), "plutil refused Info.plist; plutil")?;
     write(&contents.join("PkgInfo"), b"APPL????")?;
 
-    // The icon: the example's PNGs packed here (no iconutil).
-    let pngs = stage.join("icon");
-    let example = r.profile_dir().join("examples").join("macos_icon");
-    let out = cmd::output(Command::new(&example).arg(&pngs))?;
-    if !out.status.success() {
-        return Err(Fail::msg(format!("macos_icon failed: {}", String::from_utf8_lossy(&out.stderr).trim())));
-    }
-    let mut entries = Vec::new();
+    // The icon: PNGs rendered directly in xtask and packed into `.icns` (no iconutil).
+    let mut rendered = std::collections::HashMap::<u32, Vec<u8>>::new();
+    let mut entries = Vec::with_capacity(ICNS_ENTRIES.len());
     for (code, px) in ICNS_ENTRIES {
-        let f = pngs.join(format!("{px}.png"));
-        let data = std::fs::read(&f).map_err(|e| Fail::msg(format!("could not read {}: {e}", f.display())))?;
+        let data = match rendered.get(&px) {
+            Some(existing) => existing.clone(),
+            None => {
+                let bytes = icon::macos_png(px).map_err(Fail::msg)?;
+                rendered.insert(px, bytes.clone());
+                bytes
+            }
+        };
         entries.push((*code, data));
     }
     let icns_bytes = icns(&entries).map_err(Fail::msg)?;
@@ -426,8 +427,6 @@ mod tests {
         let list = &line[line.find("= &[").unwrap() + 4..line.rfind(']').unwrap()];
         let exts: Vec<&str> = list.split(',').map(|s| s.trim().trim_matches('"')).filter(|s| !s.is_empty()).collect();
         assert_eq!(exts, AUDIO_EXTS, "AUDIO_EXTS here and in crates/library/src/scan.rs differ");
-        let ex = read("crates/app/examples/macos_icon.rs");
-        assert!(ex.contains("[16, 32, 64, 128, 256, 512, 1024]"), "the example's sizes changed");
 
         let p = info_plist("2026.11.19.3");
         for want in [

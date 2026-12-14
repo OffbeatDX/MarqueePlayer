@@ -3,12 +3,21 @@
 # -D warnings without and with the bench harness, and the workspace's tests, on the `fast`
 # profile.
 #
-# Nothing here runs for a push or a pull request: contributors run the command themselves.
-# It runs when a version is tagged, as the release workflow's first job, on the systems the
-# release builds, and by hand (Actions > Desktop > Run workflow, choosing the systems).
+# Runs on pushes to master (when desktop sources or manifests change, which also keeps the
+# default-branch Rust dependency cache warm for release tags), on release tags via release.yml,
+# and by hand (Actions > Desktop > Run workflow, choosing the systems).
 name: Desktop
 
 on:
+  push:
+    branches:
+      - master
+    paths:
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "rust-toolchain.toml"
+      - "crates/**"
+      - ".github/workflows/desktop.yml"
   workflow_dispatch:
     inputs:
       systems:
@@ -58,7 +67,7 @@ jobs:
     steps:
       - id: m
         env:
-          SYSTEMS: ${{ inputs.systems || 'windows,linux' }}
+          SYSTEMS: ${{ inputs.systems || 'windows,linux,macos' }}
         run: |
           os=()
           for s in ${SYSTEMS//,/ }; do
@@ -145,11 +154,11 @@ jobs:
           done
 
       # Dependencies (Skia's download and Slint's git checkout among them) and their build
-      # outputs; saved only by runs started by hand on a branch (a tag's cache could be read by
-      # no later run).
+      # outputs; saved on the default branch so release tags and later runs restore it.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
-          save-if: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && startsWith(github.ref, 'refs/heads/') }}
+          shared-key: "desktop-${{ matrix.os }}"
+          save-if: ${{ github.ref_name == github.event.repository.default_branch }}
 
       # The commits to check for whitespace: a pull request's own (its merge commit's first
       # parent is the base), a push's (from what the branch was before), else the last commit

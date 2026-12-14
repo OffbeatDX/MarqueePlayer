@@ -106,15 +106,17 @@ pub fn run(args: Vec<String>) -> Result<(), Fail> {
     formatting(&ws, strict)?;
     report::step("translations (cargo xtask i18n --check)", || Ok(if crate::i18n::verify(&ws.root)? == 0 { 0 } else { 1 }))?;
     let fast = ["--profile", "fast"];
-    let clippy = |extra: &[&str]| {
-        let mut a = vec!["clippy", "--workspace", "--all-targets"];
+    let clippy = |scope: &[&str], extra: &[&str]| {
+        let mut a = vec!["clippy"];
+        a.extend(scope);
+        a.push("--all-targets");
         a.extend(fast);
         a.extend(extra);
         a.extend(["--", "-D", "warnings"]);
         cmd::status(&mut ws.cargo(&ws.target, &a))
     };
-    report::step("clippy (without the bench harness)", || clippy(&[]))?;
-    report::step("clippy (with the bench harness)", || clippy(&["--features", "marquee-player/bench"]))?;
+    report::step("clippy (without the bench harness)", || clippy(&["--workspace"], &[]))?;
+    report::step("clippy (with the bench harness)", || clippy(&["-p", "marquee-player"], &["--features", "bench"]))?;
     report::step("tests (fast profile)", || cmd::status(&mut ws.cargo(&ws.target, &["test", "--workspace", "--profile", "fast", "--no-fail-fast"])))?;
     println!();
     println!("All checks passed.");

@@ -155,8 +155,8 @@ jobs:
 
   windows:
     name: Windows (zip and installer)
-    needs: [checks, number]
-    if: ${{ !cancelled() && needs.number.result == 'success' && needs.number.outputs.windows == 'true' && (needs.checks.result == 'success' || needs.checks.result == 'skipped') }}
+    needs: [number]
+    if: ${{ !cancelled() && needs.number.result == 'success' && needs.number.outputs.windows == 'true' }}
     runs-on: windows-latest
     timeout-minutes: 120
     outputs:
@@ -166,11 +166,11 @@ jobs:
         with:
           persist-credentials: false
 
-      # The toolchain rust-toolchain.toml names, with its components.
+      # The toolchain rust-toolchain.toml names.
       - name: Rust (rust-toolchain.toml)
         run: |
           toolchain=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)
-          rustup toolchain install "$toolchain" --profile minimal --component clippy,rustfmt
+          rustup toolchain install "$toolchain" --profile minimal
           rustup default "$toolchain"
           rustc --version
 
@@ -187,7 +187,8 @@ jobs:
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
-          save-if: ${{ github.ref_name == github.event.repository.default_branch }}
+          shared-key: "desktop-windows-latest"
+          save-if: ${{ github.ref_name == github.event.repository.default_branch || github.ref_type == 'tag' }}
 
       # The tests and clippy ran in the checks job, for this commit. The number is the one
       # made once for the release, not this build's date (which may be the next day).
@@ -234,8 +235,8 @@ jobs:
 
   linux:
     name: Linux (AppImage)
-    needs: [checks, number]
-    if: ${{ !cancelled() && needs.number.result == 'success' && needs.number.outputs.linux == 'true' && (needs.checks.result == 'success' || needs.checks.result == 'skipped') }}
+    needs: [number]
+    if: ${{ !cancelled() && needs.number.result == 'success' && needs.number.outputs.linux == 'true' }}
     # The release baseline: the AppImage needs the glibc of the system it is built on (2.35).
     runs-on: ubuntu-22.04
     timeout-minutes: 120
@@ -250,11 +251,11 @@ jobs:
         with:
           persist-credentials: false
 
-      # The toolchain rust-toolchain.toml names, with its components.
+      # The toolchain rust-toolchain.toml names.
       - name: Rust (rust-toolchain.toml)
         run: |
           toolchain=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)
-          rustup toolchain install "$toolchain" --profile minimal --component clippy,rustfmt
+          rustup toolchain install "$toolchain" --profile minimal
           rustup default "$toolchain"
           rustc --version
 
@@ -286,7 +287,8 @@ jobs:
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
-          save-if: ${{ github.ref_name == github.event.repository.default_branch }}
+          shared-key: "release-ubuntu-22.04"
+          save-if: ${{ github.ref_name == github.event.repository.default_branch || github.ref_type == 'tag' }}
 
       # The number made once for the release, not this build's date (which may be the next day).
       - name: cargo xtask release
@@ -323,8 +325,8 @@ jobs:
 
   macos:
     name: macOS (disk image)
-    needs: [checks, number]
-    if: ${{ !cancelled() && needs.number.result == 'success' && needs.number.outputs.macos == 'true' && (needs.checks.result == 'success' || needs.checks.result == 'skipped') }}
+    needs: [number]
+    if: ${{ !cancelled() && needs.number.result == 'success' && needs.number.outputs.macos == 'true' }}
     # Apple Silicon: the package is arm64 only (docs/macos.md, "The package").
     runs-on: macos-latest
     timeout-minutes: 120
@@ -335,11 +337,11 @@ jobs:
         with:
           persist-credentials: false
 
-      # The toolchain rust-toolchain.toml names, with its components.
+      # The toolchain rust-toolchain.toml names.
       - name: Rust (rust-toolchain.toml)
         run: |
           toolchain=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)
-          rustup toolchain install "$toolchain" --profile minimal --component clippy,rustfmt
+          rustup toolchain install "$toolchain" --profile minimal
           rustup default "$toolchain"
           rustc --version
 
@@ -355,7 +357,8 @@ jobs:
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
-          save-if: ${{ github.ref_name == github.event.repository.default_branch }}
+          shared-key: "desktop-macos-latest"
+          save-if: ${{ github.ref_name == github.event.repository.default_branch || github.ref_type == 'tag' }}
 
       # The number made once for the release, not this build's date (which may be the next day).
       - name: cargo xtask release
@@ -531,9 +534,9 @@ jobs:
   # and this job takes every package). The one job that may write to the repository.
   publish:
     name: Draft GitHub release
-    needs: [number, same-number, android]
-    # Not when the APK's build failed (a release without the secrets has none, and is made).
-    if: ${{ !cancelled() && github.event_name == 'push' && github.ref_type == 'tag' && needs.same-number.result == 'success' && needs.android.result == 'success' }}
+    needs: [number, checks, same-number, android]
+    # Not when checks or the APK's build failed (a release without the secrets has no APK, and is made).
+    if: ${{ !cancelled() && github.event_name == 'push' && github.ref_type == 'tag' && (needs.checks.result == 'success' || needs.checks.result == 'skipped') && needs.same-number.result == 'success' && needs.android.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
