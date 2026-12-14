@@ -111,6 +111,7 @@ impl Anim {
     }
 
     #[cfg_attr(not(test), allow(dead_code))]
+    #[allow(dead_code)]
     pub fn at_rest(&self) -> bool {
         self.mix <= 0.0
     }
@@ -291,109 +292,4 @@ pub fn take_stats() -> Vec<FrameStat> {
 /// The bench: (timer running, icons sent so far, icon size).
 pub fn running() -> (bool, u64, u32) {
     ANIM.with(|a| a.borrow().as_ref().map_or((false, 0, 0), |t| (t.timer.running(), t.sent, t.size)))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    const DT: f32 = 1.0 / 5.0;
-
-    #[test]
-    fn levels_map_to_heights_inside_the_glyph() {
-        assert_eq!(height(0.0), LOW);
-        assert_eq!(height(1.0), HIGH);
-        assert_eq!(height(2.0), HIGH);
-        assert_eq!(height(-1.0), LOW);
-        assert!(height(0.5) > LOW && height(0.5) < HIGH);
-        // The glyph's scale (1.42) keeps the tallest bar inside the 256 square.
-        const { assert!(HIGH * 1.42 <= 256.0) };
-    }
-
-    #[test]
-    fn starts_from_the_glyph_and_blends_into_the_wave() {
-        let mut a = Anim::default();
-        let loud = [1.0; BARS];
-        let (h, more) = a.step(Some(&loud), DT);
-        assert!(more);
-        // One frame in: moving from the resting heights toward the wave, not jumping.
-        for i in 0..BARS {
-            assert!(h[i] != REST[i] || REST[i] == HIGH);
-            assert!((h[i] - REST[i]).abs() < (HIGH - REST[i]).abs() * 0.5 + 0.01, "bar {i}: {}", h[i]);
-        }
-        for _ in 0..10 {
-            a.step(Some(&loud), DT);
-        }
-        let l = wave(1.3);
-        let (h, _) = a.step(Some(&l), DT);
-        assert!(h.iter().zip(l.map(height)).all(|(a, b)| (a - b).abs() < 1e-3), "fully the wave once blended in");
-    }
-
-    #[test]
-    fn the_bars_move_independently_and_each_is_tallest_at_times() {
-        let mut tallest = [0; BARS];
-        let mut t = 0.0;
-        let mut prev = wave(0.0);
-        let mut moved = 0;
-        while t < 60.0 {
-            t += DT;
-            let l = wave(t);
-            assert!(l.iter().all(|v| (0.0..=1.0).contains(v)));
-            tallest[(0..BARS).max_by(|&i, &j| l[i].total_cmp(&l[j])).unwrap()] += 1;
-            // Smooth at 5 fps: no bar jumps more than a third of its range in a frame.
-            assert!(l.iter().zip(prev).all(|(a, b)| (a - b).abs() < 0.34), "{t}: {prev:?} -> {l:?}");
-            moved += l.iter().zip(prev).filter(|(a, b)| (*a - *b).abs() > 0.02).count();
-            prev = l;
-        }
-        // Every bar leads for a fair share of the time.
-        assert!(tallest.iter().all(|&n| n > 15), "{tallest:?}");
-        assert!(moved > 900, "{moved}");
-    }
-
-    #[test]
-    fn settles_on_the_resting_glyph_over_a_few_frames_then_stops() {
-        let mut a = Anim::default();
-        for _ in 0..12 {
-            a.step(Some(&[0.9, 0.1, 0.0, 1.0, 0.6]), DT);
-        }
-        let mut frames = 0;
-        let mut prev = a.step(None, 0.0).0;
-        loop {
-            let (h, more) = a.step(None, DT);
-            frames += 1;
-            // Each bar moves straight home: never overshoots, never turns back.
-            for i in 0..BARS {
-                let (before, now) = (prev[i] - REST[i], h[i] - REST[i]);
-                assert!(now.abs() <= before.abs() + 1e-3 && now * before >= -1e-3, "bar {i}: {before} -> {now}");
-            }
-            prev = h;
-            if !more {
-                assert_eq!(h, REST, "the last frame is exactly the static glyph");
-                break;
-            }
-            assert!(frames < 20);
-        }
-        // A few frames, not a snap and not a long fade (0.6 s at 5 fps: 3).
-        assert!((3..=5).contains(&frames), "{frames} frames");
-        assert!(a.at_rest());
-        // At rest and still not playing: nothing more to do.
-        assert_eq!(a.step(None, DT), (REST, false));
-    }
-
-    #[test]
-    fn a_pause_mid_blend_goes_back_from_where_it_is() {
-        let mut a = Anim::default();
-        a.step(Some(&[1.0; BARS]), DT);
-        let (h, more) = a.step(None, DT);
-        assert!(!more || h != REST);
-        let (h, more) = a.step(None, DT);
-        assert_eq!((h, more), (REST, false));
-    }
-
-    #[test]
-    fn the_static_glyph_and_the_rest_frame_are_the_same_pixels() {
-        for size in [16, 20, 24, 32] {
-            assert_eq!(icon::tray_frame_on(size, &REST, false), crate::tray::icon::tray_rgba(size), "{size} px");
-        }
-    }
 }

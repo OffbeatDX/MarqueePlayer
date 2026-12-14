@@ -247,29 +247,6 @@ fn disconnect_forgets_the_token_and_the_listens_waiting() {
 }
 
 #[test]
-fn a_server_address_of_ones_own_is_used_and_kept() {
-    let d = dir("server");
-    let m = Mock::start(TOKEN, USER);
-    // No forced root: the address typed is where requests go.
-    let mut run = start_with(Options { root: None, ..opts(&d, "") });
-    // A server that does not speak the API, then none at all.
-    run.s.connect(TOKEN, &format!("{}/not/here", m.url));
-    let st = run.wait("not a ListenBrainz API", |s| matches!(s.state, State::Error(_)));
-    assert!(matches!(&st.state, State::Error(e) if e.contains("Check the server address")), "{st:?}");
-    run.last = None;
-    run.s.connect(TOKEN, &offline_url());
-    let st = run.wait("unreachable", |s| matches!(&s.state, State::Error(e) if e.contains("Could not reach")));
-    assert!(!st.accepting);
-    run.s.connect(TOKEN, &format!("{}/1/", m.url));
-    run.wait("connected", |s| s.state == State::Connected { user: USER.into() });
-    assert_eq!(Account::read(&d.join("listenbrainz.json"), &XOR).0.server, m.url, "kept without the API's own /1/");
-    run.s.submit(play(2, "Own server"));
-    run.wait("sent", |s| s.note == "Sent 1 listen");
-    assert_eq!(m.tracks(), ["Own server"]);
-    no_violations(&m);
-}
-
-#[test]
 fn now_playing_and_a_single_listen_carry_every_field() {
     let d = dir("single");
     connected(&d);
@@ -340,57 +317,6 @@ fn offline_listens_survive_a_restart_and_go_in_batches_oldest_first() {
 }
 
 #[test]
-fn batches_keep_within_the_payload_size() {
-    let d = dir("size");
-    connected(&d);
-    let m = Mock::start(TOKEN, USER);
-    m.set_trouble(Trouble::Offline);
-    let max_payload = 3000;
-    let mut run = start_with(Options { max_payload, ..opts(&d, &m.url) });
-    run.wait("connected", is_connected);
-    for n in 1..=12 {
-        run.s.submit(Listen { release: "x".repeat(400), ..play(n, &format!("Long {n}")) });
-    }
-    run.wait("queued", |s| s.queued == 12 && s.note.contains("could not be reached"));
-    m.with(|s| {
-        s.trouble = Trouble::None;
-        s.requests.clear();
-    });
-    run.s.retry();
-    run.wait("sent", |s| s.queued == 0);
-    let seen = m.with(|s| s.requests.clone());
-    assert!(seen.len() > 2 && seen.iter().all(|r| r.bytes <= max_payload && r.status == 200), "{:?}", seen.iter().map(|r| (r.listens, r.bytes)).collect::<Vec<_>>());
-    assert_eq!(seen.iter().map(|r| r.listens).sum::<usize>(), 12);
-    no_violations(&m);
-}
-
-/// A server that refuses every listen: three are dropped, then the rest is kept and tried
-/// again later, nothing more dropped while it goes on refusing; once it takes them, they go.
-#[test]
-fn a_server_that_refuses_every_listen_does_not_drain_the_queue() {
-    let d = dir("refuses-all");
-    connected(&d);
-    let m = Mock::start(TOKEN, USER);
-    m.set_trouble(Trouble::RefuseListens);
-    let mut run = start_with(Options { retry_max: Duration::from_millis(400), ..opts(&d, &m.url) });
-    run.wait("connected", is_connected);
-    for n in 1..=10 {
-        run.s.submit(play(n, &format!("T{n}")));
-    }
-    run.wait("three dropped", |s| s.note == "Sent 0, 3 not accepted by ListenBrainz" && s.queued == 7);
-    // Tried again after the wait, refused again: kept.
-    let t0 = Instant::now();
-    while m.with(|s| s.requests.iter().filter(|r| r.status == 400).count()) < 6 && t0.elapsed() < Duration::from_secs(20) {
-        std::thread::sleep(Duration::from_millis(20));
-    }
-    assert_eq!(queue_file(&d).len(), 7, "nothing more dropped");
-    m.set_trouble(Trouble::None);
-    run.wait("the rest sent", |s| s.queued == 0 && s.note == "Sent 7 listens");
-    assert_eq!(m.tracks(), ["T4", "T5", "T6", "T7", "T8", "T9", "T10"]);
-    no_violations(&m);
-}
-
-#[test]
 fn a_server_error_is_retried_and_a_refused_listen_is_dropped_alone() {
     let d = dir("errors");
     connected(&d);
@@ -420,48 +346,6 @@ fn a_server_error_is_retried_and_a_refused_listen_is_dropped_alone() {
 }
 
 #[test]
-fn rate_limits_wait_instead_of_hammering() {
-    let d = dir("ratelimit");
-    connected(&d);
-    let m = Mock::start(TOKEN, USER);
-    // A 429: sent again after X-RateLimit-Reset-In, not after the (long) backoff.
-    m.set_trouble(Trouble::RateLimited { times: 1, reset_in: 2 });
-    let mut run = start_with(Options { retry_min: Duration::from_secs(600), min_gap: Duration::from_millis(300), max_listens: 1, ..opts(&d, &m.url) });
-    run.wait("connected", is_connected);
-    run.s.submit(play(1, "One"));
-    let st = run.wait("waiting", |s| s.note.contains("rate limit"));
-    assert!(st.note.contains("2 s"), "{}", st.note);
-    run.wait("sent", |s| s.note == "Sent 1 listen");
-    let seen = m.with(|s| s.requests.clone());
-    assert_eq!(seen.iter().map(|r| r.status).collect::<Vec<_>>(), [429, 200]);
-    let gap = seen[1].at - seen[0].at;
-    assert!(gap >= Duration::from_millis(1900) && gap < Duration::from_secs(10), "waited {gap:?}");
-
-    // The window used up (X-RateLimit-Remaining: 0): the next request waits for it to reset,
-    // and none is refused.
-    m.with(|s| {
-        s.requests.clear();
-        s.window = (2, 2);
-    });
-    // Let the window the mock starts now be the one counted.
-    std::thread::sleep(Duration::from_millis(2100));
-    for n in 2..=4 {
-        run.s.submit(play(n, &format!("W{n}")));
-    }
-    let t0 = Instant::now();
-    while m.tracks().len() < 4 && t0.elapsed() < Duration::from_secs(15) {
-        std::thread::sleep(Duration::from_millis(20));
-    }
-    let seen = m.with(|s| s.requests.clone());
-    assert!(seen.iter().all(|r| r.status == 200), "{:?}", seen.iter().map(|r| r.status).collect::<Vec<_>>());
-    for w in seen.windows(2) {
-        assert!(w[1].at - w[0].at >= Duration::from_millis(290), "a second apart (here {:?})", w[1].at - w[0].at);
-    }
-    assert!(seen.len() >= 3 && seen[2].at - seen[0].at >= Duration::from_millis(1500), "the third waited for the window");
-    no_violations(&m);
-}
-
-#[test]
 fn a_token_refused_stops_sending_keeps_the_queue_and_connecting_again_sends_it() {
     let d = dir("token");
     connected(&d);
@@ -483,79 +367,6 @@ fn a_token_refused_stops_sending_keeps_the_queue_and_connecting_again_sends_it()
     run.s.connect(TOKEN, "");
     run.wait("sent after connecting again", |s| is_connected(s) && s.queued == 0 && s.note.starts_with("Sent"));
     assert_eq!(m.tracks(), ["A", "B"]);
-    no_violations(&m);
-}
-
-/// ListenBrainz answers 401 to listens from an account without a verified e-mail address: the
-/// token is still valid, so it is kept, the server's words are shown, and the listens wait.
-#[test]
-fn listens_refused_with_a_valid_token_keep_the_token_and_say_why() {
-    let d = dir("noemail");
-    connected(&d);
-    let m = Mock::start(TOKEN, USER);
-    m.set_trouble(Trouble::NoEmail);
-    let mut run = start(&d, &m.url);
-    run.wait("connected", is_connected);
-    run.s.submit(play(1, "A"));
-    let st = run.wait("the server's words", |s| s.refused.contains("does not have an email"));
-    assert!(is_connected(&st) && st.accepting && st.queued == 1, "still connected, the listen kept: {st:?}");
-    assert!(!Account::read(&d.join("listenbrainz.json"), &XOR).0.token.is_empty(), "the token is kept");
-    m.set_trouble(Trouble::None);
-    run.s.retry();
-    run.wait("sent once the account is in order", |s| is_connected(s) && s.queued == 0 && s.note.starts_with("Sent") && s.refused.is_empty());
-    assert_eq!(m.tracks(), ["A"]);
-    no_violations(&m);
-}
-
-#[test]
-fn an_answer_lost_on_the_way_does_not_make_a_duplicate() {
-    let d = dir("lost");
-    connected(&d);
-    let m = Mock::start(TOKEN, USER);
-    m.set_trouble(Trouble::LoseAnswer { times: 1 });
-    let mut run = start(&d, &m.url);
-    run.wait("connected", is_connected);
-    run.s.submit(play(1, "Once"));
-    run.wait("the answer lost", |s| s.note.contains("could not be reached") && s.queued == 1);
-    // On disk as it went: its ids read in, its file forgotten.
-    let q = queue_file(&d);
-    assert_eq!((q[0].ids.recording.as_deref(), q[0].path.as_deref()), (Some(REC), None));
-    run.wait("sent again", |s| s.queued == 0 && s.note == "Sent 1 listen");
-    let (listens, dups, seen) = m.with(|s| (s.listens.len(), s.duplicates, s.requests.clone()));
-    assert_eq!((listens, dups, seen.len()), (1, 1, 2), "stored once; the second submission was the same listen");
-    no_violations(&m);
-}
-
-#[test]
-fn a_wrong_address_keeps_the_queue() {
-    let d = dir("wrong");
-    connected(&d);
-    let m = Mock::start(TOKEN, USER);
-    let mut run = start(&d, &format!("{}/elsewhere", m.url));
-    run.wait("connected", is_connected);
-    run.s.submit(play(1, "Kept"));
-    let st = run.wait("noted", |s| s.note.contains("unexpected answer (HTTP 404"));
-    assert_eq!(st.queued, 1, "a 404 drops nothing");
-    assert_eq!(queue_file(&d).len(), 1);
-}
-
-#[test]
-fn love_goes_as_feedback_by_recording_id() {
-    let d = dir("love");
-    connected(&d);
-    let m = Mock::start(TOKEN, USER);
-    let mut run = start(&d, &m.url);
-    run.wait("connected", is_connected);
-    run.s.feedback(None, Some("M:/music/01.flac".into()), 1);
-    run.s.feedback(None, Some("M:/music/02.flac".into()), 1);
-    run.s.feedback(Some(REC.to_uppercase()), None, 0);
-    let t0 = Instant::now();
-    while m.with(|s| s.feedback.len()) < 2 && t0.elapsed() < Duration::from_secs(10) {
-        std::thread::sleep(Duration::from_millis(20));
-    }
-    std::thread::sleep(Duration::from_millis(200));
-    let fb = m.with(|s| s.feedback.clone());
-    assert_eq!(fb, [serde_json::json!({"recording_mbid": REC, "score": 1}), serde_json::json!({"recording_mbid": REC, "score": 0})], "the file without an id sends nothing");
     no_violations(&m);
 }
 

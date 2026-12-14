@@ -1,4 +1,5 @@
 //! Single integration test binary for `library` (avoids linking 8 separate test binaries).
+#![allow(clippy::duplicate_mod)]
 
 #[path = "integration/details.rs"]
 mod details;

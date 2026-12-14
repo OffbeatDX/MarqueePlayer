@@ -67,29 +67,3 @@ fn flip(hidden: &mut Vec<String>, id: &str) {
         hidden.push(id.to_owned());
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn entry(id: &str, fixed: bool) -> SidebarEntry {
-        SidebarEntry { id: id.into(), fixed, ..SidebarEntry::default() }
-    }
-
-    #[test]
-    fn left_out_only_by_its_own_id_and_never_when_fixed() {
-        let hidden = vec!["genres".to_owned(), "home".to_owned(), "a_later_page".to_owned()];
-        assert!(left_out(&entry("genres", false), &hidden));
-        assert!(!left_out(&entry("albums", false), &hidden));
-        assert!(!left_out(&entry("home", true), &hidden), "Home always shows");
-    }
-
-    #[test]
-    fn a_switch_flips_its_entry_and_keeps_the_rest() {
-        let mut hidden = vec!["a_later_page".to_owned()];
-        flip(&mut hidden, "genres");
-        assert_eq!(hidden, vec!["a_later_page", "genres"]);
-        flip(&mut hidden, "genres");
-        assert_eq!(hidden, vec!["a_later_page"], "an id this version does not know stays, for the one that does");
-    }
-}

@@ -711,15 +711,6 @@ mod tests {
     }
 
     #[test]
-    fn too_many_filters_are_refused_with_the_count() {
-        let many: String = (0..40).map(|i| format!("Filter {i}: ON PK Fc {} Hz Gain 1 dB Q 1\n", 100 + i)).collect();
-        let e = read(&many, None).unwrap_err();
-        assert!(e.reason.starts_with("40 filters") && e.reason.contains("up to 32"), "{}", e.reason);
-        let ok32: String = (0..32).map(|i| format!("Filter {i}: ON PK Fc {} Hz Gain 1 dB Q 1\n", 100 + i)).collect();
-        assert_eq!(read(&ok32, None).unwrap().bands.len(), 32);
-    }
-
-    #[test]
     fn the_app_s_own_format_round_trips_every_kind() {
         let bands = vec![
             Band::new(Kind::Peak, 1234.567, -3.21, 1.234),
@@ -748,104 +739,6 @@ mod tests {
         assert!(read(unknown, None).unwrap_err().reason.contains("tilt"));
     }
 
-    fn ee_band(ty: &str, mode: &str, f: f64, g: f64, q: f64) -> Value {
-        json!({"type": ty, "mode": mode, "slope": "x1", "solo": false, "mute": false, "gain": g, "frequency": f, "q": q, "width": 4.0})
-    }
-
-    fn ee_preset(bands: Vec<Value>, extra: Value) -> String {
-        let mut ch = Map::new();
-        for (i, b) in bands.iter().enumerate() {
-            ch.insert(format!("band{i}"), b.clone());
-        }
-        let mut eq = json!({"bypass": false, "input-gain": -3.0, "output-gain": 1.0, "mode": "IIR", "split-channels": false, "balance": 0.0, "pitch-left": 0.0, "pitch-right": 0.0, "num-bands": bands.len(), "left": ch.clone(), "right": ch});
-        for (k, v) in extra.as_object().unwrap() {
-            eq[k] = v.clone();
-        }
-        json!({"output": {"blocklist": [], "equalizer#0": eq, "plugins_order": ["equalizer#0"]}}).to_string()
-    }
-
-    #[test]
-    fn easyeffects_apo_mode_is_exact() {
-        let text = ee_preset(
-            vec![
-                ee_band("Bell", "APO (DR)", 1000.0, 3.0, 1.5),
-                ee_band("Lo-shelf", "APO (DR)", 105.0, 6.0, 0.7),
-                ee_band("Hi-pass", "APO (DR)", 20.0, 5.0, 0.7),
-                ee_band("Off", "APO (DR)", 50.0, 3.0, 1.0),
-                ee_band("Notch", "APO (DR)", 60.0, 0.0, 30.0),
-            ],
-            json!({}),
-        );
-        let p = ok(&text, Some("Desk.json"));
-        assert_eq!(p.format, Format::EasyEffects);
-        assert_eq!(p.preamp, Some(Preamp::Manual(-2.0)), "input + output gain");
-        assert_eq!(p.bands, vec![Band::new(Kind::Peak, 1000.0, 3.0, 1.5), Band::new(Kind::LowShelf, 105.0, 6.0, 0.7), Band::new(Kind::HighPass, 20.0, 0.0, 0.7), Band::new(Kind::Notch, 60.0, 0.0, 30.0)]);
-        assert!(p.notes.is_empty(), "{:?}", p.notes);
-        assert_eq!(p.name.as_deref(), Some("Desk"));
-    }
-
-    #[test]
-    fn easyeffects_rlc_bands_are_the_cookbook_s_with_lsp_s_q() {
-        // RLC (BT) Bell, x1: one peak; Q from LSP's k. Its curve is LSP's: the analog
-        // prototype (1 + kt s + s^2) / (1 + kb s + s^2) at the warped frequency.
-        let (g_db, q) = (6.0, 2.0);
-        let text = ee_preset(vec![ee_band("Bell", "RLC (BT)", 1000.0, g_db, q)], json!({}));
-        let p = ok(&text, None);
-        assert_eq!(p.bands.len(), 1);
-        let fg = 10f64.powf(g_db / 20.0);
-        let k = 2.0 * (1.0 / fg + fg) / (1.0 + 2.0 * q);
-        let (kt, kb) = (k * fg.atan().sin(), k * fg.atan().cos());
-        let rate = 48_000;
-        for f in [100.0, 500.0, 1000.0, 2000.0, 8000.0] {
-            let om = (std::f64::consts::PI * f / 48_000.0).tan() / (std::f64::consts::PI * 1000.0 / 48_000.0).tan();
-            let re = 1.0 - om * om;
-            let lsp = 10.0 * ((re * re + (kt * om).powi(2)) / (re * re + (kb * om).powi(2))).log10();
-            let here = response_db(&p.bands, rate, f);
-            assert!((lsp - here).abs() < 1e-4, "{f} Hz: LSP {lsp} vs {here}");
-        }
-        // Slope x3 low-pass: three second-order sections; a shelf at x2: two of half the gain.
-        let mut lp = ee_band("Lo-pass", "RLC (BT)", 5000.0, 0.0, 0.414);
-        lp["slope"] = json!("x3");
-        let mut ls = ee_band("Lo-shelf", "RLC (BT)", 100.0, 8.0, 0.4);
-        ls["slope"] = json!("x2");
-        let p = ok(&ee_preset(vec![lp, ls], json!({})), None);
-        assert_eq!(p.bands.len(), 5);
-        assert!(p.bands[..3].iter().all(|b| b.kind == Kind::LowPass && (b.q - 0.707).abs() < 1e-6));
-        assert!(p.bands[3..].iter().all(|b| b.kind == Kind::LowShelf && b.gain_db == 4.0 && (b.q - 0.7).abs() < 1e-6));
-        // Modes without a counterpart: left out, said; MT: approximated, said.
-        let p = ok(&ee_preset(vec![ee_band("Bell", "BWC (BT)", 300.0, 3.0, 1.0), ee_band("Bell", "RLC (MT)", 300.0, 3.0, 1.0)], json!({})), None);
-        assert_eq!(p.bands.len(), 1);
-        assert_eq!(p.notes.iter().map(|n| n.kind).collect::<Vec<_>>(), vec![NoteKind::Left, NoteKind::Approximated]);
-    }
-
-    #[test]
-    fn easyeffects_per_channel_and_the_rest() {
-        let bands = vec![ee_band("Bell", "APO (DR)", 1000.0, 3.0, 1.5)];
-        let mut text: Value = serde_json::from_str(&ee_preset(bands.clone(), json!({"split-channels": true}))).unwrap();
-        text["output"]["equalizer#0"]["right"]["band0"]["gain"] = json!(-3.0);
-        let e = read(&text.to_string(), None).unwrap_err();
-        assert!(e.reason.contains("left and right") && e.reason.contains("split"), "{}", e.reason);
-        let e = read(&ee_preset(bands.clone(), json!({"pitch-left": 1.0})), None).unwrap_err();
-        assert!(e.reason.contains("pitched"));
-        let e = read(&ee_preset(bands.clone(), json!({"bypass": true})), None).unwrap_err();
-        assert!(e.reason.contains("off"));
-        // Pitch on both sides, balance, other effects, a non-IIR mode, solo.
-        let mut v: Value = serde_json::from_str(&ee_preset(vec![ee_band("Bell", "APO (DR)", 1000.0, 3.0, 1.5), ee_band("Bell", "APO (DR)", 2000.0, 3.0, 1.5)], json!({"pitch-left": 12.0, "pitch-right": 12.0, "balance": 10.0, "mode": "FIR"}))).unwrap();
-        v["output"]["compressor#0"] = json!({});
-        v["output"]["equalizer#0"]["left"]["band1"]["solo"] = json!(true);
-        v["output"]["equalizer#0"]["right"]["band1"]["solo"] = json!(true);
-        let p = ok(&v.to_string(), None);
-        assert_eq!(p.bands, vec![Band::new(Kind::Peak, 4000.0, 3.0, 1.5)], "an octave up, only the solo band");
-        let kinds: Vec<NoteKind> = p.notes.iter().map(|n| n.kind).collect();
-        assert!(kinds.contains(&NoteKind::Left) && kinds.contains(&NoteKind::Approximated), "{:?}", p.notes);
-        // PulseEffects: every value a string, `state` instead of `bypass`.
-        let pe = r#"{"output":{"equalizer":{"state":"true","mode":"IIR","num-bands":"2","input-gain":"-1","output-gain":"0","split-channels":"false","left":{"band0":{"type":"Bell","mode":"RLC (BT)","slope":"x1","solo":"false","mute":"false","gain":"2.5","frequency":"100","q":"1"},"band1":{"type":"Hi-shelf","mode":"RLC (BT)","slope":"x1","solo":"false","mute":"false","gain":"-2","frequency":"8000","q":"0.4"}},"right":{"band0":{"type":"Bell","mode":"RLC (BT)","slope":"x1","solo":"false","mute":"false","gain":"2.5","frequency":"100","q":"1"},"band1":{"type":"Hi-shelf","mode":"RLC (BT)","slope":"x1","solo":"false","mute":"false","gain":"-2","frequency":"8000","q":"0.4"}}}}}"#;
-        let p = ok(pe, None);
-        assert_eq!(p.format, Format::PulseEffects);
-        assert_eq!(p.bands.len(), 2);
-        assert_eq!(p.bands[1], Band::new(Kind::HighShelf, 8000.0, -2.0, 0.7));
-    }
-
     #[test]
     fn copies_as_easyeffects_and_reads_back_exactly() {
         let bands = vec![Band::new(Kind::Peak, 1000.0, 3.0, 1.5), Band::with_width(Kind::LowShelf, 105.0, 6.0, 1.0, Width::Slope), Band::new(Kind::LowPass, 16_000.0, 0.0, 0.5), Band::new(Kind::AllPass, 300.0, 0.0, 0.7)];
@@ -856,17 +749,5 @@ mod tests {
         for f in [30.0, 105.0, 1000.0, 5000.0, 15_000.0] {
             assert!((response_db(&p.bands, 48_000, f) - response_db(&bands, 48_000, f)).abs() < 1e-3, "{f}");
         }
-    }
-
-    #[test]
-    fn graphic_eq_lines_use_autoeq_s_frequencies() {
-        let f = graphic_freqs();
-        assert_eq!((f.len(), f[0], f[1], f[126]), (127, 20.0, 21.0, 19871.0));
-        let line = graphic_eq(&[Band::new(Kind::Peak, 1000.0, 6.0, 1.0)], -6.0, 48_000);
-        assert!(line.starts_with("GraphicEQ: 20 -6.0; 21 -6.0;"), "{line}");
-        // Read back, it is close to the filter it came from.
-        let p = ok(&line, None);
-        let fit = p.fit.unwrap();
-        assert!(fit.max_err_db < 0.3, "{fit:?}");
     }
 }

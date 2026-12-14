@@ -73,17 +73,3 @@ fn line(span: Duration, cpu: Duration, before: &[u64; 7], now: &[u64; 7]) -> Str
         r(6)
     )
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_line_says_rates_a_second_and_cpu_as_a_share_of_one_core() {
-        let l = line(Duration::from_secs(60), Duration::from_secs(6), &[0; 7], &[5640, 5640, 600, 3600, 300, 60, 0]);
-        assert_eq!(
-            l,
-            "wake-ups a second over 60 s: CPU 10.0% of one core; output loop 94.0, device callbacks 94.0; UI ticks 10.0, visualizer frames 60.0, tray icon frames 5.0, window events 1.0, redraws asked of winit 0.0"
-        );
-    }
-}

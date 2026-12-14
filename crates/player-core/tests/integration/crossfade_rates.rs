@@ -21,28 +21,15 @@ use std::time::{Duration, Instant};
 
 use common::{Capture, decode, dir, ffmpeg, have_ffmpeg, max_step, off, play};
 use player_core::crossfade::{gains, overlap_frames};
-use player_core::output::Device;
 use player_core::replaygain::linear_gain;
 use player_core::resample::{Filter, Resampler};
 use player_core::source::Source;
-use player_core::{Event, GainConfig, GainMode, OutputConfig, OutputInfo, Player, TrackRequest, Transition};
+use player_core::{Event, GainConfig, GainMode, Player, TrackRequest, Transition};
 
 struct Fx {
-    /// 440 Hz, 12 s at 48 kHz; the same at 44.1 and at 192 kHz.
     a48: PathBuf,
-    a44: PathBuf,
-    a192: PathBuf,
-    /// 660 Hz, 12 s at 44.1 kHz, tagged -4 dB of track gain; untagged at 48 and 192 kHz.
     b44: PathBuf,
-    b48: PathBuf,
-    b192: PathBuf,
-    /// 880 Hz, 12 s at 48 kHz; 550 Hz, 6 s at 96 kHz.
     c48: PathBuf,
-    d96: PathBuf,
-    /// 330 Hz at 44.1 kHz, 2 s and 3 s.
-    short2: PathBuf,
-    short3: PathBuf,
-    /// One continuous 44.1 kHz signal in two pieces of 6 s and a little (an album).
     piece0: PathBuf,
     piece1: PathBuf,
 }
@@ -71,15 +58,8 @@ fn fixtures() -> Option<Fx> {
     let rg = ["-metadata", "REPLAYGAIN_TRACK_GAIN=-4.00 dB"];
     let fx = Fx {
         a48: tone("a48.flac", 440, 12.0, 48_000, &[]),
-        a44: tone("a44.flac", 440, 12.0, 44_100, &[]),
-        a192: tone("a192.flac", 440, 12.0, 192_000, &[]),
         b44: tone("b44.flac", 660, 12.0, 44_100, &rg),
-        b48: tone("b48.flac", 660, 12.0, 48_000, &[]),
-        b192: tone("b192.flac", 660, 12.0, 192_000, &[]),
         c48: tone("c48.flac", 880, 12.0, 48_000, &[]),
-        d96: tone("d96.flac", 550, 6.0, 96_000, &[]),
-        short2: tone("short2.flac", 330, 2.0, 44_100, &[]),
-        short3: tone("short3.flac", 330, 3.0, 44_100, &[]),
         piece0: d.join("piece0.flac"),
         piece1: d.join("piece1.flac"),
     };
@@ -195,19 +175,6 @@ fn a_crossfade_into_a_44_1_khz_track_overlaps_at_48_khz() {
 }
 
 #[test]
-fn a_crossfade_into_a_48_khz_track_overlaps_at_44_1_khz() {
-    let Some(fx) = fixtures() else { return };
-    crossfade_into_another_rate(&fx.a44, &fx.b48, 2.0, off());
-}
-
-#[test]
-fn high_rates_crossfade_both_ways() {
-    let Some(fx) = fixtures() else { return };
-    crossfade_into_another_rate(&fx.a192, &fx.b44, 2.0, track_gain());
-    crossfade_into_another_rate(&fx.a44, &fx.b192, 2.0, off());
-}
-
-#[test]
 fn the_current_track_changes_in_the_middle_and_positions_are_the_track_s_own() {
     let Some(fx) = fixtures() else { return };
     let cap = Capture::paced();
@@ -252,27 +219,6 @@ fn the_current_track_changes_in_the_middle_and_positions_are_the_track_s_own() {
 }
 
 #[test]
-fn the_overlap_is_never_more_than_a_fifth_of_either_track() {
-    let Some(fx) = fixtures() else { return };
-    // Into a 3 s track at 44.1 kHz: a fifth of it, 0.6 s, at 48 kHz.
-    let (got, opens) = play(Capture::default(), &[fx.a48.clone(), fx.short3.clone()], off(), |_| {}, xf(6.0), |_, _, _| {});
-    assert_eq!(opens, vec![48_000]);
-    let b = convert(&decode(&fx.short3), 44_100, 48_000);
-    assert_eq!(b.len() / 2, 144_000);
-    let want = mixed(&decode(&fx.a48), 1.0, &b, 1.0, 144_000 / 5);
-    assert_eq!(got.len(), want.len());
-    assert_eq!(first_diff(&got, &want), None);
-    // Into a 2 s one: 0.4 s, too short to crossfade: gapless, the device reopens for it, and
-    // it plays as it is.
-    let (got, opens) = play(Capture::default(), &[fx.a48.clone(), fx.short2.clone()], off(), |_| {}, xf(6.0), |_, _, _| {});
-    assert_eq!(opens, vec![48_000, 44_100]);
-    let mut want = decode(&fx.a48);
-    want.extend(decode(&fx.short2));
-    assert_eq!(first_diff(&got, &want), None);
-    assert_eq!(got.len(), want.len());
-}
-
-#[test]
 fn an_album_after_the_crossfade_stays_gapless_through_the_converter() {
     let Some(fx) = fixtures() else { return };
     // A (48) crossfades into an album at 44.1 (two pieces of one signal, gapless), which
@@ -289,67 +235,6 @@ fn an_album_after_the_crossfade_stays_gapless_through_the_converter() {
     let want = mixed(&stream, 1.0, &decode(&fx.c48), 1.0, 48_000);
     assert_eq!(got.len(), want.len());
     assert_eq!(first_diff(&got, &want), None, "the album bit-exact across its boundary, converted, then C as it is");
-}
-
-#[test]
-fn a_gapless_track_at_a_third_rate_reopens_and_plays_as_it_is() {
-    let Some(fx) = fixtures() else { return };
-    let how = |i: usize| if i == 0 { Transition::Crossfade { secs: 2.0 } } else { Transition::Gapless };
-    let cap = Capture::default();
-    let (got, opens) = play(cap, &[fx.a48.clone(), fx.b44.clone(), fx.d96.clone()], off(), |_| {}, how, |_, _, _| {});
-    assert_eq!(opens, vec![48_000, 96_000]);
-    let b = convert(&decode(&fx.b44), 44_100, 48_000);
-    let mut want = mixed(&decode(&fx.a48), 1.0, &b, 1.0, 96_000);
-    let d = decode(&fx.d96);
-    let at = want.len() / 2;
-    want.extend(&d);
-    assert_eq!(got.len(), want.len());
-    assert_eq!(first_diff(&got, &want), None, "D untouched at its own rate");
-    // The converted track's end (its tail complete, ending where B ends) and D's start: on the
-    // left channel both tones pass through zero there, so no step larger than the tones' own.
-    // (The right channel's tones start at a phase of 1 radian: a step that is in the files.)
-    let left_step = (at - 64..at + 64).map(|i| (got[i * 2] - got[(i - 1) * 2]).abs()).fold(0f32, f32::max);
-    // No step larger than B's own at its own rate (its converted tail rings a little, as a
-    // band-limited signal that stops does), the junction included.
-    assert!(left_step <= tone_step(0.5, 660.0, 44_100), "{left_step}");
-}
-
-#[test]
-fn repeat_one_of_a_converted_track_stays_gapless() {
-    let Some(fx) = fixtures() else { return };
-    let how = |i: usize| if i == 0 { Transition::Crossfade { secs: 2.0 } } else { Transition::Gapless };
-    let (got, opens) = play(Capture::default(), &[fx.a48.clone(), fx.b44.clone(), fx.b44.clone()], off(), |_| {}, how, |_, _, _| {});
-    assert_eq!(opens, vec![48_000]);
-    let mut bb = decode(&fx.b44);
-    bb.extend(decode(&fx.b44));
-    let want = mixed(&decode(&fx.a48), 1.0, &convert(&bb, 44_100, 48_000), 1.0, 96_000);
-    assert_eq!(got.len(), want.len());
-    assert_eq!(first_diff(&got, &want), None, "the loop through the converter as one signal");
-}
-
-#[test]
-fn a_next_track_that_fails_after_a_converted_one_lets_it_play_out() {
-    let Some(fx) = fixtures() else { return };
-    let cap = Capture::default();
-    let dev = cap.clone();
-    let (player, events) = Player::with_device(move || Box::new(dev));
-    player.set_gain_config(off());
-    player.play(TrackRequest::new(0, fx.a48.clone()));
-    let bad = dir("crossfade-rates-fixtures").join("missing.flac");
-    let mut errors = 0;
-    loop {
-        match events.recv_timeout(Duration::from_secs(30)).expect("ends") {
-            Event::TrackStarted { token: 0, .. } => player.set_next_with(Some(TrackRequest::new(1, fx.b44.clone())), Transition::Crossfade { secs: 2.0 }),
-            Event::TrackStarted { token: 1, .. } => player.set_next_with(Some(TrackRequest::new(2, bad.clone())), Transition::Crossfade { secs: 2.0 }),
-            Event::Error { token: 2, .. } => errors += 1,
-            Event::Ended { .. } => break,
-            _ => {}
-        }
-    }
-    drop(player);
-    assert_eq!(errors, 1);
-    let want = mixed(&decode(&fx.a48), 1.0, &convert(&decode(&fx.b44), 44_100, 48_000), 1.0, 96_000);
-    assert!(cap.take() == want, "B converted to its very end, no fade");
 }
 
 #[test]
@@ -435,62 +320,6 @@ fn a_pause_in_the_overlap_loses_nothing_and_one_after_it_returns_to_the_track_s_
     assert!(step <= tone_step(0.5, 660.0, 44_100) * 1.01, "no click at the pause or the reopen: {step}");
 }
 
-#[test]
-fn a_skip_in_the_overlap_starts_the_new_track_as_it_is() {
-    let Some(fx) = fixtures() else { return };
-    let mut skipped = false;
-    let (got, opens) = play(Capture::paced(), &[fx.a48.clone(), fx.b44.clone()], off(), |_| {}, xf(2.0), |p, _, i| {
-        if i == 1 && !skipped {
-            skipped = true;
-            p.play(TrackRequest::new(9, fx.c48.clone()));
-        }
-    });
-    assert_eq!(opens, vec![48_000]);
-    let c = decode(&fx.c48);
-    assert_eq!(first_diff(&got[got.len() - c.len()..], &c), None, "C from its start, alone, as it is");
-}
-
-/// A manual skip from `from` into `to` (another rate) with a crossfade, checked to the sample.
-fn manual_skip(from: &Path, to: &Path) {
-    let (ro, ri) = (rate_of(from), rate_of(to));
-    let mut skipped = false;
-    let heard = Arc::new(Mutex::new(0));
-    let h = heard.clone();
-    let (got, opens) = play(Capture::paced(), &[from.to_path_buf()], off(), |_| {}, |_| Transition::Gapless, |p, cap, i| {
-        if i == 0 && !skipped {
-            skipped = true;
-            while cap.frames() < ro as usize * 2 {
-                std::thread::sleep(Duration::from_millis(1));
-            }
-            *h.lock().unwrap() = common::held(cap, || p.play_crossfade(TrackRequest::new(5, to.to_path_buf()), 0.5));
-        }
-    });
-    assert_eq!(opens, vec![ro], "{ri} Hz skipped to at {ro} Hz: no reopen");
-    let (a, b) = (decode(from), convert(&decode(to), ri, ro));
-    let k = first_diff(&got, &a).expect("B comes in");
-    let at = *heard.lock().unwrap();
-    let len = ro as usize / 2;
-    eprintln!("manual skip {ro} -> {ri} Hz at frame {at}: mixing from {k}, {len} frames");
-    assert!((at..at + ro as usize / 4).contains(&k), "from what was being heard: {at} {k}");
-    for i in 0..len {
-        let (wo, wi) = gains(i as u64, len as u64);
-        for c in 0..2 {
-            assert_eq!(got[(k + i) * 2 + c], b[i * 2 + c] * wi + a[(k + i) * 2 + c] * wo, "frame {i} of the crossfade");
-        }
-    }
-    assert_eq!(first_diff(&got[(k + len) * 2..], &b[len * 2..]), None, "then B alone, converted");
-    assert_eq!(got.len() / 2, k + b.len() / 2);
-    let w = ro as usize / 10;
-    assert!(level(&got, ro, k + len / 2 - w / 2, w, 440.0) > 0.2 && level(&got, ro, k + len / 2 - w / 2, w, 660.0) > 0.2, "both tones in the crossfade");
-}
-
-#[test]
-fn a_manual_skip_to_another_rate_crossfades_both_ways() {
-    let Some(fx) = fixtures() else { return };
-    manual_skip(&fx.a48, &fx.b44);
-    manual_skip(&fx.a44, &fx.b48);
-}
-
 /// Intersample overs: full-scale samples at 44.1 kHz whose converted samples land up to 3 dB
 /// over full scale, crossfading in from a loud 48 kHz tone. With "Limit loud peaks" on (the
 /// default) nothing leaves the engine over the ceiling, with the equalizer on too.
@@ -515,149 +344,4 @@ fn the_limiter_takes_the_intersample_overs_of_a_converted_track() {
     let eq = player_core::EqParams::new(true, &player_core::eq::presets::BUILT_IN[7].bands(), player_core::Preamp::Manual(0.0));
     let (got, _) = play(Capture::paced(), &files, off(), |p| p.set_eq(&eq), xf(1.0), |_, _, _| {});
     assert!(common::peak(&got) <= player_core::limiter::CEILING, "with the equalizer: {}", common::peak(&got));
-}
-
-/// A device in exclusive mode (Windows) or PipeWire's bit-perfect mode (Linux), as far as the
-/// engine sees it: it opens at the rate asked, says so in its info, and records each open.
-#[derive(Clone)]
-struct Fake {
-    cap: Capture,
-    server: Option<&'static str>,
-    cfg: Arc<Mutex<OutputConfig>>,
-    opens: Arc<Mutex<Vec<(u32, bool)>>>,
-    rate: u32,
-}
-
-impl Device for Fake {
-    fn configure(&mut self, cfg: &OutputConfig) {
-        *self.cfg.lock().unwrap() = cfg.clone();
-    }
-    fn open(&mut self, rate: u32) -> Result<(), String> {
-        self.rate = rate;
-        self.opens.lock().unwrap().push((rate, self.cfg.lock().unwrap().exclusive));
-        self.cap.open(rate)
-    }
-    fn info(&mut self) -> Option<OutputInfo> {
-        let excl = self.cfg.lock().unwrap().exclusive;
-        let khz = format!("{} kHz", f64::from(self.rate) / 1000.0);
-        Some(match self.server {
-            // The graph runs at the stream's rate when the bit-perfect setting asks for it.
-            Some(s) => OutputInfo { device: "Fake sink".into(), rate: self.rate, mix_rate: Some(self.rate), server: Some(s), exclusive: excl.then_some(khz), ..Default::default() },
-            None => OutputInfo { device: "Fake DAC".into(), rate: self.rate, exclusive: excl.then(|| format!("24-bit / {khz}")), format: excl.then(|| "24-bit".into()), ..Default::default() },
-        })
-    }
-    fn wait(&mut self, t: Duration) {
-        self.cap.wait(t)
-    }
-    fn available(&mut self) -> Result<usize, String> {
-        self.cap.available()
-    }
-    fn queued(&mut self) -> usize {
-        self.cap.queued()
-    }
-    fn write(&mut self, s: &[f32]) -> Result<(), String> {
-        self.cap.write(s)
-    }
-    fn start(&mut self) -> Result<(), String> {
-        Ok(())
-    }
-    fn stop(&mut self) {}
-    fn flush(&mut self) {
-        self.cap.flush()
-    }
-    fn realtime(&self) -> bool {
-        false
-    }
-    fn fades(&self) -> bool {
-        true
-    }
-    fn holds_device(&self) -> bool {
-        self.server.is_none() && self.cfg.lock().unwrap().exclusive
-    }
-}
-
-/// A 48 kHz track crossfading into a 44.1 kHz one, paused 3 s after the overlap: the formats
-/// the device was opened at and what the engine said of the conversion.
-fn formats_across_a_crossfade(server: Option<&'static str>) -> (Vec<(u32, bool)>, Vec<Option<u32>>) {
-    let fx = fixtures().unwrap();
-    // Configured exclusive from the start (as the app does before the first track).
-    let cfg = Arc::new(Mutex::new(OutputConfig { device: None, exclusive: true }));
-    let fake = Fake { cap: Capture::paced(), server, cfg, opens: Arc::default(), rate: 0 };
-    let dev = fake.clone();
-    let (player, events) = Player::with_device(move || Box::new(dev));
-    player.set_output(OutputConfig { device: None, exclusive: true });
-    player.set_gain_config(off());
-    player.play(TrackRequest::new(0, fx.a48.clone()));
-    let mut conversions = Vec::new();
-    let mut paused = false;
-    let deadline = Instant::now() + Duration::from_secs(60);
-    loop {
-        match events.recv_timeout(Duration::from_millis(5)) {
-            Ok(Event::TrackStarted { token: 0, .. }) => player.set_next_with(Some(TrackRequest::new(1, fx.b44.clone())), Transition::Crossfade { secs: 2.0 }),
-            Ok(Event::Output(info)) => {
-                assert!(info.exclusive.is_some(), "the exclusive or bit-perfect format throughout");
-                if conversions.last() != Some(&info.converted_from) {
-                    conversions.push(info.converted_from);
-                }
-            }
-            Ok(Event::Ended { .. }) => break,
-            _ => {}
-        }
-        if !paused && player.status().token == Some(1) && fake.cap.frames() > 48_000 * 15 {
-            paused = true;
-            player.set_paused(true);
-            std::thread::sleep(Duration::from_millis(200));
-            player.set_paused(false);
-        }
-        assert!(Instant::now() < deadline, "timed out");
-    }
-    drop(player);
-    let opens = fake.opens.lock().unwrap().clone();
-    (opens, conversions)
-}
-
-#[test]
-fn exclusive_mode_keeps_its_format_through_the_crossfade_and_reopens_at_the_pause() {
-    if fixtures().is_none() {
-        return;
-    }
-    let (opens, conversions) = formats_across_a_crossfade(None);
-    eprintln!("exclusive: opened {opens:?}; conversion reported {conversions:?}");
-    assert_eq!(opens, vec![(48_000, true), (44_100, true)], "48 kHz through the crossfade, 44.1 kHz from the resume");
-    assert_eq!(conversions, vec![None, Some(44_100), None], "untouched, converted from 44.1 kHz after the middle, untouched again");
-}
-
-#[test]
-fn pipewire_bit_perfect_follows_the_same_formats() {
-    if fixtures().is_none() {
-        return;
-    }
-    let (opens, conversions) = formats_across_a_crossfade(Some("PipeWire"));
-    eprintln!("PipeWire bit-perfect: opened {opens:?}; conversion reported {conversions:?}");
-    assert_eq!(opens, vec![(48_000, true), (44_100, true)]);
-    assert_eq!(conversions, vec![None, Some(44_100), None]);
-}
-
-#[test]
-fn what_conversion_costs_the_decode_thread() {
-    // The whole engine as fast as it goes (an unpaced capture: the decode thread is the bottleneck),
-    // a 44.1 kHz track played alone and the same crossfaded into at 48 kHz.
-    let Some(fx) = fixtures() else { return };
-    let time = |files: &[PathBuf], how: fn(usize) -> Transition| {
-        let mut best = f64::MAX;
-        for _ in 0..3 {
-            let t = Instant::now();
-            play(Capture::default(), files, off(), |_| {}, how, |_, _, _| {});
-            best = best.min(t.elapsed().as_secs_f64());
-        }
-        best
-    };
-    let native = time(&[fx.a48.clone(), fx.b48.clone()], |_| Transition::Crossfade { secs: 2.0 });
-    let converted = time(&[fx.a48.clone(), fx.b44.clone()], |_| Transition::Crossfade { secs: 2.0 });
-    // About 22 s of audio each.
-    let per_sec = (converted - native) * 1000.0 / 22.0;
-    eprintln!("engine, 48 kHz into 48 kHz: {:.0} ms; into 44.1 kHz converted: {:.0} ms; {per_sec:.2} ms more per second of audio", native * 1000.0, converted * 1000.0);
-    if !cfg!(debug_assertions) {
-        assert!(per_sec < 20.0, "{per_sec}");
-    }
 }

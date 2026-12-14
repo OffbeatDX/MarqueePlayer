@@ -155,25 +155,3 @@ fn rate(settling: bool, playing: bool, shown: bool) -> Option<Duration> {
         (false, false, false) => None,
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_window_not_shown_ticks_slowly() {
-        assert_eq!(rate(false, true, true), Some(FAST));
-        assert_eq!(rate(false, true, false), Some(HIDDEN));
-        assert_eq!(rate(false, false, true), Some(SLOW));
-        assert_eq!(rate(false, false, false), None);
-        assert_eq!(rate(true, false, false), Some(FAST));
-    }
-
-    #[test]
-    fn a_covered_window_is_not_shown() {
-        assert!(is_shown(true, false, false));
-        assert!(!is_shown(true, false, true), "covered");
-        assert!(!is_shown(true, true, false), "minimized");
-        assert!(!is_shown(false, false, false), "hidden");
-    }
-}

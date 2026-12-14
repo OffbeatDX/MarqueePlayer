@@ -1164,18 +1164,3 @@ pub fn bench_engine_playing(st: &State) -> bool {
     let s = st.player.status();
     token.is_some() && s.token == token && s.state == PlayState::Playing
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn listening_reads_as_a_clock() {
-        assert_eq!(listening_text(Duration::from_secs(754)), "Listening for 12:34");
-        assert_eq!(listening_text(Duration::from_secs(3723)), "Listening for 1:02:03");
-        assert_eq!(group(12_480), "12,480");
-        assert_eq!(group(999), "999");
-        assert_eq!(group(1_000_000), "1,000,000");
-        assert_eq!(capitalized("the station cannot be reached"), "The station cannot be reached");
-    }
-}

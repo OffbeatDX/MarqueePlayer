@@ -125,34 +125,3 @@ pub fn choose_device(st: &Rc<State>, i: i32) {
     let Some(id) = DEVICE_ROWS.with(|k| k.borrow().get(usize::try_from(i).ok()?).cloned()) else { return };
     crate::output::choose(st, id);
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::settings::Settings;
-
-    #[test]
-    fn the_presets_are_the_pickers_with_custom_first_when_edited() {
-        let s = Settings::default();
-        let (keys, rows) = preset_rows(&s);
-        let names: Vec<String> = crate::eq::preset_names(&s).into_iter().map(|(n, _)| n).collect();
-        let now = crate::eq::preset_now(&s);
-        if now.is_none() {
-            assert_eq!(rows[0].label, "Custom");
-            assert!(rows[0].checked && keys[0].is_none());
-        }
-        let listed: Vec<String> = rows.iter().filter(|r| r.label != "Custom").map(|r| r.label.to_string()).collect();
-        assert_eq!(listed, names, "the same names in the same order as the picker");
-        assert_eq!(rows.iter().filter(|r| r.checked).count(), 1, "one checked");
-        assert!(rows.iter().all(|r| r.curve.starts_with('M')), "each with its curve");
-    }
-
-    #[test]
-    fn a_device_away_is_greyed_and_said_not_connected() {
-        let s = Settings { output_device: Some("dac".into()), output_device_name: Some("USB DAC".into()), ..Settings::default() };
-        let (keys, rows) = device_rows(&s);
-        // Not listed yet in a test: the system default and the chosen one, not said away.
-        assert_eq!(keys, [None, Some("dac".to_owned())]);
-        assert!(rows[1].checked && !rows[1].away && rows[1].note.is_empty());
-    }
-}

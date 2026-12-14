@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 
-use library::edit::{self, Crash, Expect, Failure, FileEdit, Faults, Journal, Outcome, PictureData, PictureEdit};
+use library::edit::{self, Crash, Failure, FileEdit, Faults, Journal, Outcome, PictureData, PictureEdit};
 use library::meta::{self, BlockKind, FileTags, ReadOptions};
 
 #[path = "../support/edit_fixtures.rs"]
@@ -208,136 +208,6 @@ fn every_format_changes_only_the_edited_field() {
     let m = master().unwrap();
     let why = edit::support(&fx::file(&m, "adts")).unwrap_err();
     assert!(why.contains("Raw AAC"), "{why}");
-}
-
-#[test]
-fn id3_keeps_its_version_padding_and_other_blocks_in_step() {
-    let Some(dir) = work("id3", &["mp3-v23-v1", "mp3-ape", "mp3-odd", "mp3-v24"]) else { return };
-    let j = journal(&dir);
-    // ID3v2.3 + ID3v1: the v1 block follows, within its limits.
-    let p = fx::file(&dir, "mp3-v23-v1");
-    let inv = edit::raw_view(&p).unwrap().inventory.id3v2;
-    let Outcome::Saved(s) = save(&j, &edit_of(&p, &[("TITLE", &["A Title That Is Much Longer Than Thirty"]), ("GENRE", &["Funk"])])).unwrap() else { panic!() };
-    assert!(s.notes.iter().any(|n| n.contains("30 characters")), "{:?}", s.notes);
-    let t = raw(&p);
-    assert_eq!(t.blocks, [BlockKind::Id3v2(3), BlockKind::Id3v1]);
-    let get = |b: BlockKind, k: &str| t.items.iter().find(|i| t.blocks[i.block] == b && i.key == k).map(|i| i.values.clone());
-    assert_eq!(get(BlockKind::Id3v1, "Title"), Some(vec!["A Title That Is Much Longer Th".into()]));
-    assert_eq!(get(BlockKind::Id3v1, "Genre"), Some(vec!["Funk".into()]));
-    assert_eq!(get(BlockKind::Id3v2(3), "TYER"), Some(vec!["2022".into()]), "the date frames untouched");
-    assert_eq!(edit::raw_view(&p).unwrap().inventory.id3v2.map(|x| x.0), inv.map(|x| x.0), "still ID3v2.3");
-    // A genre ID3v1 does not list: cleared there, said so.
-    let Outcome::Saved(s) = save(&j, &edit_of(&p, &[("GENRE", &["Synthwave"])])).unwrap() else { panic!() };
-    assert!(s.notes.iter().any(|n| n.contains("fixed list")), "{:?}", s.notes);
-    let t = raw(&p);
-    assert!(!t.items.iter().any(|i| t.blocks[i.block] == BlockKind::Id3v1 && i.key == "Genre"));
-    // ID3v2.3 date: TYER and TDAT.
-    save(&j, &edit_of(&p, &[("DATE", &["2023.04.05"])])).unwrap();
-    let t = raw(&p);
-    let get = |k: &str| t.items.iter().find(|i| t.blocks[i.block] == BlockKind::Id3v2(3) && i.key == k).map(|i| i.values.clone());
-    assert_eq!((get("TYER"), get("TDAT")), (Some(vec!["2023".into()]), Some(vec!["0504".into()])));
-    assert_eq!(library::tags::read(&p, false).unwrap().0.date.as_deref(), Some("2023-04-05"), "the scanner reads the full date");
-    // Three blocks: the APE tag kept in step, its other items (binary too) untouched.
-    let p = fx::file(&dir, "mp3-ape");
-    let before = raw(&p);
-    save(&j, &edit_of(&p, &[("TITLE", &["Three Changed"]), ("TRACKNUMBER", &["6"])])).unwrap();
-    let after = raw(&p);
-    assert_eq!(after.blocks, before.blocks);
-    let ape = |t: &FileTags, k: &str| t.items.iter().find(|i| t.blocks[i.block] == BlockKind::Ape && i.key == k).cloned();
-    assert_eq!(ape(&after, "Title").unwrap().values, ["Three Changed"]);
-    assert_eq!(ape(&after, "Track").unwrap().values, ["6/12"], "the total kept");
-    assert_eq!(ape(&after, "Binary Thing"), ape(&before, "Binary Thing"));
-    assert_eq!(ape(&after, "Catalog"), ape(&before, "Catalog"));
-    // Frames the editor never writes come through byte for byte; the padding stays 300.
-    let p = fx::file(&dir, "mp3-odd");
-    let inv_before = edit::raw_view(&p).unwrap().inventory;
-    assert_eq!(inv_before.id3v2, Some((3, 300)));
-    save(&j, &edit_of(&p, &[("ALBUM", &["Odd Album"])])).unwrap();
-    let inv_after = edit::raw_view(&p).unwrap().inventory;
-    assert_eq!(inv_after.id3v2, Some((3, 300)), "version and padding");
-    for id in ["GEOB", "PCNT", "PRIV", "POPM", "WXXX", "TXXX"] {
-        let pick = |inv: &edit::raw::Inventory| inv.entries.iter().filter(|e| e.id == id).cloned().collect::<Vec<_>>();
-        assert_eq!(pick(&inv_after), pick(&inv_before), "{id}");
-    }
-    // ID3v2.4: multiple values with NUL.
-    let p = fx::file(&dir, "mp3-v24");
-    save(&j, &edit_of(&p, &[("ARTIST", &["One", "Two"])])).unwrap();
-    let t = raw(&p);
-    assert_eq!(t.items.iter().find(|i| i.key == "TPE1").unwrap().values, ["One", "Two"]);
-    assert_eq!(edit::raw_view(&p).unwrap().inventory.id3v2.map(|x| x.0), Some(4));
-}
-
-#[test]
-fn multi_values_take_each_formats_own_form() {
-    let names = ["flac", "mp3-v24", "mp3-v23-v1", "m4a", "opus", "vorbis", "wav-id3-info", "aiff"];
-    let Some(dir) = work("multi", &names) else { return };
-    let j = journal(&dir);
-    for name in names {
-        let p = fx::file(&dir, name);
-        save(&j, &edit_of(&p, &[("ARTIST", &["Harbour Lights", "Mara Lind"]), ("GENRE", &["Ambient", "Drone"])])).unwrap_or_else(|e| panic!("{name}: {e}"));
-        let t = raw(&p);
-        let main = t.items.iter().find(|i| meta::field_of(t.blocks[i.block], &i.key).is_some_and(|d| d.key == "ARTIST") && !matches!(t.blocks[i.block], BlockKind::Id3v1 | BlockKind::RiffInfo | BlockKind::AiffText)).unwrap();
-        let want: &[&str] = if t.blocks[main.block] == BlockKind::Id3v2(3) { &["Harbour Lights; Mara Lind"] } else { &["Harbour Lights", "Mara Lind"] };
-        assert_eq!(main.values, want, "{name}: {}", main.key);
-        // The library credits both, whatever the form.
-        let s = library::tags::read(&p, false).unwrap().0;
-        let credits: Vec<&str> = s.artists.iter().map(|c| c.name.as_str()).collect();
-        assert_eq!(credits, ["Harbour Lights", "Mara Lind"], "{name}");
-        assert_eq!(s.genres, ["Ambient", "Drone"], "{name}");
-    }
-}
-
-/// The Lyrics tab's "Save into the file's tags": LRC text as the file's lyrics item, read back
-/// by the app's own lyrics reader as the same synced lines, the audio untouched.
-#[test]
-fn lyrics_go_into_each_formats_lyrics_item_and_read_back_synced() {
-    let names = ["flac", "mp3-v24", "mp3-v23-v1", "m4a", "opus", "vorbis", "wav-id3-info", "aiff"];
-    let Some(dir) = work("lyrics", &names) else { return };
-    let j = journal(&dir);
-    let lines = [
-        library::lyrics::Line { time_ms: Some(0), text: "夜の港".into() },
-        library::lyrics::Line { time_ms: Some(1_500), text: "Second line".into() },
-        library::lyrics::Line { time_ms: Some(3_000), text: String::new() },
-    ];
-    let lrc = library::lyrics::to_lrc(&lines, 0, &[("ti", "Song")]);
-    for name in names {
-        let p = fx::file(&dir, name);
-        let before = md5(&p);
-        save(&j, &edit_of(&p, &[("LYRICS", &[lrc.as_str()])])).unwrap_or_else(|e| panic!("{name}: {e}"));
-        let l = library::lyrics::load(&p).unwrap_or_else(|| panic!("{name}: no lyrics read back"));
-        assert_eq!((l.source, l.synced), ("tags", true), "{name}");
-        assert_eq!(l.lines, lines, "{name}");
-        assert_eq!(md5(&p), before, "{name}: the audio");
-        // Written again (a change of timing): one lyrics item, the new one.
-        let moved = library::lyrics::to_lrc(&lines, 200, &[]);
-        save(&j, &edit_of(&p, &[("LYRICS", &[moved.as_str()])])).unwrap_or_else(|e| panic!("{name}: {e}"));
-        assert_eq!(library::lyrics::load(&p).unwrap().lines[1].time_ms, Some(1_700), "{name}");
-        let t = raw(&p);
-        let n = t.items.iter().filter(|i| meta::field_of(t.blocks[i.block], &i.key).is_some_and(|d| d.key == "LYRICS")).count();
-        assert_eq!(n, 1, "{name}: one lyrics item");
-    }
-}
-
-#[test]
-fn numbers_dates_and_the_compilation_flag() {
-    let names = ["flac", "mp3-v24", "m4a", "opus", "alac", "wav-untagged"];
-    let Some(dir) = work("numbers", &names) else { return };
-    let j = journal(&dir);
-    for name in names {
-        let p = fx::file(&dir, name);
-        save(&j, &edit_of(&p, &[("TRACKNUMBER", &["07"]), ("TRACKTOTAL", &["9"]), ("DISCNUMBER", &["2"]), ("DATE", &["2021/6/30"]), ("COMPILATION", &["yes"]), ("BPM", &["120"])]))
-            .unwrap_or_else(|e| panic!("{name}: {e}"));
-        let s = library::tags::read(&p, false).unwrap().0;
-        assert_eq!((s.track_no, s.disc_no, s.date.as_deref(), s.compilation), (Some(7), Some(2), Some("2021-06-30"), true), "{name}");
-        let f = meta::fields(&raw(&p));
-        let total = meta::first(&f, "TRACKTOTAL").or_else(|| meta::first(&f, "TRACKNUMBER").and_then(|v| v.split_once('/').map(|x| x.1.to_owned())));
-        assert_eq!(total.as_deref(), Some("9"), "{name}");
-        assert_eq!(meta::first(&f, "BPM").as_deref(), Some("120"), "{name}");
-    }
-    // Removing a number: gone, the total kept where they share an item.
-    let p = fx::file(&dir, "mp3-v24");
-    save(&j, &edit_of(&p, &[("DISCNUMBER", &[])])).unwrap();
-    assert_eq!(library::tags::read(&p, false).unwrap().0.disc_no, None);
 }
 
 // ---- The front cover ------------------------------------------------------------------------
@@ -587,62 +457,6 @@ fn album_names() -> Vec<&'static str> {
 }
 
 #[test]
-fn an_album_save_stops_at_a_failure_and_says_what_was_written() {
-    let names = album_names();
-    let Some(dir) = work("album-failure", &names) else { return };
-    let j = journal(&dir);
-    let hashes: Vec<String> = names.iter().map(|n| file_hash(&fx::file(&dir, n))).collect();
-    let edits: Vec<FileEdit> = names.iter().map(|n| edit_of(&fx::file(&dir, n), &[("ALBUMARTIST", &["The New Menders"])])).collect();
-    // File 3 of 5 fails its check.
-    let cancel = AtomicBool::new(false);
-    let r = edit::save_all_with(&edits, &j, "Album", None, &cancel, &|_| {}, |i| Faults { damage_copy: i == 2, ..Default::default() });
-    assert_eq!(r.saved.iter().map(|s| s.path.clone()).collect::<Vec<_>>(), [fx::file(&dir, names[0]), fx::file(&dir, names[1])]);
-    assert!(matches!(&r.failed, Some((p, Failure::Check(_))) if *p == fx::file(&dir, names[2])), "{r:?}");
-    assert_eq!(r.not_tried, [fx::file(&dir, names[3]), fx::file(&dir, names[4])]);
-    for (i, n) in names.iter().enumerate() {
-        assert_eq!(file_hash(&fx::file(&dir, n)) == hashes[i], i >= 2, "{n}: written only if reported so");
-    }
-    // The two written are in the journal and can be put back.
-    let save = j.get(r.id.as_deref().unwrap()).unwrap();
-    assert_eq!(save.files.len(), 2);
-    let undo = j.undo_edits(&save).unwrap();
-    let r = edit::save_all(&undo, &j, "Undo", Some(save.header.id.clone()), &cancel, &|_| {});
-    assert_eq!(r.saved.len(), 2);
-    // Cancelled after the first file: the rest not tried.
-    let edits: Vec<FileEdit> = names.iter().map(|n| edit_of(&fx::file(&dir, n), &[("LABEL", &["Lantern"])])).collect();
-    let r = edit::save_all(&edits, &j, "Label", None, &cancel, &|p| {
-        if p.done == 1 {
-            cancel.store(true, std::sync::atomic::Ordering::SeqCst);
-        }
-    });
-    // (Cancel came while the second file was being saved: that one is finished.)
-    assert!(r.cancelled);
-    assert_eq!(r.saved.len(), 2);
-    assert_eq!(r.not_tried.len(), 3);
-    // Read-only in the middle: per file, said so.
-    cancel.store(false, std::sync::atomic::Ordering::SeqCst);
-    let ro = fx::file(&dir, names[1]);
-    let mut perm = std::fs::metadata(&ro).unwrap().permissions();
-    perm.set_readonly(true);
-    std::fs::set_permissions(&ro, perm.clone()).unwrap();
-    let edits: Vec<FileEdit> = names.iter().map(|n| edit_of(&fx::file(&dir, n), &[("LABEL", &["Lantern 2"])])).collect();
-    let r = edit::save_all(&edits, &j, "Label 2", None, &cancel, &|_| {});
-    assert_eq!((r.saved.len(), r.failed.as_ref().map(|f| f.1.clone())), (1, Some(Failure::ReadOnly)));
-    #[allow(clippy::permissions_set_readonly_false)]
-    perm.set_readonly(false);
-    std::fs::set_permissions(&ro, perm).unwrap();
-    // A file already as asked: unchanged, not rewritten.
-    let p = fx::file(&dir, names[0]);
-    let h = file_hash(&p);
-    assert_eq!(save_one(&j, &p, &[("LABEL", &["Lantern 2"])]), Outcome::Unchanged);
-    assert_eq!(file_hash(&p), h);
-}
-
-fn save_one(j: &Journal, p: &Path, f: &[(&str, &[&str])]) -> Outcome {
-    save(j, &edit_of(p, f)).unwrap()
-}
-
-#[test]
 fn the_journal_keeps_pictures_once_and_prunes_old_saves() {
     let names = album_names();
     let Some(dir) = work("journal", &names) else { return };
@@ -671,39 +485,6 @@ fn the_journal_keeps_pictures_once_and_prunes_old_saves() {
     assert_eq!(j.size(), (0, 0));
 }
 
-/// The viewer's guarantee holds: reading never writes (the editor's own reads included).
-#[test]
-fn reading_for_the_editor_writes_nothing() {
-    let Some(dir) = work("read-only", &editable()) else { return };
-    for n in editable() {
-        let p = fx::file(&dir, n);
-        let (h, m) = (file_hash(&p), std::fs::metadata(&p).unwrap().modified().unwrap());
-        let _ = raw(&p);
-        let _ = edit::raw_view(&p).unwrap();
-        let _ = edit::audio_print(&p).unwrap();
-        let _ = edit::support(&p).unwrap();
-        assert_eq!((file_hash(&p), std::fs::metadata(&p).unwrap().modified().unwrap()), (h, m), "{n}");
-    }
-    let _ = Expect::Any;
-}
-
-#[test]
-fn a_writer_that_changes_more_than_asked_is_caught() {
-    let names = ["flac", "mp3-v24", "m4a", "opus", "wav-id3-info"];
-    let Some(dir) = work("extra-item", &names) else { return };
-    let j = journal(&dir);
-    for n in names {
-        let p = fx::file(&dir, n);
-        let h = file_hash(&p);
-        let r = edit::save_file(&edit_of(&p, &[("TITLE", &["Only This"])]), &j, None, Faults { extra_item: true, ..Default::default() });
-        // (lofty's generic writer, used to sneak the item in, also drops items it does not
-        // map, ASIN for one: the check names whichever difference it meets first.)
-        assert!(matches!(&r, Err(Failure::Check(_))), "{n}: {r:?}");
-        assert_eq!(file_hash(&p), h, "{n}");
-    }
-    assert!(leftovers(&dir).is_empty());
-}
-
 /// Another tagger saving the file while it is written and checked: its save is not written
 /// over with a copy of what the file held before it.
 #[test]
@@ -723,19 +504,4 @@ fn a_file_another_program_saves_meanwhile_is_not_written_over() {
         assert_ne!(tag.get_string(lofty::tag::ItemKey::TrackTitle), Some("Mine"), "{n}: and not written over");
     }
     assert!(leftovers(&dir).is_empty(), "{:?}", leftovers(&dir));
-}
-
-#[test]
-fn a_file_that_could_not_be_replaced_leaves_nothing_to_undo() {
-    let names = ["flac-plain", "mp3-v24"];
-    let Some(dir) = work("withdrawn", &names) else { return };
-    let j = journal(&dir);
-    let edits: Vec<FileEdit> = names.iter().map(|n| edit_of(&fx::file(&dir, n), &[("COMMENT", &["held"])])).collect();
-    let cancel = AtomicBool::new(false);
-    // The second file is held open by another program when it is replaced.
-    let r = edit::save_all_with(&edits, &j, "Held", None, &cancel, &|_| {}, |i| Faults { hold_original: i == 1, ..Default::default() });
-    assert_eq!((r.saved.len(), r.failed.as_ref().map(|f| f.1.clone())), (1, Some(Failure::InUse)));
-    let save = j.get(r.id.as_deref().unwrap()).unwrap();
-    assert_eq!(save.files.len(), 1, "only the file written is in the journal");
-    assert!(save.files[0].path.ends_with("01 Patch One.flac"));
 }

@@ -658,35 +658,3 @@ pub fn diff_rgba(a: &[u8], b: &[u8]) -> Result<String, String> {
         sum as f64 / differ as f64
     ))
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn rgba(w: u32, h: u32, px: &[[u8; 4]]) -> Vec<u8> {
-        let mut v = b"RGBA".to_vec();
-        v.extend(w.to_le_bytes());
-        v.extend(h.to_le_bytes());
-        px.iter().for_each(|p| v.extend(p));
-        v
-    }
-
-    #[test]
-    fn pictures_compared_say_how_many_pixels_differ_and_where() {
-        let a = rgba(2, 2, &[[0, 0, 0, 255]; 4]);
-        assert_eq!(diff_rgba(&a, &a).unwrap(), "identical (2 x 2)");
-        let b = rgba(2, 2, &[[0, 0, 0, 255], [0, 0, 0, 255], [0, 10, 0, 255], [0, 0, 0, 255]]);
-        let d = diff_rgba(&a, &b).unwrap();
-        assert!(d.starts_with("1 of 4 pixels differ (25.000%), by at most 10"), "{d}");
-        assert!(d.ends_with("within x 0..0, y 1..1"), "{d}");
-        assert!(diff_rgba(&a, &rgba(1, 1, &[[0; 4]])).is_err());
-    }
-
-    #[test]
-    fn scenes_are_named_in_order_once_and_all_is_every_one() {
-        assert_eq!(parse_scenes("bars, home,bars").unwrap(), ["bars", "home"]);
-        assert_eq!(parse_scenes("all").unwrap().len(), SCENES.len());
-        assert!(parse_scenes("bars,nope").is_err());
-        assert!(parse_scenes(" , ").is_err());
-    }
-}

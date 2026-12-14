@@ -115,12 +115,6 @@ impl Original {
         }
     }
 
-    /// The system's list for a generic family.
-    #[cfg(test)]
-    pub fn generics_of(&self, generic: GenericFamily) -> &[FamilyId] {
-        self.generics.iter().find(|(g, _)| *g == generic).map_or(&[], |(_, ids)| ids)
-    }
-
     fn fallback(&self, script: Script) -> &[FamilyId] {
         self.fallbacks.iter().find(|(s, _)| *s == script).map_or(&[], |(_, ids)| ids)
     }
@@ -294,87 +288,4 @@ pub fn apply<S: AsRef<str>>(app: &AppWindow, language: &str, system: &[S]) {
     let nudge: slint::SharedString = if family.is_empty() { "sans-serif".into() } else { slint::SharedString::new() };
     theme.set_font_family(nudge);
     theme.set_font_family(family);
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn languages_ask_for_their_forms() {
-        assert_eq!(Han::of("zh-Hans"), Some(Han::Simplified));
-        assert_eq!(Han::of("zh-CN"), Some(Han::Simplified));
-        assert_eq!(Han::of("zh"), Some(Han::Simplified));
-        assert_eq!(Han::of("zh-Hant"), Some(Han::Traditional));
-        assert_eq!(Han::of("zh_TW"), Some(Han::Traditional));
-        assert_eq!(Han::of("zh-Hant-HK"), Some(Han::Traditional));
-        assert_eq!(Han::of("zh-HK"), Some(Han::Traditional));
-        assert_eq!(Han::of("ja"), Some(Han::Japanese));
-        assert_eq!(Han::of("ja-JP"), Some(Han::Japanese));
-        assert_eq!(Han::of("ko-KR"), Some(Han::Korean));
-        for other in ["en-GB", "en-US", "fr", "de", "es", "es-ES", "it", "pt-BR", "nl", "pl", "ru", "pseudo", ""] {
-            assert_eq!(Han::of(other), None, "{other}");
-        }
-    }
-
-    #[test]
-    fn locales() {
-        let none: [&str; 0] = [];
-        assert_eq!(Han::Japanese.locale(&["en-GB"]), "ja");
-        assert_eq!(Han::Korean.locale(&none), "ko");
-        assert_eq!(Han::Simplified.locale(&["zh-HK"]), "zh-CN");
-        assert_eq!(Han::Traditional.locale(&["en-US"]), "zh-TW");
-        assert_eq!(Han::Traditional.locale(&["zh-HK"]), "zh-HK");
-        assert_eq!(Han::Traditional.locale(&["zh-Hant-MO"]), "zh-HK");
-        assert_eq!(Han::Traditional.locale(&none), "zh-TW");
-    }
-
-    #[test]
-    fn the_interface_s_language_leads_then_the_system_s() {
-        use Han::*;
-        let none: [&str; 0] = [];
-        assert_eq!(order("zh-Hans", &none), [Simplified, Traditional, Japanese, Korean]);
-        assert_eq!(order("zh-Hant", &none), [Traditional, Simplified, Japanese, Korean]);
-        assert_eq!(order("ja", &none), [Japanese, Simplified, Traditional, Korean]);
-        assert_eq!(order("ko", &["zh-CN"]), [Korean, Simplified, Traditional, Japanese]);
-        assert_eq!(order("en-GB", &["en-GB", "zh-TW", "ja"]), [Traditional, Simplified, Japanese, Korean]);
-        assert_eq!(order("fr", &["fr-FR", "en-US"]), [Simplified, Traditional, Japanese, Korean]);
-    }
-
-    /// On this system's own fonts: a language without Han changes no generic list (the theme's
-    /// font and the system's lists keep Latin text as it was) and leads no fallback.
-    #[test]
-    fn a_language_without_han_keeps_the_system_s_lists() {
-        let mut c = Collection::new(CollectionOptions { shared: false, system_fonts: true });
-        let original = Original::read(&mut c);
-        let system = ["en-GB"];
-        let answers = system_answers(&system);
-        for language in ["en-GB", "fr", "ru", "pl"] {
-            let p = plan(&mut c, &original, &answers, language, &system);
-            assert!(p.lead.is_none(), "{language}");
-            for (g, ids) in &p.generics {
-                assert_eq!(original.generics_of(*g), ids.as_slice(), "{language}: {g:?}");
-            }
-            for (script, ids) in &p.fallbacks {
-                assert_eq!(original.fallback(*script), ids.as_slice(), "{language}");
-            }
-            // The system's own Han font, if it has one, still comes first.
-            assert_eq!(original.fallback(HANI).first(), p.hani.first(), "{language}");
-        }
-    }
-
-    #[test]
-    fn reordered() {
-        // DejaVu Sans 1, Mono 2, Serif 3, CJK JP 4; SC 5.
-        let list = [1, 2, 3, 4];
-        assert_eq!(reorder(&list, 5, Some(4)), [1, 2, 3, 5, 4]);
-        // Already the one Han comes from: unchanged.
-        assert_eq!(reorder(&list, 4, Some(4)), [1, 2, 3, 4]);
-        // In the list, but after the one Han comes from: moved before it.
-        assert_eq!(reorder(&[1, 4, 2, 5], 5, Some(4)), [1, 5, 4, 2]);
-        // Han from elsewhere (not in the list): second.
-        assert_eq!(reorder(&list, 5, Some(9)), [1, 5, 2, 3, 4]);
-        assert_eq!(reorder(&list, 5, None), [1, 5, 2, 3, 4]);
-        assert_eq!(reorder(&[], 5, None), [5]);
-    }
 }

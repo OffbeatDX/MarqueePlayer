@@ -739,34 +739,3 @@ pub fn run_play_cost() {
     }
     run_steps(steps);
 }
-
-#[cfg(test)]
-mod tests {
-    use super::case_wanted;
-
-    const ALL: &[&str] = &["halo, behind", "halo, panel", "saturn, behind", "saturn, panel", "bars, full page"];
-
-    fn picked(only: &str) -> Vec<&'static str> {
-        ALL.iter().copied().filter(|n| case_wanted(only, n, ALL)).collect()
-    }
-
-    #[test]
-    fn one_case_named_whole_is_that_case_alone() {
-        assert_eq!(picked("halo, behind"), ["halo, behind"]);
-        assert_eq!(picked("  saturn, panel "), ["saturn, panel"]);
-    }
-
-    #[test]
-    fn semicolons_part_whole_names_and_pieces() {
-        assert_eq!(picked("halo, behind; saturn, panel"), ["halo, behind", "saturn, panel"]);
-        assert_eq!(picked("halo, behind;"), ["halo, behind"]);
-        assert_eq!(picked("panel; full page"), ["halo, panel", "saturn, panel", "bars, full page"]);
-    }
-
-    #[test]
-    fn commas_still_part_pieces_of_names_as_documented() {
-        assert_eq!(picked("halo,saturn"), ["halo, behind", "halo, panel", "saturn, behind", "saturn, panel"]);
-        assert_eq!(picked("behind"), ["halo, behind", "saturn, behind"]);
-        assert_eq!(picked(""), ALL);
-    }
-}

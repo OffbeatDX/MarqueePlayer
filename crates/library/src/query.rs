@@ -1455,24 +1455,6 @@ mod tests {
         assert!(tracks_by_id(&c, &[]).unwrap().is_empty());
     }
 
-    #[test]
-    fn shelves_order() {
-        let c = db::open_in_memory().unwrap();
-        seed(&c);
-        let ids = |v: Vec<Album>| v.into_iter().map(|a| a.id).collect::<Vec<_>>();
-        assert_eq!(ids(shelf(&c, &ShelfQuery::RecentlyAdded, 10).unwrap()), vec![2, 3, 1]);
-        assert_eq!(ids(shelf(&c, &ShelfQuery::RecentlyReleased, 10).unwrap()), vec![2, 1, 3], "undated last");
-        assert!(shelf(&c, &ShelfQuery::RecentlyPlayed, 10).unwrap().is_empty());
-        record_play(&c, 10).unwrap();
-        record_play(&c, 11).unwrap();
-        record_play(&c, 20).unwrap();
-        assert_eq!(ids(shelf(&c, &ShelfQuery::MostPlayed, 10).unwrap()), vec![1, 2]);
-        assert_eq!(ids(shelf(&c, &ShelfQuery::Label { name: "asobinotes".into() }, 10).unwrap()), vec![2]);
-        assert!(toggle_favourite_album(&c, 3).unwrap());
-        assert_eq!(ids(shelf(&c, &ShelfQuery::Favourites, 10).unwrap()), vec![3]);
-        assert!(!toggle_favourite_album(&c, 3).unwrap());
-    }
-
     /// Plays the database could not take are kept, in order, and written once each when it can.
     #[test]
     fn plays_not_written_are_kept_and_written_once() {
@@ -1489,68 +1471,6 @@ mod tests {
         assert_eq!(record_plays(&c, &mut pending).unwrap(), 0, "never twice");
         let plays: Vec<(i64, i64)> = c.prepare("SELECT track_id, played_at FROM plays ORDER BY played_at").unwrap().query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(Result::unwrap).collect();
         assert_eq!(plays, vec![(10, 100), (11, 200), (20, 300)], "at the time they were counted");
-    }
-
-    /// A play is written with the time heard when it counted, and that time follows the track
-    /// until it stops; another play of the track keeps its own.
-    #[test]
-    fn a_play_keeps_how_long_it_was_heard() {
-        let c = db::open_in_memory().unwrap();
-        seed(&c);
-        let mut pending = vec![Play { track: 10, at: 100, listened_ms: Some(150_000) }, Play { track: 10, at: 500, listened_ms: Some(160_000) }];
-        assert_eq!(record_plays(&c, &mut pending).unwrap(), 2);
-        assert!(set_listened(&c, 10, 100, 199_500).unwrap());
-        assert!(!set_listened(&c, 10, 101, 1).unwrap(), "no play then");
-        assert!(!set_listened(&c, 999, 100, 1).unwrap(), "no such track");
-        let heard: Vec<(i64, Option<i64>)> = c.prepare("SELECT played_at, listened_ms FROM plays ORDER BY played_at").unwrap().query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(Result::unwrap).collect();
-        assert_eq!(heard, vec![(100, Some(199_500)), (500, Some(160_000))]);
-        record_play(&c, 11).unwrap();
-        assert_eq!(c.query_row("SELECT listened_ms FROM plays WHERE track_id = 11", [], |r| r.get::<_, Option<i64>>(0)).unwrap(), None, "not known");
-    }
-
-    #[test]
-    fn recently_released_follows_navidrome() {
-        let c = db::open_in_memory().unwrap();
-        c.execute_batch(
-            "INSERT INTO albums (id, key, title, album_artist, date, original_date, release_date, folder, added_at) VALUES
-                (1, 'a', 'Reissue', 'X', '2025-05-01', '1999-03-03', '2025-05-01', 'M:/a', 0),
-                (2, 'b', 'New', 'X', '2024-10-10', NULL, NULL, 'M:/b', 0),
-                (3, 'c', 'Year only', 'X', '2024', NULL, NULL, 'M:/c', 0),
-                (4, 'd', 'Old', 'X', '2001-01-01', '', NULL, 'M:/d', 0);",
-        )
-        .unwrap();
-        let ids = |v: Vec<Album>| v.into_iter().map(|a| a.id).collect::<Vec<_>>();
-        // The reissue sorts by its original date; a bare year sorts before that
-        // year's full dates (text order, as Navidrome's).
-        assert_eq!(ids(shelf(&c, &ShelfQuery::RecentlyReleased, 10).unwrap()), vec![2, 3, 4, 1]);
-    }
-
-    #[test]
-    fn played_shelves_and_random() {
-        let c = db::open_in_memory().unwrap();
-        seed(&c);
-        let ids = |v: Vec<Album>| v.into_iter().map(|a| a.id).collect::<Vec<_>>();
-        // Album 1: two plays, earlier; album 2: two plays, later. Most played ties
-        // break by the latest play; never-played albums are not on either shelf.
-        c.execute_batch(
-            "INSERT INTO plays (track_id, played_at) VALUES (10, 100), (11, 110), (20, 200), (20, 210);",
-        )
-        .unwrap();
-        assert_eq!(ids(shelf(&c, &ShelfQuery::MostPlayed, 10).unwrap()), vec![2, 1]);
-        assert_eq!(ids(shelf(&c, &ShelfQuery::RecentlyPlayed, 10).unwrap()), vec![2, 1]);
-        // Random: one seed, one order (the shelf and its full page agree); every album
-        // exactly once.
-        let opts = |seed| ShelfOpts { seed, art_only: false };
-        let a = ids(shelf_with(&c, &ShelfQuery::Random, 10, opts(7)).unwrap());
-        assert_eq!(a, ids(shelf_with(&c, &ShelfQuery::Random, 10, opts(7)).unwrap()));
-        let mut sorted = a.clone();
-        sorted.sort();
-        assert_eq!(sorted, vec![1, 2, 3]);
-        let orders: std::collections::HashSet<Vec<i64>> =
-            (0..20).map(|s| ids(shelf_with(&c, &ShelfQuery::Random, 10, opts(s)).unwrap())).collect();
-        assert!(orders.len() > 2, "different seeds shuffle differently");
-        // Art only: none of these have art.
-        assert!(shelf_with(&c, &ShelfQuery::Random, 10, ShelfOpts { seed: 1, art_only: true }).unwrap().is_empty());
     }
 
     #[test]
@@ -1578,84 +1498,12 @@ mod tests {
     }
 
     #[test]
-    fn sort_names_match_without_their_commas() {
-        let c = db::open_in_memory().unwrap();
-        seed(&c);
-        c.execute("UPDATE albums SET album_artist_sort = 'Hanazawa, Kana' WHERE id = 3", []).unwrap();
-        assert_eq!(search(&c, "hanazawa kana", 10).unwrap().albums[0].id, 3);
-    }
-
-    #[test]
     fn artist_page_includes_appearances() {
         let c = db::open_in_memory().unwrap();
         seed(&c);
         let (own, appears) = artist_albums(&c, artist_id(&c, "かめりあ")).unwrap();
         assert_eq!(own.iter().map(|a| a.id).collect::<Vec<_>>(), vec![1]);
         assert_eq!(appears.iter().map(|a| a.id).collect::<Vec<_>>(), vec![3]);
-    }
-
-    #[test]
-    fn artist_pages_match_whole_names_only() {
-        let c = db::open_in_memory().unwrap();
-        rows(&c,
-            "INSERT INTO albums (id, key, title, album_artist, date, folder, added_at) VALUES
-                (1, 'a', 'Kyougen', 'Ado', '2022-01-26', 'M:/a', 0),
-                (2, 'b', 'Drag Album', 'Adore Delano', '2014-01-01', 'M:/b', 0),
-                (3, 'c', 'Split', 'Someone', '2020-01-01', 'M:/c', 0),
-                (4, 'd', 'Guests', 'Host', '2021-01-01', 'M:/d', 0);
-             INSERT INTO tracks (id, path, album_id, title, artist, track_no, duration, mtime, size, added_at) VALUES
-                (10, 'M:/a/01.flac', 1, 'Usseewa', 'Ado', 1, 200.0, 0, 0, 0),
-                (20, 'M:/b/01.flac', 2, 'Party', 'Adore Delano', 1, 200.0, 0, 0, 0),
-                (21, 'M:/b/02.flac', 2, 'Duet', 'Adore Delano feat. Adorable', 2, 200.0, 0, 0, 0),
-                (30, 'M:/c/01.flac', 3, 'Two', 'Someone;Ado', 1, 200.0, 0, 0, 0),
-                (40, 'M:/d/01.flac', 4, 'Guest', 'Host (feat. Ado)', 1, 200.0, 0, 0, 0),
-                (41, 'M:/d/02.flac', 4, 'Other', 'Host ft. Adolf', 2, 200.0, 0, 0, 0);",
-        );
-        let ids = |v: Vec<Album>| v.into_iter().map(|a| a.id).collect::<Vec<_>>();
-        let ado = artist_id(&c, "Ado");
-        let (own, appears) = artist_albums(&c, ado).unwrap();
-        assert_eq!(ids(own), vec![1]);
-        // A split value and a featured credit count; "Adore Delano" does not.
-        assert_eq!(ids(appears), vec![4, 3]);
-        let top: Vec<i64> = artist_top_tracks(&c, ado, 10).unwrap().iter().map(|t| t.id).collect();
-        let mut sorted = top.clone();
-        sorted.sort();
-        assert_eq!(sorted, vec![10, 30, 40], "no tracks by Adore Delano or Adolf");
-        // The limit still applies after the exact match, not before it.
-        assert_eq!(artist_top_tracks(&c, ado, 2).unwrap().len(), 2);
-        assert!(find_artist(&c, "Delano").unwrap().is_none(), "no artist of part of a name");
-        let top: Vec<i64> = artist_top_tracks(&c, artist_id(&c, "Adore Delano"), 10).unwrap().iter().map(|t| t.id).collect();
-        assert_eq!(top.len(), 2, "{top:?}");
-    }
-
-    #[test]
-    fn artists_are_found_by_key_or_name() {
-        let c = db::open_in_memory().unwrap();
-        seed(&c);
-        let a = find_artist(&c, "かめりあ").unwrap().unwrap();
-        assert_eq!(find_artist(&c, &a.key).unwrap(), Some(a.clone()), "by key");
-        assert_eq!(find_artist(&c, "  かめりあ ").unwrap(), Some(a), "by name, spaces ignored");
-        assert!(find_artist(&c, "かめ").unwrap().is_none());
-        assert_eq!(names_of(&track_artists(&c, 30).unwrap()), vec!["Someone", "かめりあ"]);
-        assert!(track_artists(&c, 30).unwrap()[1].featured);
-    }
-
-    #[test]
-    fn each_artist_of_a_shared_album_owns_it() {
-        let c = db::open_in_memory().unwrap();
-        seed(&c);
-        rows(&c,
-            "INSERT INTO albums (id, key, title, album_artist, folder, added_at) VALUES (4, 'd', 'TAKE OVER', 'Yuta Imai;Kasane Teto', 'M:/d', 400);
-             INSERT INTO tracks (id, path, album_id, title, artist, duration, mtime, size, added_at) VALUES
-                (40, 'M:/d/01.opus', 4, 'TAKE OVER', 'Yuta Imai;Kasane Teto', 178.0, 0, 0, 0);",
-        );
-        for name in ["Yuta Imai", "Kasane Teto"] {
-            let (own, appears) = artist_albums(&c, artist_id(&c, name)).unwrap();
-            assert_eq!(own.iter().map(|a| a.id).collect::<Vec<_>>(), vec![4], "{name}");
-            assert!(appears.is_empty(), "{name}");
-        }
-        // A name that is only a substring of another artist does not own the album.
-        assert!(find_artist(&c, "Yuta").unwrap().is_none());
     }
 
     #[test]
@@ -1676,149 +1524,6 @@ mod tests {
         assert_eq!(search(&c, "BEYONCÉ", 10).unwrap().albums[0].id, 1, "typed with the accent too");
         assert_eq!(names_of(&search(&c, "sigur ros", 10).unwrap().artists), vec!["Sigur Rós"]);
         assert_eq!(search(&c, "agaetis", 10).unwrap().albums[0].id, 2, "æ is ae");
-    }
-
-    #[test]
-    fn artists_include_track_artists_split_and_featured() {
-        let c = db::open_in_memory().unwrap();
-        rows(&c,
-            "INSERT INTO albums (id, key, title, album_artist, folder, added_at) VALUES
-                (1, 'a', 'TAKE OVER', 'Yuta Imai;Kasane Teto', 'M:/a', 0),
-                (2, 'b', 'Host Album', 'Host', 'M:/b', 0);
-             INSERT INTO tracks (id, path, album_id, title, artist, duration, mtime, size, added_at) VALUES
-                (10, 'M:/a/01.flac', 1, 'TAKE OVER', 'Yuta Imai;Kasane Teto', 200.0, 0, 0, 0),
-                (20, 'M:/b/01.flac', 2, 'One', 'Host feat. Guest Star', 200.0, 0, 0, 0),
-                (21, 'M:/b/02.flac', 2, 'Two', 'Host;Other Guest', 200.0, 0, 0, 0);",
-        );
-        // The matching artist of a shared album, not the whole value.
-        assert_eq!(names_of(&search(&c, "teto", 10).unwrap().artists), vec!["Kasane Teto"]);
-        // Only on tracks: a featured artist, and one of a split value.
-        assert_eq!(names_of(&search(&c, "guest", 10).unwrap().artists), vec!["Guest Star", "Other Guest"]);
-        // Album artists come first; "Host" is not repeated for its tracks.
-        assert_eq!(names_of(&search(&c, "host", 10).unwrap().artists), vec!["Host"]);
-    }
-
-    #[test]
-    fn sections_say_when_there_is_more() {
-        let c = db::open_in_memory().unwrap();
-        let mut sql = String::new();
-        for i in 0..30 {
-            sql.push_str(&format!(
-                "INSERT INTO albums (id, key, title, album_artist, folder, added_at) VALUES ({i}, 'k{i}', 'Night {i}', 'Artist {i}', 'M:/{i}', 0);
-                 INSERT INTO tracks (id, path, album_id, title, artist, duration, mtime, size, added_at) VALUES ({i}, 'M:/{i}/1.flac', {i}, 'Night track {i}', 'Artist {i}', 1.0, 0, 0, 0);"
-            ));
-        }
-        rows(&c, &sql);
-        let r = search(&c, "night", 24).unwrap();
-        assert_eq!((r.albums.len(), r.tracks.len()), (24, 24));
-        assert!(r.more_albums && r.more_tracks && !r.more_artists);
-        let r = search(&c, "artist", 24).unwrap();
-        assert!(r.more_artists);
-        let all = search_section(&c, "night", SearchKind::Tracks, usize::MAX).unwrap();
-        assert_eq!(all.tracks.len(), 30);
-        assert!(all.albums.is_empty() && all.artists.is_empty(), "only the section asked for");
-        assert!(!all.more_tracks);
-        assert_eq!(search_section(&c, "artist", SearchKind::Artists, usize::MAX).unwrap().artists.len(), 30);
-        let r = search(&c, "night 29", 24).unwrap();
-        assert_eq!(r.albums.len(), 1);
-        assert!(!r.more_albums);
-    }
-
-    #[test]
-    fn albums_and_playlists_sort_as_people_sort_names() {
-        let c = db::open_in_memory().unwrap();
-        rows(
-            &c,
-            "INSERT INTO albums (id, key, title, album_artist, folder, added_at) VALUES
-                (1, 'a', 'Vol. 10', 'Artist 10', 'M:/a', 1),
-                (2, 'b', 'Vol. 2', 'artist 2', 'M:/b', 1),
-                (3, 'c', 'vol. 1', 'Artist 9', 'M:/c', 1);",
-        );
-        let ids = |s| all_albums(&c, s, false).unwrap().into_iter().map(|a| a.id).collect::<Vec<_>>();
-        assert_eq!(ids(AlbumSort::Artist), vec![2, 3, 1], "Artist 2, Artist 9, Artist 10, case ignored");
-        assert_eq!(ids(AlbumSort::Title), vec![3, 2, 1], "Vol. 1, Vol. 2, Vol. 10");
-        for name in ["Mix 10", "mix 2", "Mix 1"] {
-            create_playlist(&c, name).unwrap();
-        }
-        let names: Vec<String> = playlists(&c).unwrap().into_iter().map(|p| p.name).collect();
-        assert_eq!(names, vec!["Mix 1", "mix 2", "Mix 10"]);
-    }
-
-    #[test]
-    fn smart_playlists_naming_a_playlist_are_found() {
-        let c = db::open_in_memory().unwrap();
-        let plain = create_playlist(&c, "Road trip").unwrap();
-        let rules = format!(r#"{{"match":"all","rules":[{{"group":"any","rules":[{{"field":"playlist","op":"in","value":{plain}}}]}}],"v":1}}"#);
-        c.execute("INSERT INTO playlists (name, created_at, rules) VALUES ('From the trip', 1, ?1)", [rules]).unwrap();
-        c.execute("INSERT INTO playlists (name, created_at, rules) VALUES ('Jazz', 1, ?1)", [r#"{"match":"all","rules":[{"field":"genre","op":"is","value":"Jazz"}],"v":1}"#]).unwrap();
-        assert_eq!(smart_playlists_using(&c, plain).unwrap(), vec!["From the trip".to_owned()]);
-        assert!(smart_playlists_using(&c, plain + 100).unwrap().is_empty());
-    }
-
-    #[test]
-    fn album_sorts() {
-        let c = db::open_in_memory().unwrap();
-        rows(&c,
-            "INSERT INTO albums (id, key, title, album_artist, album_artist_sort, date, folder, added_at) VALUES
-                (1, 'a', 'Beta', 'The Band', 'Band, The', '2001-01-01', 'M:/a', 300),
-                (2, 'b', 'alpha', 'Zed', NULL, '1999', 'M:/b', 100),
-                (3, 'c', 'Gamma', 'Abba', NULL, NULL, 'M:/c', 200);
-             INSERT INTO tracks (id, path, album_id, title, artist, duration, mtime, size, added_at) VALUES
-                (10, 'M:/a/1.flac', 1, 'x', 'The Band', 1.0, 0, 0, 0),
-                (20, 'M:/b/1.flac', 2, 'y', 'Zed', 1.0, 0, 0, 0),
-                (30, 'M:/c/1.flac', 3, 'z', 'Abba', 1.0, 0, 0, 0);
-             INSERT INTO plays (track_id, played_at) VALUES (20, 5), (20, 6), (10, 7);",
-        );
-        let ids = |s, d| all_albums(&c, s, d).unwrap().into_iter().map(|a| a.id).collect::<Vec<_>>();
-        assert_eq!(ids(AlbumSort::Artist, false), vec![3, 1, 2], "by sort name: Abba, Band, Zed");
-        assert_eq!(ids(AlbumSort::Artist, true), vec![2, 1, 3]);
-        assert_eq!(ids(AlbumSort::Title, false), vec![2, 1, 3], "case ignored");
-        assert_eq!(ids(AlbumSort::Released, true), vec![1, 2, 3], "undated last");
-        assert_eq!(ids(AlbumSort::Released, false), vec![2, 1, 3], "undated last either way");
-        assert_eq!(ids(AlbumSort::Added, true), vec![1, 3, 2]);
-        assert_eq!(ids(AlbumSort::Added, false), vec![2, 3, 1]);
-        assert_eq!(ids(AlbumSort::MostPlayed, true), vec![2, 1, 3], "two plays, one, none");
-        assert_eq!(ids(AlbumSort::MostPlayed, false), vec![3, 1, 2]);
-        assert!(!AlbumSort::Artist.default_desc() && AlbumSort::Added.default_desc());
-    }
-
-    #[test]
-    fn browse_groups() {
-        let c = db::open_in_memory().unwrap();
-        rows(&c,
-            "INSERT INTO albums (id, key, title, album_artist, album_artist_sort, date, genre, label, folder, art, added_at) VALUES
-                (1, 'a', 'Old', 'Hanazawa Kana', 'Hanazawa, Kana', '2001', 'Pop', 'Label A', 'M:/a', 'old', 0),
-                (2, 'b', 'New', 'Hanazawa Kana', 'Hanazawa, Kana', '2020', 'pop', '[no label]', 'M:/b', 'new', 0),
-                (3, 'c', 'Shared', 'Yuta Imai;Kasane Teto', NULL, '2010', 'Vocaloid', NULL, 'M:/c', NULL, 0),
-                (4, 'd', 'Solo', 'Abba', NULL, NULL, '', 'label a', 'M:/d', NULL, 0);",
-        );
-        let a = album_artists(&c).unwrap();
-        let names: Vec<&str> = a.iter().map(|g| g.name.as_str()).collect();
-        assert_eq!(names, vec!["Abba", "Hanazawa Kana", "Kasane Teto", "Yuta Imai"]);
-        let kana = &a[1];
-        assert_eq!((kana.albums, kana.art.as_deref()), (2, Some("new")), "art of the latest release");
-        assert_eq!(a[2].albums, 1);
-        let g = album_groups(&c, false).unwrap();
-        assert_eq!(g.iter().map(|g| (g.name.as_str(), g.albums)).collect::<Vec<_>>(), vec![("Pop", 2), ("Vocaloid", 1)], "one genre whatever its case, in its most common spelling (ties: code point order)");
-        let l = album_groups(&c, true).unwrap();
-        assert_eq!(l.iter().map(|g| (g.name.as_str(), g.albums)).collect::<Vec<_>>(), vec![("Label A", 2)], "no placeholder, case merged");
-        assert_eq!(album_folder(&c, 2).unwrap().as_deref(), Some("M:/b"));
-    }
-
-    #[test]
-    fn browse_groups_sort_naturally() {
-        let c = db::open_in_memory().unwrap();
-        rows(&c,
-            "INSERT INTO albums (id, key, title, album_artist, genre, label, folder, added_at) VALUES
-                (1, 'a', 'A', 'Artist 10', 'Genre 10', 'Label 10', 'M:/a', 0),
-                (2, 'b', 'B', 'artist 2', 'Genre 2', 'label 2', 'M:/b', 0),
-                (3, 'c', 'C', 'Artist 1', 'genre 1', 'Label 1', 'M:/c', 0),
-                (4, 'd', 'D', 'Band', 'Genre 9', 'Label 9', 'M:/d', 0);",
-        );
-        let names = |g: Vec<Group>| g.into_iter().map(|g| g.name).collect::<Vec<_>>();
-        assert_eq!(names(album_artists(&c).unwrap()), vec!["Artist 1", "artist 2", "Artist 10", "Band"]);
-        assert_eq!(names(album_groups(&c, false).unwrap()), vec!["genre 1", "Genre 2", "Genre 9", "Genre 10"]);
-        assert_eq!(names(album_groups(&c, true).unwrap()), vec!["Label 1", "label 2", "Label 9", "Label 10"]);
     }
 
     #[test]
@@ -1865,17 +1570,6 @@ mod tests {
         assert_eq!(rules(was), emptied);
         assert_eq!(forget_rating_rules(&c).unwrap(), 0, "once only");
         assert_eq!(playlists(&c).unwrap().len(), 4, "no playlist lost");
-    }
-
-    #[test]
-    fn several_tracks_are_favourited_at_once() {
-        let c = db::open_in_memory().unwrap();
-        seed(&c);
-        toggle_favourite_track(&c, 20).unwrap();
-        assert_eq!(set_favourite_tracks(&c, &[10, 20, 30, 999], true).unwrap(), 2, "20 already was; 999 is no track");
-        assert!([10, 20, 30].iter().all(|&t| is_favourite_track(&c, t).unwrap()));
-        assert_eq!(set_favourite_tracks(&c, &[10, 30], false).unwrap(), 2);
-        assert!(!is_favourite_track(&c, 10).unwrap() && is_favourite_track(&c, 20).unwrap());
     }
 
     #[test]

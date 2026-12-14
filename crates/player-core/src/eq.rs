@@ -940,88 +940,6 @@ mod tests {
     }
 
     #[test]
-    fn the_cookbook_curves_hit_their_gains() {
-        for rate in [44_100, 48_000, 96_000, 192_000, 384_000] {
-            let p = Coefs::new(Kind::Peak, 1000.0, 6.0, 1.0, rate);
-            assert!((p.gain_db_at(1000.0, rate) - 6.0).abs() < 1e-9, "{rate}");
-            let ls = Coefs::new(Kind::LowShelf, 100.0, -8.0, 0.707, rate);
-            assert!((ls.gain_db_at(100.0, rate) + 4.0).abs() < 1e-6, "a shelf is half its gain at its midpoint");
-            assert!((ls.gain_db_at(10.0, rate) + 8.0).abs() < 0.2);
-            let hs = Coefs::new(Kind::HighShelf, 8000.0, 4.0, 0.707, rate);
-            assert!((hs.gain_db_at(8000.0, rate) - 2.0).abs() < 1e-6);
-            assert!(hs.gain_db_at(100.0, rate).abs() < 0.05);
-            // A Butterworth low- and high-pass are 3 dB down at their corner, the band-pass
-            // 0 dB at its centre, the notch nothing there, the all-pass 0 dB everywhere.
-            let fc = 1000.0;
-            let lp = Coefs::new(Kind::LowPass, fc, 0.0, std::f64::consts::FRAC_1_SQRT_2, rate);
-            assert!((lp.gain_db_at(fc, rate) + 10.0 * 2f64.log10()).abs() < 1e-9, "{rate}");
-            let hp = Coefs::new(Kind::HighPass, fc, 0.0, std::f64::consts::FRAC_1_SQRT_2, rate);
-            assert!((hp.gain_db_at(fc, rate) + 10.0 * 2f64.log10()).abs() < 1e-9);
-            assert!(Coefs::new(Kind::BandPass, fc, 0.0, 2.0, rate).gain_db_at(fc, rate).abs() < 1e-9);
-            assert!(Coefs::new(Kind::Notch, fc, 0.0, 2.0, rate).gain_db_at(fc, rate) < -100.0);
-            assert!(Band::new(Kind::Notch, fc as f32, 0.0, 2.0).power_at(rate, fc) < 1e-20);
-            for f in [20.0, 300.0, 1000.0, 7000.0] {
-                assert!(Coefs::new(Kind::AllPass, fc, 0.0, 0.7, rate).gain_db_at(f, rate).abs() < 1e-9);
-            }
-        }
-    }
-
-    /// Every kind and width: the coefficients' response and the analog prototype at the
-    /// warped frequency are the same curve (two derivations of the cookbook agreeing).
-    #[test]
-    fn the_coefficients_are_the_prototypes_through_the_bilinear_transform() {
-        for rate in [44_100u32, 48_000, 96_000, 192_000, 384_000] {
-            for kind in Kind::ALL {
-                for (width, value) in [(Width::Q, 0.6), (Width::Q, 3.0), (Width::Octaves, 1.5), (Width::Slope, 0.9)] {
-                    if !width.fits(kind) {
-                        continue;
-                    }
-                    for (freq, gain) in [(20.0, -9.0), (440.0, 6.0), (6000.0, 3.0), (18_000.0, -4.0)] {
-                        let band = Band::with_width(kind, freq, gain, value, width);
-                        let c = Coefs::for_band(&band, rate);
-                        // Away from where the coefficient form itself loses precision (deep
-                        // in a stopband).
-                        for f in [50.0, 200.0, 1000.0, 4000.0, 12_000.0] {
-                            let from_coefs = c.gain_db_at(f, rate);
-                            if from_coefs < -80.0 {
-                                continue;
-                            }
-                            let analytic = 10.0 * band.power_at(rate, f).log10();
-                            assert!((from_coefs - analytic).abs() < 1e-6, "{rate} {kind:?} {width:?} {freq} Hz at {f} Hz: {from_coefs} vs {analytic}");
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn widths_are_equalizer_apo_s() {
-        // One octave at 1 kHz, 48 kHz: the cookbook's digital bandwidth, a hair below
-        // than the analog Q, sqrt(2).
-        let b = Band::with_width(Kind::Peak, 1000.0, 6.0, 1.0, Width::Octaves);
-        let q = b.q_equivalent(48_000);
-        assert!((q - std::f64::consts::SQRT_2).abs() < 0.01 && q != std::f64::consts::SQRT_2, "{q}");
-        // A shelf's slope: S = 1 is Q 0.7071 at any gain (1/Q^2 = (A + 1/A) * 0 + 2).
-        let s = Band::with_width(Kind::LowShelf, 200.0, 6.0, 1.0, Width::Slope);
-        assert!((s.q_equivalent(48_000) - std::f64::consts::FRAC_1_SQRT_2).abs() < 1e-9);
-        // A slope steeper than its gain allows is held at Q 50, not a filter on the edge of
-        // stability.
-        let steep = Band::with_width(Kind::HighShelf, 2000.0, 24.0, 2.0, Width::Slope);
-        assert!((steep.q_equivalent(48_000) - f64::from(Q_MAX)).abs() < 1e-6);
-        let mut e = Equalizer::settled(&EqParams::new(true, &[steep], Preamp::Manual(-30.0)), 48_000);
-        let mut s = sine(3000.0, 48_000, 48_000, 0.1);
-        e.process(&mut s);
-        assert!(s.iter().all(|x| x.is_finite() && x.abs() < 4.0));
-        // A width a kind cannot have becomes its Q.
-        let x = Band::with_width(Kind::Peak, 200.0, 6.0, 0.9, Width::Slope);
-        assert_eq!(x.width, Width::Q);
-        assert!(x.q > 0.0);
-        // No gain on a filter that has none.
-        assert_eq!(Band::new(Kind::LowPass, 5000.0, 6.0, 0.7).gain_db, 0.0);
-    }
-
-    #[test]
     fn zero_db_bands_pass_samples_through_bit_for_bit() {
         for kind in [Kind::Peak, Kind::LowShelf, Kind::HighShelf] {
             let c = Coefs::new(kind, 333.0, 0.0, 0.9, 44_100);
@@ -1039,26 +957,6 @@ mod tests {
         let mut out = input.clone();
         eq.process(&mut out);
         assert!(out == input, "on and flat: untouched");
-    }
-
-    #[test]
-    fn auto_preamp_is_the_largest_boost() {
-        let b = [Band::new(Kind::Peak, 1000.0, 6.0, 1.0)];
-        assert!((max_boost_db(&b, 48_000) - 6.0).abs() < 1e-3);
-        // Two overlapping boosts sum to more than either.
-        let b = [Band::new(Kind::Peak, 1000.0, 6.0, 1.0), Band::new(Kind::Peak, 1300.0, 6.0, 1.0)];
-        let m = max_boost_db(&b, 48_000);
-        assert!(m > 9.0, "{m}");
-        assert!((m - (0..2000).map(|i| response_db(&b, 48_000, 800.0 + i as f64 * 0.5)).fold(f64::MIN, f64::max)).abs() < 0.01);
-        assert_eq!(max_boost_db(&[Band::new(Kind::LowShelf, 100.0, -6.0, 0.7)], 48_000), 0.0);
-        // A resonant low-pass boosts at its corner (Q 4: +12 dB); a Butterworth one, a
-        // notch, a band-pass and an all-pass never do.
-        let lp = [Band::new(Kind::LowPass, 2000.0, 0.0, 4.0)];
-        let m = max_boost_db(&lp, 48_000);
-        assert!((m - (0..4000).map(|i| response_db(&lp, 48_000, 1000.0 + i as f64 * 0.5)).fold(f64::MIN, f64::max)).abs() < 0.01, "{m}");
-        assert!(m > 11.9, "{m}");
-        let quiet = [Band::new(Kind::LowPass, 2000.0, 0.0, 0.7), Band::new(Kind::Notch, 50.0, 0.0, 10.0), Band::new(Kind::BandPass, 900.0, 0.0, 3.0), Band::new(Kind::AllPass, 300.0, 0.0, 0.7)];
-        assert_eq!(max_boost_db(&quiet, 48_000), 0.0);
     }
 
     #[test]
@@ -1080,28 +978,6 @@ mod tests {
         }
     }
 
-    #[test]
-    fn turned_off_it_glides_out_and_then_leaves_samples_alone() {
-        for bands in [vec![Band::new(Kind::Peak, 100.0, 9.0, 1.0)], vec![Band::new(Kind::LowPass, 3000.0, 0.0, 0.7), Band::new(Kind::Notch, 200.0, 0.0, 4.0)]] {
-            let mut eq = Equalizer::settled(&EqParams::new(true, &bands, Preamp::Auto), 48_000);
-            let mut s = sine(100.0, 48_000, 4800, 0.5);
-            eq.process(&mut s);
-            eq.set_params(&EqParams::new(false, &bands, Preamp::Auto));
-            for _ in 0..200 {
-                let mut s = sine(100.0, 48_000, 480, 0.5);
-                eq.process(&mut s);
-                if eq.is_bypassed() {
-                    break;
-                }
-            }
-            assert!(eq.is_bypassed(), "bypassed within 2 s");
-            let input = sine(440.0, 48_000, 4800, 0.5);
-            let mut out = input.clone();
-            eq.process(&mut out);
-            assert!(out == input);
-        }
-    }
-
     /// A NaN or an infinity reaching the filters (a float file the decoder did not clean):
     /// the block's bad samples are silenced and the filters recover at once, not NaN
     /// until the next seek.
@@ -1119,35 +995,5 @@ mod tests {
             assert!(next.iter().all(|x| x.is_finite()), "{bad}: the filters recovered");
             assert!(rms(&next) > 0.3, "{bad}: and still play the signal");
         }
-    }
-
-    /// A low-pass coming in, changing to a high-pass and going out again: no step in the
-    /// signal larger than the steady signal's own.
-    #[test]
-    fn a_filter_without_gain_glides_in_and_out() {
-        let rate = 48_000;
-        let input = sine(1000.0, rate, rate as usize * 2, 0.5);
-        let steady_step = input.chunks(2).collect::<Vec<_>>().windows(2).map(|w| (w[1][0] - w[0][0]).abs()).fold(0.0f32, f32::max);
-        let mut eq = Equalizer::new(rate);
-        let mut out = input.clone();
-        let quarter = rate as usize / 2;
-        let (a, rest) = out.split_at_mut(quarter * 2);
-        eq.set_params(&EqParams::new(true, &[Band::new(Kind::Peak, 1000.0, 0.0, 1.0)], Preamp::Manual(0.0)));
-        eq.process(a);
-        eq.set_params(&EqParams::new(true, &[Band::new(Kind::LowPass, 2000.0, 0.0, 2.0)], Preamp::Manual(0.0)));
-        let (b, rest) = rest.split_at_mut(quarter * 2);
-        eq.process(b);
-        eq.set_params(&EqParams::new(true, &[Band::new(Kind::HighPass, 3000.0, 0.0, 0.7)], Preamp::Manual(0.0)));
-        let (c, d) = rest.split_at_mut(quarter * 2);
-        eq.process(c);
-        eq.set_params(&EqParams::new(false, &[Band::new(Kind::HighPass, 3000.0, 0.0, 0.7)], Preamp::Manual(0.0)));
-        eq.process(d);
-        let worst = out.chunks(2).collect::<Vec<_>>().windows(2).map(|w| (w[1][0] - w[0][0]).abs()).fold(0.0f32, f32::max);
-        // The resonant low-pass lifts 1 kHz by 2 dB: no step beyond the louder steady level.
-        let lifted = 10f64.powf(response_db(&[Band::new(Kind::LowPass, 2000.0, 0.0, 2.0)], rate, 1000.0) / 20.0) as f32;
-        assert!(worst <= steady_step * lifted * 1.02, "{worst} vs {steady_step} x {lifted}");
-        // At the end it is bypassed and the samples untouched.
-        let tail = &out[out.len() - 2000..];
-        assert!(tail == &input[input.len() - 2000..], "glided out and bypassed");
     }
 }

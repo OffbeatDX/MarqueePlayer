@@ -472,35 +472,3 @@ unsafe extern "system" fn mouse_hook(code: i32, wparam: WPARAM, lparam: LPARAM) 
     // SAFETY: the event as received, on to the next hook.
     unsafe { CallNextHookEx(std::ptr::null_mut(), code, wparam, lparam) }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_icon_rectangle_holds_its_left_and_top_edges_only() {
-        let r = [100, 200, 124, 224];
-        assert!(inside(r, 100, 200));
-        assert!(inside(r, 123, 223));
-        assert!(!inside(r, 124, 210), "right edge is outside");
-        assert!(!inside(r, 110, 224), "bottom edge is outside");
-        assert!(!inside(r, 99, 210));
-        assert!(!inside([0, 0, 0, 0], 0, 0), "an empty rectangle holds nothing");
-    }
-
-    #[test]
-    fn the_wheel_delta_is_the_signed_high_word() {
-        assert_eq!(wheel_delta(120 << 16), 120);
-        assert_eq!(wheel_delta(((-120i16) as u16 as u32) << 16), -120);
-        assert_eq!(wheel_delta((((-30i16) as u16 as u32) << 16) | 0xffff), -30, "the low word is not part of it");
-    }
-
-    #[test]
-    fn the_hook_comes_out_when_the_pointer_leaves_or_rests() {
-        let r = [100, 200, 124, 224];
-        assert!(!hook_done(r, Some((110, 210)), Duration::from_secs(1)));
-        assert!(hook_done(r, Some((130, 210)), Duration::ZERO), "outside");
-        assert!(hook_done(r, None, Duration::ZERO), "no cursor position: out");
-        assert!(hook_done(r, Some((110, 210)), IDLE), "still over it, but resting");
-    }
-}

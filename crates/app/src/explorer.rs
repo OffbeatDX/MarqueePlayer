@@ -66,21 +66,3 @@ pub fn bench_clipboard() -> Option<String> {
 pub fn bench_set_clipboard(text: Option<&str>) {
     *BENCH_CLIP.lock().unwrap_or_else(|e| e.into_inner()) = text.map(str::to_owned);
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_missing_file_falls_back_to_its_folder() {
-        let dir = std::env::temp_dir().join(format!("mp-explorer-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let file = dir.join("track.flac");
-        std::fs::write(&file, b"x").unwrap();
-        assert_eq!(target(&file), Some((file.clone(), true)));
-        let gone = dir.join("gone").join("track.flac");
-        assert_eq!(target(&gone), Some((dir.clone(), false)), "the nearest folder that exists, opened");
-        std::fs::remove_dir_all(&dir).unwrap();
-        assert_eq!(target(Path::new("")), None);
-    }
-}

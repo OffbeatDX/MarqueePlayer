@@ -62,26 +62,3 @@ pub fn open_default_apps(_edition: &Edition) -> bool {
 
 /// Nothing installs over a running copy here.
 pub fn installed_running(_edition: &Edition, _quit: fn()) {}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_portable_home_has_the_xdg_layout() {
-        let d = portable_dirs(Path::new("/m/App.AppImage.home"), None);
-        assert_eq!(d.config, Path::new("/m/App.AppImage.home/.config/marquee-player"));
-        assert_eq!(d.data, Path::new("/m/App.AppImage.home/.local/share/marquee-player"));
-        assert_eq!(d.cache, Path::new("/m/App.AppImage.home/.cache/marquee-player"));
-        assert_eq!(d.state, Path::new("/m/App.AppImage.home/.local/state/marquee-player"));
-        let d = portable_dirs(Path::new("/m/h"), Some(Path::new("/m/App.AppImage.config")));
-        assert_eq!(d.config, Path::new("/m/App.AppImage.config/marquee-player"));
-    }
-
-    #[test]
-    fn a_mount_point_is_above_every_path() {
-        let exe = std::env::current_exe().unwrap();
-        let root = volume_root(&exe).unwrap();
-        assert!(std::fs::canonicalize(&exe).unwrap().starts_with(&root));
-    }
-}

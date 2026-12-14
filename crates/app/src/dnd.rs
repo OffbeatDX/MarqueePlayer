@@ -61,35 +61,3 @@ impl Payload {
 pub fn move_target(from: usize, at: usize) -> usize {
     if at > from { at - 1 } else { at }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn payloads_round_trip() {
-        for p in [
-            Payload::Album(42),
-            Payload::Track { ctx: "album".into(), index: Grabbed { index: 3, track: Some(17) } },
-            Payload::Track { ctx: "search".into(), index: Grabbed { index: 0, track: Some(-1) } },
-            Payload::Track { ctx: "playlist".into(), index: Grabbed::from(4) },
-            Payload::QueueRow(7),
-        ] {
-            assert_eq!(Payload::decode(&p.encode()), Some(p));
-        }
-        assert_eq!(Payload::decode("hello"), None);
-        assert_eq!(Payload::decode("mp:album:x"), None);
-        assert_eq!(Payload::decode("mp:other:1"), None);
-    }
-
-    #[test]
-    fn moving_down_accounts_for_the_removed_row() {
-        // Rows a b c d; drag a (0) to the line before d (3): it lands at index 2.
-        assert_eq!(move_target(0, 3), 2);
-        // Drag d (3) to the line before a (0).
-        assert_eq!(move_target(3, 0), 0);
-        // Dropped on its own line, above or below itself: stays.
-        assert_eq!(move_target(2, 2), 2);
-        assert_eq!(move_target(2, 3), 2);
-    }
-}

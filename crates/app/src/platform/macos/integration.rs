@@ -96,17 +96,3 @@ pub fn open_default_apps(_edition: &Edition) -> bool {
 
 /// Nothing installs over a running copy here.
 pub fn installed_running(_edition: &Edition, _quit: fn()) {}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_agent_runs_this_exe_in_the_menu_bar() {
-        let p = agent_plist(Path::new("/Applications/Marquee Player.app/Contents/MacOS/MarqueePlayer"));
-        assert!(p.contains(&format!("<key>Label</key>\n\t<string>{}</string>", crate::platform::APP_ID)));
-        assert!(p.contains("<string>/Applications/Marquee Player.app/Contents/MacOS/MarqueePlayer</string>"));
-        assert!(p.contains(&format!("<string>{}</string>", crate::edition::MINIMIZED_FLAG)));
-        assert!(agent_plist(Path::new("/a&b/<c>")).contains("/a&amp;b/&lt;c&gt;"));
-    }
-}

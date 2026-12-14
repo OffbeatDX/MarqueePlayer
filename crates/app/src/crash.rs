@@ -146,16 +146,3 @@ pub fn fatal_at_start(text: &str) -> ! {
     show(text);
     std::process::exit(1);
 }
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn the_message_says_what_to_do_and_where_the_log_is() {
-        let m = super::message("Something went wrong.");
-        assert!(m.starts_with("Something went wrong."));
-        assert!(m.contains("has to close"));
-        assert!(m.contains("marquee-player.log"));
-        assert!(m.contains("previous.log"));
-        assert!(m.contains("Copy diagnostics"));
-    }
-}

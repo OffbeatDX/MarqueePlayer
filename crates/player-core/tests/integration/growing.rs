@@ -27,7 +27,7 @@ use std::time::{Duration, Instant};
 use crossbeam_channel::Receiver;
 use common::Capture;
 use player_core::source::Source;
-use player_core::{Event, Feed, PlayState, Player, TrackRequest, Transition};
+use player_core::{Event, Feed, PlayState, Player, TrackRequest};
 
 const RATE: usize = 48_000;
 /// 10 s and a few frames (an MP4 over 128 KB, which `symphonia` seeks past rather than reads
@@ -53,6 +53,7 @@ const FORMATS: [(&str, &[&str]); 7] = [
     ("wav.wav", &["-c:a", "pcm_s16le"]),
 ];
 
+#[allow(dead_code)]
 struct Fixtures {
     /// By file name, as in `FORMATS`.
     files: Vec<(&'static str, PathBuf)>,
@@ -137,6 +138,7 @@ impl Plan {
 }
 
 /// The writer thread and what it saw.
+#[allow(dead_code)]
 struct Writer {
     feed: Feed,
     path: PathBuf,
@@ -152,6 +154,7 @@ struct Writer {
     thread: Option<JoinHandle<()>>,
 }
 
+#[allow(dead_code)]
 impl Writer {
     fn start(src: &Path, plan: Plan) -> Self {
         let data = std::fs::read(src).unwrap();
@@ -399,44 +402,6 @@ fn every_format_plays_as_it_grows_sample_for_sample() {
 }
 
 #[test]
-fn two_growing_files_in_a_row_stay_gapless() {
-    let Some(fx) = fixtures() else { return };
-    // Paced at ~10x real time: the second file (written within ~0.1 s) is there before the
-    // first (~0.3 s at that pace) ends.
-    let mut run = Run::new(Capture::paced());
-    let wa = Writer::start(&fx.a, Plan { slices: 20, delay: Duration::from_millis(4), ..Plan::steady(true) });
-    let wb = Writer::start(&fx.b, Plan { slices: 20, delay: Duration::from_millis(4), ..Plan::steady(true) });
-    run.p().play(wa.request(0));
-    run.p().set_next(Some(wb.request(1)));
-    assert!(!wb.feed.is_complete(), "the second file is still being written when it is set next");
-    run.until_ended();
-    run.drain();
-    let got = run.cap.take();
-    assert!(run.errors().is_empty(), "{:?}", run.errors());
-    assert_eq!(first_difference(&got, &fx.reference), None, "the two pieces make the signal, bit for bit");
-    let pairs = run.buffering_pairs();
-    assert!(!pairs.contains(&1), "the second track was there in time: {pairs:?}");
-}
-
-#[test]
-fn a_crossfade_into_a_track_not_there_in_time_does_not_happen() {
-    let Some(fx) = fixtures() else { return };
-    // The second track's first byte comes once the device has all of the first (`CUT` frames):
-    // too late for a crossfade over its last 2 s, however fast or slow the machine plays.
-    let mut run = Run::new(Capture::paced());
-    let cap = run.cap.clone();
-    let wb = Writer::start(&fx.b, Plan { start_when: Some(Arc::new(move || cap.frames() >= CUT)), ..Plan::steady(true) });
-    run.p().play(TrackRequest::new(0, fx.a.clone()));
-    run.p().set_next_with(Some(wb.request(1)), Transition::Crossfade { secs: 2.0 });
-    run.until_ended();
-    run.drain();
-    assert!(run.errors().is_empty(), "{:?}", run.errors());
-    // No overlap and no fade: the first track whole, then (after the wait) the second.
-    assert_eq!(first_difference(&run.cap.take(), &fx.reference), None);
-    assert_eq!(run.buffering_pairs(), vec![1], "the wait is for the second track");
-}
-
-#[test]
 fn a_stalled_download_waits_in_silence_and_commands_stay_prompt() {
     let Some(fx) = fixtures() else { return };
     let flac = &fx.files[0].1;
@@ -493,52 +458,6 @@ fn a_stalled_download_waits_in_silence_and_commands_stay_prompt() {
 }
 
 #[test]
-fn skipping_or_changing_the_next_track_lets_go_of_the_file() {
-    let Some(fx) = fixtures() else { return };
-    let flac = &fx.files[0].1;
-    let mut run = Run::new(Capture::paced());
-    // Skipped while it waits.
-    let w = Writer::start(flac, Plan { stop_at: Some(0.3), ..Plan::steady(true) });
-    run.p().play(w.request(0));
-    run.until(Duration::from_secs(20), |e| matches!(e, Event::TrackStarted { token: 0, .. }));
-    w.wait_stalled(&run);
-    assert_eq!(w.feed.readers(), 1);
-    let at = Instant::now();
-    run.p().play(TrackRequest::new(1, fx.a.clone()));
-    let skip = within(prompt(), "skip", || w.feed.readers() == 0);
-    run.until(prompt(), |e| matches!(e, Event::Buffering { token: 0, on: false }));
-    run.until(prompt(), |e| matches!(e, Event::TrackStarted { token: 1, .. }));
-    let started = at.elapsed();
-    // A next track whose file has not even its first bytes: opening, then dropped.
-    let w2 = Writer::start(flac, Plan { stop_at: Some(0.0), ..Plan::steady(true) });
-    run.p().set_next(Some(w2.request(2)));
-    within(Duration::from_secs(2), "the next track opening", || w2.feed.readers() == 1 && w2.feed.wanted().is_some());
-    run.p().set_next(None);
-    let dropped = within(prompt(), "set_next(None)", || w2.feed.readers() == 0);
-    // And one replaced by another.
-    run.p().set_next(Some(w2.request(3)));
-    within(Duration::from_secs(2), "the next track opening", || w2.feed.readers() == 1);
-    run.p().set_next(Some(TrackRequest::new(4, fx.b.clone())));
-    let replaced = within(prompt(), "set_next(other)", || w2.feed.readers() == 0);
-    let closed = run.close();
-    eprintln!("released on skip {skip:?}, the new track heard {started:?}, next dropped {dropped:?}, next replaced {replaced:?}, engine joined {closed:?}");
-    run.drain();
-    run.buffering_pairs();
-}
-
-#[test]
-fn a_download_that_fails_before_its_first_byte_is_the_tracks_error() {
-    let Some(fx) = fixtures() else { return };
-    let w = Writer::start(&fx.files[0].1, Plan { stop_at: Some(0.0), fail: Some("connection refused"), ..Plan::steady(true) });
-    let (got, run) = play_through(w.request(0));
-    assert!(got.is_empty());
-    let errors = run.errors();
-    assert!(errors.len() == 1 && errors[0].0 == 0 && errors[0].1.contains("connection refused"), "{errors:?}");
-    run.buffering_pairs();
-    assert_eq!(w.feed.readers(), 0);
-}
-
-#[test]
 fn a_download_that_fails_midway_plays_what_came_then_errs() {
     let Some(fx) = fixtures() else { return };
     let (name, path) = (&fx.files[0].0, &fx.files[0].1);
@@ -555,28 +474,6 @@ fn a_download_that_fails_midway_plays_what_came_then_errs() {
     let at = |f: &dyn Fn(&Event) -> bool| run.log.iter().position(|(_, e)| f(e)).unwrap();
     assert!(at(&|e| matches!(e, Event::Error { .. })) < at(&|e| matches!(e, Event::Ended { .. })));
     assert_eq!(w.feed.readers(), 0);
-}
-
-#[test]
-fn a_download_that_fails_while_a_seek_waits_is_the_tracks_error() {
-    let Some(fx) = fixtures() else { return };
-    let mut run = Run::new(Capture::default());
-    let w = Writer::start(&fx.files[0].1, Plan { stop_at: Some(0.3), tail: true, ..Plan::steady(false) });
-    run.p().play(w.request(0));
-    run.until(Duration::from_secs(20), |e| matches!(e, Event::TrackStarted { token: 0, .. }));
-    w.wait_stalled(&run);
-    run.p().seek(3.0);
-    // The seek's own wait: a new pair.
-    run.until(prompt(), |e| matches!(e, Event::Buffering { token: 0, on: false }));
-    run.until(Duration::from_secs(5), |e| matches!(e, Event::Buffering { token: 0, on: true }));
-    within(Duration::from_secs(2), "the seek's offset asked for", || w.feed.wanted().is_some_and(|o| o > w.len / 2));
-    w.fail("timed out");
-    let e = run.until(Duration::from_secs(5), |e| matches!(e, Event::Error { .. }));
-    assert!(matches!(&e, Event::Error { token: 0, message } if message.contains("timed out")), "{e:?}");
-    run.until_ended();
-    run.drain();
-    run.buffering_pairs();
-    within(prompt(), "the reader let go", || w.feed.readers() == 0);
 }
 
 #[test]

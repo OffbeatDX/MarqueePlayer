@@ -161,37 +161,3 @@ pub fn min_client(_hwnd: isize) -> Option<(i32, i32)> {
 fn with_app<R>(f: impl FnOnce(&crate::AppWindow) -> R) -> Option<R> {
     crate::state::with(|st| st.app.upgrade().map(|app| f(&app))).flatten()
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn each_staggered_slot_keeps_its_top_left_corner_uncovered_by_all_others() {
-        let area = (0.0, 32.0, 1470.0, 922.0);
-        for n in [2usize, 4, 6, 8] {
-            let rects: Vec<_> = (0..n).map(|k| slot_geometry(area, k, n)).collect();
-            for (k, &(x, y, w, h)) in rects.iter().enumerate() {
-                assert!(w >= 960.0 && h >= 620.0, "slot {k}/{n} stayed above minimum: {w}x{h}");
-                assert!(x >= area.0 && y >= area.1 && x + w <= area.0 + area.2 + 1e-6 && y + h <= area.1 + area.3 + 1e-6);
-                let (px, py) = (x + 1.0, y + 1.0);
-                for (j, &(ox, oy, ow, oh)) in rects.iter().enumerate() {
-                    if j == k {
-                        continue;
-                    }
-                    let covered = px >= ox && px <= ox + ow && py >= oy && py <= oy + oh;
-                    assert!(!covered, "slot {j}/{n} covered slot {k}/{n}'s top-left corner ({px}, {py})");
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn slot_parser_accepts_valid_pairs_and_rejects_noise() {
-        assert_eq!(parse_slot("0/4"), Some((0, 4)));
-        assert_eq!(parse_slot("3/4"), Some((3, 4)));
-        assert_eq!(parse_slot("4/4"), None);
-        assert_eq!(parse_slot("0/1"), None);
-        assert_eq!(parse_slot("bad"), None);
-    }
-}

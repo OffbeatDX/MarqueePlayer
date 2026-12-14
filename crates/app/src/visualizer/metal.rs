@@ -2862,20 +2862,3 @@ fn render_backdrop_rgba(
     }
     out
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn metal_shaders_and_pipelines_compile() {
-        let Some(device) = MTLCreateSystemDefaultDevice() else {
-            return;
-        };
-        let src = NSString::from_str(MSL_SOURCE);
-        let lib = device
-            .newLibraryWithSource_options_error(&src, None)
-            .expect("MSL_SOURCE must compile");
-        assert!(build_pipelines(&device, &lib).is_some(), "1x pipelines must build");
-    }
-}

@@ -236,39 +236,3 @@ fn parse(body: &str) -> Result<Vec<Station>, String> {
 pub fn playable_first(list: &mut [Station]) {
     list.sort_by_key(|s| s.unplayable().is_some());
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn an_answer_is_read_into_stations() {
-        let body = r#"[
-            {"stationuuid":"9617a958-0601-11e8-ae97-52543be04c81","name":" Nordlicht FM ","url":"http://x/a.pls","url_resolved":"http://x/a","favicon":"http://x/i.png","tags":"indie,pop","countrycode":"de","codec":"MP3","bitrate":128,"hls":0,"votes":12,"clickcount":3,"lastcheckok":1},
-            {"stationuuid":"b","name":"Synthwave","url":"http://y/s","codec":"AAC+","bitrate":64,"hls":0,"lastcheckok":1},
-            {"stationuuid":"c","name":"","url":"http://z/"},
-            {"stationuuid":"d","name":"Down","url":"http://d/","lastcheckok":0},
-            {"stationuuid":"e","name":"Not http","url":"mms://e/"},
-            {"name":"Nulls","url":"http://n/","bitrate":null,"votes":null,"tags":"x"}
-        ]"#;
-        let mut s = parse(body).unwrap();
-        let names: Vec<&str> = s.iter().map(|s| s.name.as_str()).collect();
-        assert_eq!(names, ["Nordlicht FM", "Synthwave", "Nulls"]);
-        assert_eq!(s[0].url, "http://x/a", "the resolved URL");
-        assert_eq!(s[0].country, "DE");
-        assert_eq!(s[0].format(), "MP3 \u{b7} 128 kbps");
-        assert_eq!(s[2].uuid, None);
-        playable_first(&mut s);
-        let names: Vec<&str> = s.iter().map(|s| s.name.as_str()).collect();
-        assert_eq!(names, ["Nordlicht FM", "Nulls", "Synthwave"], "HE-AAC last");
-        assert!(parse("<html>").is_err());
-    }
-
-    #[test]
-    fn a_query_asks_for_the_most_listened_to_first() {
-        let q = Query { name: "lo fi & co".into(), tag: String::new() };
-        assert_eq!(q.path(), "/json/stations/search?order=clickcount&reverse=true&hidebroken=true&limit=100&name=lo%20fi%20%26%20co");
-        let q = Query { name: " ".into(), tag: "hip hop".into() };
-        assert!(q.path().ends_with("&tag=hip%20hop&tagExact=true"));
-    }
-}

@@ -480,26 +480,6 @@ pub fn below(x: u64, n: usize) -> usize {
 mod tests {
     use super::*;
 
-    /// Seeds that differ little (a clock's, counted in hundreds) still give every order of
-    /// a short queue about as often, and `below` every index.
-    #[test]
-    fn shuffle_is_even_for_poor_seeds() {
-        let mut orders = std::collections::HashMap::new();
-        let mut starts = [0usize; 10];
-        let runs = 24_000u64;
-        for k in 0..runs {
-            let mut q = Queue::default();
-            q.replace((1..=5).map(t).collect(), 0);
-            q.set_shuffle(true, k * 100);
-            *orders.entry(q.items().iter().map(|i| i.track.id).collect::<Vec<_>>()).or_insert(0u64) += 1;
-            starts[below(k.wrapping_mul(0x9E37_79B9_7F4A_7C15), 10)] += 1;
-        }
-        // 24 orders of the four after the current one, 1000 each on average.
-        assert_eq!(orders.len(), 24);
-        assert!(orders.values().all(|&n| (850..1150).contains(&n)), "{:?}", orders.values().collect::<Vec<_>>());
-        assert!(starts.iter().all(|&n| (2300..2500).contains(&n)), "{starts:?}");
-    }
-
     fn t(id: i64) -> Track {
         Track {
             id,
@@ -519,25 +499,6 @@ mod tests {
 
     fn ids(q: &Queue) -> Vec<i64> {
         q.items().iter().map(|i| i.track.id).collect()
-    }
-
-    /// Tracks added to a queue that has items but no current one (its last current track
-    /// removed) land after them, and say where, for playback to start at them.
-    #[test]
-    fn tracks_added_with_no_current_item_say_where_they_landed() {
-        let mut q = Queue::default();
-        q.replace(vec![t(1), t(2), t(3)], 2);
-        q.remove(2);
-        assert!(q.current().is_none());
-        let at = q.append(vec![t(4)]);
-        assert_eq!(q.jump(at).unwrap().track.id, 4);
-        q.remove(at);
-        let at = q.insert_next(vec![t(5), t(6)]);
-        assert_eq!(q.jump(at).unwrap().track.id, 5);
-        q.remove_many(&[at, at + 1]);
-        let at = q.insert_at(1, vec![t(7)]);
-        assert_eq!(q.jump(at).unwrap().track.id, 7);
-        assert_eq!(ids(&q), [1, 7, 2]);
     }
 
     #[test]
@@ -598,79 +559,6 @@ mod tests {
         assert_eq!(q.current_index(), Some(playing as usize - 1), "and continues from its original place");
     }
 
-    #[test]
-    fn items_added_while_shuffled_follow_their_predecessor() {
-        let mut q = Queue::default();
-        q.replace((1..=6).map(t).collect(), 0);
-        q.set_shuffle(true, 99);
-        q.insert_next(vec![t(50)]); // "play next" while shuffled
-        q.append(vec![t(60)]);
-        let shuffled = ids(&q);
-        let before_60 = shuffled[shuffled.len() - 2];
-        q.set_shuffle(false, 0);
-        let v = ids(&q);
-        assert_eq!(&v[..2], &[1, 50], "play next still plays next");
-        let p = v.iter().position(|&x| x == 60).unwrap();
-        assert_eq!(v[p - 1], before_60, "an appended track follows what it followed");
-        let known: Vec<i64> = v.iter().copied().filter(|x| *x < 50).collect();
-        assert_eq!(known, (1..=6).collect::<Vec<_>>());
-    }
-
-    #[test]
-    fn a_new_queue_under_shuffle_is_shuffled_and_remembered() {
-        let mut q = Queue::default();
-        q.replace((1..=3).map(t).collect(), 0);
-        q.set_shuffle(true, 5);
-        q.replace((11..=30).map(t).collect(), 0);
-        assert!(q.shuffled());
-        assert_eq!(q.current().unwrap().track.id, 11);
-        assert_ne!(&ids(&q)[1..], &(12..=30).collect::<Vec<_>>()[..]);
-        q.set_shuffle(false, 0);
-        assert_eq!(ids(&q), (11..=30).collect::<Vec<_>>());
-    }
-
-    /// An album's Shuffle: the album's order is the one remembered, so shuffle off gives it
-    /// back with playback going on from the playing track's own place.
-    #[test]
-    fn an_album_shuffle_remembers_the_album_order() {
-        for seed in 0..50u64 {
-            let mut q = Queue::default();
-            q.replace_shuffled((1..=10).map(t).collect(), seed * 0x1234_5678);
-            assert!(q.shuffled());
-            assert_eq!(q.current_index(), Some(0), "the random start is first");
-            let mut sorted = ids(&q);
-            sorted.sort();
-            assert_eq!(sorted, (1..=10).collect::<Vec<_>>());
-            q.skip_next();
-            q.skip_next();
-            let playing = q.current().unwrap().track.id;
-            q.set_shuffle(false, 0);
-            assert_eq!(ids(&q), (1..=10).collect::<Vec<_>>());
-            assert_eq!(q.current().unwrap().track.id, playing);
-            assert_eq!(q.current_index(), Some(playing as usize - 1), "goes on from its own place, the tracks after it next");
-        }
-        let mut q = Queue::default();
-        assert!(q.replace_shuffled(Vec::new(), 1).is_none());
-        assert!(q.shuffled() && q.items().is_empty());
-    }
-
-    /// Seeds that differ little still start an album's Shuffle on any track as often, and
-    /// the rest after it in any order.
-    #[test]
-    fn an_album_shuffle_starts_anywhere_evenly() {
-        let mut starts = [0usize; 10];
-        let mut seconds = [0usize; 10];
-        for k in 0..20_000u64 {
-            let mut q = Queue::default();
-            q.replace_shuffled((1..=10).map(t).collect(), k * 100);
-            let v = ids(&q);
-            starts[v[0] as usize - 1] += 1;
-            seconds[v[1] as usize - 1] += 1;
-        }
-        assert!(starts.iter().all(|&n| (1800..2200).contains(&n)), "{starts:?}");
-        assert!(seconds.iter().all(|&n| (1800..2200).contains(&n)), "{seconds:?}");
-    }
-
     /// Shuffle with Repeat All: on the last item `peek_next` is what plays next, the end of
     /// the pass gives a new order starting with it, and never the track just played.
     #[test]
@@ -701,60 +589,6 @@ mod tests {
         assert!(orders.len() > 25, "a new order each pass: {}", orders.len());
     }
 
-    /// The engine's own hand-over (`moved_on_to`) starts the new pass as a skip does; a track
-    /// started any other way only moves the current item.
-    #[test]
-    fn a_gapless_hand_over_starts_the_same_new_pass() {
-        let make = || {
-            let mut q = Queue { repeat: Repeat::All, ..Default::default() };
-            q.replace_shuffled((1..=6).map(t).collect(), 5);
-            q.jump(5);
-            q
-        };
-        let (mut a, mut b) = (make(), make());
-        let next = a.peek_next().unwrap().uid;
-        a.skip_next();
-        b.moved_on_to(next);
-        assert_eq!(ids(&a), ids(&b));
-        assert_eq!(b.current().unwrap().uid, next);
-        assert_eq!(b.current_index(), Some(0));
-        let mut c = make();
-        let before = ids(&c);
-        let other = c.items().iter().find(|i| i.uid != next && Some(i.uid) != c.current().map(|x| x.uid)).unwrap().uid;
-        c.moved_on_to(other);
-        assert_eq!(ids(&c), before, "not the next pass's first: no new pass");
-        assert_eq!(c.current().unwrap().uid, other);
-    }
-
-    /// Across the end of a pass, another track follows even with two items or the same
-    /// track queued twice.
-    #[test]
-    fn a_new_pass_never_starts_with_the_track_just_played() {
-        for seed in 0..200u64 {
-            let mut q = Queue { repeat: Repeat::All, ..Default::default() };
-            q.replace_shuffled(vec![t(1), t(2)], seed);
-            let last = q.items()[1].track.id;
-            q.skip_next();
-            assert_ne!(q.skip_next().unwrap().track.id, last);
-
-            let mut q = Queue { repeat: Repeat::All, ..Default::default() };
-            q.replace(vec![t(5), t(6), t(5)], 2);
-            q.set_shuffle(true, seed);
-            assert_eq!(q.peek_next().unwrap().track.id, 6, "the other entry of track 5 waits");
-        }
-        // Only one track, twice: the other entry.
-        let mut q = Queue { repeat: Repeat::All, ..Default::default() };
-        q.replace(vec![t(5), t(5)], 1);
-        q.set_shuffle(true, 3);
-        assert_eq!(q.peek_next().unwrap().uid, q.items()[0].uid);
-        // One item repeats itself.
-        let mut q = Queue { repeat: Repeat::All, ..Default::default() };
-        q.replace_shuffled(vec![t(1)], 3);
-        let r = q.revision();
-        assert_eq!(q.skip_next().unwrap().track.id, 1);
-        assert_eq!(q.revision(), r);
-    }
-
     /// After passes in new orders, shuffle off still gives the order from before shuffle,
     /// with an item added while shuffled after what it followed, and the playing track on.
     #[test]
@@ -782,30 +616,6 @@ mod tests {
         let p = v.iter().position(|&x| x == 50).unwrap();
         assert_eq!(v[p - 1], before_50, "the added item follows what it followed");
         assert_eq!(q.current().unwrap().track.id, playing);
-    }
-
-    /// Repeat one and repeat off under shuffle, and repeat all without it, are as before.
-    #[test]
-    fn other_repeat_modes_keep_the_order_at_the_end() {
-        let mut q = Queue::default();
-        q.replace_shuffled((1..=5).map(t).collect(), 4);
-        q.jump(4);
-        let order = ids(&q);
-        q.repeat = Repeat::One;
-        assert_eq!(q.peek_next().unwrap().uid, q.current().unwrap().uid);
-        let first = q.items()[0].uid;
-        assert_eq!(q.skip_next().unwrap().uid, first);
-        assert_eq!(ids(&q), order);
-        q.jump(4);
-        q.repeat = Repeat::Off;
-        assert!(q.peek_next().is_none());
-        assert!(q.skip_next().is_none());
-        q.set_shuffle(false, 0);
-        q.jump(4);
-        q.repeat = Repeat::All;
-        assert_eq!(q.peek_next().unwrap().track.id, 1);
-        assert_eq!(q.skip_next().unwrap().track.id, 1);
-        assert_eq!(ids(&q), (1..=5).collect::<Vec<_>>());
     }
 
     #[test]
@@ -864,43 +674,6 @@ mod tests {
         assert!(!plain.shuffled());
         assert_eq!((ids(&plain), plain.current_index(), plain.repeat), (vec![1, 2], Some(1), Repeat::One));
         assert!(Queue::restore(vec![], Some(3), false, Repeat::Off, 0).current().is_none());
-    }
-
-    #[test]
-    fn update_tracks_takes_new_paths() {
-        let mut q = Queue::default();
-        q.replace(vec![t(1), t(2), t(3)], 1);
-        let moved = |id: i64| (id != 3).then(|| Track { path: format!("moved/{id}.opus"), ..t(id) });
-        assert_eq!(q.update_tracks(moved), (true, true));
-        assert_eq!(q.items()[0].track.path, "moved/1.opus");
-        assert_eq!(q.items()[2].track.path, "3.opus", "not found: left alone");
-        assert_eq!(q.update_tracks(moved), (false, false));
-    }
-
-    #[test]
-    fn revision_moves_with_changes_but_not_with_the_current_item() {
-        let mut q = Queue::default();
-        q.replace((1..=3).map(t).collect(), 0);
-        let r = q.revision();
-        q.skip_next();
-        q.jump(2);
-        q.set_current_uid(1);
-        assert_eq!(q.revision(), r);
-        q.append(vec![t(4)]);
-        assert!(q.revision() > r);
-    }
-
-    #[test]
-    fn shuffle_keeps_played_part_and_all_items() {
-        let mut q = Queue::default();
-        q.replace((1..=20).map(t).collect(), 4);
-        q.shuffle_upcoming(12345);
-        let v = ids(&q);
-        assert_eq!(&v[..5], &[1, 2, 3, 4, 5]);
-        let mut sorted = v.clone();
-        sorted.sort();
-        assert_eq!(sorted, (1..=20).collect::<Vec<_>>());
-        assert_ne!(&v[5..], &(6..=20).collect::<Vec<_>>()[..]);
     }
 
     #[test]

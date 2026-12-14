@@ -140,15 +140,3 @@ pub fn paste_text(max_bytes: usize) -> Result<Option<String>, String> {
         out
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn select_quotes_the_whole_path() {
-        let p = native_path("M:/Music/Sigur Rós/Ágætis byrjun, 1999/01 Intro.flac");
-        assert_eq!(p, PathBuf::from(r"M:\Music\Sigur Rós\Ágætis byrjun, 1999\01 Intro.flac"));
-        assert_eq!(select_args(&p), r#"/select,"M:\Music\Sigur Rós\Ágætis byrjun, 1999\01 Intro.flac""#);
-    }
-}

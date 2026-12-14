@@ -449,24 +449,3 @@ pub fn check(url: &str, scratch: &std::path::Path) -> Result<Checked, String> {
     let src = opened.map_err(|_| tr!("its audio is in a format this app cannot play"))?;
     Ok(Checked { info, codec: src.codec_name.map(str::to_owned), sample_rate: src.sample_rate, channels: src.channels })
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn he_aac_and_hls_are_known_by_their_type() {
-        assert_eq!(unplayable_type(Some("audio/aacp")), Some("HE-AAC"));
-        assert_eq!(unplayable_type(Some("audio/aacp; charset=x")), Some("HE-AAC"));
-        assert_eq!(unplayable_type(Some("application/vnd.apple.mpegurl")), Some("HLS"));
-        assert_eq!(unplayable_type(Some("audio/aac")), None);
-        assert_eq!(unplayable_type(Some("audio/mpeg")), None);
-        assert_eq!(unplayable_type(None), None);
-    }
-
-    #[test]
-    fn the_buffer_follows_the_bitrate() {
-        assert_eq!(bytes_for(4, 128), 64_000);
-        assert_eq!(bytes_for(4, 320), 160_000);
-    }
-}

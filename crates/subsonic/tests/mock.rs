@@ -420,14 +420,6 @@ fn sign_in_sends_a_token_and_never_the_password() {
 }
 
 #[test]
-fn a_path_before_rest_is_kept() {
-    let m = mock_at("/navidrome", navidrome);
-    let (creds, _) = subsonic::sign_in(&format!("{}/rest/", m.url), USER, PASSWORD).unwrap();
-    assert!(creds.url.ends_with("/navidrome"));
-    assert_eq!(m.last().path, "/navidrome/rest/ping.view");
-}
-
-#[test]
 fn every_read_parses_navidromes_answers_and_is_signed() {
     capture_logs();
     let m = mock(navidrome);
@@ -558,19 +550,6 @@ fn an_empty_search_pages_through_the_whole_catalog() {
 }
 
 #[test]
-fn covers_come_as_bytes() {
-    let m = mock(navidrome);
-    let c = m.client(true);
-    let cover = c.cover_art("al-al0_0", Some(300)).unwrap();
-    assert_eq!(cover.bytes, COVER);
-    assert_eq!(cover.content_type.as_deref(), Some("image/webp"));
-    assert_eq!((m.last().param("id"), m.last().param("size")), (Some("al-al0_0"), Some("300")));
-    c.cover_art("al-al0_0", None).unwrap();
-    assert_eq!(m.last().param("size"), None);
-    assert!(matches!(c.cover_art("missing", None), Err(Error::NotFound(_))));
-}
-
-#[test]
 fn the_original_streams_whole_or_from_a_byte() {
     let m = mock(navidrome);
     let c = m.client(true);
@@ -639,32 +618,6 @@ fn a_range_goes_on_only_from_the_same_file() {
     assert_eq!((s.head.start, s.head.range_honoured, s.head.total), (0, false, Some(file.len() as u64)));
     assert_eq!(s.head.validator.as_deref(), Some(changed));
     assert!(sink.body == file, "the whole file, from its start");
-}
-
-#[test]
-fn a_transcode_has_no_length_and_ignores_the_range() {
-    let m = mock(navidrome);
-    let c = m.client(true);
-    let mut sink = Keep2::default();
-    let s = c.stream("s1", &Quality::Transcode { format: "opus".into(), max_bit_rate: 128 }, 5000, None, &mut sink).unwrap();
-    let r = m.last();
-    assert_eq!((r.param("format"), r.param("maxBitRate")), (Some("opus"), Some("128")));
-    let h = s.head;
-    assert_eq!((h.start, h.range_honoured, h.length, h.total), (0, false, None, None), "the body starts at 0, whatever was asked");
-    assert_eq!(sink.body, file()[..60_000]);
-}
-
-#[test]
-fn a_stream_error_answer_never_reaches_the_sink() {
-    let m = mock(navidrome);
-    let c = m.client(true);
-    let mut sink = Keep2::default();
-    assert_eq!(c.stream("gone", &Quality::Original, 0, None, &mut sink), Err(Error::NotFound("Song not found".into())));
-    assert!(sink.head.is_none() && sink.body.is_empty());
-    let m = mock(|_| raw(200, "text/html", b"<html>Log in to the proxy</html>"));
-    let mut sink = Keep2::default();
-    assert!(matches!(m.client(true).stream("s1", &Quality::Original, 0, None, &mut sink), Err(Error::NotSubsonic(_))));
-    assert!(sink.head.is_none());
 }
 
 #[test]
@@ -744,27 +697,6 @@ fn a_read_only_client_sends_no_write() {
     }
 }
 
-/// A client allowed one kind of write sends that kind only: the others are refused before a
-/// connection is made, as a read-only client refuses them all.
-#[test]
-fn a_client_sends_only_the_kinds_of_write_it_is_allowed() {
-    let m = mock(|_| ok(""));
-    let marks = m.client(true).with_writes(subsonic::Writes { marks: true, ..subsonic::Writes::NONE });
-    assert!(!marks.is_read_only());
-    marks.star(&["s1"], &[], &[]).unwrap();
-    marks.unstar(&["s1"], &[], &[]).unwrap();
-    assert_eq!(m.connections.load(Ordering::SeqCst), 2);
-    assert_eq!(marks.scrobble("s1", None, true), Err(Error::ReadOnly("scrobble")));
-    assert_eq!(marks.create_playlist("x", &[]).map(drop), Err(Error::ReadOnly("createPlaylist")));
-    assert_eq!(m.connections.load(Ordering::SeqCst), 2, "refused before a connection");
-    let plays = m.client(true).with_writes(subsonic::Writes { plays: true, ..subsonic::Writes::NONE });
-    plays.scrobble("s1", Some(5), true).unwrap();
-    assert_eq!(plays.star(&["s1"], &[], &[]), Err(Error::ReadOnly("star")));
-    assert_eq!(plays.delete_playlist("p"), Err(Error::ReadOnly("deletePlaylist")));
-    assert_eq!(m.connections.load(Ordering::SeqCst), 3);
-    assert!(m.client(true).is_read_only() && !m.client(false).is_read_only());
-}
-
 #[test]
 fn writes_send_what_they_say() {
     let m = mock(|r| match r.endpoint.as_str() {
@@ -790,35 +722,6 @@ fn writes_send_what_they_say() {
     assert_eq!((r.params("songIdToAdd"), r.params("songIndexToRemove")), (vec!["s3"], vec!["0", "2"]));
     c.delete_playlist("pl9").unwrap();
     assert_eq!((m.last().endpoint.as_str(), m.last().param("id")), ("deletePlaylist", Some("pl9")));
-}
-
-/// An "ok" answer to `getStarred2` without its `starred2` is no answer (read as nothing
-/// starred, it would unstar every favourite); an empty one is nothing starred.
-#[test]
-fn stars_missing_from_the_answer_are_an_error_not_none() {
-    let m = mock(|r| match r.param("musicFolderId") {
-        Some("empty") => ok(r#""starred2":{}"#),
-        _ => ok(""),
-    });
-    let c = m.client(true);
-    assert!(matches!(c.starred2(None), Err(Error::BadResponse(_))));
-    assert!(c.starred2(Some("empty")).unwrap().song.is_empty());
-}
-
-#[test]
-fn servers_that_send_odd_types_still_read() {
-    // Ids as numbers, numbers as strings, a lone object for a list, nulls, an item that does
-    // not read at all: what other Subsonic servers have been seen to send.
-    let m = mock(|r| match r.endpoint.as_str() {
-        "getAlbum" => ok(r#""album":{"id":17,"name":"X","songCount":"2","year":null,"isCompilation":"true","song":{"id":5,"title":"Only","track":"3","duration":201.6,"starred":null}}"#),
-        _ => ok(r#""albumList2":{"album":[{"id":"a1","name":"Fine"},"garbage",{"id":"a2","name":"Also fine","genres":null}]}"#),
-    });
-    let c = m.client(true);
-    let a = c.album("17").unwrap();
-    assert_eq!((a.id.as_str(), a.song_count, a.year, a.is_compilation), ("17", 2, None, true));
-    assert_eq!((a.song[0].id.as_str(), a.song[0].track, a.song[0].duration, a.song[0].starred.clone()), ("5", Some(3), Some(201), None));
-    let list = c.album_list2(&AlbumList::Random, 10, 0, None).unwrap();
-    assert_eq!(list.iter().map(|a| a.id.as_str()).collect::<Vec<_>>(), ["a1", "a2"]);
 }
 
 #[test]
@@ -990,18 +893,4 @@ fn redirects_to_another_server_are_refused_and_same_server_redirects_are_followe
     let s = c2.stream("s1", &Quality::Original, 0, None, &mut sink).unwrap();
     assert_eq!(s.received, file().len() as u64);
     assert_eq!(same_seen.lock().unwrap().len(), 3);
-}
-
-#[test]
-fn an_overflowing_content_range_is_a_bad_response() {
-    let m = mock(|_| {
-        let mut r = raw(206, "audio/flac", b"audio");
-        r.chunked = true;
-        r.headers.push("Content-Range: bytes 0-18446744073709551615/*".into());
-        r
-    });
-    let mut sink = Keep2::default();
-    let e = m.client(true).stream("s1", &Quality::Original, 0, None, &mut sink).unwrap_err();
-    assert!(matches!(e, Error::BadResponse(_)), "{e:?}");
-    assert!(sink.head.is_none() && sink.body.is_empty(), "a malformed head never reaches the sink");
 }

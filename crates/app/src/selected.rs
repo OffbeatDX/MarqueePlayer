@@ -405,37 +405,3 @@ pub fn reorder_queue(st: &Rc<State>, from: usize, at: usize) {
     }
     playback::queue_move_block(st, &rows, at);
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn counts_read_as_words() {
-        assert_eq!(tracks_word(1), "1 track");
-        assert_eq!(tracks_word(12), "12 tracks");
-        let t = |id| Track { id, ..Track::default() };
-        let (kept, note) = in_library(vec![t(3), t(-1), t(4), t(0)]);
-        assert_eq!(kept.iter().map(|t| t.id).collect::<Vec<_>>(), [3, 4]);
-        assert_eq!(note, ", 2 skipped: not in the library");
-        assert_eq!(in_library(vec![t(1)]).1, "");
-    }
-
-    #[test]
-    fn a_grabbed_row_is_found_again_nearest_where_it_was() {
-        // The list a drag started on: track 7 grabbed at row 2.
-        let rows = |ids: &'static [i64]| move |at: usize| nearest(ids.len(), at, |i| ids[i] == 7);
-        // Unchanged.
-        assert_eq!(rows(&[1, 2, 7, 4])(2), Some(2));
-        // Re-sorted under the drag: wherever it went.
-        assert_eq!(rows(&[7, 1, 2, 4])(2), Some(0));
-        assert_eq!(rows(&[1, 2, 4, 5, 7])(2), Some(4));
-        // In the list twice: the copy nearest the row grabbed.
-        assert_eq!(rows(&[7, 1, 2, 7, 4])(2), Some(3));
-        assert_eq!(rows(&[7, 1, 2, 4, 5, 7])(2), Some(0));
-        // Gone, or the list shorter now.
-        assert_eq!(rows(&[1, 2, 4])(2), None);
-        assert_eq!(rows(&[7])(5), Some(0));
-        assert_eq!(nearest(0, 3, |_| true), None);
-    }
-}

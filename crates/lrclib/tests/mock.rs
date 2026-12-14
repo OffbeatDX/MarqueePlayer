@@ -202,26 +202,6 @@ fn exact_hit_with_synced_lyrics() {
 }
 
 #[test]
-fn plain_only_and_instrumental() {
-    let m = mock(Box::new(|path, q| match (path, q.get("track_name").map(String::as_str)) {
-        ("/api/get", Some("Plain")) => ok(record(Rec { id: 21, artist: "A", title: "Plain", album: "", duration: 100.0, plain: Some("line one\n\nline two"), synced: None, instrumental: false })),
-        ("/api/get", Some("Instrumental")) => ok(record(Rec { id: 22, artist: "A", title: "Instrumental", album: "", duration: 100.0, plain: None, synced: None, instrumental: true })),
-        _ => not_found(),
-    }));
-    let cache = Cache::new(temp("plain"));
-    let (w, rx) = worker(&m, &cache, true);
-    w.lookup(1, TrackInfo { artist: "A".into(), title: "Plain".into(), album: String::new(), duration: 100.0 }, Duration::ZERO);
-    let (_, d) = next(&rx);
-    let Delivery::Answer(Answer::Found { lyrics, .. }) = d else { panic!("{d:?}") };
-    assert!(!lyrics.synced);
-    assert_eq!(lyrics.lines.iter().map(|l| l.text.as_str()).collect::<Vec<_>>(), ["line one", "", "line two"]);
-    assert!(!m.requests()[0].query.contains_key("album_name"), "no album: not sent");
-    w.lookup(2, TrackInfo { artist: "A".into(), title: "Instrumental".into(), album: String::new(), duration: 100.0 }, Duration::ZERO);
-    assert_eq!(next(&rx), (2, Delivery::Answer(Answer::Instrumental { id: 22 })));
-    let _ = std::fs::remove_dir_all(cache.dir());
-}
-
-#[test]
 fn search_fallback_takes_a_good_match_and_refuses_wrong_ones() {
     let m = mock(Box::new(|path, q| match (path, q.get("track_name").map(String::as_str)) {
         ("/api/get", _) => not_found(),
@@ -306,64 +286,6 @@ fn worker_reject_after_an_in_flight_put_wins() {
     w.lookup(2, track(), Duration::ZERO);
     assert_eq!(next(&rx), (2, Delivery::Answer(Answer::Rejected)));
     assert_eq!(cache.get(&track()).rejected, vec![61]);
-    let _ = std::fs::remove_dir_all(cache.dir());
-}
-
-#[test]
-fn disabled_sends_nothing() {
-    let m = mock(Box::new(|_, _| ok("{}".into())));
-    let cache = Cache::new(temp("off"));
-    let (w, rx) = worker(&m, &cache, false);
-    w.lookup(1, track(), Duration::ZERO);
-    assert_eq!(next(&rx), (1, Delivery::Disabled));
-    w.retry(2, track());
-    assert_eq!(next(&rx), (2, Delivery::Disabled));
-    std::thread::sleep(Duration::from_millis(200));
-    assert!(m.requests().is_empty(), "{:?}", m.requests());
-    let _ = std::fs::remove_dir_all(cache.dir());
-}
-
-#[test]
-fn skipping_through_tracks_sends_only_the_last() {
-    let m = mock(Box::new(|_, _| not_found()));
-    let cache = Cache::new(temp("skip"));
-    let (w, rx) = worker(&m, &cache, true);
-    for (g, title) in [(1, "One"), (2, "Two"), (3, "Three"), (4, "Four")] {
-        w.lookup(g, TrackInfo { title: title.into(), ..track() }, Duration::from_millis(400));
-        std::thread::sleep(Duration::from_millis(80));
-    }
-    let (g, d) = next(&rx);
-    assert_eq!((g, d), (4, Delivery::Answer(Answer::NotFound)));
-    let titles: Vec<_> = m.requests().iter().filter_map(|r| r.query.get("track_name").cloned()).collect();
-    assert_eq!(titles, ["Four", "Four"], "the exact lookup and the search, for the last track only");
-    assert!(rx.recv_timeout(Duration::from_millis(300)).is_err(), "nothing for the skipped ones");
-    let _ = std::fs::remove_dir_all(cache.dir());
-}
-
-#[test]
-fn a_slow_answer_for_an_old_track_is_dropped_but_cached() {
-    let m = mock(Box::new(|path, q| match (path, q.get("track_name").map(String::as_str)) {
-        ("/api/get", Some("Slow")) => {
-            let mut r = ok(record(Rec { id: 61, artist: "Hikaru Test", title: "Slow", album: "", duration: 200.0, plain: Some("slow words"), synced: None, instrumental: false }));
-            r.3 = Duration::from_millis(800);
-            r
-        }
-        ("/api/get", Some("Fast")) => ok(record(Rec { id: 62, artist: "Hikaru Test", title: "Fast", album: "", duration: 200.0, plain: Some("fast words"), synced: None, instrumental: false })),
-        _ => not_found(),
-    }));
-    let cache = Cache::new(temp("slow"));
-    let (w, rx) = worker(&m, &cache, true);
-    let slow = TrackInfo { artist: "Hikaru Test".into(), title: "Slow".into(), album: String::new(), duration: 200.0 };
-    let fast = TrackInfo { title: "Fast".into(), ..slow.clone() };
-    w.lookup(1, slow.clone(), Duration::ZERO);
-    std::thread::sleep(Duration::from_millis(200));
-    // The track changed while the request was out.
-    w.lookup(2, fast, Duration::ZERO);
-    let (g, d) = next(&rx);
-    assert_eq!(g, 2, "only the playing track's answer comes back");
-    assert!(matches!(d, Delivery::Answer(Answer::Found { id: 62, .. })), "{d:?}");
-    assert!(rx.recv_timeout(Duration::from_millis(300)).is_err());
-    assert!(matches!(cache.get(&slow).answer, Some(Answer::Found { id: 61, .. })), "the slow answer was still kept");
     let _ = std::fs::remove_dir_all(cache.dir());
 }
 

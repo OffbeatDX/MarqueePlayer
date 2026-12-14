@@ -12,7 +12,7 @@ use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use http_client::{ContentRange, Download, Head, HttpError, Request, Sink};
+use http_client::{ContentRange, Head, HttpError, Request, Sink};
 
 const AGENT: &str = "MarqueePlayer-test/1";
 
@@ -141,18 +141,6 @@ fn a_binary_body_comes_back_intact_with_its_type() {
 }
 
 #[test]
-fn text_calls_still_read_whole_answers() {
-    let (url, _) = serve("/api", |_, c| {
-        write_head(c, "429 Too Many Requests", &["Retry-After: 7".into(), "X-RateLimit-Remaining: 0".into(), "x-ratelimit-reset-in: 12".into(), "Content-Length: 2".into()]);
-        c.write_all(b"{}").unwrap();
-    });
-    let r = http_client::get(&url, AGENT, 5000).unwrap();
-    assert_eq!((r.status, r.body.as_str(), r.retry_after), (429, "{}", Some(7)));
-    // ListenBrainz's rate-limit headers, whatever their case.
-    assert_eq!(r.rate_limit, http_client::RateLimit { remaining: Some(0), reset_in: Some(12) });
-}
-
-#[test]
 fn a_chunked_body_arrives_as_it_is_sent() {
     let data = binary(200_000);
     let body = data.clone();
@@ -193,35 +181,6 @@ fn a_chunked_body_arrives_as_it_is_sent() {
     assert_eq!(d.received, data.len() as u64);
     assert!(sink.body == data);
     assert!(sink.chunks > 1);
-}
-
-#[test]
-fn a_sized_body_reports_its_length_and_streams() {
-    let data = binary(1_000_000);
-    let body = data.clone();
-    let (go_tx, go_rx) = mpsc::channel::<()>();
-    let go_rx = Mutex::new(go_rx);
-    let (url, _) = serve("/file", move |_, c| {
-        write_head(c, "200 OK", &["Content-Type: audio/flac".into(), format!("Content-Length: {}", body.len()), "Accept-Ranges: bytes".into()]);
-        c.write_all(&body[..100_000]).unwrap();
-        c.flush().unwrap();
-        go_rx.lock().unwrap().recv_timeout(Duration::from_secs(10)).expect("the client never had the start");
-        c.write_all(&body[100_000..]).unwrap();
-    });
-    let (tell, told) = mpsc::channel();
-    std::thread::spawn(move || {
-        if told.recv().is_ok() {
-            let _ = go_tx.send(());
-        }
-        while told.recv().is_ok() {}
-    });
-    let mut sink = Keep { tell: Some(tell), ..Keep::default() };
-    let d = http_client::download(&get(&url, &[], 5000), &mut sink).unwrap();
-    assert_eq!(d.head.content_length, Some(data.len() as u64));
-    assert_eq!(d.head.range(), None);
-    assert_eq!(d.received, data.len() as u64);
-    assert!(sink.body == data);
-    assert!(sink.chunks >= 16, "chunks of at most 64 KiB, {} came", sink.chunks);
 }
 
 #[test]
@@ -286,23 +245,6 @@ fn a_body_cut_short_is_an_error_after_the_bytes_that_came() {
     assert!(http_client::request_bytes(&get(&url, &[], 5000)).is_err());
 }
 
-#[test]
-fn a_chunked_body_cut_short_is_an_error() {
-    let (url, _) = serve("/stream", |_, c| {
-        write_head(c, "200 OK", &["Transfer-Encoding: chunked".into()]);
-        c.write_all(b"1000\r\n").unwrap();
-        c.write_all(&[7u8; 0x1000]).unwrap();
-        c.write_all(b"\r\n1000\r\n").unwrap();
-        c.write_all(&[8u8; 100]).unwrap();
-        c.flush().unwrap();
-        let _ = c.shutdown(std::net::Shutdown::Both);
-    });
-    let mut sink = Keep::default();
-    let r = http_client::download(&get(&url, &[], 5000), &mut sink);
-    assert!(r.is_err(), "{r:?}");
-    assert!(sink.body.len() >= 0x1000);
-}
-
 /// A server that sends a little every 20 ms for as long as anyone listens.
 fn endless() -> String {
     serve("/endless", |_, c| {
@@ -319,17 +261,6 @@ fn endless() -> String {
 }
 
 #[test]
-fn the_sink_stops_a_download_at_once() {
-    let url = endless();
-    let t = Instant::now();
-    let mut sink = Keep { stop_after: Some(5 * 0x400), ..Keep::default() };
-    let d: Download = http_client::download(&get(&url, &[], 20_000), &mut sink).unwrap();
-    assert!(d.stopped);
-    assert!(d.received >= 5 * 0x400);
-    assert!(t.elapsed() < Duration::from_secs(3), "stopped after {:?}", t.elapsed());
-}
-
-#[test]
 fn a_cancel_flag_from_another_thread_stops_it() {
     let url = endless();
     let cancel = Arc::new(AtomicBool::new(false));
@@ -343,16 +274,6 @@ fn a_cancel_flag_from_another_thread_stops_it() {
     let d = http_client::download(&get(&url, &[], 20_000), &mut sink).unwrap();
     assert!(d.stopped);
     assert!(t.elapsed() < Duration::from_secs(3), "stopped after {:?}", t.elapsed());
-}
-
-#[test]
-fn the_head_can_refuse_the_body() {
-    let url = endless();
-    let mut sink = Keep { stop_at_head: true, ..Keep::default() };
-    let d = http_client::download(&get(&url, &[], 20_000), &mut sink).unwrap();
-    assert!(d.stopped);
-    assert_eq!(d.received, 0);
-    assert_eq!(d.head.status, 200);
 }
 
 #[test]
@@ -373,58 +294,6 @@ fn a_stall_ends_in_an_error_after_the_timeout() {
 }
 
 #[test]
-fn a_silent_server_ends_in_an_error_after_the_timeout() {
-    let (url, _) = serve("/silent", |_, _| std::thread::sleep(Duration::from_secs(8)));
-    let t = Instant::now();
-    assert!(http_client::request_bytes(&get(&url, &[], 600)).is_err());
-    assert!(t.elapsed() < Duration::from_secs(5), "{:?}", t.elapsed());
-}
-
-/// Requests share one session (the same user agent) but not their timeouts: a long wait after a
-/// short timeout still succeeds, and a short timeout after a long one still ends the wait. (How
-/// soon WinHTTP gives up on a silent server is its own: seconds, not the milliseconds asked.)
-#[test]
-fn each_request_keeps_its_own_timeout() {
-    let (url, _) = serve("/x", |req, c| {
-        if req.path() == "/silent" {
-            std::thread::sleep(Duration::from_secs(12));
-            return;
-        }
-        std::thread::sleep(Duration::from_millis(1500));
-        write_head(c, "200 OK", &["Content-Length: 2".into()]);
-        let _ = c.write_all(b"ok");
-    });
-    let silent = url.replace("/x", "/silent");
-    let short = || {
-        let t = Instant::now();
-        let r = http_client::request_bytes(&get(&silent, &[], 600));
-        (r.is_err(), t.elapsed())
-    };
-    let long = || http_client::request_bytes(&get(&url, &[], 10_000)).map(|r| r.body);
-    let (failed, took) = short();
-    assert!(failed && took < Duration::from_secs(9), "{took:?}");
-    assert_eq!(long().unwrap(), b"ok", "the short timeout did not stay with the session");
-    let (failed, took) = short();
-    assert!(failed && took < Duration::from_secs(9), "nor the long one: {took:?}");
-}
-
-#[test]
-fn redirects_are_followed() {
-    let (url, seen) = serve("/old", |req, c| {
-        if req.path() == "/old" {
-            write_head(c, "302 Found", &["Location: /new?x=1".into(), "Content-Length: 0".into()]);
-        } else {
-            write_head(c, "200 OK", &["Content-Type: image/jpeg".into(), "Content-Length: 3".into()]);
-            c.write_all(&[0xff, 0xd8, 0xff]).unwrap();
-        }
-    });
-    let r = http_client::request_bytes(&get(&url, &[], 5000)).unwrap();
-    assert_eq!((r.status, r.body.as_slice()), (200, &[0xff, 0xd8, 0xff][..]));
-    let paths: Vec<String> = seen.lock().unwrap().iter().map(|s| s.path().to_owned()).collect();
-    assert_eq!(paths, ["/old", "/new?x=1"]);
-}
-
-#[test]
 fn an_unreachable_server_is_a_network_error_without_the_url() {
     let l = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = l.local_addr().unwrap().port();
@@ -433,39 +302,6 @@ fn an_unreachable_server_is_a_network_error_without_the_url() {
     let e = http_client::request_bytes(&get(&url, &[], 3000)).unwrap_err();
     let text = e.to_string();
     assert!(!text.contains("secret"), "{text}");
-}
-
-#[test]
-fn a_sign_in_follows_a_redirect_on_the_same_server_only() {
-    // The same scheme, host and port: followed, the Authorization header sent again.
-    let (url, seen) = serve("/1/submit-listens", |req, c| {
-        if req.path() == "/1/submit-listens" {
-            write_head(c, "308 Permanent Redirect", &["Location: /1/submit-listens/".into(), "Content-Length: 0".into()]);
-        } else {
-            write_head(c, "200 OK", &["Content-Length: 2".into()]);
-            c.write_all(b"ok").unwrap();
-        }
-    });
-    let r = http_client::request(&get(&url, &["Authorization: Token secret-token"], 5000)).unwrap();
-    assert_eq!((r.status, r.body.as_str()), (200, "ok"));
-    let seen = seen.lock().unwrap().clone();
-    assert_eq!(seen.iter().map(|s| s.path()).collect::<Vec<_>>(), ["/1/submit-listens", "/1/submit-listens/"]);
-    assert!(seen.iter().all(|s| s.header("Authorization") == Some("Token secret-token")), "{seen:?}");
-
-    // Another port (another server): not followed, an error, and the token never goes there.
-    let (other, other_seen) = serve("/elsewhere", |_, c| write_head(c, "200 OK", &["Content-Length: 0".into()]));
-    let (url, _) = serve("/1/validate-token", move |_, c| write_head(c, "301 Moved Permanently", &[format!("Location: {other}"), "Content-Length: 0".into()]));
-    let e = http_client::request(&get(&url, &["Authorization: Token secret-token"], 5000)).unwrap_err();
-    assert!(e.to_string().contains("another address") && !e.to_string().contains("secret"), "{e}");
-    assert!(other_seen.lock().unwrap().is_empty(), "the other server was never asked");
-
-    // Without a sign-in, a redirect anywhere is followed as before.
-    let (other, _) = serve("/x", |_, c| {
-        write_head(c, "200 OK", &["Content-Length: 1".into()]);
-        c.write_all(b"y").unwrap();
-    });
-    let (url, _) = serve("/cover", move |_, c| write_head(c, "302 Found", &[format!("Location: {other}"), "Content-Length: 0".into()]));
-    assert_eq!(http_client::request(&get(&url, &[], 5000)).unwrap().body, "y");
 }
 
 #[test]

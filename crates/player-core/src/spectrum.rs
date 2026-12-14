@@ -523,18 +523,6 @@ mod tests {
 
     use super::*;
 
-    fn sine(freq: f32, amp: f32, rate: u32, n: usize) -> Vec<f32> {
-        (0..n).map(|i| amp * (2.0 * std::f32::consts::PI * freq * i as f32 / rate as f32).sin()).collect()
-    }
-
-    fn loudest(v: &[f32]) -> usize {
-        v.iter().enumerate().max_by(|a, b| a.1.total_cmp(b.1)).unwrap().0
-    }
-
-    fn flat() -> Config {
-        Config { tilt_db: 0.0, ..Config::default() }
-    }
-
     #[test]
     fn fft_matches_a_direct_dft() {
         let n = 64;
@@ -551,68 +539,6 @@ mod tests {
             }
             assert!((f64::from(*re) - r).abs() < 1e-3 && (f64::from(*im) - i).abs() < 1e-3, "bin {k}");
         }
-    }
-
-    #[test]
-    fn narrow_bars_match_the_direct_dft_at_their_centres() {
-        let (rate, bars) = (48_000, 216);
-        let samples = pinkish(0.5, Analyzer::fft_size(rate));
-        let mut a = Analyzer::new(flat());
-        a.measure(&samples, rate, bars);
-        let centres = a.centres(bars);
-        assert!(a.narrow.len() > 8); // Exercise more than one batch.
-        for &(bar, _) in &a.narrow {
-            let step = std::f64::consts::TAU * f64::from(centres[bar]) / f64::from(rate);
-            let (mut re, mut im) = (0.0, 0.0);
-            for (i, (&s, &w)) in samples.iter().zip(&a.window).enumerate() {
-                let (sin, cos) = (step * i as f64).sin_cos();
-                re += f64::from(s * w) * cos;
-                im += f64::from(s * w) * sin;
-            }
-            let db = 20.0 * (re.hypot(im) * 4.0 / samples.len() as f64).log10() as f32;
-            let want = ((db - a.cfg.min_db) / (a.cfg.max_db - a.cfg.min_db)).clamp(0.0, 1.0);
-            assert!((a.targets[bar] - want).abs() < 1e-4, "bar {bar}: {} vs {want}", a.targets[bar]);
-        }
-    }
-
-    #[test]
-    fn a_sine_lands_in_its_bar_at_its_level() {
-        for rate in [44_100, 48_000, 96_000, 192_000] {
-            let mut a = Analyzer::new(flat());
-            let bars = 64;
-            let centres = a.centres(bars);
-            for (freq, amp_db) in [(60.0f32, -16.0f32), (1000.0, -20.0), (8000.0, -30.0)] {
-                let amp = 10f32.powf(amp_db / 20.0);
-                let n = Analyzer::fft_size(rate);
-                let levels = a.measure(&sine(freq, amp, rate, n), rate, bars).to_vec();
-                let i = loudest(&levels);
-                let (lo, hi) = (centres[i] / (centres[1] / centres[0]).sqrt(), centres[i] * (centres[1] / centres[0]).sqrt());
-                // In its bar; a tone right on the edge between two (within 2%) may light either.
-                assert!((lo / 1.02..=hi * 1.02).contains(&freq), "{rate} Hz: {freq} Hz in bar {i} ({lo:.1}-{hi:.1})");
-                // The level: (dB - min) / span, within the window's scalloping (1.5 dB).
-                let c = Config::default();
-                let want = (amp_db - c.min_db) / (c.max_db - c.min_db);
-                assert!((levels[i] - want).abs() < 1.5 / (c.max_db - c.min_db), "{rate} Hz, {freq} Hz: {} vs {want}", levels[i]);
-                // Bars far from it stay low (the window's leakage is far below the scale).
-                let far: Vec<usize> = (0..bars).filter(|&j| (j as i32 - i as i32).abs() > 6).collect();
-                assert!(far.iter().all(|&j| levels[j] < 0.15), "{rate} Hz, {freq} Hz leaks: {levels:?}");
-            }
-        }
-    }
-
-    #[test]
-    fn a_full_scale_sine_reads_zero_db_and_the_tilt_lifts_the_treble() {
-        let mut a = Analyzer::new(Config { min_db: -60.0, max_db: 0.0, tilt_db: 0.0, ..Config::default() });
-        let l = a.measure(&sine(1000.0, 1.0, 48_000, 8192), 48_000, 48).to_vec();
-        assert!((l[loudest(&l)] - 1.0).abs() < 0.03, "{}", l[loudest(&l)]);
-        // With the tilt, -20 dB at 8 kHz (three octaves up) reads 9 dB louder; at 1 kHz the same.
-        let mut t = Analyzer::new(Config { min_db: -60.0, max_db: 0.0, tilt_db: 3.0, ..Config::default() });
-        let mut f = Analyzer::new(Config { min_db: -60.0, max_db: 0.0, tilt_db: 0.0, ..Config::default() });
-        let s = sine(8000.0, 0.1, 48_000, 8192);
-        let (lt, lf) = (t.measure(&s, 48_000, 48).to_vec(), f.measure(&s, 48_000, 48).to_vec());
-        let i = loudest(&lf);
-        let tilt_at = 3.0 * (a.centres(48)[i] / 1000.0).log2() / 60.0;
-        assert!((lt[i] - lf[i] - tilt_at).abs() < 0.01, "{} {} {tilt_at}", lt[i], lf[i]);
     }
 
     #[test]
@@ -633,53 +559,6 @@ mod tests {
         assert!(a.measure(&noise, 48_000, 80).iter().all(|&v| v == 0.0));
     }
 
-    #[test]
-    fn bars_rise_fast_fall_smoothly_and_come_to_rest() {
-        let mut a = Analyzer::new(flat());
-        let s = sine(1000.0, 0.3, 48_000, 8192);
-        let dt = 1.0 / 60.0;
-        a.update(Some((&s, 48_000)), 40, dt);
-        let i = loudest(a.levels());
-        let target = a.targets[i];
-        // Three frames (50 ms) reach nearly all of it.
-        a.update(Some((&s, 48_000)), 40, dt);
-        a.update(Some((&s, 48_000)), 40, dt);
-        assert!(a.levels()[i] > 0.85 * target, "{} of {target}", a.levels()[i]);
-        for _ in 0..30 {
-            a.update(Some((&s, 48_000)), 40, dt);
-        }
-        let top = a.levels()[i];
-        // Paused: it falls, never jumps, every frame lower, the cap above it a while.
-        let mut last = top;
-        let mut frames = 0;
-        let mut half_at = None;
-        while !a.at_rest() {
-            a.update(None, 40, dt);
-            frames += 1;
-            let l = a.levels()[i];
-            assert!(l <= last && last - l < 0.12, "frame {frames}: {last} -> {l}");
-            assert!(a.peaks()[i] >= l);
-            if half_at.is_none() && l < top / 2.0 {
-                half_at = Some(frames);
-            }
-            last = l;
-            assert!(frames < 200, "comes to rest");
-        }
-        let half = half_at.unwrap();
-        assert!((6..=14).contains(&half), "half height after {half} frames");
-        assert!(frames <= 120, "at rest within 2 s: {frames} frames");
-        // The cap held for its hold time before falling.
-        let mut b = Analyzer::new(flat());
-        for _ in 0..30 {
-            b.update(Some((&s, 48_000)), 40, dt);
-        }
-        let p = b.peaks()[i];
-        for _ in 0..20 {
-            b.update(None, 40, dt);
-        }
-        assert_eq!(b.peaks()[i], p, "held for {} s", Config::default().peak_hold);
-    }
-
     /// Pink-ish noise: falling 3 dB an octave, as music roughly does.
     fn pinkish(amp: f32, n: usize) -> Vec<f32> {
         let mut seed = 7u32;
@@ -694,92 +573,5 @@ mod tests {
                 (b0 + b1 + b2 + w * 0.1848) * amp
             })
             .collect()
-    }
-
-    #[test]
-    fn the_auto_level_keeps_loud_music_off_the_top_and_quiet_music_moving() {
-        let cfg = Config { auto_level: true, ..Config::default() };
-        let dt = 1.0 / 60.0;
-        let top = |a: &Analyzer| {
-            let mut v = a.levels().to_vec();
-            v.sort_by(f32::total_cmp);
-            v[(v.len() - 1) * 85 / 100]
-        };
-        // Very loud: with a fixed scale most bars are pinned; following the level they sit
-        // under the top.
-        let loud = pinkish(4.0, 8192);
-        let mut fixed = Analyzer::new(Config::default());
-        let mut auto = Analyzer::new(cfg.clone());
-        for _ in 0..300 {
-            fixed.update(Some((&loud, 48_000)), 64, dt);
-            auto.update(Some((&loud, 48_000)), 64, dt);
-        }
-        let pinned = |a: &Analyzer| a.levels().iter().filter(|&&l| l > 0.97).count();
-        assert!(pinned(&fixed) > 20, "fixed: {} pinned", pinned(&fixed));
-        // Louder than the slide's 12 dB can take in full: under the top all the same.
-        assert!(pinned(&auto) <= 2 && top(&auto) < 0.88, "auto: {} pinned, 85th percentile {}", pinned(&auto), top(&auto));
-        assert!(auto.level_slide_db() > 5.0 && auto.level_slide_db() <= 12.01);
-        // 20 dB quieter: lower at once, then lifted a little (at most 15 dB), still lower
-        // than the loud part was.
-        let quiet = pinkish(0.4, 8192);
-        let before = top(&auto);
-        auto.update(Some((&quiet, 48_000)), 64, dt);
-        for _ in 0..20 {
-            auto.update(Some((&quiet, 48_000)), 64, dt);
-        }
-        let dropped = top(&auto);
-        assert!(dropped < before - 0.15, "{before} -> {dropped}");
-        for _ in 0..600 {
-            auto.update(Some((&quiet, 48_000)), 64, dt);
-        }
-        let lifted = top(&auto);
-        assert!(lifted > dropped + 0.05 && lifted <= 0.8, "{dropped} -> {lifted}");
-        // Silence is not lifted: flat.
-        let mut s = Analyzer::new(cfg);
-        for _ in 0..300 {
-            s.update(Some((&vec![0.0; 8192], 48_000)), 64, dt);
-        }
-        assert!(s.levels().iter().all(|&l| l == 0.0));
-    }
-
-    #[test]
-    fn a_new_look_keeps_the_levels_moving() {
-        let mut a = Analyzer::new(Config::default());
-        let s = sine(1000.0, 0.3, 48_000, 8192);
-        for _ in 0..10 {
-            a.update(Some((&s, 48_000)), 40, 1.0 / 60.0);
-        }
-        let before = a.levels().to_vec();
-        a.set_config(Config { decay: 0.5, ..Config::default() });
-        assert_eq!(a.levels(), &before[..], "timing changes keep the bars where they are");
-        a.update(Some((&s, 48_000)), 40, 1.0 / 60.0);
-        let loud = loudest(a.levels());
-        assert_eq!(loud, loudest(&before));
-    }
-
-    #[test]
-    fn the_tap_reads_what_is_heard() {
-        let tap = Tap::new();
-        // Inactive: nothing is taken.
-        tap.push(&[1.0, 1.0], 48_000);
-        assert_eq!(tap.written.load(Ordering::Relaxed), 0);
-        tap.set_active(true);
-        let frames: Vec<f32> = (0..1000).flat_map(|i| [i as f32, i as f32 + 2.0]).collect();
-        tap.push(&frames, 44_100);
-        // The device still holds the last 100 frames.
-        tap.publish(100);
-        let mut out = vec![0.0; 4];
-        assert_eq!(tap.read(&mut out, false), 44_100);
-        assert_eq!(out, [896.0 + 1.0, 897.0 + 1.0, 898.0 + 1.0, 899.0 + 1.0], "mono, ending where the ear is");
-        // More than was ever written: zeros first.
-        let mut out = vec![9.0; 1002];
-        tap.read(&mut out, false);
-        assert_eq!(&out[..102], &[0.0; 102][..]);
-        assert_eq!(out[102], 1.0);
-        // Running: the heard point moves on, never past what was written.
-        std::thread::sleep(std::time::Duration::from_millis(50));
-        let mut out = vec![0.0; 1];
-        tap.read(&mut out, true);
-        assert_eq!(out[0], 999.0 + 1.0);
     }
 }

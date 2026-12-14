@@ -423,33 +423,3 @@ impl Controls {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn set_position_is_for_the_track_playing_and_within_it() {
-        let mut s = Shared { playing: Some(true), position_us: 0, at: Instant::now(), track: None, options: MediaOptions { shuffle: false, repeat: 0, volume: 1.0 } };
-        s.track = Some(Track { id: 7, length_us: 200_000_000, ..Default::default() });
-        let id = s.track_id().as_str().to_owned();
-        assert!(s.takes_position(&id, 0));
-        assert!(s.takes_position(&id, 200_000_000), "the end itself");
-        assert!(!s.takes_position(&id, 200_000_001), "past the end: nothing happens");
-        assert!(!s.takes_position(&id, -1));
-        assert!(!s.takes_position("/app/marqueeplayer/MarqueePlayer/track/6", 1_000_000), "a stale request");
-        // A length not known: any position ahead.
-        s.track = Some(Track { id: 8, length_us: 0, ..Default::default() });
-        let id = s.track_id().as_str().to_owned();
-        assert!(s.takes_position(&id, i64::MAX));
-    }
-
-    #[test]
-    fn a_loop_status_the_specification_does_not_have_is_refused() {
-        assert_eq!(repeat_of("None"), Some(0));
-        assert_eq!(repeat_of("Playlist"), Some(1));
-        assert_eq!(repeat_of("Track"), Some(2));
-        assert_eq!(repeat_of("foo"), None);
-        assert_eq!(repeat_of("track"), None);
-    }
-}

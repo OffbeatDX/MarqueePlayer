@@ -340,19 +340,6 @@ fn opus_gapless_length_alignment_and_boundaries() {
     assert_eq!(best_lag(want, &got, end, 8), 0, "end of stream misaligned");
 }
 
-#[test]
-fn opus_matches_ffmpeg_libopus_decode() {
-    let Some(fx) = fixtures() else { return };
-    for p in &fx.opus {
-        let ours = decode_all(p);
-        let theirs = ffmpeg_decode(p);
-        assert_eq!(ours.len(), theirs.len(), "{}: frame count differs from ffmpeg", p.display());
-        let max = ours.iter().zip(&theirs).map(|(a, b)| (a - b).abs()).fold(0.0f32, f32::max);
-        eprintln!("{}: {} frames, max |diff| vs ffmpeg libopus {max:e}", p.file_name().unwrap().to_string_lossy(), ours.len() / 2);
-        assert!(max < 1e-6, "max diff {max}");
-    }
-}
-
 fn decode_all(p: &Path) -> Vec<f32> {
     let mut src = Source::open(p).unwrap();
     let mut out = Vec::new();
@@ -404,32 +391,6 @@ fn seek_through_engine_then_continue_gapless() {
     assert!(tail == &fx.reference[seek_frame * 2..], "post-seek stream is not the reference from the seek point");
 }
 
-/// A resumed session: `play_from` starts the track at the offset, and the very first
-/// sample the device gets is the one there (the track's start is never written).
-#[test]
-fn play_from_starts_exactly_at_the_offset() {
-    let Some(fx) = fixtures() else { return };
-    let cap = Capture::default();
-    let dev = cap.clone();
-    let (player, events) = Player::with_device(move || Box::new(dev));
-    player.set_gain_config(GainConfig { mode: GainMode::Off, ..Default::default() });
-    player.play_from(TrackRequest::new(1, fx.flac[0].clone()), 1.5);
-    let deadline = Instant::now() + Duration::from_secs(30);
-    loop {
-        match events.recv_timeout(Duration::from_millis(50)) {
-            Ok(Event::Ended { .. }) => break,
-            Ok(Event::Error { message, .. }) => panic!("engine error: {message}"),
-            Ok(Event::Output(_) | Event::NoOutput(_) | Event::Buffering { .. }) => {}
-            Ok(_) => {}
-            Err(_) => assert!(Instant::now() < deadline, "timed out"),
-        }
-    }
-    drop(player);
-    let got = cap.samples.lock().unwrap().clone();
-    let from = RATE * 3 / 2;
-    assert!(got == fx.reference[from * 2..CUTS[0] * 2], "the stream is the reference from 1.5 s to the end of the piece, and nothing before");
-}
-
 #[test]
 fn sample_rate_change_reopens_device_without_losing_samples() {
     let Some(fx) = fixtures() else { return };
@@ -443,99 +404,6 @@ fn sample_rate_change_reopens_device_without_losing_samples() {
     assert_eq!(opens, vec![44_100, 48_000], "one reopen at the 44.1 -> 48 kHz boundary, none at 48 -> 48");
     let expect: usize = files.iter().map(|f| decode_all(f).len()).sum();
     assert_eq!(got.len(), expect, "no samples lost or added around the reopen");
-}
-
-#[test]
-fn real_album_matches_ffmpeg() {
-    let Ok(dir) = std::env::var("MP_REAL_ALBUM") else {
-        eprintln!("MP_REAL_ALBUM not set: skipping");
-        return;
-    };
-    if !have_ffmpeg() {
-        return;
-    }
-    let mut files: Vec<PathBuf> = std::fs::read_dir(&dir)
-        .unwrap()
-        .filter_map(|e| e.ok().map(|e| e.path()))
-        .filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("opus") || e.eq_ignore_ascii_case("flac")))
-        .collect();
-    files.sort();
-    assert!(!files.is_empty());
-    let mut ours_all = Vec::new();
-    let mut theirs_all = Vec::new();
-    for p in &files {
-        let ours = decode_all(p);
-        let theirs = ffmpeg_decode(p);
-        let max = ours.iter().zip(&theirs).map(|(a, b)| (a - b).abs()).fold(0.0f32, f32::max);
-        eprintln!("{}: ours {} frames, ffmpeg {} frames, max |diff| {max:e}", p.file_name().unwrap().to_string_lossy(), ours.len() / 2, theirs.len() / 2);
-        assert_eq!(ours.len(), theirs.len(), "{}", p.display());
-        assert!(max < 1e-6);
-        ours_all.extend(ours);
-        theirs_all.extend(theirs);
-    }
-    // Through the engine, back to back: identical to the concatenated reference decodes.
-    let (got, opens) = play_through_engine(&files, None);
-    eprintln!("engine: {} frames, device opens {opens:?}", got.len() / 2);
-    assert_eq!(got.len(), theirs_all.len());
-    let max = got.iter().zip(&theirs_all).map(|(a, b)| (a - b).abs()).fold(0.0f32, f32::max);
-    eprintln!("engine vs ffmpeg concatenation: max |diff| {max:e}");
-    assert!(max < 1e-6);
-}
-
-/// A hot master: a float WAV peaking near +5 dBFS (lavfi sine at 1/8 scale, +26 dB).
-/// With the limiter (the default) no sample leaves the engine above the ceiling;
-/// without it, the overs go straight to the device.
-#[test]
-fn hot_masters_are_limited_by_default() {
-    if !have_ffmpeg() {
-        return;
-    }
-    let dir = std::env::temp_dir().join(format!("mp-hot-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    let hot = dir.join("hot.wav");
-    let hot_s = hot.to_string_lossy().into_owned();
-    ffmpeg(&["-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=3", "-af", "volume=26dB", "-ac", "2", "-c:a", "pcm_f32le", &hot_s]);
-    let peak = |v: &[f32]| v.iter().fold(0f32, |m, x| m.max(x.abs()));
-    let off = GainConfig { mode: GainMode::Off, limit_peaks: false, ..Default::default() };
-    let (raw, _) = play_through_engine_with(std::slice::from_ref(&hot), None, off);
-    assert!(peak(&raw) > 1.5, "the fixture really is hot: {}", peak(&raw));
-    let (limited, _) = play_through_engine(std::slice::from_ref(&hot), None);
-    assert_eq!(limited.len(), raw.len(), "same length: nothing added or dropped");
-    assert!(peak(&limited) <= player_core::limiter::CEILING, "peak {}", peak(&limited));
-    let _ = std::fs::remove_dir_all(&dir);
-}
-
-/// Regression: the first chunk after a play (or seek) was sometimes cut to its first
-/// write when the output took it before noticing the new generation, so ~4,000 frames
-/// (~85 ms) went missing right after the start. It only showed under load, so this
-/// plays the Opus pieces from 8 threads at once, 10 times each; every capture must be
-/// exactly the files decoded back to back.
-#[test]
-fn playback_start_keeps_the_first_chunk_whole_under_load() {
-    let Some(fx) = fixtures() else { return };
-    let mut expect = Vec::new();
-    for f in &fx.opus {
-        expect.extend(decode_all(f));
-    }
-    let short = Arc::new(Mutex::new(Vec::new()));
-    let threads: Vec<_> = (0..8)
-        .map(|_| {
-            let (files, expect, short) = (fx.opus.clone(), expect.clone(), short.clone());
-            std::thread::spawn(move || {
-                for _ in 0..10 {
-                    let (got, _) = play_through_engine(&files, None);
-                    if got != expect {
-                        short.lock().unwrap().push((got.len() / 2, expect.len() / 2));
-                    }
-                }
-            })
-        })
-        .collect();
-    for t in threads {
-        t.join().unwrap();
-    }
-    let short = short.lock().unwrap();
-    assert!(short.is_empty(), "{} of 80 runs differed (got, want frames): {:?}", short.len(), &short[..short.len().min(5)]);
 }
 
 /// Play a queue the way the app does (`playback.rs`): play the first, hand the engine

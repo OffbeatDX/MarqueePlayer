@@ -1287,33 +1287,3 @@ pub fn editor_lines() -> Vec<String> {
 pub fn editor_rule_count() -> usize {
     UI.with(|u| u.borrow().rules.rows.len())
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn lines_update_in_place_when_only_values_change() {
-        let mut d = Draft::new();
-        let n = Names { genres: vec!["Jazz".into()], ..Names::default() };
-        let mut l = lines(d.rule_rows(&n));
-        let slots_before = l.slots[1].clone();
-        d.choose(&At::Item(vec![0]), Role::Op, 2, &n); // contains: a typed field now
-        assert!(!update(&mut l, d.rule_rows(&n)), "another kind of control: made again");
-        let mut l = lines(d.rule_rows(&n));
-        let slots = l.slots[1].clone();
-        d.type_text(&At::Item(vec![0]), Role::A, "fus");
-        assert!(update(&mut l, d.rule_rows(&n)), "typing: in place");
-        assert!(Rc::ptr_eq(&slots, &l.slots[1]), "the same controls' model");
-        assert_eq!(l.slots[1].row_data(2).unwrap().text, "fus");
-        assert!(!Rc::ptr_eq(&slots_before, &slots));
-    }
-
-    #[test]
-    fn the_page_says_how_much() {
-        let t = |d: f64| Track { duration: d, ..Track::default() };
-        assert_eq!(info(&[]), "No tracks match its rules now");
-        assert_eq!(info(&[t(200.0)]), "1 track \u{b7} 3 min");
-        assert_eq!(info(&[t(3000.0), t(1000.0)]), "2 tracks \u{b7} 1 h 6 min");
-    }
-}

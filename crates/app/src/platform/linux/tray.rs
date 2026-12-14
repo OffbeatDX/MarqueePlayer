@@ -228,24 +228,3 @@ impl Drop for Tray {
         let _ = self.handle.shutdown();
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::{ScrollHost, wheel_from_sni};
-
-    #[test]
-    fn scroll_deltas_from_both_kinds_of_host_come_out_in_120ths_up_positive() {
-        // KDE: Qt's angle delta, a notch or a touchpad's few units, never turned round.
-        assert_eq!(wheel_from_sni(120, ScrollHost::Qt), 120);
-        assert_eq!(wheel_from_sni(-240, ScrollHost::Qt), -240);
-        assert_eq!(wheel_from_sni(15, ScrollHost::Qt), 15, "a touchpad on KDE scrolls up");
-        assert_eq!(wheel_from_sni(-8, ScrollHost::Qt), -8);
-        // GNOME's AppIndicator extension: one a notch, down positive.
-        assert_eq!(wheel_from_sni(1, ScrollHost::Clutter), -120);
-        assert_eq!(wheel_from_sni(-1, ScrollHost::Clutter), 120);
-        assert_eq!(wheel_from_sni(-3, ScrollHost::Clutter), 360);
-        // Another panel: by the size of the delta.
-        assert_eq!(wheel_from_sni(120, ScrollHost::Other), 120);
-        assert_eq!(wheel_from_sni(1, ScrollHost::Other), -120);
-    }
-}

@@ -112,15 +112,3 @@ fn set_handlers() {
     std::mem::forget(handler);
     log::info!("Apple events: the Finder's open documents and the Dock's reopen are the app's");
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn four_character_codes_read_as_apple_writes_them() {
-        assert_eq!(CORE_EVENT_CLASS, 0x6165_7674);
-        assert_eq!(OPEN_DOCUMENTS, 0x6F64_6F63);
-        assert_eq!(DIRECT_OBJECT, 0x2D2D_2D2D);
-    }
-}

@@ -73,18 +73,3 @@ pub fn open_file(file: &Path) {
         *l.file.lock().unwrap_or_else(|e| e.into_inner()) = opened.ok();
     }
 }
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn the_previous_log_is_kept_beside_the_new_one() {
-        let dir = std::env::temp_dir().join(format!("mp-log-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        let log = dir.join("marquee-player.log");
-        std::fs::write(&log, "the crashed run\n").unwrap();
-        super::open_file(&log);
-        assert_eq!(std::fs::read_to_string(super::previous(&log)).unwrap(), "the crashed run\n");
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-}

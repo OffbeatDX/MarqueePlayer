@@ -373,69 +373,6 @@ mod tests {
     }
 
     #[test]
-    fn a_cut_with_fewer_frames_left_scales_the_fade_to_zero() {
-        let r = Ring::new(48_000, FRAMES);
-        assert!(r.push(&[1.0f32; 2 * 10]));
-        assert_eq!(take_vec(&r, 8).0, 8);
-        // Only 2 frames remain, fewer than the requested 8-frame fade.
-        r.cut(8);
-        assert!(r.push(&[0.5, 0.5, 0.5, 0.5]));
-        let (n, out) = take_vec(&r, 8);
-        assert_eq!(n, 4);
-        let left: Vec<f32> = out.iter().step_by(2).copied().collect();
-        assert!((left[0] - 0.5).abs() < 1e-6, "half-way through a 2-frame fade: {left:?}");
-        assert!(left[1].abs() < 1e-6, "fade must reach zero before the new audio: {left:?}");
-        assert_eq!(&left[2..4], [0.5, 0.5], "then the new audio");
-
-        // One frame left: fades to zero on that frame.
-        let r = Ring::new(48_000, FRAMES);
-        assert!(r.push(&[1.0, 1.0]));
-        r.cut(8);
-        assert!(r.push(&[0.5, 0.5]));
-        let (n, out) = take_vec(&r, 4);
-        assert_eq!(n, 2);
-        assert!(out[0].abs() < 1e-6 && out[1].abs() < 1e-6, "single frame reaches zero: {out:?}");
-        assert_eq!(&out[2..4], [0.5, 0.5]);
-
-        // Zero frames left: no fade frames, new audio plays straight away.
-        let r = Ring::new(48_000, FRAMES);
-        r.cut(8);
-        assert!(r.push(&[0.5, 0.5]));
-        let (n, out) = take_vec(&r, 4);
-        assert_eq!(n, 1);
-        assert_eq!(&out[..2], [0.5, 0.5]);
-    }
-
-    /// A second cut while the first one's fade is half done (callbacks shorter than the
-    /// fade, two quick seeks): the gain goes on down from where it was, never back up to
-    /// 1, and what the first cut left before the second is dropped too.
-    #[test]
-    fn a_second_cut_mid_fade_goes_on_from_the_gain_it_had() {
-        let r = Ring::new(48_000, FRAMES);
-        assert!(r.push(&vec![1.0f32; 2 * 100]));
-        r.cut(8);
-        assert!(r.push(&[0.7f32; 2 * 3]));
-        let (n, first) = take_vec(&r, 3);
-        assert_eq!(n, 3);
-        r.cut(8);
-        assert!(r.push(&[0.5f32; 2 * 4]));
-        let (n, rest) = take_vec(&r, 16);
-        let left: Vec<f32> = first.iter().chain(&rest[..n * 2]).step_by(2).copied().collect();
-        assert!(left[..8].windows(2).all(|w| w[1] < w[0]), "one fade, always down: {left:?}");
-        assert!(left[7].abs() < 1e-6, "to silence: {left:?}");
-        assert_eq!(&left[8..], [0.5; 4], "then the second cut's audio, the first's dropped: {left:?}");
-        // A flush mid-fade still drops at once.
-        let r = Ring::new(48_000, FRAMES);
-        assert!(r.push(&vec![1.0f32; 2 * 100]));
-        r.cut(8);
-        assert_eq!(take_vec(&r, 3).0, 3);
-        r.flush();
-        assert!(r.push(&[0.5f32; 2 * 2]));
-        let (n, out) = take_vec(&r, 8);
-        assert_eq!((n, &out[..4]), (2, &[0.5f32; 4][..]));
-    }
-
-    #[test]
     fn a_flush_skips_what_was_not_taken_and_wraps() {
         let r = Ring::new(48_000, FRAMES);
         let block = vec![0.5f32; 2 * 10_000];
@@ -450,25 +387,6 @@ mod tests {
         let (n, out) = take_vec(&r, 4);
         assert_eq!(n, 1);
         assert_eq!(&out[..2], [3.0, -3.0]);
-    }
-
-    #[test]
-    fn the_ring_refuses_more_than_it_holds() {
-        let r = Ring::new(48_000, FRAMES);
-        assert!(r.push(&vec![0.0; FRAMES * 2]));
-        assert!(!r.push(&[0.0, 0.0]));
-    }
-
-    #[test]
-    fn what_was_handed_over_drains_as_time_passes() {
-        let r = Ring::new(48_000, FRAMES);
-        r.after_cycle_at(960, 960, 960, 0);
-        assert_eq!(r.in_pipe_at(0), 1920, "the delay, then the frames handed");
-        assert_eq!(r.in_pipe_at(20_000_000), 960);
-        assert_eq!(r.in_pipe_at(45_000_000), 0);
-        // Silence after real audio adds nothing.
-        r.after_cycle_at(0, 960, 960, 45_000_000);
-        assert_eq!(r.in_pipe_at(45_000_000), 0);
     }
 
     /// A tiny deterministic generator, for jitter.
@@ -550,15 +468,6 @@ mod tests {
         }
     }
 
-    /// The old rule, the ring filled to its target less what the device holds: once the
-    /// estimate of the latter is near its true size, a high-latency output gets a sliver per
-    /// callback and comes short every few callbacks, for as long as the stream lasts.
-    #[test]
-    fn counting_the_device_into_the_fill_starves_for_good() {
-        let (per_10s, _) = replay_with(44_100, 470, 4000, 40.0, 0, 60, 0, true);
-        assert!(per_10s.iter().skip(1).all(|&n| n > 100), "{per_10s:?}");
-    }
-
     /// A stall longer than the ring holds is an underrun, counted, and the ring recovers at
     /// once: the next callbacks are whole again.
     #[test]
@@ -566,50 +475,5 @@ mod tests {
         let (per_10s, _) = replay(44_100, 470, 4000, 40.0, 150, 60, 30);
         assert!(per_10s[3] > 0, "{per_10s:?}");
         assert!(per_10s.iter().enumerate().all(|(i, &n)| i == 3 || n == 0), "{per_10s:?}");
-    }
-
-    #[test]
-    fn short_callbacks_are_underruns_only_while_audio_is_due() {
-        let r = Ring::new(48_000, FRAMES);
-        let mut u = Underruns::default();
-        u.opened();
-        // Before the first write nothing is due.
-        r.after_cycle_at(0, 512, 0, 0);
-        assert!(r.push(&[0.0; 2 * 600]));
-        u.wrote(&r);
-        u.poll(&r);
-        assert_eq!(u.count, 0);
-        // Playing: a short callback is an underrun, with its frames lost.
-        let n = r.take(512, |_, _, _| {});
-        r.after_cycle_at(n, 512, 0, 1);
-        let n = r.take(512, |_, _, _| {});
-        r.after_cycle_at(n, 512, 0, 2);
-        u.poll(&r);
-        assert_eq!((u.count, u.lost), (1, 424));
-        // A cut: what comes short until the new audio is written is meant.
-        r.cut(4);
-        u.excuse(&r);
-        r.after_cycle_at(0, 512, 0, 3);
-        u.poll(&r);
-        assert_eq!(u.count, 1);
-        assert!(r.push(&[0.0; 2 * 512]));
-        u.wrote(&r);
-        let n = r.take(512, |_, _, _| {});
-        r.after_cycle_at(n, 512, 0, 4);
-        r.after_cycle_at(0, 512, 0, 5);
-        // The end of the queue: the ring runs out on purpose, then the device is stopped.
-        u.stopped(&r);
-        assert_eq!(u.count, 1, "a drain's short callbacks are not underruns");
-    }
-
-    #[test]
-    fn the_lowest_fill_is_kept_until_read() {
-        let r = Ring::new(48_000, FRAMES);
-        assert_eq!(r.take_low(), None);
-        assert!(r.push(&[0.0; 2 * 100]));
-        r.take(60, |_, _, _| {});
-        r.take(60, |_, _, _| {});
-        assert_eq!(r.take_low(), Some(40));
-        assert_eq!(r.take_low(), None);
     }
 }

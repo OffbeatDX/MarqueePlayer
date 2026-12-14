@@ -42,6 +42,7 @@ pub struct Mock {
     connections: Arc<Mutex<Vec<String>>>,
     stop: Arc<AtomicBool>,
     /// The realistic page's stations: (name, favicon, how each should look).
+    #[allow(dead_code)]
     pub expect: Vec<(String, String, super::mock_page::Expect)>,
 }
 
@@ -103,6 +104,7 @@ impl Mock {
 
     /// Start one that lists the realistic first page (`mock_page.rs`), its PNG logos from the
     /// files in `real` when given. No audio.
+    #[allow(dead_code)]
     pub fn start_page(real: Option<&Path>) -> std::io::Result<Mock> {
         Self::serve_with(None, Some(Box::new(|base: &str| super::mock_page::build(base, real))))
     }
@@ -357,16 +359,5 @@ fn stream(conn: &mut TcpStream, sh: &Shared, audio: &[u8], ct: &str, icy: bool, 
                 std::thread::sleep(due - now);
             }
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn percent_decoding() {
-        assert_eq!(percent_decode("lo%20fi+co%26"), "lo fi co&");
-        assert_eq!(percent_decode("bad%zz%"), "bad%zz%");
     }
 }

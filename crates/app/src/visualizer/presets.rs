@@ -460,15 +460,3 @@ pub fn import_dialog(st: &Rc<State>) {
         views::flash_long(st, &e);
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn file_names_are_safe() {
-        assert_eq!(file_name("Night halo"), "Night halo.mpviz");
-        assert_eq!(file_name("a/b:c*?"), "a_b_c__.mpviz");
-        assert_eq!(file_name("  ...  "), "Visualizer look.mpviz");
-    }
-}

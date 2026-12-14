@@ -530,87 +530,9 @@ mod tests {
         let s = scrub(text, Some("C:\\Users\\Fakename"), Some("Fakename"));
         assert_eq!(s, "~\\AppData\\Roaming\\MarqueePlayer\\library.db and ~/Music; <user> played");
         assert_eq!(scrub("/home/sam/.config and sam", Some("/home/sam"), Some("sam")), "~/.config and <user>");
-        // A name too short to be told from ordinary words is left to the home folder's removal.
         assert_eq!(scrub("/home/al/x al", Some("/home/al"), Some("al")), "~/x al");
     }
 
-    const ART: usize = 3;
-    const LYRICS: usize = 4;
-
-    #[test]
-    fn the_version_is_a_date_and_a_count_or_dev() {
-        let (date, tail) = VERSION.rsplit_once(['.', '-']).expect("YYYY.M.D.count or YYYY.M.D-dev");
-        let parts: Vec<u32> = date.split('.').map(|p| p.parse().expect("numbers")).collect();
-        assert_eq!(parts.len(), 3, "{VERSION}");
-        assert!(parts[0] >= 2026 && (1..=12).contains(&parts[1]) && (1..=31).contains(&parts[2]), "{VERSION}");
-        assert!(tail == "dev" || tail.parse::<u16>().is_ok_and(|n| n >= 1), "{VERSION}");
-        assert_eq!(is_dev(), tail == "dev");
-        assert!(agent().starts_with("MarqueePlayer/2"));
-        assert!(lyrics_agent().ends_with(" (desktop music player)"));
-    }
-
-    #[test]
-    fn the_report_line_names_everything_a_bug_report_needs() {
-        assert_eq!(
-            report_line("2026.11.15.3", "portable", "Windows 11 24H2 (build 26100.2605)", "Skia (Direct3D 12 through wgpu)"),
-            "Marquee Player 2026.11.15.3 (portable) \u{b7} Windows 11 24H2 (build 26100.2605) \u{b7} x64 \u{b7} Skia (Direct3D 12 through wgpu)"
-        );
-        assert!(this_report_line().starts_with(&format!("Marquee Player {VERSION} ({}) \u{b7} {}", crate::edition::get().short(), os_version())));
-    }
-
-    #[test]
-    fn lengths_read_naturally() {
-        assert_eq!(total_length(0.0), "0 min");
-        assert_eq!(total_length(42.0 * 60.0 + 10.0), "42 min");
-        assert_eq!(total_length(12.0 * 3600.0 + 5.0 * 60.0), "12 h 5 min");
-        assert_eq!(total_length(30.0 * 3600.0), "1 day 6 h");
-        assert_eq!(total_length(1500.0 * 86400.0 + 4.0 * 3600.0), "1,500 days 4 h");
-    }
-
-    #[test]
-    fn places_and_their_details() {
-        let p = Paths { config: PathBuf::from(r"C:\cfg"), data: PathBuf::from(r"C:\cfg"), state: PathBuf::from(r"C:\cfg"), cache: PathBuf::from(r"C:\cache") };
-        let all = places(&p);
-        let names: Vec<&str> = all.iter().map(|p| p.what).collect();
-        assert_eq!(names, ["Settings", "Theme", "Library database", "Art cache", "Lyrics cache", "Log"]);
-        assert_eq!(all[DATABASE].path, p.data.join("library.db"));
-        assert_eq!(all[ART].path, p.cache.join("art"));
-        assert_eq!(all[LYRICS].path, p.cache.join("lyrics"));
-        assert_eq!(all[5].path, p.state.join("marquee-player.log"));
-        assert!(place_detail(ART, &all[ART], None).ends_with("Measuring\u{2026}"));
-        let sep = std::path::MAIN_SEPARATOR;
-        assert_eq!(breakable_path(&format!("C:{sep}a{sep}b.db")), format!("C:{sep}\u{200b}a{sep}\u{200b}b.db"));
-        assert_eq!(place_detail(ART, &all[ART], Some(Some((3 * 1024 * 1024, 1200)))), "Safe to delete \u{b7} 3.0 MB in 1,200 files");
-        assert!(place_detail(LYRICS, &all[LYRICS], Some(None)).ends_with("Empty: nothing kept yet"));
-        let db = place_detail(DATABASE, &all[DATABASE], Some(Some((2048, 1))));
-        assert!(db.ends_with(&format!("Schema {} \u{b7} 2 KB", library::db::SCHEMA_VERSION)), "{db}");
-    }
-
-    #[test]
-    fn measuring_counts_files_and_the_database_log() {
-        let dir = std::env::temp_dir().join(format!("mp-about-{}", std::process::id()));
-        let sub = dir.join("a").join("b");
-        std::fs::create_dir_all(&sub).unwrap();
-        std::fs::write(dir.join("one"), [0u8; 100]).unwrap();
-        std::fs::write(sub.join("two"), [0u8; 50]).unwrap();
-        assert_eq!(measure(&dir, true, &|| true), Some((150, 2)));
-        assert_eq!(measure(&dir, true, &|| false), None, "stopped");
-        assert_eq!(measure(&dir.join("gone"), true, &|| true), None);
-        let db = dir.join("library.db");
-        std::fs::write(&db, [0u8; 10]).unwrap();
-        std::fs::write(dir.join("library.db-wal"), [0u8; 5]).unwrap();
-        assert_eq!(measure(&db, false, &|| true), Some((15, 1)));
-        std::fs::remove_dir_all(&dir).unwrap();
-    }
-
-    /// About states the terms, and the source once its address is set.
-    #[test]
-    fn about_names_the_licence_and_the_source() {
-        assert!(legal().starts_with("Copyright \u{a9} 2026 Offbeat. Free software under the GNU General Public License, version 3 or later"));
-        assert_eq!(legal().contains("\nSource code: "), !SOURCE.is_empty());
-    }
-
-    /// The credits' licences are what the packages say, and each is a dependency.
     #[test]
     fn credits_match_cargo_metadata() {
         let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());

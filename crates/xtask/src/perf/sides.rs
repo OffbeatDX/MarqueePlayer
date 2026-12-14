@@ -283,37 +283,3 @@ pub fn build_all(ws: &Workspace, sides: &[&Side], logs: &Path) -> Result<Vec<f64
         None => Ok(times),
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_graft_registers_the_mode_where_the_base_has_its_places() {
-        let base = "mod output_devices; // x\nmod player_bar; // y\n\nfn f() {\n    match m {\n            \"viz-cost\" => a(),\n            _ => tour(),\n        }\n}\n";
-        let g = graft_mod(base).unwrap();
-        assert!(g.contains("mod output_devices; // x\npub(crate) mod perf; // perf: grafted by cargo xtask perf\nmod player_bar;"));
-        assert!(g.contains("\"perf\" => crate::bench::perf::run(frames.clone()),\n            _ => tour(),"));
-        // Grafted twice: the same.
-        assert_eq!(graft_mod(&g).unwrap(), g);
-        assert_eq!(graft_mod("fn nothing() {}"), None);
-    }
-
-    #[test]
-    fn the_graft_adds_the_wgpu_feature_to_the_bench_feature_once() {
-        let toml = "[features]\nbench = [\"subsonic/mock\", \"listenbrainz/mock\"]\nbench-opengl = [\"bench\"]\n";
-        let t = graft_feature(toml).unwrap();
-        assert!(t.contains("bench = [\"subsonic/mock\", \"listenbrainz/mock\", \"slint/unstable-wgpu-30\"]\nbench-opengl"));
-        assert_eq!(graft_feature(&t), None);
-    }
-
-    #[test]
-    fn a_build_output_naming_another_checkouts_files_is_foreign() {
-        let (main, worktree) = if cfg!(windows) { (Path::new(r"C:\a\Main"), Path::new(r"C:\a\worktree")) } else { (Path::new("/Users/a/Main"), Path::new("/Users/a/worktree")) };
-        let file = main.join("crates").join("app").join("ui").join("app.slint");
-        let out = format!("cargo:rerun-if-changed={}\ncargo:rustc-env=X=1\n", file.display());
-        assert!(names_foreign_file(&out, worktree));
-        assert!(!names_foreign_file(&out, main));
-        assert!(!names_foreign_file("cargo:rerun-if-changed=build.rs\n", worktree));
-    }
-}

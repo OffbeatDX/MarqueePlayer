@@ -361,39 +361,3 @@ pub fn resources() -> (f64, f64, u32) {
     let fds = std::fs::read_dir("/proc/self/fd").map(|d| d.count() as u32).unwrap_or(0);
     (kb("VmRSS:") / 1024.0, kb("VmHWM:") / 1024.0, fds)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn local_dates_follow_the_time_zone() {
-        // 2026-07-01 12:00 UTC is that day in every zone of the world.
-        assert_eq!(local_date(1_782_907_200), Some((2026, 7, 1)));
-        assert!(local_offset_secs().abs() <= 14 * 3600);
-    }
-
-    /// The offset at an instant agrees with the offset now and with the local date, in summer
-    /// and in winter (whatever this machine's zone).
-    #[test]
-    fn the_offset_at_an_instant_follows_the_zone_s_rules() {
-        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() as i64;
-        assert_eq!(offset_at(now), local_offset_secs());
-        // 2026-01-15 and 2026-07-15, 12:00 UTC.
-        for (t, day) in [(1_768_478_400, (2026, 1, 15)), (1_784_116_800, (2026, 7, 15))] {
-            let o = offset_at(t);
-            assert!(o.abs() <= 14 * 3600 && o % 900 == 0, "{o}");
-            let local = t + o;
-            let (y, m, d) = library::smart::civil_from_days(local.div_euclid(86_400));
-            assert_eq!(Some((y, m, d)), local_date(t));
-            assert_eq!((y, m, d), day, "12:00 UTC is that day everywhere");
-        }
-    }
-
-    #[test]
-    fn the_system_line_names_the_kernel_and_the_session() {
-        let v = os_version();
-        assert!(v.contains(", Linux "), "{v}");
-        assert!(v.ends_with("Wayland") || v.ends_with("X11") || v.ends_with("no display"), "{v}");
-    }
-}

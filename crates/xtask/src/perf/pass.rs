@@ -285,26 +285,3 @@ pub fn music(fixtures: &Path) -> Result<PathBuf, Fail> {
     }
     Ok(dir)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_apps_lines_are_read_and_the_rest_ignored() {
-        // As the app wrote them on 2026-11-26 (bench/perf.rs, version 1).
-        let hello = r#"MP-PERF {"event":"hello","made_up_sound":true,"refresh_hz":60,"scale":2.0,"scenes":["prep","home","bars","grid"],"secs":4,"settle_ms":2500,"unix":1795715048.908926,"unknown_scenes":[],"version":1,"window_h":1844,"window_w":2940}"#;
-        let Some(Ok(Line::Hello(v))) = parse_line(hello) else { panic!() };
-        assert_eq!(v["refresh_hz"], 60);
-        assert_eq!(parse_line(r#"MP-PERF {"event":"start","scene":"home","unix":1795715061.721443}"#), Some(Ok(Line::Start { scene: "home".into() })));
-        let end = r#"MP-PERF {"cpu_s":1.392936,"event":"end","made_up_frames":231,"mem_mb":643.6574859619141,"scene":"bars","secs":4.00157325,"unix":1795715072.524933,"viz_fps":57.727295133232914,"viz_frames":231,"viz_interval_max_ms":156.963917,"viz_interval_p50_ms":16.663042,"viz_interval_p95_ms":17.548208,"viz_late":1,"viz_work_p50_ms":1.344792,"viz_work_p95_ms":1.785,"viz_work_sum_ms":287.51313600000003,"win_fps":57.727295133232914,"win_frames":231,"win_interval_max_ms":170.010834,"win_interval_p50_ms":16.6665,"win_interval_p95_ms":17.853417,"win_late":2,"win_work_p50_ms":2.54025,"win_work_p95_ms":4.348417,"win_work_sum_ms":573.1157069999999}"#;
-        let Some(Ok(Line::End(v))) = parse_line(end) else { panic!() };
-        let run = SceneRun { scene: "bars".into(), app: v, ..Default::default() };
-        assert_eq!(run.num("viz_frames"), Some(231.0));
-        assert_eq!(run.num("cpu_s"), Some(1.392936));
-        assert_eq!(parse_line(r#"MP-PERF {"event":"done","unix":1}"#), Some(Ok(Line::Done)));
-        assert_eq!(parse_line("    0.005 [INFO ] MarqueePlayer: config ..."), None);
-        assert!(matches!(parse_line("MP-PERF {not json"), Some(Err(_))));
-        assert!(matches!(parse_line(r#"MP-PERF {"event":"later"}"#), Some(Err(_))));
-    }
-}

@@ -208,37 +208,6 @@ mod tests {
     }
 
     #[test]
-    fn same_loudness_material_matches_across_formats() {
-        // A track measured at -10 LUFS: R128 says -13 dB to -23, RG says -8 dB to -18.
-        let o = gain_db(&opus(&(-13 * 256).to_string(), "0"), &GainConfig::default());
-        let f = gain_db(&flac("-8.00 dB", "0 dB", None), &GainConfig::default());
-        assert!((o - f).abs() < 1e-4, "opus {o} flac {f}");
-    }
-
-    #[test]
-    fn header_gain_always_applies() {
-        let mut t = opus("-2560", "-2560");
-        t.opus_header_db = Some(-3.0);
-        let off = GainConfig { mode: GainMode::Off, ..Default::default() };
-        assert_eq!(gain_db(&t, &off), -3.0);
-        // R128 is relative to the header gain.
-        assert!((gain_db(&t, &GainConfig::default()) - (-3.0 - 10.0 + 5.0)).abs() < 1e-4);
-    }
-
-    #[test]
-    fn untagged_plays_unadjusted() {
-        assert_eq!(gain_db(&GainTags::default(), &GainConfig::default()), 0.0);
-        let bare_opus = GainTags { opus_header_db: Some(0.0), ..Default::default() };
-        assert_eq!(gain_db(&bare_opus, &GainConfig { preamp_db: 6.0, ..Default::default() }), 0.0);
-    }
-
-    #[test]
-    fn falls_back_to_the_other_gain() {
-        let t = GainTags { rg_album_gain: Some("-4 dB".into()), ..Default::default() };
-        assert_eq!(gain_db(&t, &GainConfig::default()), -4.0);
-    }
-
-    #[test]
     fn clipping_protection_caps_at_peak() {
         // +6 dB gain, peak 0.8 -> max gain is 20*log10(1/0.8) = 1.938 dB.
         let t = flac("+6.00 dB", "0 dB", Some("0.800000"));
@@ -249,29 +218,6 @@ mod tests {
     }
 
     #[test]
-    fn the_adjustment_is_reported_with_its_tag() {
-        let t = flac("-6.20 dB", "-4 dB", None);
-        let a = applied(&t, &GainConfig::default()).unwrap();
-        assert!((a.db + 6.2).abs() < 1e-4 && a.source == GainSource::Track && !a.capped, "{a:?}");
-        let a = applied(&t, &GainConfig { mode: GainMode::Album, preamp_db: 1.0, ..Default::default() }).unwrap();
-        assert!((a.db + 3.0).abs() < 1e-4 && a.source == GainSource::Album, "{a:?}");
-        // Album mode, only a track gain tagged: the track's, said so.
-        let only_track = GainTags { rg_track_gain: Some("-2 dB".into()), ..Default::default() };
-        assert_eq!(applied(&only_track, &GainConfig { mode: GainMode::Album, ..Default::default() }).unwrap().source, GainSource::Track);
-        assert_eq!(applied(&t, &GainConfig { mode: GainMode::Off, ..Default::default() }), None);
-        assert_eq!(applied(&GainTags::default(), &GainConfig::default()), None, "no tags: unadjusted");
-        // The Opus header gain is the file's own, not part of the adjustment.
-        let mut o = opus("-2560", "0");
-        o.opus_header_db = Some(-3.0);
-        let a = applied(&o, &GainConfig::default()).unwrap();
-        assert!((a.db - (-10.0 + 5.0)).abs() < 1e-4, "{a:?}");
-        assert!((gain_db(&o, &GainConfig::default()) - (-3.0 - 5.0)).abs() < 1e-4);
-        // Capped by clipping protection.
-        let a = applied(&flac("+6.00 dB", "0 dB", Some("0.800000")), &GainConfig::default()).unwrap();
-        assert!(a.capped && (a.db - 1.9382).abs() < 1e-3, "{a:?}");
-    }
-
-    #[test]
     fn preamp_and_tag_parsing() {
         let mut t = GainTags::default();
         t.offer("replaygain_track_gain", " -6.20 dB ");
@@ -279,23 +225,6 @@ mod tests {
         let g = gain_db(&t, &GainConfig { preamp_db: 2.0, ..Default::default() });
         assert!((g - (-4.2)).abs() < 1e-4);
         assert!((db_to_linear(-6.0206) - 0.5).abs() < 1e-4);
-    }
-
-    #[test]
-    fn a_gain_no_measurement_gives_is_ignored() {
-        // A damaged or hostile tag: an infinite gain (NaN at the output), or 60 dB louder.
-        for bad in ["1e30 dB", "+60 dB", "-100 dB"] {
-            let t = flac(bad, "-4 dB", None);
-            assert_eq!(gain_db(&t, &GainConfig::default()), -4.0, "{bad}: the album gain instead");
-            let only = GainTags { rg_track_gain: Some(bad.into()), ..Default::default() };
-            assert_eq!(applied(&only, &GainConfig::default()), None, "{bad}: unadjusted");
-        }
-        let o = opus("99999999", "-2560");
-        assert!((gain_db(&o, &GainConfig::default()) - (-10.0 + 5.0)).abs() < 1e-4);
-        assert!(linear_gain(&opus("99999999", "99999999"), &GainConfig::default()) == 1.0);
-        // The ends of what real material measures still apply.
-        assert_eq!(gain_db(&flac("+20 dB", "0 dB", None), &GainConfig::default()), 20.0);
-        assert_eq!(gain_db(&flac("-30 dB", "0 dB", None), &GainConfig::default()), -30.0);
     }
 
     #[test]

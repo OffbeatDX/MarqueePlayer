@@ -19,7 +19,7 @@ pub fn app_icon(size: u32) -> Image {
 }
 
 /// The tray icon's pixels: the glyph without its tile, so it reads at 16 px.
-#[cfg_attr(not(test), allow(dead_code))]
+#[allow(dead_code)]
 pub fn tray_rgba(size: u32) -> Vec<u8> {
     icon_art::glyph_rgba(size)
 }
@@ -32,6 +32,7 @@ pub fn tray_frame(size: u32, heights: &[f32; 5]) -> Vec<u8> {
 
 #[cfg(any(test, feature = "bench"))]
 /// The same frame on a given ground (`light`: the deeper gradient), for the bench's sheets and the tests.
+#[allow(dead_code)]
 pub fn tray_frame_on(size: u32, heights: &[f32; 5], light: bool) -> Vec<u8> {
     icon_art::glyph_on(size, heights, light)
 }

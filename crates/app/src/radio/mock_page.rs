@@ -12,6 +12,8 @@
 //! being drawn (a cache folder of logos fetched from the real directory, for a closer repro; the
 //! bench and the tests never fetch them).
 
+#![allow(dead_code)]
+
 use std::collections::HashMap;
 use std::io::Write;
 use std::net::TcpStream;

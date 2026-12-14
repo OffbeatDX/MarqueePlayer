@@ -550,18 +550,6 @@ pub fn album_selection(conn: &Connection, smart: &Smart, ctx: Ctx) -> rusqlite::
     }
 }
 
-/// How much SQL `evaluate_ids` runs for `smart`, in bytes: its own query and the named
-/// playlists' (for tests).
-#[cfg(test)]
-pub fn sql_size(conn: &Connection, smart: &Smart, me: Option<i64>, ctx: Ctx) -> usize {
-    let mut c = compiler(conn, me, ctx);
-    let mut f = c.query(smart, "t.id");
-    f.s(" ORDER BY ");
-    let o = c.order(&smart.order(), smart.seed);
-    f.f(o);
-    f.sql.len() + c.named_sql
-}
-
 /// A playlist's stored rules: None if there is no such playlist, Some(None) for an ordinary
 /// one.
 pub fn playlist_rules(conn: &Connection, id: i64) -> rusqlite::Result<Option<Option<String>>> {

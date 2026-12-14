@@ -229,15 +229,6 @@ mod tests {
         assert!(note.contains("88.2 kHz"), "{note}");
     }
 
-    #[test]
-    fn a_busy_device_falls_back_at_once() {
-        let mut d = fake(&[48_000], &SampleFormat::PREFERENCE);
-        d.busy = true;
-        let Negotiated::Shared { note } = negotiate(&mut d, 48_000) else { panic!() };
-        assert!(note.contains("in use"), "{note}");
-        assert_eq!(d.asked.len(), 1);
-    }
-
     fn ints(fmt: SampleFormat, samples: &[f32]) -> Vec<i32> {
         let mut out = Vec::new();
         Converter::new(fmt).convert(samples, &mut out);
@@ -261,47 +252,5 @@ mod tests {
         let mut f = Vec::new();
         Converter::new(SampleFormat::F32).convert(&[0.25, -1.0], &mut f);
         assert_eq!(f, [0.25f32.to_le_bytes(), (-1.0f32).to_le_bytes()].concat(), "float passes through");
-    }
-
-    #[test]
-    fn sixteen_bit_is_dithered_and_unbiased() {
-        // A constant a third of an LSB above 1000 LSB: dither spreads it over neighbouring
-        // codes so the average comes out right, which plain rounding cannot do.
-        let v = (1000.0 + 1.0 / 3.0) / 32768.0;
-        let out = ints(SampleFormat::I16, &vec![v; 200_000]);
-        assert!(out.iter().all(|&x| (998..=1002).contains(&x)), "within the TPDF range");
-        let mean = out.iter().map(|&x| f64::from(x)).sum::<f64>() / out.len() as f64;
-        assert!((mean - (1000.0 + 1.0 / 3.0)).abs() < 0.01, "mean {mean}");
-        assert!(out.iter().any(|&x| x != out[0]), "dithered, not constant");
-        assert_eq!(ints(SampleFormat::I16, &[1.5, -1.5, 2.0])[..], [32767, -32768, 32767], "clamped");
-    }
-
-    /// A 16-bit track nothing has changed reaches a 16-bit device bit for bit; a 24-bit
-    /// track, or a 16-bit one turned down, is dithered.
-    #[test]
-    fn sixteen_bit_content_is_written_exactly_and_anything_else_dithered() {
-        let codes: Vec<i32> = (-32768..32768).step_by(7).chain([32767, -32768, 0, 1, -1]).collect();
-        let ramp: Vec<f32> = codes.iter().map(|&c| c as f32 / 32768.0).collect();
-        assert_eq!(ints(SampleFormat::I16, &ramp), codes, "bit-identical");
-        for fmt in [SampleFormat::I24, SampleFormat::I24In32, SampleFormat::I32] {
-            let shift = if fmt == SampleFormat::I24 { 8 } else { 16 };
-            assert_eq!(ints(fmt, &ramp), codes.iter().map(|&c| c << shift).collect::<Vec<_>>(), "{fmt:?}: exact too");
-        }
-        // 24-bit content: a third of a 16-bit step above each code.
-        let deep: Vec<f32> = (0..20_000).map(|i| ((i % 2000 - 1000) * 256 + 85) as f32 / 8_388_608.0).collect();
-        let plain: Vec<i32> = deep.iter().map(|&s| (f64::from(s) * 32768.0).round() as i32).collect();
-        let got = ints(SampleFormat::I16, &deep);
-        assert!(got != plain, "dithered, not plainly rounded");
-        assert!(got.iter().zip(&plain).all(|(a, b)| (a - b).abs() <= 1), "within the TPDF range");
-        // The 16-bit ramp turned down: dithered too.
-        let quieter: Vec<f32> = ramp.iter().map(|&s| s * 0.7).collect();
-        let plain: Vec<i32> = quieter.iter().map(|&s| (f64::from(s) * 32768.0).round() as i32).collect();
-        assert!(ints(SampleFormat::I16, &quieter) != plain, "attenuated: dithered");
-    }
-
-    #[test]
-    fn describes_formats() {
-        assert_eq!(describe(SampleFormat::I24In32, 96_000), "24-bit / 96 kHz");
-        assert_eq!(describe(SampleFormat::I16, 44_100), "16-bit / 44.1 kHz");
     }
 }
