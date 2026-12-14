@@ -92,14 +92,36 @@ const ALBUM_PREFIX: &str = "navidrome:album/";
 /// SQL, for a track aliased `t`: its path is a file's.
 pub(crate) const LOCAL_T: &str = "t.path NOT LIKE 'navidrome:%'";
 
-/// Songs written per transaction by `sync` (whole albums: a batch ends where an album does).
-const BATCH_SONGS: usize = 512;
+/// Yield the write lock between smaller batches so playback and queue writes can get through
+/// even while a large catalog is syncing (whole albums: a batch ends where an album does).
+const BATCH_SONGS: usize = 256;
+/// How often a sync moves the WAL into the database, outside any transaction (as a scan does).
+const CHECKPOINT_EVERY: Duration = Duration::from_millis(750);
 /// How often the names of the artists and genres a sync touched are worked out again, and how
 /// many in one transaction (as a scan does).
 const SETTLE_EVERY: Duration = Duration::from_secs(3);
 const SETTLE_CHUNK: usize = 8;
 /// Albums `reconcile` and `disconnect` handle per transaction.
 const ALBUMS_PER_TX: usize = 64;
+
+/// Keep transactions short when the disk is busy. Grow slowly after recovery to avoid
+/// repeatedly hitting the same expensive batch size (mirrors `scan::batch::next_batch_size`).
+fn next_batch_size(songs: usize, elapsed: Duration) -> usize {
+    if elapsed >= Duration::from_millis(32) {
+        (songs / 2).max(32)
+    } else if elapsed < Duration::from_millis(8) {
+        (songs + 16).min(BATCH_SONGS)
+    } else {
+        songs
+    }
+}
+
+fn maybe_checkpoint(conn: &Connection, last: &mut Instant) {
+    if last.elapsed() >= CHECKPOINT_EVERY {
+        let _ = conn.query_row("PRAGMA wal_checkpoint(PASSIVE)", [], |_| Ok(()));
+        *last = Instant::now();
+    }
+}
 
 /// A path or album folder that is no file's: the server's track or album (`song_path`,
 /// `album_folder`). Where a file would be shown, opened, edited or read, there is none.
@@ -1199,6 +1221,16 @@ impl Unsettled {
 /// has removed; then `reconcile`. `identity` names the server (its URL and user): the library
 /// holds one server's catalog at a time (`SyncError::OtherServer`: `disconnect` first).
 pub fn sync(conn: &mut Connection, identity: &str, catalog: &Catalog, opts: &SyncOptions) -> Result<SyncReport, SyncError> {
+    // Checkpoints outside transactions between batches instead; back to the default at the end
+    // (mirrors `scan::batch::run`), so SQLite never stalls `tx.commit()` with an automatic WAL
+    // checkpoint while holding the write lock.
+    let _ = conn.execute_batch("PRAGMA wal_autocheckpoint = 0;");
+    let r = sync_inner(conn, identity, catalog, opts);
+    let _ = conn.execute_batch("PRAGMA wal_autocheckpoint = 1000;");
+    r
+}
+
+fn sync_inner(conn: &mut Connection, identity: &str, catalog: &Catalog, opts: &SyncOptions) -> Result<SyncReport, SyncError> {
     let started = Instant::now();
     let mut report = SyncReport { albums: catalog.albums.len(), songs: catalog.albums.iter().map(|a| a.songs.len()).sum(), ..Default::default() };
     match server(conn)? {
@@ -1212,8 +1244,11 @@ pub fn sync(conn: &mut Connection, identity: &str, catalog: &Catalog, opts: &Syn
     }
     let never = AtomicBool::new(false);
     let cancel: &AtomicBool = opts.cancel.as_deref().unwrap_or(&never);
-    let cap = opts.batch_songs.unwrap_or(BATCH_SONGS).max(1);
+    let mut cap = opts.batch_songs.unwrap_or(BATCH_SONGS).max(1);
     let mut unsettled = Unsettled::default();
+    let mut last_checkpoint = Instant::now();
+    // Local tracks do not change during a sync: index their file keys at most once across batches.
+    let mut files: Option<LocalFiles> = None;
     // A song listed under two albums (a server's inconsistency) is kept under the first that
     // lists it: under each in turn, it would be written over and placed again at every sync.
     let mut first: HashMap<&str, &str> = HashMap::new();
@@ -1240,7 +1275,7 @@ pub fn sync(conn: &mut Connection, identity: &str, catalog: &Catalog, opts: &Syn
         crate::db::let_waiting_in();
         let t0 = Instant::now();
         let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
-        let mut w = Work::default();
+        let mut w = Work { files: files.take(), ..Default::default() };
         let mut any = false;
         for a in batch {
             let (changed_album, changed_songs) = keep(&tx, a, &first)?;
@@ -1255,15 +1290,25 @@ pub fn sync(conn: &mut Connection, identity: &str, catalog: &Catalog, opts: &Syn
         wrote += usize::from(any);
         finish(&tx, &mut w)?;
         tx.commit()?;
+        files = w.files.take();
+        let elapsed = t0.elapsed();
+        if opts.batch_songs.is_none() {
+            cap = next_batch_size(cap, elapsed);
+        }
         report.batches += 1;
-        report.longest_write = report.longest_write.max(t0.elapsed().as_secs_f64());
+        report.longest_write = report.longest_write.max(elapsed.as_secs_f64());
         report.attached += w.attached;
         report.merged += w.merged;
+        // The WAL into the database, outside any transaction (`sync` turned the automatic one
+        // off): never inside a batch, and never left for the app's next write on the UI thread.
+        if any {
+            maybe_checkpoint(conn, &mut last_checkpoint);
+        }
         unsettled.take(&mut w);
         unsettled.settle(conn, false)?;
     }
     if !report.interrupted && catalog.complete {
-        remove_missing(conn, catalog, opts.confirm_removal, &mut report, &mut unsettled)?;
+        remove_missing(conn, catalog, opts.confirm_removal, &mut report, &mut unsettled, &mut last_checkpoint)?;
     }
     if !report.interrupted {
         conn.execute(
@@ -1327,7 +1372,14 @@ fn keep(tx: &Connection, a: &RemoteAlbum, first: &HashMap<&str, &str>) -> rusqli
 }
 
 /// What the server no longer lists, removed (see the module doc for the guard), a batch at a time.
-fn remove_missing(conn: &mut Connection, catalog: &Catalog, confirm: bool, report: &mut SyncReport, unsettled: &mut Unsettled) -> rusqlite::Result<()> {
+fn remove_missing(
+    conn: &mut Connection,
+    catalog: &Catalog,
+    confirm: bool,
+    report: &mut SyncReport,
+    unsettled: &mut Unsettled,
+    last_checkpoint: &mut Instant,
+) -> rusqlite::Result<()> {
     let listed_songs: HashSet<&str> = catalog.albums.iter().flat_map(|a| a.songs.iter().map(|s| s.id.as_str())).collect();
     let listed_albums: HashSet<&str> = catalog.albums.iter().map(|a| a.id.as_str()).collect();
     let kept_songs: Vec<String> = conn.prepare("SELECT id FROM remote_songs ORDER BY id")?.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
@@ -1351,6 +1403,7 @@ fn remove_missing(conn: &mut Connection, catalog: &Catalog, confirm: bool, repor
         finish(&tx, &mut w)?;
         tx.commit()?;
         report.batches += 1;
+        maybe_checkpoint(conn, last_checkpoint);
         unsettled.take(&mut w);
         unsettled.settle(conn, false)?;
     }
@@ -1365,6 +1418,7 @@ fn remove_missing(conn: &mut Connection, catalog: &Catalog, confirm: bool, repor
         }
         finish(&tx, &mut w)?;
         tx.commit()?;
+        maybe_checkpoint(conn, last_checkpoint);
         unsettled.take(&mut w);
     }
     report.removed_songs = gone_songs.len();
@@ -1671,5 +1725,29 @@ mod tests {
         assert_eq!(codec_of(Some("ogg"), Some("audio/ogg; codecs=opus"), None), Codec::Opus);
         assert_eq!(codec_of(None, Some("audio/mpeg"), None), Codec::Mp3);
         assert_eq!(match_key("Various Artists", "Hits"), match_key("VA", " hits "));
+    }
+
+    #[test]
+    fn slow_sync_writes_reduce_the_next_batch_and_recover_gradually() {
+        let ms = Duration::from_millis;
+        assert_eq!(next_batch_size(256, ms(100)), 128);
+        assert_eq!(next_batch_size(32, ms(100)), 32);
+        assert_eq!(next_batch_size(64, ms(16)), 64);
+        assert_eq!(next_batch_size(64, ms(5)), 80);
+        assert_eq!(next_batch_size(256, ms(1)), 256);
+    }
+
+    #[test]
+    fn sync_restores_wal_autocheckpoint_after_success_and_error() {
+        let dir = crate::testdir::TestDir::new("remote-wal-autocheckpoint");
+        let mut conn = crate::db::open(&dir.join("library.db")).unwrap();
+        let empty = Catalog { complete: true, ..Default::default() };
+        sync(&mut conn, "https://one/ (me)", &empty, &SyncOptions::default()).unwrap();
+        let after_ok: i64 = conn.query_row("PRAGMA wal_autocheckpoint", [], |r| r.get(0)).unwrap();
+        assert_eq!(after_ok, 1000);
+        let err = sync(&mut conn, "https://other/ (me)", &empty, &SyncOptions::default()).unwrap_err();
+        assert!(matches!(err, SyncError::OtherServer { .. }), "{err}");
+        let after_err: i64 = conn.query_row("PRAGMA wal_autocheckpoint", [], |r| r.get(0)).unwrap();
+        assert_eq!(after_err, 1000);
     }
 }
