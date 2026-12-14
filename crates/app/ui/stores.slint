@@ -285,6 +285,7 @@ export global Home {
 }
 
 export global Grid {
+    in-out property <bool> reading;
     in-out property <[AlbumCard]> albums;
     in-out property <int> count;
     // Albums in the library, whatever the filter.
@@ -309,6 +310,8 @@ export global ShelfPage {
 // Browse pages: Artists (or an artist search in full), and Genres / Labels. Each tile is
 // an AlbumCard: title the name, artist line "12 albums", cover from one of its albums.
 export global Browse {
+    in property <[string]> artist-keys;
+    in property <[string]> group-keys;
     in-out property <string> artists-title: @tr("Artists");
     in-out property <[AlbumCard]> artists;
     in-out property <int> artists-count;
@@ -1169,6 +1172,8 @@ export global Actions {
     // credit as shown, the rest plain text.
     pure callback artist-links(string, int, string) -> [ArtistLink];
     pure callback first-track-at([int], length, length, length) -> int;
+    pure callback matching-groups([string], string) -> [int];
+    pure callback matching-playlists([PlaylistRow], string) -> [PlaylistRow];
     // An artist tile of the Artists page (or a search's artists in full), by its place.
     callback open-artist-at(int);
     // A hero shelf (by its place in the settings) features its album at this index.

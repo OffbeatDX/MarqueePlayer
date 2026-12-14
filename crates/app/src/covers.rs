@@ -468,11 +468,36 @@ impl ModelTracker for RowNotify {
     }
 }
 
+/// The albums a model shows: a list, or some of a list by their places in it (the Albums page's
+/// quick filter: the albums it lets through are not copied for each letter typed).
+#[derive(Clone, Default)]
+struct Rows {
+    all: Rc<Vec<Album>>,
+    shown: Option<Rc<[usize]>>,
+}
+
+impl Rows {
+    fn len(&self) -> usize {
+        self.shown.as_ref().map_or(self.all.len(), |s| s.len())
+    }
+
+    fn get(&self, row: usize) -> Option<&Album> {
+        match &self.shown {
+            Some(s) => self.all.get(*s.get(row)?),
+            None => self.all.get(row),
+        }
+    }
+
+    fn iter(&self) -> impl Iterator<Item = &Album> {
+        (0..self.len()).filter_map(move |i| self.get(i))
+    }
+}
+
 /// Albums as a Slint model, covers filled in as they load.
 pub struct AlbumModel {
-    albums: RefCell<Vec<Album>>,
+    albums: RefCell<Rows>,
     /// Rows waiting for each cover stem.
-    waiting: RefCell<HashMap<String, Vec<usize>>>,
+    waiting: RefCell<HashMap<String, HashSet<usize>>>,
     /// Rows drawn from a remote catalog snapshot, by the server's artwork identifier.
     remote_rows: RefCell<HashMap<String, HashSet<usize>>>,
     notify: RowNotify,
@@ -480,14 +505,25 @@ pub struct AlbumModel {
 
 impl AlbumModel {
     pub fn new(albums: Vec<Album>) -> Rc<Self> {
-        let m = Rc::new(Self { albums: RefCell::new(albums), waiting: RefCell::default(), remote_rows: RefCell::default(), notify: RowNotify::default() });
+        let m = Rc::new(Self { albums: RefCell::new(Rows { all: Rc::new(albums), shown: None }), waiting: RefCell::default(), remote_rows: RefCell::default(), notify: RowNotify::default() });
         let weak: Weak<dyn CoverListener> = Rc::downgrade(&(m.clone() as Rc<dyn CoverListener>));
         register(weak);
         m
     }
 
     pub fn set(&self, albums: Vec<Album>) {
-        *self.albums.borrow_mut() = albums;
+        self.set_rows(Rows { all: Rc::new(albums), shown: None });
+    }
+
+    /// Show the albums of `all` at the places `shown` (all of them: none), without copying them.
+    /// `calm`: in place, as `update` does.
+    pub fn show(&self, all: Rc<Vec<Album>>, shown: Option<Rc<[usize]>>, calm: bool) {
+        let rows = Rows { all, shown };
+        if calm { self.update_rows(rows) } else { self.set_rows(rows) }
+    }
+
+    fn set_rows(&self, rows: Rows) {
+        *self.albums.borrow_mut() = rows;
         self.waiting.borrow_mut().clear();
         self.remote_rows.borrow_mut().clear();
         self.notify.reset();
@@ -499,20 +535,29 @@ impl AlbumModel {
     /// shelf with fewer columns), and only anything else starts the list again (`set`). What
     /// a scan in progress brings to an open page (see `views::library_changed_live`).
     pub fn update(&self, albums: Vec<Album>) {
+        self.update_rows(Rows { all: Rc::new(albums), shown: None });
+    }
+
+    fn update_rows(&self, albums: Rows) {
         let (changed, old_len) = {
             let old = self.albums.borrow();
-            if old.iter().zip(&albums).any(|(a, b)| a.id != b.id) {
+            if old.iter().zip(albums.iter()).any(|(a, b)| a.id != b.id) {
                 drop(old);
-                self.set(albums);
+                self.set_rows(albums);
                 return;
             }
-            let changed: Vec<usize> = old.iter().zip(&albums).enumerate().filter(|(_, (a, b))| a != b).map(|(i, _)| i).collect();
+            let changed: Vec<usize> = old.iter().zip(albums.iter()).enumerate().filter(|(_, (a, b))| a != b).map(|(i, _)| i).collect();
             (changed, old.len())
         };
         let new_len = albums.len();
         *self.albums.borrow_mut() = albums;
         if new_len < old_len {
-            self.waiting.borrow_mut().values_mut().for_each(|rows| rows.retain(|&r| r < new_len));
+            for map in [&self.waiting, &self.remote_rows] {
+                map.borrow_mut().retain(|_, rows| {
+                    rows.retain(|&r| r < new_len);
+                    !rows.is_empty()
+                });
+            }
             self.notify.row_removed(new_len, old_len - new_len);
         }
         for row in changed {
@@ -567,11 +612,7 @@ impl Model for AlbumModel {
             let img = get(stem, card_kind());
             if img.is_none() {
                 // Once: a row read again while it waits is told once when the cover comes.
-                let mut waiting = self.waiting.borrow_mut();
-                let rows = waiting.entry(stem.to_owned()).or_default();
-                if !rows.contains(&row) {
-                    rows.push(row);
-                }
+                self.waiting.borrow_mut().entry(stem.to_owned()).or_default().insert(row);
             }
             img
         });
@@ -586,6 +627,12 @@ impl Model for AlbumModel {
 }
 
 impl CoverListener for AlbumModel {
+    fn cover_failed(&self, stem: &str, kind: Kind) {
+        if kind == card_kind() {
+            self.waiting.borrow_mut().remove(stem);
+        }
+    }
+
     fn server_covers_written(&self, updates: &[crate::server::sync::CoverUpdate]) {
         for update in updates {
             let rows = self.remote_rows.borrow_mut().remove(&update.remote_art);
@@ -734,13 +781,36 @@ mod tests {
     fn an_album_list_shrinks_and_grows_at_its_end() {
         let albums = |ids: &[i64]| ids.iter().map(|&id| Album { id, ..Default::default() }).collect::<Vec<_>>();
         let m = AlbumModel::new(albums(&[1, 2, 3, 4, 5, 6]));
-        m.waiting.borrow_mut().insert("a".into(), vec![1, 5]);
+        m.waiting.borrow_mut().insert("a".into(), HashSet::from([1, 5]));
+        m.remote_rows.borrow_mut().insert("remote".into(), HashSet::from([5]));
         m.update(albums(&[1, 2, 3, 4]));
         assert_eq!((m.ids(), m.row_count()), (vec![1, 2, 3, 4], 4));
-        assert_eq!(m.waiting.borrow().get("a"), Some(&vec![1]), "no row past the end waits for a cover");
+        assert_eq!(m.waiting.borrow().get("a"), Some(&HashSet::from([1])), "no row past the end waits for a cover");
+        assert!(m.remote_rows.borrow().is_empty());
+        m.cover_failed("a", card_kind());
+        assert!(m.waiting.borrow().is_empty());
         m.update(albums(&[1, 2, 3, 4, 7, 8]));
         assert_eq!(m.ids(), vec![1, 2, 3, 4, 7, 8]);
         m.update(albums(&[2, 1]));
         assert_eq!(m.ids(), vec![2, 1]);
+    }
+
+    /// Some albums of a list by their places in it, as the quick filter shows them: the rows are
+    /// those albums, in that order, and the list itself is shared, not copied.
+    #[test]
+    fn a_model_shows_some_of_a_shared_list_by_place() {
+        let all: Rc<Vec<Album>> = Rc::new([10, 11, 12, 13].iter().map(|&id| Album { id, title: format!("t{id}"), ..Default::default() }).collect());
+        let m = AlbumModel::new(Vec::new());
+        m.show(all.clone(), Some(Rc::from(vec![3, 1])), false);
+        assert_eq!((m.ids(), m.row_count()), (vec![13, 11], 2));
+        assert_eq!(m.row_data(0).map(|c| c.title.to_string()), Some("t13".into()));
+        assert!(m.row_data(2).is_none());
+        assert_eq!(Rc::strong_count(&all), 2, "shared with the model");
+        m.waiting.borrow_mut().insert("b".into(), HashSet::from([0, 1]));
+        m.show(all.clone(), Some(Rc::from(vec![3])), true);
+        assert_eq!(m.ids(), vec![13], "narrowed in place");
+        assert_eq!(m.waiting.borrow().get("b"), Some(&HashSet::from([0])));
+        m.show(all.clone(), None, false);
+        assert_eq!(m.ids(), vec![10, 11, 12, 13], "no filter: every album");
     }
 }

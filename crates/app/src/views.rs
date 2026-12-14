@@ -1,5 +1,7 @@
 //! Navigation and filling the page stores from the library.
 
+mod reader;
+
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
@@ -176,8 +178,17 @@ pub fn flash(st: &Rc<State>, text: &str) {
 }
 
 /// A note that should be read, not just glimpsed (a track that could not be played).
-pub fn flash_long(st: &Rc<State>, text: &str) {
+pub fn flash_long(st: &State, text: &str) {
     flash_for(st, text, 4500);
+}
+
+pub fn read_failed(st: &State, what: &str, e: &dyn std::fmt::Display) {
+    log::warn!("{what}: {e}");
+    flash_long(st, &tr!("{}: the library cannot be read now", what));
+}
+
+pub fn album_tracks(st: &State, id: i64) -> Option<Vec<library::Track>> {
+    query::album_tracks(&st.db, id).inspect_err(|e| read_failed(st, &tr!("Could not open the album"), e)).ok()
 }
 
 /// A change the user made that the library did not take (a full disk, the database held by
@@ -205,7 +216,7 @@ pub fn flash_clear(st: &Rc<State>, text: &str) {
     }
 }
 
-fn flash_for(st: &Rc<State>, text: &str, ms: u64) {
+fn flash_for(st: &State, text: &str, ms: u64) {
     let Some(app) = st.app.upgrade() else { return };
     app.global::<Nav>().set_flash(text.into());
     let generation = FLASH_GEN.with(|g| {
@@ -494,9 +505,12 @@ pub fn refresh_home(st: &Rc<State>) {
         views.push(view);
         models.push(m);
     }
-    let (album_count, _) = query::counts(&st.db).unwrap_or((0, 0));
     let home = app.global::<Home>();
-    home.set_empty(album_count == 0);
+    // A library that cannot be read is said so, not shown as an empty one.
+    match query::counts(&st.db) {
+        Ok((album_count, _)) => home.set_empty(album_count == 0),
+        Err(e) => read_failed(st, &Route::Page(Page::Home).title(), &e),
+    }
     let vm = Rc::new(VecModel::from(views));
     home.set_shelves(ModelRc::from(vm.clone()));
     *st.models.home.borrow_mut() = models;
@@ -639,7 +653,14 @@ pub fn open_shelf(st: &Rc<State>, index: usize) {
 
 fn fill_shelf(st: &Rc<State>, q: &ShelfQuery, title: &str, seed: i64) {
     let Some(app) = st.app.upgrade() else { return };
-    let albums = query::shelf_with(&st.db, q, usize::MAX >> 1, ShelfOpts { seed, art_only: false }).unwrap_or_default();
+    let albums = match query::shelf_with(&st.db, q, usize::MAX >> 1, ShelfOpts { seed, art_only: false }) {
+        Ok(albums) => albums,
+        // Not an empty shelf: said so (the page shows none).
+        Err(e) => {
+            read_failed(st, title, &e);
+            Vec::new()
+        }
+    };
     let p = app.global::<ShelfPage>();
     p.set_title(title.into());
     p.set_count(albums.len() as i32);
@@ -660,28 +681,139 @@ pub fn reshuffle_shelf_page(st: &Rc<State>) {
 }
 
 // ---- all albums ----------------------------------------------------------------
+//
+// The albums are read on the browse thread (views/reader.rs) and shown when they come; until
+// then the page shows what it had. The quick filter runs in memory, over places in the list
+// read (`AlbumModel::show`), so typing neither waits on the library nor copies albums.
+
+#[derive(Default)]
+struct GridReads {
+    /// The newest read asked for: an answer to an older one is dropped.
+    latest: u64,
+    /// Bumped each time what the page holds stops being what the library holds (`grid_stale`):
+    /// albums read before do not count as loaded.
+    stale: u64,
+    /// A read in the page's order is on its way, asked for at this `stale`: a read for a running
+    /// scan (`grid_live`) is one too, or it would overtake it with the old order.
+    refreshing: Option<u64>,
+}
+
+impl GridReads {
+    fn request(&mut self, live: bool) -> (u64, u64, bool) {
+        self.latest += 1;
+        let live = live && self.refreshing.is_none();
+        if !live {
+            self.refreshing = Some(self.stale);
+        }
+        (self.latest, self.stale, live)
+    }
+
+    fn accept(&mut self, id: u64, stale: u64) -> bool {
+        if id != self.latest {
+            return false;
+        }
+        self.refreshing = None;
+        self.stale == stale
+    }
+}
+
+#[test]
+fn older_grid_reads_cannot_replace_the_final_scan_or_a_new_sort() {
+    let mut reads = GridReads::default();
+    let (old, epoch, _) = reads.request(false);
+    reads.stale += 1;
+    assert!(!reads.accept(old, epoch));
+    let (sort, epoch, _) = reads.request(false);
+    let (last, current, merge) = reads.request(true);
+    assert!(!merge, "a live update must honour the pending sort");
+    assert!(!reads.accept(sort, epoch));
+    assert_eq!(reads.refreshing, Some(current));
+    assert!(reads.accept(last, current));
+    assert_eq!(reads.refreshing, None);
+}
+
+thread_local! {
+    static GRID_READS: std::cell::RefCell<GridReads> = std::cell::RefCell::default();
+}
+
+struct GridRead {
+    albums: Vec<Album>,
+    keys: Vec<String>,
+}
+
+fn read_albums(conn: &rusqlite::Connection, sort: AlbumSort, desc: bool) -> rusqlite::Result<GridRead> {
+    query::all_albums(conn, sort, desc).map(|albums| GridRead { keys: albums.iter().map(grid_key).collect(), albums })
+}
 
 pub fn ensure_grid(st: &Rc<State>) {
-    if st.grid_loaded.get() {
+    // (A read asked for before the library changed does not count.)
+    let on_its_way = GRID_READS.with(|g| {
+        let g = g.borrow();
+        g.refreshing == Some(g.stale)
+    });
+    if st.grid_loaded.get() || on_its_way {
         return;
     }
     refresh_grid(st);
+}
+
+fn grid_order(st: &State) -> (AlbumSort, bool) {
+    let s = st.settings.borrow();
+    (s.albums_sort, s.albums_desc)
 }
 
 /// Read every album in the chosen order (settings), then show what the quick filter lets
 /// through. The filter itself runs in memory (`filter_grid`), so typing never waits on the
 /// database; only a new order, or a library change, reads it again.
 pub fn refresh_grid(st: &Rc<State>) {
-    let (sort, desc) = {
-        let s = st.settings.borrow();
-        (s.albums_sort, s.albums_desc)
+    read_grid(st, false);
+}
+
+/// What the page holds is no longer what the library holds: read again when it is next shown.
+fn grid_stale(st: &State) {
+    st.grid_loaded.set(false);
+    GRID_READS.with(|g| g.borrow_mut().stale += 1);
+}
+
+/// Ask the browse thread for every album in the page's order; `live`: for a running scan, to be
+/// taken in where the page is (`grid_merge`).
+fn read_grid(st: &Rc<State>, live: bool) {
+    let (sort, desc) = grid_order(st);
+    let (id, stale, live) = GRID_READS.with(|g| g.borrow_mut().request(live));
+    if !live && let Some(app) = st.app.upgrade() {
+        app.global::<Grid>().set_reading(st.grid.borrow().all.is_empty());
+    }
+    reader::run(st, reader::Slot::Grid, move |conn| {
+        let read = read_albums(conn, sort, desc);
+        crate::state::post(move |st| grid_read(st, id, stale, live, read));
+    });
+}
+
+/// The answer to read `id`: shown, unless a newer read was asked for since.
+fn grid_read(st: &Rc<State>, id: u64, stale: u64, live: bool, read: rusqlite::Result<GridRead>) {
+    if !GRID_READS.with(|g| g.borrow_mut().accept(id, stale)) {
+        return;
+    }
+    if let Some(app) = st.app.upgrade() {
+        app.global::<Grid>().set_reading(false);
+    }
+    let read = match read {
+        Ok(read) => read,
+        // A scan's read: the page stays as it is, and the next one tries again.
+        Err(e) if live => return log::warn!("albums, during a scan: {e}"),
+        Err(e) => {
+            // Read again when next shown; the page keeps the albums it has.
+            grid_stale(st);
+            return read_failed(st, &Route::Page(Page::Albums).title(), &e);
+        }
     };
-    let albums = query::all_albums(&st.db, sort, desc).unwrap_or_default();
-    let keys = albums.iter().map(grid_key).collect();
+    if live {
+        return grid_merge(st, read.albums, read.keys);
+    }
     {
         let mut g = st.grid.borrow_mut();
-        g.all = albums;
-        g.keys = keys;
+        g.all = Rc::new(read.albums);
+        g.keys = read.keys;
     }
     st.grid_loaded.set(true);
     show_grid(st);
@@ -700,6 +832,14 @@ pub fn filter_albums(keys: &[String], filter: &str) -> Vec<usize> {
     keys.iter().enumerate().filter(|(_, k)| words.iter().all(|w| k.contains(w))).map(|(i, _)| i).collect()
 }
 
+/// The places of the albums the filter lets through (every album: none).
+fn grid_shown(g: &crate::state::GridState) -> Option<Rc<[usize]>> {
+    if g.filter.trim().is_empty() {
+        return None;
+    }
+    Some(filter_albums(&g.keys, &g.filter).into())
+}
+
 /// The Albums page's quick filter changed.
 pub fn filter_grid(st: &Rc<State>, filter: &str) {
     st.grid.borrow_mut().filter = filter.to_owned();
@@ -716,26 +856,25 @@ fn show_grid(st: &Rc<State>) {
 /// The grid as `st.grid` has it; `calm`: in place (`AlbumModel::update`), the page as it is.
 fn show_grid_as(st: &Rc<State>, calm: bool) {
     let Some(app) = st.app.upgrade() else { return };
-    let (shown, total) = {
+    let (all, shown) = {
         let g = st.grid.borrow();
-        let shown: Vec<Album> = if g.filter.trim().is_empty() {
-            g.all.clone()
-        } else {
-            filter_albums(&g.keys, &g.filter).into_iter().map(|i| g.all[i].clone()).collect()
-        };
-        (shown, g.all.len())
+        (g.all.clone(), grid_shown(&g))
     };
-    let n = shown.len();
+    let total = all.len();
+    let n = shown.as_ref().map_or(total, |s| s.len());
+    st.models.grid.show(all, shown, calm);
     let g = app.global::<Grid>();
-    if calm {
-        st.models.grid.update(shown);
-    } else {
-        st.models.grid.set(shown);
+    if !calm {
         g.set_albums(ModelRc::from(st.models.grid.clone()));
     }
-    let s = st.settings.borrow();
     g.set_count(n as i32);
     g.set_total(total as i32);
+    show_grid_order(st, &g);
+}
+
+/// The sort button and the direction button, as the settings have them.
+fn show_grid_order(st: &State, g: &Grid<'_>) {
+    let s = st.settings.borrow();
     g.set_sort_label(s.albums_sort.label().into());
     g.set_descending(s.albums_desc);
 }
@@ -746,27 +885,39 @@ fn show_grid_as(st: &Rc<State>, calm: bool) {
 /// when it is at its top). An album gone meanwhile (a rescan regrouping) starts it again.
 fn grid_live(st: &Rc<State>) {
     if !st.grid_loaded.get() {
-        return refresh_grid(st);
+        return ensure_grid(st);
     }
-    let (sort, desc) = {
-        let s = st.settings.borrow();
-        (s.albums_sort, s.albums_desc)
-    };
-    let albums = query::all_albums(&st.db, sort, desc).unwrap_or_default();
+    read_grid(st, true);
+}
+
+/// A scan's read (`grid_live`) taken in where the page is.
+fn grid_merge(st: &Rc<State>, albums: Vec<Album>, keys: Vec<String>) {
+    let merged = merge_grid(&st.grid.borrow().all, albums, keys);
+    let Some((all, keys)) = merged else { return refresh_grid(st) };
     {
         let mut g = st.grid.borrow_mut();
-        let mut by_id: std::collections::HashMap<i64, Album> = albums.iter().map(|a| (a.id, a.clone())).collect();
-        if g.all.iter().any(|a| !by_id.contains_key(&a.id)) {
-            drop(g);
-            return refresh_grid(st);
-        }
-        let shown: HashSet<i64> = g.all.iter().map(|a| a.id).collect();
-        let mut all: Vec<Album> = g.all.iter().map(|a| by_id.remove(&a.id).unwrap_or_else(|| a.clone())).collect();
-        all.extend(albums.into_iter().filter(|a| !shown.contains(&a.id)));
-        g.keys = all.iter().map(grid_key).collect();
-        g.all = all;
+        g.all = Rc::new(all);
+        g.keys = keys;
     }
     show_grid_as(st, true);
+}
+
+/// The albums `shown`, as `read` (in the page's order, with their filter keys) has them now,
+/// then those of `read` not among them; none when one shown is no longer there.
+fn merge_grid(shown: &[Album], read: Vec<Album>, keys: Vec<String>) -> Option<(Vec<Album>, Vec<String>)> {
+    let order: Vec<i64> = read.iter().map(|a| a.id).collect();
+    let mut by_id: HashMap<i64, (Album, String)> = read.into_iter().zip(keys).map(|(a, k)| (a.id, (a, k))).collect();
+    let mut all = Vec::with_capacity(order.len());
+    let mut keys = Vec::with_capacity(order.len());
+    for id in shown.iter().map(|a| a.id).chain(order) {
+        if let Some((a, k)) = by_id.remove(&id) {
+            all.push(a);
+            keys.push(k);
+        } else if all.len() < shown.len() {
+            return None;
+        }
+    }
+    Some((all, keys))
 }
 
 /// A new order for the Albums page (from its sort menu): in that order's natural
@@ -789,11 +940,14 @@ pub fn flip_grid(st: &Rc<State>) {
     regrid(st);
 }
 
+/// The order changed: the buttons say so at once, the albums follow when read.
 fn regrid(st: &Rc<State>) {
     st.save_settings_soon();
     refresh_grid(st);
     if let Some(app) = st.app.upgrade() {
-        app.global::<Grid>().set_content_y(0.0);
+        let g = app.global::<Grid>();
+        g.set_content_y(0.0);
+        show_grid_order(st, &g);
     }
 }
 
@@ -830,10 +984,56 @@ thread_local! {
     static LINKS: std::cell::RefCell<std::collections::HashMap<(bool, i32, String), Vec<crate::ArtistLink>>> = std::cell::RefCell::new(std::collections::HashMap::new());
 }
 
+// Match names without asking AlbumModel for every row (that would load every cover).
+fn group_keys(groups: &[Group]) -> ModelRc<slint::SharedString> {
+    ModelRc::new(VecModel::from(groups.iter().map(|g| slint::SharedString::from(library::fold::fold(&g.name))).collect::<Vec<_>>()))
+}
+
+pub fn matching_groups(keys: ModelRc<slint::SharedString>, filter: slint::SharedString) -> ModelRc<i32> {
+    let folded = library::fold::fold(&filter);
+    let words: Vec<_> = folded.split_whitespace().collect();
+    let indices: Vec<_> = keys.iter().enumerate().filter(|(_, key)| words.iter().all(|w| key.contains(*w))).map(|(i, _)| i as i32).collect();
+    ModelRc::new(VecModel::from(indices))
+}
+
+pub fn matching_playlists(rows: ModelRc<PlaylistRow>, filter: slint::SharedString) -> ModelRc<PlaylistRow> {
+    let folded = library::fold::fold(&filter);
+    let words: Vec<_> = folded.split_whitespace().collect();
+    if words.is_empty() {
+        return rows;
+    }
+    let matches: Vec<_> = rows.iter().filter(|p| {
+        let name = library::fold::fold(&p.name);
+        words.iter().all(|word| name.contains(word))
+    }).collect();
+    ModelRc::new(VecModel::from(matches))
+}
+
+#[test]
+fn filtering_keeps_the_source_artist_index_and_playlist_id() {
+    let names = ModelRc::new(VecModel::from(vec!["other".into(), "cafe bleu".into()]));
+    let found = matching_groups(names, "Bleu café".into());
+    assert_eq!(found.iter().collect::<Vec<_>>(), [1]);
+    let playlists = ModelRc::new(VecModel::from(vec![PlaylistRow { name: "Café Bleu".into(), id: 27, ..Default::default() }]));
+    let found = matching_playlists(playlists, "ble cafe".into());
+    assert_eq!(found.row_data(0).unwrap().id, 27);
+    assert_eq!(matching_playlists(found, "rock".into()).row_count(), 0);
+}
+
+fn invalidate_browse_read() {
+    BROWSE_READ.with(|r| {
+        let mut r = r.borrow_mut();
+        r.0 += 1;
+        r.1 = None;
+    });
+}
+
 fn show_artists(st: &Rc<State>, title: &str, groups: Vec<Group>) {
+    invalidate_browse_read();
     let Some(app) = st.app.upgrade() else { return };
     let n = groups.len();
     remember_artists(&groups);
+    app.global::<Browse>().set_artist_keys(group_keys(&groups));
     st.models.artists.set(group_albums(groups));
     let b = app.global::<Browse>();
     b.set_artists_title(title.into());
@@ -842,7 +1042,10 @@ fn show_artists(st: &Rc<State>, title: &str, groups: Vec<Group>) {
 }
 
 fn fill_artists(st: &Rc<State>) {
-    let groups = query::album_artists(&st.db).unwrap_or_default();
+    let groups = match query::album_artists(&st.db) {
+        Ok(groups) => groups,
+        Err(e) => return read_failed(st, &tr!("Artists"), &e),
+    };
     show_artists(st, &tr!("Artists"), groups);
 }
 
@@ -851,39 +1054,97 @@ fn remember_artists(groups: &[Group]) {
 }
 
 fn search_artist_groups(st: &State, artists: impl Iterator<Item = (String, String)>) -> Vec<Group> {
-    let mut all: HashMap<_, _> = query::album_artists(&st.db).unwrap_or_default().into_iter().map(|g| (g.key.clone(), g)).collect();
+    search_groups(query::album_artists(&st.db).unwrap_or_default(), artists)
+}
+
+/// The artists a search found (key, name), as tiles: with their album counts and covers from
+/// `all` (every album artist's); an artist only on tracks has neither.
+fn search_groups(all: Vec<Group>, artists: impl Iterator<Item = (String, String)>) -> Vec<Group> {
+    let mut all: HashMap<_, _> = all.into_iter().map(|g| (g.key.clone(), g)).collect();
     artists.map(|(key, name)| all.remove(&key).unwrap_or(Group { name, key, albums: 0, art: None })).collect()
 }
 
 fn fill_groups(st: &Rc<State>, labels: bool) {
+    invalidate_browse_read();
     let Some(app) = st.app.upgrade() else { return };
-    let groups = query::album_groups(&st.db, labels).unwrap_or_default();
+    let groups = match query::album_groups(&st.db, labels) {
+        Ok(groups) => groups,
+        Err(e) => return read_failed(st, &if labels { tr!("Labels") } else { tr!("Genres") }, &e),
+    };
     let n = groups.len();
+    app.global::<Browse>().set_group_keys(group_keys(&groups));
     st.models.groups.set(group_albums(groups));
     let b = app.global::<Browse>();
     b.set_groups_count(n as i32);
     b.set_groups(ModelRc::from(st.models.groups.clone()));
 }
 
+thread_local! {
+    /// The newest read of `browse_live`, and the page and place that asked for it: an answer to
+    /// an older one, or one that comes after the user went elsewhere, is dropped.
+    static BROWSE_READ: std::cell::RefCell<(u64, Option<(Page, Route)>)> = const { std::cell::RefCell::new((0, None)) };
+}
+
 /// The Artists index or a Genres or Labels page, open while a scan runs: in place (tiles move
 /// only when one comes in before them, which a library read in its folders' order rarely does).
+/// Every group is read again, on the browse thread (views/reader.rs): a large library's take
+/// long enough that the UI thread would stall.
 fn browse_live(st: &Rc<State>, page: Page) {
+    if !matches!(page, Page::Artists | Page::Genres | Page::Labels) {
+        return;
+    }
+    let route = st.history.borrow().current.clone();
+    // An artist search in full keeps the artists it found.
+    let found = (page == Page::Artists && matches!(route, Route::SearchAll { kind: SearchKind::Artists, .. })).then(|| ARTISTS_SHOWN.with(|a| a.borrow().clone()));
+    let id = BROWSE_READ.with(|r| {
+        let mut r = r.borrow_mut();
+        r.0 += 1;
+        r.1 = Some((page, route));
+        r.0
+    });
+    reader::run(st, reader::Slot::Browse, move |conn| {
+        let read = if page == Page::Artists {
+            query::album_artists(conn).map(|all| match found {
+                Some(found) => search_groups(all, found.into_iter()),
+                None => all,
+            })
+        } else {
+            query::album_groups(conn, page == Page::Labels)
+        };
+        let keys = read.as_ref().map(|groups| groups.iter().map(|g| library::fold::fold(&g.name)).collect()).unwrap_or_default();
+        crate::state::post(move |st| browse_read(st, id, read, keys));
+    });
+}
+
+/// The browse thread's answer to `browse_live`'s read `id`, taken in if the page that asked is
+/// still the one shown.
+fn browse_read(st: &Rc<State>, id: u64, read: rusqlite::Result<Vec<Group>>, keys: Vec<String>) {
+    let Some((page, route)) = BROWSE_READ.with(|r| {
+        let r = r.borrow();
+        if r.0 == id { r.1.clone() } else { None }
+    }) else {
+        return;
+    };
     let Some(app) = st.app.upgrade() else { return };
+    if app.global::<Nav>().get_page() != page || st.history.borrow().current != route {
+        return;
+    }
     let b = app.global::<Browse>();
+    let keys = ModelRc::new(VecModel::from(keys.into_iter().map(slint::SharedString::from).collect::<Vec<_>>()));
     match page {
         Page::Artists => {
-            let groups = if matches!(st.history.borrow().current, Route::SearchAll { kind: SearchKind::Artists, .. }) {
-                ARTISTS_SHOWN.with(|a| search_artist_groups(st, a.borrow().iter().cloned()))
-            } else {
-                let groups = query::album_artists(&st.db).unwrap_or_default();
+            let Ok(groups) = read.inspect_err(|e| read_failed(st, &tr!("Artists"), e)) else { return };
+            if !matches!(route, Route::SearchAll { .. }) {
                 remember_artists(&groups);
-                groups
-            };
+            }
+            b.set_artist_keys(keys);
             b.set_artists_count(groups.len() as i32);
             st.models.artists.update(group_albums(groups));
         }
         Page::Genres | Page::Labels => {
-            let groups = query::album_groups(&st.db, page == Page::Labels).unwrap_or_default();
+            let labels = page == Page::Labels;
+            let Ok(groups) = read.inspect_err(|e| read_failed(st, &if labels { tr!("Labels") } else { tr!("Genres") }, e)) else { return };
+            b.set_group_keys(keys);
             b.set_groups_count(groups.len() as i32);
             st.models.groups.update(group_albums(groups));
         }
@@ -1018,7 +1279,7 @@ fn refresh_live(st: &Rc<State>) {
     let page = app.global::<Nav>().get_page();
     // Every other page is read again when it is next shown.
     if page != Page::Albums {
-        st.grid_loaded.set(false);
+        grid_stale(st);
     }
     // Home, not open, has albums now: it is built when shown (and the next news waits its turn).
     if page != Page::Home && app.global::<Home>().get_empty() && query::counts(&st.db).is_ok_and(|c| c.0 > 0) {
@@ -1055,22 +1316,26 @@ pub fn scan_finished(st: &Rc<State>) {
         Page::Home => refresh_home_live(st, false),
         Page::Albums if app.global::<Grid>().get_content_y() >= -1.0 => refresh_grid(st),
         Page::Albums => {
-            grid_live(st);
-            // Its order, when it is next opened.
-            st.grid_loaded.set(false);
+            // Finish any pending first load against the final catalog. An existing
+            // grid keeps its scroll anchor and regains its order when next opened.
+            let merge = st.grid_loaded.get();
+            grid_stale(st);
+            read_grid(st, merge);
         }
         Page::Artists if st.history.borrow().current == Route::Page(Page::Artists) => browse_live(st, page),
         Page::Genres | Page::Labels => browse_live(st, page),
         Page::Playlist | Page::Album => refresh_open_list(st, page),
         _ => {}
     }
-    if page != Page::Albums && st.grid_loaded.get() {
-        refresh_grid(st);
+    if page != Page::Albums {
+        grid_stale(st);
     }
     if page != Page::Home {
-        // Home is worked out whenever it is shown.
-        let (albums, _) = query::counts(&st.db).unwrap_or((0, 0));
-        app.global::<Home>().set_empty(albums == 0);
+        // Home is worked out whenever it is shown. (Not read: as it was, not an empty library.)
+        match query::counts(&st.db) {
+            Ok((albums, _)) => app.global::<Home>().set_empty(albums == 0),
+            Err(e) => log::warn!("library counts: {e}"),
+        }
     }
 }
 
@@ -1116,7 +1381,7 @@ pub fn open_search_all(st: &Rc<State>, kind: &str) {
 
 /// Section `kind` of `q` in full, from the search thread: its page is opened (or, already
 /// open, filled), unless a newer one was asked for or the user has gone elsewhere.
-pub fn show_search_all(st: &Rc<State>, id: u64, kind: SearchKind, q: String, results: library::SearchResults) {
+pub fn show_search_all(st: &Rc<State>, id: u64, kind: SearchKind, q: String, results: Result<library::SearchResults, String>) {
     if !st.searcher.is_latest_section(id) {
         return;
     }
@@ -1129,6 +1394,7 @@ pub fn show_search_all(st: &Rc<State>, id: u64, kind: SearchKind, q: String, res
     if !search_all_opens(p.from.as_ref(), &current, &to) {
         return;
     }
+    let Ok(results) = results.inspect_err(|e| read_failed(st, &Route::Page(Page::Search).title(), e)) else { return };
     p.results = Some(results);
     SEARCH_ALL.with(|s| *s.borrow_mut() = Some(p));
     navigate(st, to);
@@ -1277,8 +1543,8 @@ pub fn open_album(st: &Rc<State>, id: i64) {
 
 fn fill_album(st: &Rc<State>, id: i64) -> bool {
     let Some(app) = st.app.upgrade() else { return false };
-    let Ok(Some(album)) = query::album(&st.db, id) else { return false };
-    let tracks = query::album_tracks(&st.db, id).unwrap_or_default();
+    let Ok(Some(album)) = query::album(&st.db, id).inspect_err(|e| read_failed(st, &tr!("Could not open the album"), e)) else { return false };
+    let Some(tracks) = album_tracks(st, id) else { return false };
     // No disc number is disc 1 (the album's order puts it there).
     let discs: HashSet<u32> = tracks.iter().map(|t| t.disc_no.unwrap_or(1)).collect();
     let total: f64 = tracks.iter().map(|t| t.duration).sum();
@@ -1341,12 +1607,16 @@ fn load_album_cover(st: &State, id: i64, stem: Option<&str>) {
 /// An artist's page, by key ("mb:…", "n:…", from a link) or by name; a credit that names
 /// several ("A feat. B", from a file outside the library) opens its first artist's.
 pub fn open_artist(st: &Rc<State>, key_or_name: &str) {
-    let found = query::find_artist(&st.db, key_or_name).ok().flatten().or_else(|| {
-        library::names::credits(key_or_name).first().and_then(|c| query::find_artist(&st.db, &c.name).ok().flatten())
+    let found = query::find_artist(&st.db, key_or_name).and_then(|artist| {
+        if artist.is_none() && let Some(c) = library::names::credits(key_or_name).first() {
+            return query::find_artist(&st.db, &c.name);
+        }
+        Ok(artist)
     });
     match found {
-        Some(a) => navigate(st, Route::Artist(a.key)),
-        None => flash(st, &tr!("Not in the library")),
+        Ok(Some(a)) => navigate(st, Route::Artist(a.key)),
+        Ok(None) => flash(st, &tr!("Not in the library")),
+        Err(e) => read_failed(st, &tr!("Artists"), &e),
     }
 }
 
@@ -1409,10 +1679,12 @@ pub fn forget_links() {
 
 fn fill_artist(st: &Rc<State>, key: &str) {
     let Some(app) = st.app.upgrade() else { return };
-    let artist = query::find_artist(&st.db, key).ok().flatten();
+    // A library that cannot be read is said so; the page shows what was read.
+    let failed = |e: &rusqlite::Error| read_failed(st, &Route::Artist(key.to_owned()).title(), e);
+    let Ok(artist) = query::find_artist(&st.db, key).inspect_err(failed) else { return };
     let id = artist.as_ref().map_or(-1, |a| a.id);
-    let (own, appears) = query::artist_albums(&st.db, id).unwrap_or_default();
-    let top = query::artist_top_tracks(&st.db, id, 8).unwrap_or_default();
+    let Ok((own, appears)) = query::artist_albums(&st.db, id).inspect_err(failed) else { return };
+    let Ok(top) = query::artist_top_tracks(&st.db, id, 8).inspect_err(failed) else { return };
     let favs = favourite_set(st, top.iter().map(|t| t.id));
     st.lists.artist.set(top, favs, false);
     st.lists.artist.set_playing(playing_track_id(st));
@@ -1433,10 +1705,11 @@ pub fn search(st: &Rc<State>, q: &str) {
 }
 
 /// Results of search request `id`, shown only if no newer request was made since.
-pub fn show_search(st: &Rc<State>, id: u64, r: library::SearchResults) {
+pub fn show_search(st: &Rc<State>, id: u64, results: Result<library::SearchResults, String>) {
     if !st.searcher.is_latest(id) {
         return;
     }
+    let Ok(r) = results.inspect_err(|e| read_failed(st, &Route::Page(Page::Search).title(), e)) else { return };
     let Some(app) = st.app.upgrade() else { return };
     let favs = favourite_set(st, r.tracks.iter().map(|t| t.id));
     st.lists.search.set(r.tracks, favs, false);
@@ -1458,7 +1731,7 @@ pub fn show_search(st: &Rc<State>, id: u64, r: library::SearchResults) {
 
 pub fn refresh_playlists(st: &Rc<State>) {
     let Some(app) = st.app.upgrade() else { return };
-    let lists = query::playlists(&st.db).unwrap_or_default();
+    let Ok(lists) = query::playlists(&st.db).inspect_err(|e| read_failed(st, &tr!("Playlists"), e)) else { return };
     let rows: Vec<PlaylistRow> = crate::playlists::smart::playlist_rows(&lists);
     let model = ModelRc::new(VecModel::from(rows));
     app.global::<Playlists>().set_list(model.clone());
@@ -1516,7 +1789,10 @@ pub fn drop_on_playlist(st: &Rc<State>, payload: crate::dnd::Payload, pid: i64) 
     }
     // A dragged row carries the rows chosen with it (selected.rs).
     let tracks = match payload {
-        crate::dnd::Payload::Album(id) => query::album_tracks(&st.db, id).unwrap_or_default(),
+        crate::dnd::Payload::Album(id) => {
+            let Some(tracks) = album_tracks(st, id) else { return };
+            tracks
+        }
         crate::dnd::Payload::Track { ctx, index } => crate::selected::dragged(st, &ctx, index),
         crate::dnd::Payload::QueueRow(i) => crate::selected::dragged(st, crate::selected::QUEUE, i),
     };
@@ -1548,8 +1824,9 @@ pub fn move_in_playlist(st: &Rc<State>, from: usize, at: usize) {
 
 fn fill_playlist(st: &Rc<State>, id: i64) -> bool {
     let Some(app) = st.app.upgrade() else { return false };
-    let Ok(Some(name)) = query::playlist_name(&st.db, id) else { return false };
-    let tracks = query::playlist_tracks(&st.db, id).unwrap_or_default();
+    let failed = |e: &rusqlite::Error| read_failed(st, &tr!("Could not open the playlist"), e);
+    let Ok(Some(name)) = query::playlist_name(&st.db, id).inspect_err(failed) else { return false };
+    let Ok(tracks) = query::playlist_tracks(&st.db, id).inspect_err(failed) else { return false };
     let total: f64 = tracks.iter().map(|t| t.duration).sum();
     let n = tracks.len();
     let favs = favourite_set(st, tracks.iter().map(|t| t.id));
@@ -1558,7 +1835,6 @@ fn fill_playlist(st: &Rc<State>, id: i64) -> bool {
     let g = app.global::<Playlists>();
     g.set_current_id(id as i32);
     g.set_current_name(name.into());
-    g.set_used_by(used_by(st, id).into());
     g.set_current_info(
         tr!("{n} track · {}" | "{n} tracks · {}" % n, duration_text(total)).into(),
     );
@@ -1710,7 +1986,8 @@ pub fn refresh_all(st: &Rc<State>) {
     // What smart playlists hold may have changed with the library.
     crate::playlists::smart::changed(st);
     refresh_home(st);
-    if st.grid_loaded.get() {
+    grid_stale(st);
+    if st.app.upgrade().is_some_and(|app| app.global::<Nav>().get_page() == Page::Albums) {
         refresh_grid(st);
     }
     refresh_playlists(st);
@@ -1793,6 +2070,24 @@ mod tests {
         assert_eq!(filter_albums(&keys, "ばべる"), vec![2], "katakana typed as hiragana");
         assert_eq!(filter_albums(&keys, "  "), vec![0, 1, 2, 3], "blank: everything");
         assert!(filter_albums(&keys, "zzz").is_empty());
+    }
+
+    /// A scan's read taken in where the page is: the albums shown keep their places, as read now,
+    /// and new ones come after them in the page's order; one gone starts the page again.
+    #[test]
+    fn a_scan_adds_albums_after_those_shown() {
+        let album = |id: i64, title: &str| Album { id, title: title.into(), ..Default::default() };
+        let shown = vec![album(3, "c"), album(1, "a")];
+        let read = vec![album(1, "a, now with art"), album(2, "b"), album(3, "c"), album(4, "d")];
+        let keys = read.iter().map(grid_key).collect();
+        let (all, keys) = merge_grid(&shown, read, keys).unwrap();
+        assert_eq!(all.iter().map(|a| a.id).collect::<Vec<_>>(), vec![3, 1, 2, 4]);
+        assert_eq!(all[1].title, "a, now with art");
+        assert_eq!(keys, all.iter().map(grid_key).collect::<Vec<_>>(), "each album keeps its own key");
+        let read = vec![album(1, "a"), album(4, "d")];
+        let keys = read.iter().map(grid_key).collect();
+        assert!(merge_grid(&shown, read, keys).is_none(), "album 3 gone");
+        assert_eq!(merge_grid(&[], vec![album(5, "e")], vec!["e".into()]).map(|(a, _)| a.len()), Some(1), "nothing shown yet");
     }
 
     #[test]

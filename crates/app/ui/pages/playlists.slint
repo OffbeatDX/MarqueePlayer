@@ -1,6 +1,7 @@
 // Playlists: the list of them, and one playlist's page.
 
 import { Theme } from "../theme.slint";
+import { PlaylistRow } from "../types.slint";
 import { Nav, Playlists, Actions } from "../stores.slint";
 import { AutoFlickable } from "../autoscroll.slint";
 import { Icon, Icons, IconButton, TextButton, LineField, FocusRing, FocusTarget } from "../widgets.slint";
@@ -10,6 +11,8 @@ import { LongTrackList } from "../lists.slint";
 
 export component PlaylistsPage inherits Rectangle {
     private property <string> new-name;
+    private property <string> filter;
+    private property <[PlaylistRow]> shown: Actions.matching-playlists(Playlists.list, root.filter);
     AutoFlickable {
         content-y <=> Nav.page-scroll;
         content-height: col.preferred-height;
@@ -18,7 +21,19 @@ export component PlaylistsPage inherits Rectangle {
             padding-top: Theme.page-top;
             padding-bottom: Theme.bar-height + 32px;
             spacing: 20px;
-            Text { text: @tr("Playlists"); font-size: Theme.font-display; font-weight: 800; color: Theme.text; }
+            HorizontalLayout {
+                Text { text: @tr("Playlists"); font-size: Theme.font-display; font-weight: 800; color: Theme.text; }
+                VerticalLayout {
+                    alignment: center;
+                    LineField {
+                        width: 220px;
+                        text <=> root.filter;
+                        placeholder: @tr("Filter playlists");
+                        edited => { Nav.page-scroll = 0px; }
+                        escape => { root.filter = ""; }
+                    }
+                }
+            }
             HorizontalLayout {
                 spacing: 10px;
                 alignment: start;
@@ -63,13 +78,13 @@ export component PlaylistsPage inherits Rectangle {
                     for m in Playlists.import-missing: Text { text: m; font-size: Theme.font-small; color: Theme.text-dim; wrap: word-wrap; }
                 }
             }
-            if Playlists.list.length == 0: Text {
-                text: @tr("No playlists yet.");
+            if root.shown.length == 0: Text {
+                text: Playlists.list.length == 0 ? @tr("No playlists yet.") : @tr("No results for “{}”", root.filter);
                 font-size: Theme.font-body;
                 color: Theme.text-dim;
                 wrap: word-wrap;
             }
-            for p in Playlists.list: Rectangle {
+            for p in root.shown: Rectangle {
                 height: 56px;
                 border-radius: Theme.radius-control;
                 background: pta.has-hover ? Theme.hover : transparent;

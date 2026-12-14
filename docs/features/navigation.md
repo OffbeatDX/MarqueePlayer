@@ -27,6 +27,8 @@ left out still opens from its key or links.
 - **Artists** lists every album artist; an artist's page has their albums, the albums they
   appear on and their most played tracks.
 - **Genres** and **Labels** open their albums.
+- **Artists**, **Genres**, **Labels** and **Playlists** have name filters. Type part of a name
+  to narrow the list. Case and accents are ignored. Esc clears the filter.
 - Names sort in natural order ("Vol. 2" before "Vol. 10"), case ignored.
 - **Search** ignores case and accents ("beyonce" finds "Beyoncé") and finds featured artists.
   **See all** opens a section in full.

@@ -99,12 +99,14 @@ pub fn install(log: PathBuf) {
 /// send it.
 pub fn message(what: &str) -> String {
     let log = LOG.get().map(|p| p.display().to_string()).unwrap_or_else(|| tr!("marquee-player.log in the app's data folder"));
-    format!(
-        "{what}\n\nMarquee Player has to close. Your library, playlists and settings are kept.\n\n\
-         What happened is written in its log:\n{log}\n\
+    tr!(
+        "{}\n\nMarquee Player has to close. Your library, playlists and settings are kept.\n\n\
+         What happened is written in its log:\n{}\n\
          (When Marquee Player starts again, this log is kept as marquee-player.previous.log.)\n\n\
          To report it: start Marquee Player again, open Settings > About and press \u{201c}Copy diagnostics\u{201d}, \
-         then paste that into an issue on the project's page (Settings > About gives its address)."
+         then paste that into an issue on the project's page (Settings > About gives its address).",
+        what,
+        log
     )
 }
 

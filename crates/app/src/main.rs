@@ -106,22 +106,25 @@ fn run() {
     // write to is said, not swapped for the profile (`edition`).
     // Every other edition too: a data folder it cannot write to (permissions, a full or
     // read-only disk) is said at start, rather than settings and plays quietly not being kept.
-    let unwritable = match edition::get().portable() {
-        Some(p) if !paths::Paths::overridden() => edition::check_writable(&paths).err().map(|e| edition::not_writable_message(p, &e)),
-        _ => edition::check_writable(&paths).err().map(|e| {
-            format!(
-                "Marquee Player cannot write to the folder where it keeps your library and settings:\n{e}\n\n\
-                 Check that the folder is not read-only and that you may change it (and that the disk is not full), then start Marquee Player again."
-            )
-        }),
-    };
+    let unwritable = edition::check_writable(&paths).err();
     if unwritable.is_none() {
         paths.ensure();
     }
     // To stderr until this is known to be the instance that runs: a second launch must not
     // rewrite the log of the one it hands over to.
     logging::init();
-    if let Some(message) = unwritable {
+    if let Some(e) = unwritable {
+        // In the system's language (or the benches', MP_LANG): the settings, which may name
+        // another, are not read from a folder that is not as it should be.
+        language::init(&std::env::var("MP_LANG").unwrap_or_default());
+        let message = match edition::get().portable() {
+            Some(p) if !paths::Paths::overridden() => edition::not_writable_message(p, &e),
+            _ => tr!(
+                "Marquee Player cannot write to the folder where it keeps your library and settings:\n{}\n\n\
+                 Check that the folder is not read-only and that you may change it (and that the disk is not full), then start Marquee Player again.",
+                e
+            ),
+        };
         log::error!("{message}");
         crash::show(&message);
         std::process::exit(1);
@@ -483,18 +486,25 @@ fn open_database(path: &std::path::Path) -> Option<rusqlite::Connection> {
         None => String::new(),
     };
     let text = match library::db::problem(&e) {
-        OpenProblem::Newer { found } => format!(
-            "This library was last opened by a newer version of Marquee Player (its database is format {found}; this version reads up to {}).\n\n\
-             Start the newer version again, or, to go back to this version, see \u{201c}To go back\u{201d} in the README.{backup_note}\n\nThe library: {file}",
-            library::db::SCHEMA_VERSION
+        OpenProblem::Newer { found } => {
+            let what = tr!(
+                "This library was last opened by a newer version of Marquee Player (its database is format {}; this version reads up to {}).\n\n\
+                 Start the newer version again, or, to go back to this version, see \u{201c}To go back\u{201d} in the README.",
+                found,
+                library::db::SCHEMA_VERSION
+            );
+            format!("{what}{backup_note}\n\n{}", tr!("The library: {}", file))
+        }
+        OpenProblem::Busy => tr!(
+            "Another program is using the library database, so Marquee Player cannot open it:\n{}\n\n\
+             Close that program (another copy of Marquee Player using the same folder, or a backup or sync tool working on it) and start Marquee Player again.",
+            file
         ),
-        OpenProblem::Busy => format!(
-            "Another program is using the library database, so Marquee Player cannot open it:\n{file}\n\n\
-             Close that program (another copy of Marquee Player using the same folder, or a backup or sync tool working on it) and start Marquee Player again."
-        ),
-        OpenProblem::ReadOnly(why) => format!(
-            "Marquee Player cannot write to its library database ({why}):\n{file}\n\n\
-             Check that the file and its folder are not read-only and that you may change them, then start Marquee Player again."
+        OpenProblem::ReadOnly(why) => tr!(
+            "Marquee Player cannot write to its library database ({}):\n{}\n\n\
+             Check that the file and its folder are not read-only and that you may change them, then start Marquee Player again.",
+            why,
+            file
         ),
         OpenProblem::Full => tr!("The disk holding Marquee Player's library is full:\n{}\n\nMake some room on it and start Marquee Player again.", file),
         OpenProblem::Damaged(why) => {
@@ -930,6 +940,8 @@ fn wire(app: &AppWindow) {
         state::with(|st| views::open_artist(st, &name));
     });
     a.on_first_track_at(rows::first_track_at);
+    a.on_matching_groups(views::matching_groups);
+    a.on_matching_playlists(views::matching_playlists);
     a.on_artist_links(|kind, id, shown| {
         let links = state::with(|st| views::artist_links(st, &kind, id, &shown)).unwrap_or_default();
         slint::ModelRc::new(slint::VecModel::from(links))
@@ -951,25 +963,26 @@ fn wire(app: &AppWindow) {
     // Albums.
     a.on_play_album(|id| {
         state::with(|st| {
-            let tracks = query::album_tracks(&st.db, i64::from(id)).unwrap_or_default();
+            let Some(tracks) = views::album_tracks(st, i64::from(id)) else { return };
             playback::play_tracks(st, tracks, 0);
         });
     });
     a.on_shuffle_album(|id| {
         state::with(|st| {
-            let tracks = query::album_tracks(&st.db, i64::from(id)).unwrap_or_default();
+            let Some(tracks) = views::album_tracks(st, i64::from(id)) else { return };
             playback::shuffle_tracks(st, tracks);
         });
     });
     a.on_enqueue_album(|id, next| {
         state::with(|st| {
-            let tracks = query::album_tracks(&st.db, i64::from(id)).unwrap_or_default();
+            let Some(tracks) = views::album_tracks(st, i64::from(id)) else { return };
             playback::enqueue(st, tracks, next);
         });
     });
     a.on_add_album_to_playlist(|album, pid| {
         state::with(|st| {
-            let ids: Vec<i64> = query::album_tracks(&st.db, i64::from(album)).unwrap_or_default().iter().map(|t| t.id).collect();
+            let Some(tracks) = views::album_tracks(st, i64::from(album)) else { return };
+            let ids: Vec<i64> = tracks.iter().map(|t| t.id).collect();
             if let Err(e) = query::add_to_playlist(&st.db, i64::from(pid), &ids) {
                 return views::not_written(st, &tr!("Could not add to the playlist"), &e);
             }
@@ -1567,7 +1580,7 @@ fn wire(app: &AppWindow) {
         let at = at.max(0) as usize;
         state::with(|st| match payload {
             dnd::Payload::Album(id) => {
-                let tracks = query::album_tracks(&st.db, id).unwrap_or_default();
+                let Some(tracks) = views::album_tracks(st, id) else { return };
                 playback::queue_insert(st, at, tracks);
             }
             // A dragged row carries the rows chosen with it (selected.rs).

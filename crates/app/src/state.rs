@@ -89,10 +89,11 @@ pub struct Models {
 }
 
 /// The Albums page: every album in the chosen order, each with its folded title and
-/// artist for the quick filter, which narrows it without asking the database again.
+/// artist for the quick filter, which narrows it without asking the database again. The page's
+/// model shares the albums (`AlbumModel::show`).
 #[derive(Default)]
 pub struct GridState {
-    pub all: Vec<library::Album>,
+    pub all: Rc<Vec<library::Album>>,
     pub keys: Vec<String>,
     pub filter: String,
 }

@@ -24,7 +24,7 @@ pub fn format_time(secs: f64) -> String {
 
 /// Rows waiting for covers, shared by the models below.
 #[derive(Default)]
-struct Waiting(RefCell<HashMap<String, Vec<usize>>>);
+struct Waiting(RefCell<HashMap<String, HashSet<usize>>>);
 
 impl Waiting {
     fn cover(&self, stem: Option<&str>, row: usize) -> Image {
@@ -32,13 +32,13 @@ impl Waiting {
         match covers::get(stem, Kind::Thumb) {
             Some(img) => img,
             None => {
-                self.0.borrow_mut().entry(stem.to_owned()).or_default().push(row);
+                self.0.borrow_mut().entry(stem.to_owned()).or_default().insert(row);
                 Image::default()
             }
         }
     }
 
-    fn take(&self, stem: &str) -> Vec<usize> {
+    fn take(&self, stem: &str) -> HashSet<usize> {
         self.0.borrow_mut().remove(stem).unwrap_or_default()
     }
 
@@ -304,6 +304,12 @@ impl Selectable for TrackModel {
 }
 
 impl CoverListener for TrackModel {
+    fn cover_failed(&self, stem: &str, kind: Kind) {
+        if kind == Kind::Thumb {
+            self.waiting.take(stem);
+        }
+    }
+
     fn cover_ready(&self, stem: &str, kind: Kind) {
         if kind != Kind::Thumb {
             return;
@@ -415,6 +421,12 @@ impl Selectable for QueueModel {
 }
 
 impl CoverListener for QueueModel {
+    fn cover_failed(&self, stem: &str, kind: Kind) {
+        if kind == Kind::Thumb {
+            self.waiting.take(stem);
+        }
+    }
+
     fn cover_ready(&self, stem: &str, kind: Kind) {
         if kind != Kind::Thumb {
             return;
@@ -434,6 +446,18 @@ impl CoverListener for QueueModel {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn repeated_thumbnail_requests_wait_once_and_failure_releases_the_rows() {
+        let rows = TrackModel::new(true);
+        for i in [3, 5, 3, 3] {
+            rows.waiting.cover(Some("not-in-cache"), i);
+        }
+        rows.cover_failed("not-in-cache", Kind::Full);
+        assert_eq!(rows.waiting.0.borrow()["not-in-cache"].len(), 2);
+        rows.cover_failed("not-in-cache", Kind::Thumb);
+        assert!(rows.waiting.0.borrow().is_empty());
+    }
 
     #[test]
     fn album_scroll_maps_disc_headings_and_track_boundaries() {

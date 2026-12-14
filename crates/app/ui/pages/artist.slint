@@ -9,7 +9,7 @@ import { CoverGrid, TrackList } from "../lists.slint";
 // ---- Artist --------------------------------------------------------------------
 
 export component ArtistPageView inherits Rectangle {
-    AutoFlickable {
+    flick := AutoFlickable {
         content-y <=> Nav.page-scroll;
         content-height: col.preferred-height;
         col := VerticalLayout {
@@ -27,15 +27,28 @@ export component ArtistPageView inherits Rectangle {
                 SectionTitle { text: @tr("Top tracks"); }
                 TrackList { tracks: ArtistPage.top; ctx: "artist"; show-cover: true; show-album: true; label: @tr("Top tracks"); }
             }
-            if ArtistPage.albums.length > 0: VerticalLayout {
+            // Only the covers on screen are made (`windowed`): the part of the page shown, in each
+            // grid's coordinates.
+            if ArtistPage.albums.length > 0: own := VerticalLayout {
                 spacing: 16px;
                 SectionTitle { text: @tr("Albums"); }
-                CoverGrid { albums: ArtistPage.albums; }
+                CoverGrid {
+                    albums: ArtistPage.albums;
+                    windowed: true;
+                    view-top: -Nav.page-scroll - col.y - own.y - self.y;
+                    view-height: flick.height;
+                }
             }
-            if ArtistPage.appears.length > 0: VerticalLayout {
+            if ArtistPage.appears.length > 0: appears := VerticalLayout {
                 spacing: 16px;
                 SectionTitle { text: @tr("Appears on"); }
-                CoverGrid { albums: ArtistPage.appears; label: @tr("Appears on"); }
+                CoverGrid {
+                    albums: ArtistPage.appears;
+                    label: @tr("Appears on");
+                    windowed: true;
+                    view-top: -Nav.page-scroll - col.y - appears.y - self.y;
+                    view-height: flick.height;
+                }
             }
         }
     }

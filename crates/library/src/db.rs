@@ -501,6 +501,14 @@ pub fn open(path: &Path) -> rusqlite::Result<Connection> {
     Ok(conn)
 }
 
+/// Background readers share the existing WAL. Only startup may create a library.
+pub fn open_reader(path: &Path) -> rusqlite::Result<Connection> {
+    let conn = Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    conn.busy_timeout(std::time::Duration::from_secs(5))?;
+    crate::fold::register(&conn)?;
+    Ok(conn)
+}
+
 /// A connection of this process is waiting for another's write transaction to end (`busy`).
 static WAITING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
@@ -746,6 +754,19 @@ pub fn now() -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn background_reader_only_opens_existing_libraries_and_sees_committed_writes() {
+        let tmp = crate::testdir::TestDir::new("reader");
+        let path = tmp.join("library.db");
+        assert!(open_reader(&path).is_err());
+        assert!(!path.exists());
+        let writer = open(&path).unwrap();
+        let reader = open_reader(&path).unwrap();
+        writer.execute("INSERT INTO playlists (id, name, created_at) VALUES (1, 'Mix', 1)", []).unwrap();
+        assert_eq!(reader.query_row("SELECT name FROM playlists WHERE id = 1", [], |row| row.get::<_, String>(0)).unwrap(), "Mix");
+        assert!(reader.execute("DELETE FROM playlists", []).is_err());
+    }
 
     /// A schema-3 database with plays, favourites and a playlist, as an existing user's
     /// library.db is, migrates to the current schema with all of it intact.

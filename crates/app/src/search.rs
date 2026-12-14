@@ -51,30 +51,23 @@ impl Searcher {
                     keep(newer);
                 }
                 if conn.is_none() {
-                    match library::db::open(&db) {
+                    match library::db::open_reader(&db) {
                         Ok(c) => conn = Some(c),
                         Err(e) => log::error!("search: cannot open the library ({e})"),
                     }
                 }
-                let run = |q: &str, f: &dyn Fn(&rusqlite::Connection) -> rusqlite::Result<SearchResults>| -> SearchResults {
-                    match conn.as_ref().map(f) {
-                        Some(Ok(r)) => r,
-                        Some(Err(e)) => {
-                            log::warn!("search {q:?}: {e}");
-                            SearchResults::default()
-                        }
-                        None => SearchResults::default(),
-                    }
+                let run = |f: &dyn Fn(&rusqlite::Connection) -> rusqlite::Result<SearchResults>| {
+                    conn.as_ref().ok_or_else(|| "search connection unavailable".to_owned()).and_then(|c| f(c).map_err(|e| e.to_string()))
                 };
                 // The click first: typing can wait the few milliseconds.
                 if let Some((id, q, kind)) = section {
                     let t = std::time::Instant::now();
-                    let results = run(&q, &|c| library::query::search_section(c, &q, kind, usize::MAX));
+                    let results = run(&|c| library::query::search_section(c, &q, kind, usize::MAX));
                     log::debug!("search all {kind:?} {q:?}: {:.1} ms", t.elapsed().as_secs_f64() * 1000.0);
                     state::post(move |st| views::show_search_all(st, id, kind, q, results));
                 }
                 if let Some((id, q)) = search {
-                    let results = run(&q, &|c| library::query::search(c, &q, LIMIT));
+                    let results = run(&|c| library::query::search(c, &q, LIMIT));
                     state::post(move |st| views::show_search(st, id, results));
                 }
             }

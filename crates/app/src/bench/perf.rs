@@ -379,12 +379,15 @@ fn enter(st: &Rc<State>, app: &AppWindow, scene: Scene, scroller: &Rc<Timer>) {
             app.global::<Grid>().set_content_y(0.0);
             // Up and down between the top and a little short of the end (never more than
             // 4,000 px), at 2,400 px a second: new rows, and their covers, on every frame.
-            let n = app.global::<Grid>().get_count().max(0) as usize;
-            let reach = super::grid_max_scroll(app, n).clamp(1.0, 4000.0);
             let weak = app.as_weak();
-            let start = Instant::now();
+            let mut motion = None;
             scroller.start(TimerMode::Repeated, Duration::from_millis(1), move || {
                 if let Some(app) = weak.upgrade() {
+                    // The initial album query runs in the background. Calculate the distance
+                    // once the rows arrive, otherwise a cold grid scrolls only one pixel.
+                    let n = app.global::<Grid>().get_count().max(0) as usize;
+                    if n == 0 { return }
+                    let (start, reach) = *motion.get_or_insert_with(|| (Instant::now(), super::grid_max_scroll(&app, n).clamp(1.0, 4000.0)));
                     let d = (start.elapsed().as_secs_f32() * 2400.0) % (2.0 * reach);
                     app.global::<Grid>().set_content_y(-(if d > reach { 2.0 * reach - d } else { d }));
                 }

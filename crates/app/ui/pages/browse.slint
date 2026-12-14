@@ -43,6 +43,10 @@ component AlbumGridView inherits Rectangle {
     in property <string> title;
     in property <string> subtitle;
     in property <[AlbumCard]> albums;
+    in property <[int]> matches;
+    in property <bool> filtered;
+    changed filtered => { root.cursor = 0; }
+    changed matches => { root.cursor = 0; }
     in property <int> count;
     in property <bool> random;
     // What the tiles are: "album", "artist" (round) or "group" (a genre or a label).
@@ -70,7 +74,7 @@ component AlbumGridView inherits Rectangle {
         }
     }
     function activate() {
-        Tiles.open(root.kind, root.albums[root.at]);
+        Tiles.open(root.kind, root.albums[root.filtered ? root.matches[root.at] : root.at]);
     }
     VerticalLayout {
         Rectangle {
@@ -128,7 +132,7 @@ component AlbumGridView inherits Rectangle {
                     if ListKeys.enter(ev) { root.activate(); return accept; }
                     if ListKeys.menu-key(ev) {
                         if root.kind == "album" {
-                            Actions.menu-request-keys("album", "", 0, root.albums[root.at].id,
+                            Actions.menu-request-keys("album", "", 0, root.albums[root.filtered ? root.matches[root.at] : root.at].id,
                                 self.absolute-position.x + Theme.page-margin + mod(root.at, root.cols) * root.step + Theme.cover-size / 2,
                                 self.absolute-position.y + floor(root.at / root.cols) * root.row-h + root.scroll + Theme.cover-size / 2);
                         }
@@ -161,7 +165,7 @@ component AlbumGridView inherits Rectangle {
                         // Room for the focus ring and the hover lift.
                         y: 4px;
                         visible: idx < root.count;
-                        album: idx < root.count ? root.albums[idx] : { id: -1 };
+                        album: idx < root.count ? root.albums[root.filtered ? root.matches[idx] : idx] : { id: -1 };
                         index: idx;
                         group: root.kind != "album";
                         round: root.kind == "artist";
@@ -199,7 +203,7 @@ export component AlbumsPage inherits Rectangle {
         albums: Grid.albums;
         count: Grid.count;
         scroll <=> Grid.content-y;
-        empty-text: Grid.filter != "" ? @tr("No albums match “{}”", Grid.filter) : "";
+        empty-text: Grid.reading ? @tr("Reading…") : Grid.filter != "" ? @tr("No albums match “{}”", Grid.filter) : "";
         // Narrows the grid as you type (title, artist); Enter goes to the covers, Esc clears.
         VerticalLayout {
             alignment: center;
@@ -249,27 +253,58 @@ export component ShelfAllPage inherits Rectangle {
 
 // Every album artist (or an artist search in full), each with a cover of one of theirs.
 export component ArtistsPage inherits Rectangle {
-    AlbumGridView {
+    private property <string> filter;
+    view := AlbumGridView {
         title: Browse.artists-title;
-        subtitle: @tr("{n} artist" | "{n} artists" % Browse.artists-count);
+        changed title => { root.filter = ""; }
+        subtitle: @tr("{n} artist" | "{n} artists" % self.count);
         albums: Browse.artists;
-        count: Browse.artists-count;
+        filtered: root.filter != "";
+        matches: self.filtered ? Actions.matching-groups(Browse.artist-keys, root.filter) : [];
+        count: self.filtered ? self.matches.length : Browse.artists-count;
+        empty-text: self.filtered ? @tr("No results for “{}”", root.filter) : "";
         kind: "artist";
         scroll <=> Nav.page-scroll;
+        VerticalLayout {
+            alignment: center;
+            LineField {
+                width: 220px;
+                text <=> root.filter;
+                placeholder: @tr("Filter artists");
+                edited => { view.scroll = 0px; }
+                accepted => { view.focus-grid(); }
+                escape => { root.filter = ""; view.scroll = 0px; }
+            }
+        }
     }
 }
 
 // Genres, or labels: each opens its albums.
 export component GroupsPage inherits Rectangle {
     in property <bool> labels;
-    AlbumGridView {
+    private property <string> filter;
+    view := AlbumGridView {
         title: root.labels ? @tr("Labels") : @tr("Genres");
-        subtitle: root.labels ? @tr("{n} label" | "{n} labels" % Browse.groups-count) : @tr("{n} genre" | "{n} genres" % Browse.groups-count);
+        changed title => { root.filter = ""; }
+        subtitle: root.labels ? @tr("{n} label" | "{n} labels" % self.count) : @tr("{n} genre" | "{n} genres" % self.count);
         albums: Browse.groups;
-        count: Browse.groups-count;
+        filtered: root.filter != "";
+        matches: self.filtered ? Actions.matching-groups(Browse.group-keys, root.filter) : [];
+        count: self.filtered ? self.matches.length : Browse.groups-count;
         kind: "group";
         scroll <=> Nav.page-scroll;
-        empty-text: root.labels ? @tr("No album has a label tag.") : @tr("No album has a genre tag.");
+        empty-text: self.filtered ? @tr("No results for “{}”", root.filter) : root.labels ? @tr("No album has a label tag.") : @tr("No album has a genre tag.");
+        VerticalLayout {
+            alignment: center;
+            LineField {
+                width: min(210px, root.width * 0.24);
+                text <=> root.filter;
+                placeholder: root.labels ? @tr("Filter labels") : @tr("Filter genres");
+                edited => { view.scroll = 0px; }
+                accepted => { view.focus-grid(); }
+                escape => { root.filter = ""; view.scroll = 0px; }
+            }
+        }
         VerticalLayout {
             alignment: center;
             HorizontalLayout {

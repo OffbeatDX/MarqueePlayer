@@ -105,6 +105,16 @@ export component CoverGrid inherits Rectangle {
         : min(root.max-rows, floor(root.albums.length / root.cols)) * root.cols;
     private property <int> cursor;
     private property <int> at: min(root.cursor, root.shown - 1);
+    // A grid in a page that scrolls (an artist's albums, a great many for some): the part of it
+    // on screen, in its own coordinates. Only the tiles of those rows, and of a row either side,
+    // are made; they are made again as the page scrolls. Not windowed: every tile shown.
+    in property <bool> windowed;
+    in property <length> view-top;
+    in property <length> view-height;
+    private property <int> rows: ceil(root.shown / root.cols);
+    private property <int> first-row: root.windowed ? max(0, floor(root.view-top / root.row-h) - 1) : 0;
+    private property <int> last-row: root.windowed ? min(root.rows - 1, floor((root.view-top + root.view-height) / root.row-h) + 1) : root.rows - 1;
+    private property <int> made: max(0, (root.last-row - root.first-row + 1) * root.cols);
     height: ceil(shown / cols) * row-h;
     accessible-role: AccessibleRole.list;
     accessible-label: root.label;
@@ -140,17 +150,19 @@ export component CoverGrid inherits Rectangle {
             if reason == FocusReason.tab-navigation { root.reveal(); }
         }
     }
-    for album[i] in albums: AlbumTile {
-        x: mod(i, root.cols) * root.step;
-        y: floor(i / root.cols) * root.row-h;
-        visible: i < root.shown;
+    // Read by index, as `AlbumGridView` does: a cover that comes in redraws its tile alone.
+    for k in root.made: AlbumTile {
+        property <int> idx: root.first-row * root.cols + k;
+        x: mod(idx, root.cols) * root.step;
+        y: floor(idx / root.cols) * root.row-h;
+        visible: idx < root.shown;
         size: root.size;
-        album: album;
-        index: i;
-        focused: fs.has-focus && i == root.at;
-        open => { Actions.open-album(album.id); }
-        play => { Actions.play-album(album.id); }
-        open-artist => { Actions.open-artist(album.artist); }
+        album: idx < root.shown ? root.albums[idx] : { id: -1 };
+        index: idx;
+        focused: fs.has-focus && idx == root.at;
+        open => { Actions.open-album(self.album.id); }
+        play => { Actions.play-album(self.album.id); }
+        open-artist => { Actions.open-artist(self.album.artist); }
     }
 }
 

@@ -579,7 +579,12 @@ fn show(st: &Rc<State>, entries: Vec<Entry>, x: f32, y: f32, from_keys: bool) {
     ANCHOR.with(|a| a.borrow_mut().take());
     crate::selected::menu_closed();
     // Only ordinary playlists can be added to: a smart one's tracks come from its rules.
-    let playlists: Vec<(String, i64)> = query::playlists(&st.db).unwrap_or_default().into_iter().filter(|p| !p.smart()).map(|p| (p.name, p.id)).collect();
+    let playlists = if entries.iter().any(|e| matches!(e, Entry::Playlists { .. })) {
+        use slint::Model;
+        app.global::<crate::Playlists>().get_list().iter().filter(|p| !p.smart).map(|p| (p.name.to_string(), i64::from(p.id))).collect()
+    } else {
+        Vec::new()
+    };
     let rows: Vec<MenuItemData> = entries.iter().map(menu_row).collect();
     let first_sub = entries.iter().position(has_sub);
     let checks = entries.iter().any(|e| matches!(e, Entry::Checked { .. }) || matches!(e, Entry::Choices { children, .. } if children.iter().any(|c| matches!(c, Entry::Checked { .. }))));
@@ -615,7 +620,10 @@ pub fn play_playlist(st: &Rc<State>, id: i64, shuffle: bool) {
         crate::playlists::smart::act(st, id, crate::playlists::smart::Act::Play { shuffle });
         return;
     }
-    let tracks = query::playlist_tracks(&st.db, id).unwrap_or_default();
+    let tracks = match query::playlist_tracks(&st.db, id) {
+        Ok(tracks) => tracks,
+        Err(e) => return views::read_failed(st, &tr!("Could not open the playlist"), &e),
+    };
     if shuffle {
         playback::shuffle_tracks(st, tracks);
     } else {
@@ -721,7 +729,10 @@ pub fn activate(st: &Rc<State>, i: i32, sub: i32) {
         Act::DuplicateSmart(id) => crate::playlists::smart::duplicate(st, Some(id)),
         Act::FreezeSmart(id) => crate::playlists::smart::freeze(st, id),
         Act::EnqueuePlaylist(id) => {
-            let tracks = query::playlist_tracks(&st.db, id).unwrap_or_default();
+            let tracks = match query::playlist_tracks(&st.db, id) {
+                Ok(tracks) => tracks,
+                Err(e) => return views::read_failed(st, &tr!("Could not open the playlist"), &e),
+            };
             playback::enqueue(st, tracks, false);
         }
         Act::OpenPlaylist(id) => views::open_playlist(st, i64::from(id)),

@@ -26,7 +26,7 @@ Each folder is one area; its `mod.rs` says what each file does.
 | File or folder | What |
 | --- | --- |
 | `main.rs`, `state.rs` | The window, the app state, and `wire`, which attaches every UI callback |
-| `views.rs`, `nav.rs` | Filling the pages from the library; the back/forward history |
+| `views.rs`, `nav.rs` | Filling the pages from the library (`views/reader.rs`: the Albums page and the browse indexes read off the UI thread); the back/forward history |
 | `playback.rs`, `queue.rs`, `ticker.rs`, `session.rs` | Queue and engine glue, the queue itself, how often the UI ticks, the session kept across restarts |
 | `covers.rs`, `rows.rs` | Covers decoded off the UI thread, lazily, within a memory budget; the track and queue models |
 | `selection.rs`, `selected.rs`, `dnd.rs` | Choosing several rows (the model, then the app's side); drag and drop |
