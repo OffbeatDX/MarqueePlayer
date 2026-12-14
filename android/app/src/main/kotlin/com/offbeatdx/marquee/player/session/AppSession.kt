@@ -26,13 +26,17 @@ object AppSession {
     /** Signed in (by the UI). [testServer] and debug builds are always read-only. */
     fun set(client: SubsonicClient) {
         AppLog.hide(client.credentials)
-        loaded = true
-        _client.value = client
+        synchronized(_client) {
+            _client.value = client
+            loaded = true
+        }
     }
 
     fun clear() {
-        loaded = true
-        _client.value = null
+        synchronized(_client) {
+            _client.value = null
+            loaded = true
+        }
     }
 
     /**
@@ -52,9 +56,15 @@ object AppSession {
                 null
             }
         }
-        c?.let { AppLog.hide(it.credentials) }
-        loaded = true
-        if (_client.value == null) _client.value = c
-        return _client.value
+        // A sign-out or new login during disk I/O takes precedence. The UI never
+        // needs to wait on the monitor held during the blocking session read.
+        return synchronized(_client) {
+            if (!loaded) {
+                c?.let { AppLog.hide(it.credentials) }
+                _client.value = c
+                loaded = true
+            }
+            _client.value
+        }
     }
 }

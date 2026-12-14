@@ -24,6 +24,7 @@ import com.offbeatdx.marquee.player.data.LyricsOffsetsStore
 import com.offbeatdx.marquee.player.settings.LibraryPrefs
 import com.offbeatdx.marquee.player.settings.UiSettings
 import com.offbeatdx.marquee.player.playback.MediaStores
+import com.offbeatdx.marquee.player.playback.QueueStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -129,6 +130,8 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         cleanup.start(
             listOf<Pair<String, suspend () -> Unit>>(
                 "session" to { withContext(Dispatchers.IO) { store.clear(); TestServerConfig.clear(app) } },
+                // Clear saved queue even when the playback service is stopped.
+                "queue" to { withContext(Dispatchers.IO) { QueueStore.of(app).clear() } },
                 // What was kept from this server goes with it.
                 "outbox" to { withContext(Dispatchers.IO) { Sync.clear() } }, // again: a write that raced the first
                 "library" to { Library.clear() },

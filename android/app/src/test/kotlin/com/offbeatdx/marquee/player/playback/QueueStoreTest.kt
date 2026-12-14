@@ -85,4 +85,13 @@ class QueueStoreTest {
         assertEquals(snapshots.last().second, store.load())
         assertFalse("temp file left behind", File(tmp.root, "queue.json.tmp").exists())
     }
+
+    @Test
+    fun writeFailureDoesNotThrowAndLogsError() {
+        val dirAsFile = tmp.newFolder("not-a-file")
+        val logs = mutableListOf<String>()
+        val store = QueueStore(dirAsFile, log = { logs += it })
+        assertFalse(store.save(queue("fail", 1_000)))
+        assertEquals(1, logs.size)
+    }
 }

@@ -24,7 +24,7 @@ class MediaButtons : MediaButtonReceiver() {
         private var queue: QueueStore? = null
 
         fun init(context: Context) {
-            queue = QueueStore(context)
+            queue = QueueStore.of(context)
         }
     }
 }

@@ -2,7 +2,6 @@ package com.offbeatdx.marquee.player.playback
 
 import com.offbeatdx.marquee.player.i18n.AppLanguage
 import com.offbeatdx.marquee.player.i18n.AppText
-import java.io.IOException
 import androidx.media3.extractor.metadata.icy.IcyInfo
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Metadata
@@ -152,7 +151,7 @@ class PlaybackService : MediaLibraryService() {
         widget = WidgetPusher(this, scope)
         source = SongSource(this, settings)
         source.onDecided = { id -> scope.launch { if (id == player.currentMediaItem?.mediaId) updateQualityExtra() } }
-        queueStore = QueueStore(this)
+        queueStore = QueueStore.of(this)
 
         eqProcessor.onReconfigureNeeded = { eqSink?.requestReconfigure() }
         player = ExoPlayer.Builder(this, EqAudioSink.Renderers(this, eqProcessor) { eqSink = it })
@@ -188,6 +187,7 @@ class PlaybackService : MediaLibraryService() {
         sessionPlayer.stationMetadata = ::stationMetadata
         sessionPlayer.stationOnAir = ::stationPlaying
         sessionPlayer.stationStep = ::stepStation
+        sessionPlayer.onChoice = ::dropPendingStation
         session = MediaLibrarySession.Builder(this, sessionPlayer, sessionCallback)
             .setSessionActivity(
                 PendingIntent.getActivity(
@@ -235,6 +235,7 @@ class PlaybackService : MediaLibraryService() {
             onFade = { fadeVolume = it; applyVolume() },
             onExpire = {
                 AppLog.i(TAG, "sleep timer: time is up, pausing")
+                dropPendingStation("sleep timer")
                 player.pause()
             },
         )
@@ -251,25 +252,30 @@ class PlaybackService : MediaLibraryService() {
 
         scope.launch {
             val saved = withContext(Dispatchers.IO) {
-                AppSession.ensureLoaded(this@PlaybackService)
+                val client = AppSession.ensureLoaded(this@PlaybackService)
                 MediaStores.healCacheOnce(this@PlaybackService)
-                queueStore.load()
+                if (client != null) queueStore.load() else null
             }
-            restoreIfEmpty(saved)
+            if (AppSession.current != null) restoreIfEmpty(saved)
             restored = true
             restoredOnce.complete(Unit)
         }
+        val initialSignedIn = AppSession.current != null
         scope.launch {
-            var signedIn = false
+            var signedIn = initialSignedIn
             AppSession.client.collect { c ->
                 if (c == null && signedIn) {
                     AppLog.i(TAG, "signed out: clearing the queue")
+                    pendingShuffleOrder = null
                     stopPeriodicSave()
                     saveJob?.cancel()
+                    dropPendingStation("signed out")
+                    endStation("signed out")
                     recovery.reset()
                     player.stop()
                     player.clearMediaItems()
                     prefetcher.stop()
+                    songs.evictAll()
                     auto.clear()
                     val seq = queueStore.nextSeq()
                     withContext(io) { queueStore.clear(seq) }
@@ -1029,6 +1035,7 @@ class PlaybackService : MediaLibraryService() {
         }
         val items = songs.map(SongItems::toMediaItem)
         if (player.mediaItemCount == 0) {
+            dropPendingStation("songs queued")
             player.setMediaItems(items)
             player.prepare()
             player.play()
@@ -1131,24 +1138,29 @@ class PlaybackService : MediaLibraryService() {
     private var stationTitle: IcyTitle.Now? = null
     private var stationFailures = 0
     private var stationRetry: Job? = null
+    /** The station chosen last, while its playlist is fetched: dropped by any later choice. */
+    private val stationChoice = LatestChoice(scope)
 
     private fun stationPlaying(): Boolean = Station.isStationId(player.currentMediaItem?.mediaId)
 
     /**
      * Plays [station] live, chosen by the user (a tap, Previous or Next): the queue is set aside where
      * it is (current song, position), to come back to. A directory station's play is counted there
-     * (its click), once for this choice; a reconnect never counts again.
+     * (its click), once for this choice; a reconnect never counts again. Any later choice (another
+     * station, a new queue, Stop) made while its playlist is fetched wins: it then never plays.
      */
     private fun playStation(station: Station) {
-        scope.launch {
-            restoredOnce.await()
-            val stream = try {
+        dropPendingStation("another station")
+        stationChoice.start(
+            work = {
+                restoredOnce.await()
                 withContext(Dispatchers.IO) { StationStreams.resolve(station) }
-            } catch (e: IOException) {
+            },
+            onFailure = { e ->
                 AppLog.w(TAG, "radio: couldn't open the station's playlist (${e.javaClass.simpleName})")
                 notice(AppText.get(R.string.notice_couldnt_reach, station.name))
-                return@launch
-            }
+            },
+        ) { stream ->
             StationDirectory.click(station)
             if (!stationPlaying()) aside = snapshot()
             stationRetry?.cancel()
@@ -1167,6 +1179,14 @@ class PlaybackService : MediaLibraryService() {
     }
 
     /**
+     * A later choice (another station, a new queue, Stop, sign-out): the station still opening, if
+     * any, won't play when its playlist comes.
+     */
+    private fun dropPendingStation(why: String) {
+        if (stationChoice.supersede()) AppLog.i(TAG, "radio: the station still opening is dropped ($why)")
+    }
+
+    /**
      * Previous or Next while a station plays: the station before or after it in Your stations (the
      * desktop's), round the end; the first or the last when the one on air isn't one of them.
      */
@@ -1182,6 +1202,7 @@ class PlaybackService : MediaLibraryService() {
 
     /** "Back to the queue": the station ends and the queue set aside plays on from where it was. */
     private fun backToQueue() {
+        dropPendingStation("back to the queue")
         val q = aside
         endStation("back to the queue")
         if (q == null) {
@@ -1439,6 +1460,7 @@ class PlaybackService : MediaLibraryService() {
             startIndex: Int,
             startPositionMs: Long,
         ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+            dropPendingStation("a new queue")
             endStation("a new queue")
             val single = mediaItems.singleOrNull()
             if (single != null && BrowseId.parse(single.mediaId) != null) {

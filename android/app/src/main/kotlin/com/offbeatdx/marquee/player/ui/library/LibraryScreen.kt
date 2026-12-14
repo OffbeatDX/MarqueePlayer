@@ -63,6 +63,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -94,6 +95,7 @@ import com.offbeatdx.marquee.player.offline.Downloads
 import com.offbeatdx.marquee.player.settings.LibraryPrefs
 import com.offbeatdx.marquee.player.ui.components.AlbumPlaceholderTile
 import com.offbeatdx.marquee.player.ui.components.AlbumTile
+import com.offbeatdx.marquee.player.ui.components.AlphabetIndex
 import com.offbeatdx.marquee.player.ui.components.AlphabetScroller
 import com.offbeatdx.marquee.player.ui.components.ArtistRow
 import com.offbeatdx.marquee.player.ui.components.FastScroller
@@ -523,6 +525,8 @@ private fun ArtistsList(vm: LibraryViewModel, favourites: Boolean, onOpenArtist:
         var i = 0
         sections.map { s -> i.also { i += 1 + s.artist.size } }
     }
+    // The letter on screen, TalkBack's value of the alphabet scroller.
+    val currentLetter by remember(headerAt) { derivedStateOf { AlphabetIndex.sectionAt(headerAt, list.firstVisibleItemIndex) } }
     Box(Modifier.fillMaxSize()) {
         LazyColumn(state = list, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp, end = 20.dp)) {
             for (section in sections) {
@@ -542,6 +546,7 @@ private fun ArtistsList(vm: LibraryViewModel, favourites: Boolean, onOpenArtist:
             onLetter = { i -> scope.launch { list.scrollToItem(headerAt[i]) } },
             onHeld = { held = it },
             modifier = Modifier.align(Alignment.CenterEnd).padding(vertical = 8.dp),
+            current = currentLetter,
         )
         held?.let { LetterBubble(it, Modifier.align(Alignment.Center)) }
     }

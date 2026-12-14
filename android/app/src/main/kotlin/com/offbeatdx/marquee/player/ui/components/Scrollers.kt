@@ -39,8 +39,13 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -50,6 +55,7 @@ import com.offbeatdx.marquee.player.ui.theme.Palette
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlin.math.roundToInt
 
 /**
  * A fast scroller for a grid of [total] cells: a thumb on the right edge that shows while the grid
@@ -167,15 +173,24 @@ fun FastScroller(
 
 /**
  * The letters down the right edge of a list: touching or dragging along them jumps to that letter,
- * with the letter shown large beside the finger.
+ * with the letter shown large beside the finger. For TalkBack it is one adjustable control, like a
+ * slider: its value is the letter [current] (the list's section on screen), and swiping up or down
+ * (or the volume keys) goes to the next or previous letter.
  */
 @Composable
-fun AlphabetScroller(letters: List<String>, onLetter: (Int) -> Unit, onHeld: (String?) -> Unit, modifier: Modifier = Modifier) {
+fun AlphabetScroller(
+    letters: List<String>,
+    onLetter: (Int) -> Unit,
+    onHeld: (String?) -> Unit,
+    modifier: Modifier = Modifier,
+    current: Int = 0,
+) {
     if (letters.size < 2) return
     val palette = Palette.current
     val jumpToLetter = stringResource(R.string.jump_to_letter)
     var height by remember { mutableIntStateOf(0) }
     var active by remember { mutableIntStateOf(-1) }
+    val at = current.coerceIn(0, letters.lastIndex)
     val density = LocalDensity.current
     Box(modifier.fillMaxHeight().width(28.dp)) {
         Column(
@@ -204,7 +219,17 @@ fun AlphabetScroller(letters: List<String>, onLetter: (Int) -> Unit, onHeld: (St
                         onHeld(null)
                     }
                 }
-                .semantics { contentDescription = jumpToLetter },
+                // One control, not a letter per line: the letters drawn are only its picture.
+                .clearAndSetSemantics {
+                    contentDescription = jumpToLetter
+                    stateDescription = letters[at]
+                    progressBarRangeInfo = AlphabetIndex.rangeInfo(at, letters.size)
+                    setProgress { value ->
+                        val i = AlphabetIndex.indexFor(value, letters.size)
+                        if (i != at) onLetter(i)
+                        true
+                    }
+                },
             verticalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceEvenly,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -223,6 +248,21 @@ fun AlphabetScroller(letters: List<String>, onLetter: (Int) -> Unit, onHeld: (St
             }
         }
     }
+}
+
+/** The alphabet scroller's sums, apart from Compose. */
+internal object AlphabetIndex {
+    /** The letters as a slider's range: one step per letter, at [index]. */
+    fun rangeInfo(index: Int, count: Int): ProgressBarRangeInfo =
+        ProgressBarRangeInfo(index.toFloat(), 0f..(count - 1).coerceAtLeast(0).toFloat(), steps = (count - 2).coerceAtLeast(0))
+
+    /** The letter a slider value asks for (an accessibility service sets values), within the list. */
+    fun indexFor(value: Float, count: Int): Int =
+        if (count <= 0 || value.isNaN()) 0 else value.roundToInt().coerceIn(0, count - 1)
+
+    /** The section on screen: the last whose header is at or above the first visible row. */
+    fun sectionAt(headerAt: List<Int>, firstVisible: Int): Int =
+        headerAt.indexOfLast { it <= firstVisible }.coerceAtLeast(0)
 }
 
 /** The big letter shown while the alphabet scroller is held, centred over the list. */

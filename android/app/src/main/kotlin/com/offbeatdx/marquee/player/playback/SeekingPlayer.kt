@@ -1,5 +1,6 @@
 package com.offbeatdx.marquee.player.playback
 
+import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.annotation.OptIn
 import androidx.media3.common.C
@@ -36,7 +37,58 @@ class SeekingPlayer(
     var stationOnAir: (() -> Boolean)? = null
     var stationStep: ((Int) -> Unit)? = null
 
+    /**
+     * A controller chose something a station still opening must not override: Stop, Pause, or
+     * another song or queue ([why] for the log).
+     */
+    var onChoice: ((why: String) -> Unit)? = null
+
     private fun station(): Boolean = stationOnAir?.invoke() == true && stationStep != null
+
+    override fun stop() {
+        onChoice?.invoke("stop")
+        super.stop()
+    }
+
+    override fun pause() {
+        onChoice?.invoke("pause")
+        super.pause()
+    }
+
+    override fun setPlayWhenReady(playWhenReady: Boolean) {
+        if (!playWhenReady) onChoice?.invoke("pause")
+        super.setPlayWhenReady(playWhenReady)
+    }
+
+    override fun setMediaItems(mediaItems: MutableList<MediaItem>, resetPosition: Boolean) {
+        onChoice?.invoke("a new queue")
+        super.setMediaItems(mediaItems, resetPosition)
+    }
+
+    override fun setMediaItems(mediaItems: MutableList<MediaItem>, startIndex: Int, startPositionMs: Long) {
+        onChoice?.invoke("a new queue")
+        super.setMediaItems(mediaItems, startIndex, startPositionMs)
+    }
+
+    override fun setMediaItem(mediaItem: MediaItem, resetPosition: Boolean) {
+        onChoice?.invoke("a new queue")
+        super.setMediaItem(mediaItem, resetPosition)
+    }
+
+    override fun setMediaItem(mediaItem: MediaItem, startPositionMs: Long) {
+        onChoice?.invoke("a new queue")
+        super.setMediaItem(mediaItem, startPositionMs)
+    }
+
+    override fun clearMediaItems() {
+        onChoice?.invoke("queue cleared")
+        super.clearMediaItems()
+    }
+
+    override fun seekToDefaultPosition(mediaItemIndex: Int) {
+        if (mediaItemIndex != exo.currentMediaItemIndex) onChoice?.invoke("another song")
+        super.seekToDefaultPosition(mediaItemIndex)
+    }
 
     override fun getMediaMetadata(): MediaMetadata {
         val m = super.getMediaMetadata()
@@ -92,6 +144,7 @@ class SeekingPlayer(
 
     override fun seekTo(mediaItemIndex: Int, positionMs: Long) {
         if (mediaItemIndex == exo.currentMediaItemIndex && onSeek(positionMs)) return
+        if (mediaItemIndex != exo.currentMediaItemIndex) onChoice?.invoke("another song")
         super.seekTo(mediaItemIndex, positionMs)
     }
 
@@ -109,22 +162,26 @@ class SeekingPlayer(
 
     override fun seekToNext() {
         if (station()) return stationStep!!(1)
+        onChoice?.invoke("next song")
         super.seekToNext()
     }
 
     override fun seekToNextMediaItem() {
         if (station()) return stationStep!!(1)
+        onChoice?.invoke("next song")
         super.seekToNextMediaItem()
     }
 
     override fun seekToPreviousMediaItem() {
         if (station()) return stationStep!!(-1)
+        onChoice?.invoke("previous song")
         super.seekToPreviousMediaItem()
     }
 
     /** ExoPlayer skips back a track at once in a live stream; a song restarts first, as usual. */
     override fun seekToPrevious() {
         if (station()) return stationStep!!(-1)
+        onChoice?.invoke("previous song")
         if (!needsHelp()) return super.seekToPrevious()
         if (exo.hasPreviousMediaItem() && exo.currentPosition <= exo.maxSeekToPreviousPosition) {
             exo.seekToPreviousMediaItem()
