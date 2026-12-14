@@ -160,7 +160,8 @@ fn retarget(instant: bool) {
         } else {
             a.config.fixed.0
         };
-        if instant || a.config.transition.is_zero() {
+        let still = a.app.upgrade().is_some_and(|app| app.global::<Theme>().get_reduced_motion());
+        if instant || still || a.config.transition.is_zero() {
             a.shown = target;
             a.from = target;
             a.to = target;

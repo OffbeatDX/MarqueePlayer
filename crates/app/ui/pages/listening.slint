@@ -126,7 +126,7 @@ component Card inherits Rectangle {
                 horizontal-stretch: 0;
                 spacing: 4px;
                 accessible-role: none;
-                Text { text: @tr("Fewer"); font-size: 12px; color: Theme.text-faint; vertical-alignment: center; }
+                Text { text: @tr("Fewer"); font-size: Theme.font-caption; color: Theme.text-faint; vertical-alignment: center; }
                 for k in 5: Rectangle {
                     y: (parent.height - self.height) / 2;
                     width: 14px;
@@ -134,7 +134,7 @@ component Card inherits Rectangle {
                     border-radius: 3px;
                     background: HeatLook.color((k + 0.5) / 5);
                 }
-                Text { text: @tr("More"); font-size: 12px; color: Theme.text-faint; vertical-alignment: center; }
+                Text { text: @tr("More"); font-size: Theme.font-caption; color: Theme.text-faint; vertical-alignment: center; }
             }
             if root.action != "": SmallButton {
                 y: (parent.height - self.height) / 2;
@@ -173,7 +173,7 @@ component Tile inherits Rectangle {
             spacing: 6px;
             alignment: start;
             Icon { y: (parent.height - self.height) / 2; glyph: root.icon(root.tile.glyph); width: 15px; height: 15px; color: Theme.text-faint; }
-            Text { text: root.tile.label; font-size: 12px; font-weight: 600; color: Theme.text-dim; overflow: elide; accessible-role: none; }
+            Text { text: root.tile.label; font-size: Theme.font-caption; font-weight: 600; color: Theme.text-dim; overflow: elide; accessible-role: none; }
         }
         // The number, and its unit ("h", "days") on the number's baseline: placed by the
         // fonts' ascents, so it sits the same on every system (aligning the boxes' bottoms
@@ -214,8 +214,8 @@ component Tile inherits Rectangle {
                 height: 16px;
                 color: Theme.text-faint;
             }
-            if root.tile.change != "": Text { text: root.tile.change; font-size: 12px; font-weight: 600; color: Theme.text-dim; vertical-alignment: center; accessible-role: none; }
-            Text { text: root.tile.note; font-size: 12px; color: Theme.text-faint; vertical-alignment: center; overflow: elide; accessible-role: none; }
+            if root.tile.change != "": Text { text: root.tile.change; font-size: Theme.font-caption; font-weight: 600; color: Theme.text-dim; vertical-alignment: center; accessible-role: none; }
+            Text { text: root.tile.note; font-size: Theme.font-caption; color: Theme.text-faint; vertical-alignment: center; overflow: elide; accessible-role: none; }
         }
     }
     if root.tile.tip != "": Tooltip { TipBubble { text: root.tile.tip; } }
@@ -250,7 +250,7 @@ component OverTime inherits Rectangle {
             width: root.pad-left - 8px;
             height: 16px;
             text: t;
-            font-size: 11px;
+            font-size: Theme.font-caption;
             color: Theme.text-faint;
             horizontal-alignment: right;
             vertical-alignment: center;
@@ -278,7 +278,7 @@ component OverTime inherits Rectangle {
         width: 48px;
         height: 16px;
         text: b.label;
-        font-size: 11px;
+        font-size: Theme.font-caption;
         color: root.hovered == i ? Theme.text : Theme.text-faint;
         horizontal-alignment: center;
         accessible-role: none;
@@ -294,7 +294,7 @@ component OverTime inherits Rectangle {
             y: -16px;
             text: @tr("average");
 
-            font-size: 11px;
+            font-size: Theme.font-caption;
             color: Theme.text-dim;
             accessible-role: none;
         }
@@ -302,7 +302,7 @@ component OverTime inherits Rectangle {
             x: parent.width + 8px;
             y: 1px;
             text: ListenStats.average-text;
-            font-size: 12px;
+            font-size: Theme.font-caption;
             font-weight: 700;
             color: Theme.text;
             accessible-role: none;
@@ -335,7 +335,7 @@ component OverTime inherits Rectangle {
             padding-top: 6px;
             padding-bottom: 6px;
             Text { text: bar.full; font-size: Theme.font-small; font-weight: 700; color: Theme.text; }
-            Text { text: bar.future ? @tr("Not yet") : bar.hours + " · " + bar.plays; font-size: 12px; color: Theme.text-dim; }
+            Text { text: bar.future ? @tr("Not yet") : bar.hours + " · " + bar.plays; font-size: Theme.font-caption; color: Theme.text-dim; }
         }
     }
 }
@@ -347,9 +347,9 @@ component BarTable inherits VerticalLayout {
     accessible-label: @tr("When you listened, {}", ListenStats.bars-unit);
     HorizontalLayout {
         height: 24px;
-        Text { text: @tr("Period"); font-size: 12px; font-weight: 700; color: Theme.text-dim; horizontal-stretch: 2; vertical-alignment: center; }
-        Text { text: @tr("Hours"); font-size: 12px; font-weight: 700; color: Theme.text-dim; horizontal-stretch: 1; vertical-alignment: center; }
-        Text { text: @tr("Plays"); font-size: 12px; font-weight: 700; color: Theme.text-dim; horizontal-stretch: 1; vertical-alignment: center; }
+        Text { text: @tr("Period"); font-size: Theme.font-caption; font-weight: 700; color: Theme.text-dim; horizontal-stretch: 2; vertical-alignment: center; }
+        Text { text: @tr("Hours"); font-size: Theme.font-caption; font-weight: 700; color: Theme.text-dim; horizontal-stretch: 1; vertical-alignment: center; }
+        Text { text: @tr("Plays"); font-size: Theme.font-caption; font-weight: 700; color: Theme.text-dim; horizontal-stretch: 1; vertical-alignment: center; }
     }
     for b in ListenStats.bars: Rectangle {
         height: b.future ? 0px : 24px;
@@ -358,9 +358,9 @@ component BarTable inherits VerticalLayout {
         accessible-label: b.full + ": " + b.hours + ", " + b.plays;
         Rectangle { y: parent.height - 1px; height: 1px; background: Theme.border; }
         HorizontalLayout {
-            Text { text: b.full; font-size: 12px; color: Theme.text-dim; horizontal-stretch: 2; vertical-alignment: center; accessible-role: none; }
-            Text { text: b.hours; font-size: 12px; color: Theme.text-dim; horizontal-stretch: 1; vertical-alignment: center; accessible-role: none; }
-            Text { text: b.plays; font-size: 12px; color: Theme.text-dim; horizontal-stretch: 1; vertical-alignment: center; accessible-role: none; }
+            Text { text: b.full; font-size: Theme.font-caption; color: Theme.text-dim; horizontal-stretch: 2; vertical-alignment: center; accessible-role: none; }
+            Text { text: b.hours; font-size: Theme.font-caption; color: Theme.text-dim; horizontal-stretch: 1; vertical-alignment: center; accessible-role: none; }
+            Text { text: b.plays; font-size: Theme.font-caption; color: Theme.text-dim; horizontal-stretch: 1; vertical-alignment: center; accessible-role: none; }
         }
     }
 }
@@ -382,7 +382,7 @@ component TableLink inherits Rectangle {
         Icon { y: (parent.height - self.height) / 2; glyph: Icons.queue; width: 14px; height: 14px; color: ta.has-hover || fs.has-focus ? Theme.text : Theme.text-faint; }
         Text {
             text: ListenStats.table-open ? @tr("Hide the table") : @tr("Show as a table");
-            font-size: 12px;
+            font-size: Theme.font-caption;
             vertical-alignment: center;
             color: ta.has-hover || fs.has-focus ? Theme.text : Theme.text-faint;
             accessible-role: none;
@@ -487,7 +487,7 @@ component AlbumCell inherits Rectangle {
             width: max(26px, rk.preferred-width + 14px);
             border-radius: 13px;
             background: HeatLook.badge;
-            rk := Text { text: root.item.rank; font-size: 13px; font-weight: 800; color: Theme.text; accessible-role: none; }
+            rk := Text { text: root.item.rank; font-size: Theme.font-small; font-weight: 800; color: Theme.text; accessible-role: none; }
         }
         ta := TouchArea {
             mouse-cursor: pointer;
@@ -514,7 +514,7 @@ component AlbumCell inherits Rectangle {
         y: root.size + 26px;
         width: root.size;
         text: root.item.sub;
-        font-size: 12px;
+        font-size: Theme.font-caption;
         color: Theme.text-dim;
         overflow: elide;
         accessible-role: none;
@@ -594,7 +594,7 @@ component Clock inherits Rectangle {
         x: root.label-w + h * (root.cell + root.gap);
         y: 0;
         text: h < 10 ? "0" + h : h;
-        font-size: 11px;
+        font-size: Theme.font-caption;
         color: Theme.text-faint;
         accessible-role: none;
     }
@@ -602,7 +602,7 @@ component Clock inherits Rectangle {
         x: 0;
         y: root.top + i * (root.cell-h + root.gap) + (root.cell-h - self.height) / 2;
         text: d;
-        font-size: 12px;
+        font-size: Theme.font-caption;
         color: Theme.text-faint;
         accessible-role: none;
     }
@@ -636,7 +636,7 @@ component Clock inherits Rectangle {
         border-color: Theme.border;
         drop-shadow-blur: 18px;
         drop-shadow-color: #00000099;
-        htip := Text { text: ListenStats.heat[root.hovered].text; font-size: 12px; color: Theme.text; }
+        htip := Text { text: ListenStats.heat[root.hovered].text; font-size: Theme.font-caption; color: Theme.text; }
     }
 }
 
@@ -748,7 +748,7 @@ component Hero inherits Rectangle {
                     width: crk.preferred-width + 16px;
                     border-radius: 11px;
                     background: HeatLook.badge;
-                    crk := Text { text: "#" + c.rank; font-size: 12px; font-weight: 700; color: Theme.text; accessible-role: none; }
+                    crk := Text { text: "#" + c.rank; font-size: Theme.font-caption; font-weight: 700; color: Theme.text; accessible-role: none; }
                 }
             }
         }
@@ -960,7 +960,7 @@ export component ListeningPage inherits Rectangle {
                     }
                     if ListenStats.genres.length == 0: Text {
                         text: @tr("No genre tags.");
-                        font-size: 12px;
+                        font-size: Theme.font-caption;
                         color: Theme.text-faint;
                         wrap: word-wrap;
                     }

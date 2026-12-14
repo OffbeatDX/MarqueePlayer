@@ -512,7 +512,7 @@ component SavingStage inherits StageKeys {
                 width: parent.width * clamp(Meta.progress, 0, 1);
                 border-radius: 3px;
                 background: Theme.accent;
-                animate width { duration: 150ms; }
+                animate width { duration: Theme.motion(150ms); }
             }
         }
         HorizontalLayout {

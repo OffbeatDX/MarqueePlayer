@@ -425,10 +425,10 @@ fn apply(app: &AppWindow, t: &ThemeFile) {
     });
     crate::tray::anim::set_fps(t.tray.fps);
     let ms = |v: u64| v as i64;
-    g.set_dur_hover(ms(t.motion.hover));
-    g.set_dur_sidebar(ms(t.motion.sidebar));
-    g.set_dur_page(ms(t.motion.page));
-    g.set_dur_backdrop(ms(t.motion.backdrop));
+    g.set_base_hover_time(ms(t.motion.hover));
+    g.set_base_sidebar_time(ms(t.motion.sidebar));
+    g.set_base_page_time(ms(t.motion.page));
+    g.set_base_backdrop_time(ms(t.motion.backdrop));
     g.set_sidebar_linger(ms(t.motion.sidebar_linger));
     g.set_bar_linger(ms(t.motion.bar_linger));
 }

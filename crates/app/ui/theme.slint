@@ -1,5 +1,4 @@
-// Design tokens. Rust overwrites every `in-out` value from theme.toml in the config
-// folder (hot-reloaded), so these defaults only matter until that file is read.
+// Design tokens. Rust supplies the colours from theme.toml (hot-reloaded).
 // Components use tokens, not literals. Deeper changes happen in source.
 export global Theme {
     // ---- Colour ------------------------------------------------------------
@@ -42,6 +41,8 @@ export global Theme {
     // ---- Type --------------------------------------------------------------
     in-out property <string> font-family: "Segoe UI Variable Text";
     in-out property <length> font-small: 13px;
+    // Badges and graph labels have less room than a line of secondary text.
+    out property <length> font-caption: max(12px, font-small - 1px);
     in-out property <length> font-body: 14px;
     in-out property <length> font-title: 16px;
     in-out property <length> font-heading: 22px;
@@ -77,11 +78,16 @@ export global Theme {
     // ---- Motion ------------------------------------------------------------
     // True when the OS asks for reduced motion (or MP_REDUCED_MOTION=1).
     in-out property <bool> reduced-motion: false;
-    in-out property <duration> dur-hover: 120ms;
-    in-out property <duration> dur-sidebar: 220ms;
+    public pure function motion(time: duration) -> duration { reduced-motion ? 0ms : time }
+    in-out property <duration> base-hover-time: 120ms;
+    in-out property <duration> base-sidebar-time: 220ms;
+    in-out property <duration> base-page-time: 180ms;
+    in-out property <duration> base-backdrop-time: 600ms;
+    out property <duration> dur-hover: motion(base-hover-time);
+    out property <duration> dur-sidebar: motion(base-sidebar-time);
     // Page change: the new page fades up and slides in this long. 0 turns it off.
-    in-out property <duration> dur-page: 180ms;
-    in-out property <duration> dur-backdrop: 600ms;
+    out property <duration> dur-page: motion(base-page-time);
+    out property <duration> dur-backdrop: motion(base-backdrop-time);
     // Sidebar stays open this long after the pointer leaves it.
     in-out property <duration> sidebar-linger: 250ms;
     // An auto-hiding player bar stays this long once nothing holds it up.

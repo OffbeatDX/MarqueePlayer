@@ -431,7 +431,7 @@ export component Cover inherits Rectangle {
             text: root.label;
             wrap: word-wrap;
             overflow: elide;
-            font-size: max(12px, root.size * 0.085);
+            font-size: max(Theme.font-small, root.size * 0.085);
             font-weight: 800;
             color: #ffffffd8;
             vertical-alignment: bottom;
@@ -1393,7 +1393,7 @@ export component ProgressLine inherits Rectangle {
         width: parent.width * clamp(root.value, 0, 1);
         border-radius: 2px;
         background: Theme.accent;
-        animate width { duration: 400ms; }
+        animate width { duration: Theme.motion(400ms); }
     }
 }
 

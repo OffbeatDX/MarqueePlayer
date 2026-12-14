@@ -14,6 +14,7 @@
 //! - Tab goes through its controls in order (previous, play, next, back to the full window,
 //!   keep on top, close, the seek line) and nothing else; Enter on play pauses and plays; the
 //!   arrows on the seek line seek; Space plays and pauses (the shortcuts as in the window);
+//! - a station in the strip, live and stopped, with no seek line in the Tab order;
 //!   Ctrl+B waits for the full window; the wheel's volume step and its note;
 //! - the pin off and on: the window's topmost state where the system tells it, settings.json;
 //! - Esc: the full window back at its exact placement and size (`mini-back.png`); the strip's
@@ -310,6 +311,39 @@ pub fn run() {
             playback::toggle_play(st);
         }
     });
+
+    // A station in the strip while the track's duration is still there. No connection is made.
+    step!(100, |_st, app, _r| {
+        let radio = app.global::<crate::Radio>();
+        radio.set_name("Marquee FM".into());
+        radio.set_initials("MF".into());
+        radio.set_title("On air".into());
+        radio.set_artist("The Quartet".into());
+        radio.set_live(true);
+        radio.set_on_air(true);
+        app.invoke_focus_shortcuts();
+    });
+    for live in [true, false] {
+        step!(100, move |_st, app, r| {
+            press(app, Key::Tab, &[Key::Shift]);
+            let last = app.global::<Chrome>().get_mini_focus();
+            check(r, "radio skips the seek line", last == "close", format!("live {live}, last control {last}"));
+            snapshot(app, if live { "mini-station-live" } else { "mini-station-stopped" });
+            app.invoke_focus_shortcuts();
+            let radio = app.global::<crate::Radio>();
+            radio.set_live(false);
+            if live {
+                radio.set_state("Stopped".into());
+            } else {
+                radio.set_on_air(false);
+                radio.set_state("".into());
+                radio.set_name("".into());
+                radio.set_initials("".into());
+                radio.set_title("".into());
+                radio.set_artist("".into());
+            }
+        });
+    }
 
     // ---- the keyboard ---------------------------------------------------------------------------
     for i in 0..8 {

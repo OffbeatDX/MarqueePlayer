@@ -2,6 +2,7 @@
 //! (`bench-settings.txt`):
 //!
 //! - every section at the window's size (`set-NN-<section>`);
+//! - reduced motion skips transitions while keeping pointer delays;
 //! - the states the section list marks: missing tracks held back (Library), Last.fm needing
 //!   a reconnect, Discord connected and refusing, the chosen output device away (Playback;
 //!   shown through the same calls the app
@@ -96,6 +97,17 @@ pub fn run() {
         line(r, format!("opened: {}", where_(st, app)));
     });
     all_sections(&mut steps, &r, "set");
+
+    step!(300, |_st, app, r| {
+        let t = app.global::<crate::Theme>();
+        let reduced = t.get_reduced_motion();
+        let delays = (t.get_sidebar_linger(), t.get_bar_linger());
+        t.set_reduced_motion(true);
+        let times = [t.get_dur_hover(), t.get_dur_page(), t.get_dur_sidebar(), t.get_dur_backdrop()];
+        crate::bench::verdict(&mut r.borrow_mut(), "reduced motion skips transitions and keeps the pointer delays",
+            times == [0; 4] && delays == (t.get_sidebar_linger(), t.get_bar_linger()), format!("{times:?}, {delays:?}"));
+        t.set_reduced_motion(reduced);
+    });
 
     // ---- states the list marks -------------------------------------------------------
     step!(300, |st, app, r| {

@@ -34,6 +34,14 @@ Settings > Interface > Interface size scales the whole window, 70% to 200% (70, 
   wheel; Linux touchpad pinches do nothing.
 - Kept across restarts; covers stay sharp at any size.
 
+## Reduced motion & mini player
+
+The player reads the desktop’s reduced motion setting at startup. Pages, sidebars, the player
+bar and the accent then change immediately. Long titles stay still and show in full in a
+tooltip. In the mini player, radio shows the station’s live or connection status in place of
+track time. Previous and Next change stations, Stop and Play leave and rejoin the live stream,
+and Tab skips seeking.
+
 ## Accent
 
 The accent colour follows the playing track's cover (its most prominent vivid hue, kept

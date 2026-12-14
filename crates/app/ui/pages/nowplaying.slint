@@ -80,7 +80,7 @@ component LyricsView inherits Rectangle {
     }
     list := AutoFlickable {
         content-height: col.preferred-height;
-        animate content-y { duration: list.autoscrolling ? 0ms : 360ms; easing: ease-out; }
+        animate content-y { duration: list.autoscrolling ? 0ms : Theme.motion(360ms); easing: ease-out; }
         flicked => { root.follow = false; }
         col := VerticalLayout {
             padding-top: 8px;
@@ -111,7 +111,7 @@ component LyricsView inherits Rectangle {
                     font-size: Lyrics.synced ? Theme.font-title : Theme.font-body;
                     font-weight: parent.sung ? 700 : 400;
                     color: !Lyrics.synced ? Theme.text : parent.sung ? Theme.accent : i < Lyrics.current ? Theme.text-faint : Theme.text-dim;
-                    animate color { duration: 200ms; }
+                    animate color { duration: Theme.motion(200ms); }
                 }
                 FocusRing { shown: fs.has-focus && i == root.cursor; radius: Theme.radius-control; inset: true; }
             }

@@ -132,7 +132,7 @@ component ResultRow inherits Rectangle {
                 border-color: root.s.unplayable != "" ? #f0a58a70 : Theme.border;
                 fmt := Text {
                     text: root.s.unplayable != "" ? @tr("{} · can\u{2019}t play", root.s.format) : root.s.format;
-                    font-size: 12px;
+                    font-size: Theme.font-small;
                     font-weight: 600;
                     color: root.s.unplayable != "" ? #f0a58a : Theme.text-dim;
                     overflow: elide;

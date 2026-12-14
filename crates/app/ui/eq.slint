@@ -45,7 +45,7 @@ component EqCurvePoint inherits Rectangle {
         background: Equalizer.on ? Theme.accent : Theme.text-faint;
         Text {
             text: root.label;
-            font-size: 11px;
+            font-size: Theme.font-caption;
             font-weight: 700;
             color: Theme.accent-text;
             accessible-role: none;
@@ -70,7 +70,7 @@ component EqPointTip inherits Rectangle {
     border-color: Theme.border;
     readout := Text {
         text: root.text;
-        font-size: 12px;
+        font-size: Theme.font-small;
         font-weight: 600;
         color: Theme.text;
         accessible-role: none;
@@ -107,7 +107,7 @@ component EqCurve inherits Rectangle {
             x: 4px;
             y: root.height - self.height - 4px;
             text: f.t;
-            font-size: 11px;
+            font-size: Theme.font-caption;
             color: Theme.text-faint;
             accessible-role: none;
         }
@@ -156,7 +156,7 @@ component EqCurve inherits Rectangle {
         t := Text {
             x: 2px;
             text: db > 0 ? "+" + db : db == 0 ? "0 dB" : "\u{2212}" + abs(db);
-            font-size: 11px;
+            font-size: Theme.font-caption;
             color: Theme.text-faint;
             accessible-role: none;
         }
@@ -265,7 +265,7 @@ component EqCurve inherits Rectangle {
         x: parent.width - self.width - 8px;
         y: 6px;
         text: @tr("\u{2014} with the preamp, {}", Equalizer.preamp);
-        font-size: 11px;
+        font-size: Theme.font-caption;
         color: Theme.text-faint;
         accessible-role: none;
     }
@@ -473,7 +473,7 @@ component EqBandEditor inherits Rectangle {
                     height: 22px;
                     border-radius: 11px;
                     background: Equalizer.on ? Theme.accent : Theme.text-faint;
-                    Text { text: root.band.number; font-size: 12px; font-weight: 700; color: Theme.accent-text; accessible-role: none; }
+                    Text { text: root.band.number; font-size: Theme.font-small; font-weight: 700; color: Theme.accent-text; accessible-role: none; }
                 }
             }
             TextButton {
@@ -732,7 +732,7 @@ component EqPreviewCurve inherits Rectangle {
         width: 1px;
         height: root.height;
         background: Theme.border;
-        Text { x: 4px; y: root.height - self.height - 4px; text: f.t; font-size: 11px; color: Theme.text-faint; accessible-role: none; }
+        Text { x: 4px; y: root.height - self.height - 4px; text: f.t; font-size: Theme.font-caption; color: Theme.text-faint; accessible-role: none; }
     }
     Path {
         width: root.width;
@@ -784,7 +784,7 @@ component EqPreviewCurve inherits Rectangle {
         height: t.preferred-height;
         border-radius: 3px;
         background: Theme.surface.with-alpha(0.75);
-        t := Text { x: 2px; text: db > 0 ? "+" + db : db == 0 ? "0 dB" : "\u{2212}" + abs(db); font-size: 11px; color: Theme.text-faint; accessible-role: none; }
+        t := Text { x: 2px; text: db > 0 ? "+" + db : db == 0 ? "0 dB" : "\u{2212}" + abs(db); font-size: Theme.font-caption; color: Theme.text-faint; accessible-role: none; }
     }
 }
 
@@ -888,7 +888,7 @@ export component EqPreviewPanel inherits Rectangle {
                             background: Theme.surface-hi;
                             border-width: 1px;
                             border-color: Theme.border;
-                            chip := Text { text: EqPreview.format; font-size: 12px; font-weight: 600; color: Theme.text; accessible-role: none; }
+                            chip := Text { text: EqPreview.format; font-size: Theme.font-small; font-weight: 600; color: Theme.text; accessible-role: none; }
                         }
                         Text { text: EqPreview.summary; font-size: Theme.font-small; color: Theme.text-dim; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; accessible-role: text; }
                     }
@@ -979,11 +979,11 @@ export component EqPreviewPanel inherits Rectangle {
                             HorizontalLayout {
                                 spacing: 10px;
                                 height: 22px;
-                                Text { width: 26px; text: "#"; horizontal-alignment: right; font-size: 12px; color: Theme.text-faint; accessible-role: none; }
-                                Text { width: 96px; text: @tr("Type"); font-size: 12px; color: Theme.text-faint; accessible-role: none; }
-                                Text { width: 84px; text: @tr("Frequency"); horizontal-alignment: right; font-size: 12px; color: Theme.text-faint; accessible-role: none; }
-                                Text { width: 76px; text: @tr("Gain"); horizontal-alignment: right; font-size: 12px; color: Theme.text-faint; accessible-role: none; }
-                                Text { horizontal-stretch: 1; text: @tr("Width"); font-size: 12px; color: Theme.text-faint; accessible-role: none; }
+                                Text { width: 26px; text: "#"; horizontal-alignment: right; font-size: Theme.font-small; color: Theme.text-faint; accessible-role: none; }
+                                Text { width: 96px; text: @tr("Type"); font-size: Theme.font-small; color: Theme.text-faint; accessible-role: none; }
+                                Text { width: 84px; text: @tr("Frequency"); horizontal-alignment: right; font-size: Theme.font-small; color: Theme.text-faint; accessible-role: none; }
+                                Text { width: 76px; text: @tr("Gain"); horizontal-alignment: right; font-size: Theme.font-small; color: Theme.text-faint; accessible-role: none; }
+                                Text { horizontal-stretch: 1; text: @tr("Width"); font-size: Theme.font-small; color: Theme.text-faint; accessible-role: none; }
                             }
                             Rectangle { height: 1px; background: Theme.border; }
                             for b in EqPreview.rows: EqPreviewRow { band: b; }

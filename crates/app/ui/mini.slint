@@ -1,5 +1,6 @@
 import { Theme } from "theme.slint";
-import { Player, Actions, Chrome, Keys, Backdrop, Nav, Focus } from "stores.slint";
+import { Player, Actions, Chrome, Keys, Backdrop, Nav, Focus, Radio } from "stores.slint";
+import { StationLogo } from "radio.slint";
 import { Icons, Icon, IconButton, Cover, MarqueeText, FocusRing } from "widgets.slint";
 
 // The mini player's strip (mini.rs), the whole window while it is collapsed: the cover, the
@@ -7,6 +8,7 @@ import { Icons, Icon, IconButton, Cover, MarqueeText, FocusRing } from "widgets.
 // edge, over the blurred cover as the player bar shows it. With the pointer on it (or the
 // keyboard in it) the time shows under the artist, the line thickens into a seek bar and the
 // window buttons fade in at the top right: back to the full window, keep on top, close.
+// On radio the station's state stays in view, Stop replaces Pause and there is no seek bar.
 // Drag it by anything but its buttons; a double click goes back to the full window.
 
 // The progress line, and a seek bar while the pointer is on the strip: click or drag to seek;
@@ -16,7 +18,7 @@ component StripSeek inherits Rectangle {
     in property <bool> lit;
     out property <bool> has-focus: fs.has-focus;
     private property <float> value: Player.duration > 0 ? clamp(Player.position / Player.duration, 0, 1) : 0;
-    private property <bool> can: Player.has-track && Player.duration > 0;
+    private property <bool> can: !Radio.on-air && Player.has-track && Player.duration > 0;
     private property <float> drag: -1;
     private property <float> shown: drag >= 0 ? drag : value;
     private property <bool> thick: root.lit || ta.pressed || fs.has-focus;
@@ -27,8 +29,8 @@ component StripSeek inherits Rectangle {
     accessible-value-minimum: 0;
     accessible-value-maximum: 1;
     accessible-enabled: root.can;
-    accessible-action-increment => { Actions.seek(Player.position + 5); }
-    accessible-action-decrement => { Actions.seek(max(0, Player.position - 5)); }
+    accessible-action-increment => { if root.can { Actions.seek(min(Player.duration, Player.position + 5)); } }
+    accessible-action-decrement => { if root.can { Actions.seek(max(0, Player.position - 5)); } }
     fs := FocusScope {
         enabled: root.can;
         focus-on-click: false;
@@ -49,7 +51,7 @@ component StripSeek inherits Rectangle {
         y: parent.height - self.height;
         height: root.thick ? 5px : 3px;
         animate height { duration: Theme.dur-hover; }
-        background: #ffffff1f;
+        background: #ffffff26;
         Rectangle {
             x: 0;
             width: round(parent.width * root.shown / 1phx) * 1phx;
@@ -113,6 +115,11 @@ component StripButton inherits Rectangle {
 }
 
 export component MiniStrip inherits Rectangle {
+    private property <string> headline: Radio.on-air ? (Radio.title != "" ? Radio.title : Radio.name)
+        : Player.has-track ? Player.title : @tr("Nothing playing");
+    private property <string> byline: !Radio.on-air ? Player.artist : Radio.title == "" ? @tr("Radio")
+        : Radio.artist != "" ? Radio.artist + " · " + Radio.name : Radio.name;
+    private property <string> station-state: Radio.state != "" ? Radio.state : Radio.live ? @tr("Live") : @tr("Stopped");
     // Which of the strip's controls has the keyboard, in Tab order (for the bench).
     out property <string> focused: prev.has-focus ? "previous" : play.has-focus ? "play" : next.has-focus ? "next"
         : expand.has-focus ? "expand" : pin.has-focus ? "pin" : close.has-focus ? "close" : seek.has-focus ? "seek" : "";
@@ -136,7 +143,8 @@ export component MiniStrip inherits Rectangle {
     background: Theme.bg;
     clip: true;
     accessible-role: groupbox;
-    accessible-label: Player.has-track ? @tr("Mini player: {}, {}", Player.title, Player.artist) : @tr("Mini player");
+    accessible-label: Radio.on-air || Player.has-track ? @tr("Mini player: {}, {}", root.headline, root.byline) : @tr("Mini player");
+    accessible-description: Radio.on-air ? root.station-state : "";
 
     // The blurred cover behind (pre-blurred and small, stretched as behind the pages), tinted.
     Image {
@@ -171,7 +179,7 @@ export component MiniStrip inherits Rectangle {
         // Each part in a place of its own, the same with the pointer on the strip or not and
         // whatever the title, the artist or the line under them say: the cover on the left,
         // the controls on the right, the text between them taking what is left and eliding.
-        Cover {
+        if !Radio.on-air: Cover {
             x: 12px;
             y: (parent.height - self.height) / 2;
             size: 72px;
@@ -179,6 +187,16 @@ export component MiniStrip inherits Rectangle {
             source: Player.cover;
             has-cover: Player.has-cover;
             accessible-role: none;
+        }
+        if Radio.on-air: StationLogo {
+            x: 12px;
+            y: (parent.height - self.height) / 2;
+            size: 72px;
+            radius: 6px;
+            logo: Radio.logo;
+            has-logo: Radio.has-logo;
+            hue: Radio.hue;
+            initials: Radio.initials;
         }
         VerticalLayout {
             x: 96px;
@@ -188,14 +206,14 @@ export component MiniStrip inherits Rectangle {
             spacing: 1px;
             title := MarqueeText {
                 height: 20px;
-                text: Player.has-track ? Player.title : @tr("Nothing playing");
+                text: root.headline;
                 font-size: Theme.font-body;
                 font-weight: 600;
                 text-color: Theme.text;
                 active: root.lit;
             }
             artist := Text {
-                text: Player.artist;
+                text: root.byline;
                 font-size: Theme.font-small;
                 color: Theme.text-dim;
                 overflow: elide;
@@ -204,10 +222,13 @@ export component MiniStrip inherits Rectangle {
             // The pill's notes ("Volume 60%", "Muted") while the pill is hidden with the
             // full window; else the time, with the pointer on the strip.
             time := Text {
-                height: 16px;
-                text: Nav.flash != "" ? Nav.flash : root.lit && Player.has-track ? Player.position-text + " / " + Player.duration-text : "";
-                font-size: 12px;
-                color: Theme.text-faint;
+                height: max(16px, self.preferred-height);
+                text: Nav.flash != "" ? Nav.flash : Radio.on-air ? root.station-state
+                    : root.lit && Player.has-track ? Player.position-text + " / " + Player.duration-text : "";
+                accessible-role: text;
+                accessible-live-region: Radio.on-air ? AccessibleLiveness.polite : AccessibleLiveness.off;
+                font-size: Theme.font-small;
+                color: Radio.on-air ? Theme.accent : Theme.text-faint;
                 overflow: elide;
                 vertical-alignment: center;
             }
@@ -226,17 +247,18 @@ export component MiniStrip inherits Rectangle {
                 size: 30px;
                 icon-size: 18px;
                 zone: "mini";
-                label: Keys.with-key(@tr("Previous track"), Keys.previous);
+                label: Keys.with-key(Radio.on-air ? @tr("Previous station") : @tr("Previous track"), Keys.previous);
                 clicked => { Actions.previous(); }
             }
             play := IconButton {
                 y: (parent.height - self.height) / 2;
-                glyph: Player.playing ? Icons.pause : Icons.play;
+                glyph: Radio.on-air ? (Radio.live ? Icons.stop : Icons.play) : Player.playing ? Icons.pause : Icons.play;
                 primary: true;
                 size: 38px;
                 icon-size: 22px;
                 zone: "mini";
-                label: (Player.buffering ? @tr("Loading from the server. ") : "") + Keys.with-key(Player.playing ? @tr("Pause") : @tr("Play"), Keys.play-pause);
+                label: Radio.on-air ? Keys.with-key(Radio.live ? @tr("Stop the station") : @tr("Play the station live"), Keys.play-pause)
+                    : (Player.buffering ? @tr("Loading from the server. ") : "") + Keys.with-key(Player.playing ? @tr("Pause") : @tr("Play"), Keys.play-pause);
                 clicked => { Actions.toggle-play(); }
             }
             next := IconButton {
@@ -245,7 +267,7 @@ export component MiniStrip inherits Rectangle {
                 size: 30px;
                 icon-size: 18px;
                 zone: "mini";
-                label: Keys.with-key(@tr("Next track"), Keys.next);
+                label: Keys.with-key(Radio.on-air ? @tr("Next station") : @tr("Next track"), Keys.next);
                 clicked => { Actions.next(); }
             }
         }
@@ -258,7 +280,7 @@ export component MiniStrip inherits Rectangle {
             height: 26px;
             spacing: 2px;
             opacity: root.lit ? 1 : 0;
-            animate opacity { duration: 160ms; }
+            animate opacity { duration: Theme.motion(160ms); }
             expand := StripButton {
                 glyph: Icons.open-full;
                 label: Keys.with-key(@tr("Back to the full window"), Keys.mini-player);
@@ -282,6 +304,7 @@ export component MiniStrip inherits Rectangle {
         }
 
         seek := StripSeek {
+            visible: !Radio.on-air;
             x: 0;
             y: parent.height - self.height;
             width: parent.width;

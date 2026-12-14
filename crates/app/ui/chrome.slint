@@ -442,7 +442,7 @@ export component Sidebar inherits Rectangle {
                             width: parent.width * clamp(Server.progress, 0, 1);
                             border-radius: 1.5px;
                             background: Theme.accent.with-alpha(0.8);
-                            animate width { duration: 400ms; }
+                            animate width { duration: Theme.motion(400ms); }
                         }
                     }
                 }
@@ -484,7 +484,7 @@ export component Sidebar inherits Rectangle {
                             width: parent.width * clamp(Library.progress, 0, 1);
                             border-radius: 1.5px;
                             background: Theme.accent.with-alpha(0.8);
-                            animate width { duration: 400ms; }
+                            animate width { duration: Theme.motion(400ms); }
                         }
                     }
                 }
@@ -506,7 +506,7 @@ component QualityLine inherits Rectangle {
     // What each form needs (measured, never drawn).
     wide := Text { visible: false; text: Player.details-short; font-size: Theme.font-small; }
     narrow := Text { visible: false; text: Player.details-narrow; font-size: Theme.font-small; }
-    mark := Text { visible: false; text: @tr("HI-RES"); font-size: 10px; font-weight: 800; letter-spacing: 0.6px; }
+    mark := Text { visible: false; text: @tr("HI-RES"); font-size: Theme.font-caption; font-weight: 800; letter-spacing: 0.6px; }
     private property <length> gap: 6px;
     private property <length> badge: mark.preferred-width + 10px;
     private property <length> badge-room: Player.details-hires ? root.badge + root.gap : 0px;
@@ -534,14 +534,14 @@ component QualityLine inherits Rectangle {
         if Player.details-hires && root.form < 2: Rectangle {
             y: (parent.height - self.height) / 2;
             width: root.badge;
-            height: 16px;
+            height: max(16px, mark.preferred-height);
             border-radius: 4px;
             border-width: 1px;
             border-color: Theme.accent.with-alpha(0.55);
             accessible-role: none;
             Text {
                 text: @tr("HI-RES");
-                font-size: 10px;
+                font-size: Theme.font-caption;
                 font-weight: 800;
                 letter-spacing: 0.6px;
                 color: Theme.accent;
@@ -774,7 +774,7 @@ component SoundLink inherits Rectangle {
             min-width: 0px;
             vertical-alignment: center;
             text: root.text;
-            font-size: 12px;
+            font-size: Theme.font-small;
             color: ta.has-hover || fs.has-focus || root.expanded ? Theme.text : Theme.text-dim;
             overflow: elide;
             accessible-role: none;
@@ -876,7 +876,7 @@ component SoundRow inherits Rectangle {
             min-width: root.choice.note != "" && !root.choice.away ? self.preferred-width : 0px;
             vertical-alignment: center;
             text: root.choice.label;
-            font-size: 12px;
+            font-size: Theme.font-small;
             color: root.choice.away ? Theme.text-faint : root.link && !(root.current || ta.has-hover) ? Theme.text-dim : Theme.text;
             overflow: elide;
             accessible-role: none;
@@ -886,7 +886,7 @@ component SoundRow inherits Rectangle {
             horizontal-stretch: 1;
             vertical-alignment: center;
             text: root.choice.note;
-            font-size: 11px;
+            font-size: Theme.font-caption;
             color: Theme.text-faint;
             overflow: elide;
             accessible-role: none;
@@ -936,7 +936,7 @@ component SoundList inherits Rectangle {
     private property <length> full: root.seen * root.row-h + root.row-h + 9px;
     height: root.shown ? root.full : 0px;
     animate height {
-        duration: Theme.reduced-motion ? 0ms : 160ms;
+        duration: Theme.motion(160ms);
         easing: ease-out;
     }
     visible: root.shown || self.height > 0;
@@ -1074,14 +1074,14 @@ component SoundFoot inherits Rectangle {
             spacing: 1px;
             Text {
                 text: Sound.output-device;
-                font-size: 12px;
+                font-size: Theme.font-small;
                 color: Theme.text;
                 overflow: elide;
                 accessible-role: none;
             }
             Text {
                 text: Sound.output-line;
-                font-size: 11px;
+                font-size: Theme.font-caption;
                 color: Theme.text-faint;
                 overflow: elide;
                 accessible-role: none;
@@ -1132,7 +1132,7 @@ export component SoundPanel inherits Rectangle {
     // change (in `init`) is animated too.
     private property <float> appear: 0;
     animate appear {
-        duration: Theme.reduced-motion ? 0ms : 140ms;
+        duration: Theme.motion(140ms);
         easing: ease-out;
     }
     function close(esc: bool) {
@@ -1268,7 +1268,7 @@ export component SoundPanel inherits Rectangle {
                             Text {
                                 vertical-alignment: center;
                                 text: @tr("LEVELLING");
-                                font-size: 12px;
+                                font-size: Theme.font-small;
                                 font-weight: 600;
                                 letter-spacing: 0.6px;
                                 color: Theme.text-dim;
@@ -1292,7 +1292,7 @@ export component SoundPanel inherits Rectangle {
                     }
                     Text {
                         text: Sound.level-line;
-                        font-size: 12px;
+                        font-size: Theme.font-small;
                         color: Theme.text-faint;
                         wrap: word-wrap;
                         accessible-role: none;
@@ -1563,7 +1563,7 @@ export component PlayerBar inherits Rectangle {
                     // A server track loading (playback.rs): a ring that breathes around the
                     // button, only while it lasts (no frame is drawn for it otherwise).
                     if Player.buffering: Rectangle {
-                        private property <float> phase: mod(animation-tick() / 1100ms, 1);
+                        private property <float> phase: Theme.reduced-motion ? 0.5 : mod(animation-tick() / 1100ms, 1);
                         x: (parent.width - self.width) / 2;
                         y: (parent.height - self.height) / 2;
                         width: 48px;
@@ -2014,7 +2014,7 @@ export component CaptionButtons inherits Rectangle {
     height: 32px;
     private property <bool> shown: Chrome.caption-zone || Chrome.max-hover || min-ta.has-hover || close-ta.has-hover;
     opacity: root.shown ? 1 : 0;
-    animate opacity { duration: 120ms; }
+    animate opacity { duration: Theme.motion(120ms); }
     AutoscrollBlock { live: root.shown; }
     HorizontalLayout {
         CaptionButton {
