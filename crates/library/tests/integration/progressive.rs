@@ -9,10 +9,10 @@
 //!
 //! Needs ffmpeg on PATH (the audio templates); skips without it.
 
-#[path = "../examples/messy_library.rs"]
+#[path = "../../examples/messy_library.rs"]
 #[allow(dead_code)]
 mod messy;
-#[path = "support/scan_dump.rs"]
+#[path = "../support/scan_dump.rs"]
 mod scan_dump;
 
 use std::path::{Path, PathBuf};

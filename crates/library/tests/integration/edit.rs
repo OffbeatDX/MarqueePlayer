@@ -13,7 +13,7 @@ use std::sync::atomic::AtomicBool;
 use library::edit::{self, Crash, Expect, Failure, FileEdit, Faults, Journal, Outcome, PictureData, PictureEdit};
 use library::meta::{self, BlockKind, FileTags, ReadOptions};
 
-#[path = "support/edit_fixtures.rs"]
+#[path = "../support/edit_fixtures.rs"]
 mod fx;
 
 fn have_ffmpeg() -> bool {

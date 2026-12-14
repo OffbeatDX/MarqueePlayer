@@ -14,7 +14,7 @@
 //! while a seek waits; a seek past what is on disk waits for it and tells the writer where.
 //! Needs ffmpeg on PATH (skips without).
 
-mod common;
+use crate::common;
 
 use std::fs::File;
 use std::io::{Seek, SeekFrom, Write};

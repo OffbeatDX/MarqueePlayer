@@ -3,7 +3,7 @@
 //! back as `Playing` with the old token, a stop while paused as `Paused` at every later wake,
 //! and the app's next Play press only toggled the pause.
 
-mod common;
+use crate::common;
 
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};

@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use library::meta::{self, BlockKind, Field, Group, ReadOptions};
 
-#[path = "support/meta_fixtures.rs"]
+#[path = "../support/meta_fixtures.rs"]
 mod fixtures;
 
 fn have_ffmpeg() -> bool {

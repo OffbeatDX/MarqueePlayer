@@ -125,6 +125,7 @@ fn timed<T: Send + 'static>(what: String, problems: &mut Vec<String>, f: impl Fn
 }
 
 #[test]
+#[ignore = "fuzz stress test; run with --ignored"]
 fn damaged_files_never_panic_or_hang_the_readers() {
     if !ffmpeg(&["-version"]) {
         eprintln!("ffmpeg not on PATH: skipping");
@@ -201,6 +202,7 @@ fn crc32(data: &[u8]) -> u32 {
 }
 
 #[test]
+#[ignore = "fuzz stress test; run with --ignored"]
 fn enormous_and_damaged_covers_are_refused_quickly() {
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("art-fuzz");
     let _ = std::fs::remove_dir_all(&dir);

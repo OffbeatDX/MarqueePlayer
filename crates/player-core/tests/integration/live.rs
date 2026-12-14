@@ -9,7 +9,7 @@
 //! then `Ended`, and one that fails later plays what it had first; a closed stream ends.
 //! Needs ffmpeg on PATH (skips without).
 
-mod common;
+use crate::common;
 
 use std::path::PathBuf;
 use std::sync::Mutex;

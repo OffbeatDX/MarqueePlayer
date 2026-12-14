@@ -8,7 +8,7 @@
 //! manual skip's crossfade from what is being heard. Crossfades between the usual rates,
 //! converted, are `crossfade_rates.rs`. Needs ffmpeg on PATH (skips without).
 
-mod common;
+use crate::common;
 
 use std::path::PathBuf;
 use std::sync::atomic::Ordering;

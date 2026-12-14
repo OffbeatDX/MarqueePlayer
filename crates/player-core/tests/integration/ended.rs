@@ -4,7 +4,7 @@
 //! `Ended`, skipped the track it had just started. Caught by the `skip-damaged` bench on Linux,
 //! where the device buffer is 45 ms and the bench's second play can land in it.
 
-mod common;
+use crate::common;
 
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};

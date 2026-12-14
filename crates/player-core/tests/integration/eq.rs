@@ -5,7 +5,7 @@
 //! unclipped at full scale, and what it costs. The fixtures are 32-bit float WAVs written
 //! here, so the input is exactly known.
 
-mod common;
+use crate::common;
 
 use std::f64::consts::PI;
 use std::path::PathBuf;

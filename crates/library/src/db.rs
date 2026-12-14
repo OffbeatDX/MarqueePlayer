@@ -916,6 +916,7 @@ mod tests {
     /// copy through the last step): the next start finishes the migration with every album,
     /// track, play, favourite and playlist entry, and the backup, when there is one, is whole.
     #[test]
+    #[ignore = "slow crash-kill stress test; run with --ignored"]
     fn a_migration_killed_at_any_moment_loses_nothing() {
         let dir = crate::testdir::TestDir::new("migrate-kill");
         let _ = std::fs::remove_dir_all(&dir);

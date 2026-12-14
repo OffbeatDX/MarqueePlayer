@@ -12,7 +12,7 @@
 //! formats in exclusive mode and PipeWire's bit-perfect mode (fake devices). Needs ffmpeg on
 //! PATH (skips without).
 
-mod common;
+use crate::common;
 
 use std::f64::consts::PI;
 use std::path::{Path, PathBuf};

@@ -4,7 +4,7 @@
 //! must not happen; syncs that are repeated, stopped, shrunk; scans before and after syncs; files
 //! that go and come back; a folder removed, the server disconnected; a large catalog.
 
-#[path = "support/scan_dump.rs"]
+#[path = "../support/scan_dump.rs"]
 mod scan_dump;
 
 use std::path::PathBuf;

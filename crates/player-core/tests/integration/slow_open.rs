@@ -3,9 +3,8 @@
 //! track before it, and a stop, a play of another track and closing the app all waited for
 //! that open to fail. Windows only: the hanging file is a named pipe that never writes.
 
-#![cfg(windows)]
 
-mod common;
+use crate::common;
 
 use std::io::{BufRead, BufReader};
 use std::process::{Child, Command, Stdio};

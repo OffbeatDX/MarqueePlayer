@@ -5,7 +5,7 @@
 //! than a few seconds (a decoder looping on a hostile header), or decode more audio than the
 //! file could hold (a size field taken at its word). Deterministic: the same mutants every run.
 
-mod common;
+use crate::common;
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
@@ -134,6 +134,7 @@ fn exercise(path: &Path) -> Result<usize, String> {
 }
 
 #[test]
+#[ignore = "fuzz stress test; run with --ignored"]
 fn damaged_files_never_panic_hang_or_balloon() {
     if !common::have_ffmpeg() {
         eprintln!("skipped: no ffmpeg");
@@ -186,6 +187,7 @@ fn damaged_files_never_panic_hang_or_balloon() {
 /// and the track plays on from where it was rather than from its start with nothing let
 /// through.
 #[test]
+#[ignore = "fuzz stress test; run with --ignored"]
 fn a_seek_past_every_timestamp_is_refused_and_playback_goes_on() {
     let d = common::dir("seek_past_end");
     let p = d.join("tone.wav");

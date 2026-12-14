@@ -8,7 +8,7 @@
 //! so the bins do not leak into one another), which puts the measurement's own floor below
 //! -190 dB.
 
-mod common;
+use crate::common;
 
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
