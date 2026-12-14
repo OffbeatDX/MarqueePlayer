@@ -316,6 +316,10 @@ msgstr "Coś poszło nie tak w Marquee Player ({})."
 msgid "marquee-player.log in the app's data folder"
 msgstr "marquee-player.log w folderze danych aplikacji"
 
+#: crates/app/src/crash.rs
+msgid "{}\n\nMarquee Player has to close. Your library, playlists and settings are kept.\n\nWhat happened is written in its log:\n{}\n(When Marquee Player starts again, this log is kept as marquee-player.previous.log.)\n\nTo report it: start Marquee Player again, open Settings > About and press “Copy diagnostics”, then paste that into an issue on the project's page (Settings > About gives its address)."
+msgstr "{}\n\nMarquee Player musi się zamknąć. Biblioteka, playlisty i ustawienia zostaną zachowane.\n\nSzczegóły błędu zapisano w dzienniku:\n{}\n(Przy następnym uruchomieniu programu Marquee Player dziennik zostanie zachowany pod nazwą marquee-player.previous.log.)\n\nAby zgłosić problem, uruchom ponownie Marquee Player, otwórz Ustawienia > O programie i naciśnij „Kopiuj diagnostykę”. Wklej skopiowane dane do zgłoszenia na stronie projektu (adres znajdziesz w sekcji Ustawienia > O programie)."
+
 #: crates/app/src/dates.rs
 msgid "January"
 msgstr "styczeń"
@@ -523,6 +527,93 @@ msgctxt "month and year"
 msgid "{0} {1}"
 msgstr "{0} {1}"
 
+#: crates/app/src/deletion.rs
+msgid "Remove {} from the library?"
+msgstr "Usunąć {} z biblioteki?"
+
+#: crates/app/src/deletion.rs
+msgid "Its tracks leave the library with their plays, favourites and playlist entries. The files stay on the disk."
+msgstr "Utwory z tego folderu zostaną usunięte z biblioteki, ulubionych i playlist wraz z historią odtworzeń. Pliki pozostaną na dysku."
+
+#: crates/app/src/deletion.rs
+msgid "Remove"
+msgstr "Usuń"
+
+#: crates/app/src/deletion.rs
+msgid "The folders changed: nothing was removed"
+msgstr "Lista folderów się zmieniła. Niczego nie usunięto"
+
+#: crates/app/src/deletion.rs
+msgid "Sign out of the server?"
+msgstr "Wylogować się z serwera?"
+
+#: crates/app/src/deletion.rs
+msgid "Sign out of {}?"
+msgstr "Wylogować się z serwera {}?"
+
+#: crates/app/src/deletion.rs
+msgid "Remove the server's music from the library?"
+msgstr "Usunąć muzykę serwera z biblioteki?"
+
+#: crates/app/src/deletion.rs
+msgid "This removes server-only tracks and their plays, favourites and playlist entries. It also deletes downloaded tracks and plays not yet sent. Your folders' music stays."
+msgstr "Utwory dostępne tylko na serwerze zostaną usunięte z biblioteki, ulubionych i playlist wraz z historią odtworzeń. Usunięte zostaną też pobrane utwory i niewysłane dane o odtworzeniach. Muzyka z Twoich folderów pozostanie w bibliotece."
+
+#: crates/app/src/deletion.rs crates/app/ui/pages/settings/library.slint
+msgid "Sign out"
+msgstr "Wyloguj"
+
+#: crates/app/src/deletion.rs
+msgid "The sign-in changed: nothing was removed"
+msgstr "Dane logowania się zmieniły. Niczego nie usunięto"
+
+#: crates/app/src/deletion.rs
+msgid "Its rules are deleted. The tracks stay in the library."
+msgstr "Reguły playlisty zostaną usunięte. Utwory pozostaną w bibliotece."
+
+#: crates/app/src/deletion.rs
+msgid "It is empty."
+msgstr "Playlista jest pusta."
+
+#: crates/app/src/deletion.rs
+msgid "Its track stays in the library."
+msgid_plural "Its {n} tracks stay in the library."
+msgstr[0] "Utwór pozostanie w bibliotece."
+msgstr[1] "W bibliotece pozostaną {n} utwory."
+msgstr[2] "W bibliotece pozostanie {n} utworów."
+
+#: crates/app/src/deletion.rs
+msgid "Delete {}?"
+msgstr "Usunąć {}?"
+
+#: crates/app/src/deletion.rs
+msgid "{}: its rule about this playlist will then match nothing."
+msgstr "{}. Po usunięciu tej playlisty żaden utwór nie spełni reguły, która się do niej odwołuje."
+
+#: crates/app/src/deletion.rs crates/app/ui/pages/playlists.slint crates/app/ui/smart.slint
+msgid "Delete"
+msgstr "Usuń"
+
+#: crates/app/src/deletion.rs crates/app/src/nav.rs crates/app/src/views.rs crates/app/ui/chrome.slint crates/app/ui/pages/playlists.slint
+msgid "Playlists"
+msgstr "Playlisty"
+
+#: crates/app/src/deletion.rs
+msgid "Could not delete the playlist"
+msgstr "Nie udało się usunąć playlisty"
+
+#: crates/app/src/deletion.rs crates/app/src/eq.rs crates/app/src/visualizer/presets.rs
+msgid "Deleted “{}”"
+msgstr "Usunięto „{}”"
+
+#: crates/app/src/deletion.rs
+msgid "{} is back"
+msgstr "Przywrócono playlistę {}"
+
+#: crates/app/src/deletion.rs
+msgid "Could not put the playlist back"
+msgstr "Nie udało się przywrócić playlisty"
+
 #: crates/app/src/edition.rs
 msgid "Portable: everything it keeps is in {}, beside the app."
 msgstr "Wersja przenośna: wszystko, co zapisuje, jest w {}, obok aplikacji."
@@ -666,10 +757,6 @@ msgstr "Nazwa playlisty"
 #: crates/app/src/eq.rs crates/app/src/playlists/smart.rs crates/app/src/visualizer/presets.rs
 msgid "Saved “{}”"
 msgstr "Zapisano „{}”"
-
-#: crates/app/src/eq.rs crates/app/src/visualizer/presets.rs
-msgid "Deleted “{}”"
-msgstr "Usunięto „{}”"
 
 #: crates/app/src/eq.rs
 msgid "Equalizer copied{}"
@@ -1488,6 +1575,10 @@ msgid "Marquee Player ran into an internal error while starting."
 msgstr "Marquee Player napotkał błąd wewnętrzny podczas uruchamiania."
 
 #: crates/app/src/main.rs
+msgid "Marquee Player cannot write to the folder where it keeps your library and settings:\n{}\n\nCheck that the folder is not read-only and that you may change it (and that the disk is not full), then start Marquee Player again."
+msgstr "Marquee Player nie może zapisywać danych w folderze, w którym przechowuje bibliotekę i ustawienia:\n{}\n\nSprawdź, czy folder nie jest tylko do odczytu, czy masz uprawnienia do jego modyfikacji i czy na dysku jest wolne miejsce. Następnie uruchom ponownie Marquee Player."
+
+#: crates/app/src/main.rs
 msgid "Marquee Player could not open its window ({}).\n\nThis is usually the graphics driver: updating it, or restarting the computer, often helps. The details are in the log:\n{}"
 msgstr "Marquee Player nie mógł otworzyć okna ({}).\n\nZwykle to sterownik grafiki: jego aktualizacja lub ponowne uruchomienie komputera często pomaga. Szczegóły są w dzienniku:\n{}"
 
@@ -1508,12 +1599,56 @@ msgid "Marquee Player could not show its window ({}).\n\nThis is usually the gra
 msgstr "Marquee Player nie mógł wyświetlić okna ({}).\n\nZwykle to sterownik grafiki: jego aktualizacja lub ponowne uruchomienie komputera często pomaga."
 
 #: crates/app/src/main.rs
+msgid "Marquee Player found its library database damaged ({}):\n{}\n\nIt closes now, before anything more is written into it. When you start it again, it offers to restore a backup or to start with a new library, keeping the damaged file beside it; your music files are not touched."
+msgstr "Marquee Player wykrył uszkodzenie bazy danych biblioteki ({}):\n{}\n\nProgram zamknie się teraz, aby zapobiec dalszemu zapisowi w bazie. Przy następnym uruchomieniu będzie można przywrócić kopię zapasową lub zacząć od nowej biblioteki. Uszkodzony plik pozostanie w tym samym folderze. Pliki muzyczne pozostaną bez zmian."
+
+#: crates/app/src/main.rs
 msgid "\n\nA copy from before the last update is kept as {}."
 msgstr "\n\nKopia sprzed ostatniej aktualizacji jest zachowana jako {}."
 
 #: crates/app/src/main.rs
+msgid "This library was last opened by a newer version of Marquee Player (its database is format {}; this version reads up to {}).\n\nStart the newer version again, or, to go back to this version, see “To go back” in the README."
+msgstr "Ostatnio tę bibliotekę otwarto w nowszej wersji programu Marquee Player. Baza danych ma format {}, a ta wersja odczytuje formaty do {} włącznie.\n\nUruchom ponownie nowszą wersję. Jeśli chcesz wrócić do tej wersji, przeczytaj sekcję „To go back” w pliku README."
+
+#: crates/app/src/main.rs
+msgid "The library: {}"
+msgstr "Biblioteka: {}"
+
+#: crates/app/src/main.rs
+msgid "Another program is using the library database, so Marquee Player cannot open it:\n{}\n\nClose that program (another copy of Marquee Player using the same folder, or a backup or sync tool working on it) and start Marquee Player again."
+msgstr "Inny program korzysta z bazy danych biblioteki, więc Marquee Player nie może jej otworzyć:\n{}\n\nZamknij program korzystający z tego folderu (drugą instancję programu Marquee Player, narzędzie do tworzenia kopii zapasowych lub synchronizacji), a następnie uruchom ponownie Marquee Player."
+
+#: crates/app/src/main.rs
+msgid "Marquee Player cannot write to its library database ({}):\n{}\n\nCheck that the file and its folder are not read-only and that you may change them, then start Marquee Player again."
+msgstr "Marquee Player nie może zapisywać danych w bazie danych biblioteki ({}):\n{}\n\nSprawdź, czy plik i jego folder nie są tylko do odczytu i czy masz uprawnienia do ich modyfikacji. Następnie uruchom ponownie Marquee Player."
+
+#: crates/app/src/main.rs
 msgid "The disk holding Marquee Player's library is full:\n{}\n\nMake some room on it and start Marquee Player again."
 msgstr "Dysk z biblioteką Marquee Player jest pełny:\n{}\n\nZwolnij miejsce i uruchom Marquee Player ponownie."
+
+#: crates/app/src/main.rs
+msgid "Marquee Player cannot open its library database ({}):\n{}"
+msgstr "Marquee Player nie może otworzyć bazy danych biblioteki ({}):\n{}"
+
+#: crates/app/src/main.rs
+msgid "The library database is damaged and cannot be read ({}):\n{}\n\nRestore the backup from {}? Plays, favourites and playlists changed since then are lost.\n\nYes: restore the backup.\nNo: start with a new library, where plays, favourites and playlists start afresh.\nCancel: close Marquee Player and leave everything as it is.\n\nYour music files are not touched, and the damaged file is kept beside the library, renamed."
+msgstr "Baza danych biblioteki jest uszkodzona i nie można jej odczytać ({}):\n{}\n\nPrzywrócić kopię zapasową z dnia {}? Utracisz wprowadzone od tego czasu zmiany w historii odtworzeń, ulubionych i playlistach.\n\nTak: przywróć kopię zapasową.\nNie: zacznij od nowej biblioteki bez historii odtworzeń, ulubionych i playlist.\nAnuluj: zamknij Marquee Player bez wprowadzania zmian.\n\nPliki muzyczne pozostaną bez zmian. Uszkodzony plik zostanie zachowany pod inną nazwą w folderze biblioteki."
+
+#: crates/app/src/main.rs
+msgid "The library database is damaged and cannot be read ({}):\n{}\n\nStart with a new library? Your music files are not touched; the damaged file is kept beside the new one, renamed, and your music folders are read again. Plays, favourites and playlists start afresh.\n\nChoose No to close Marquee Player and leave everything as it is."
+msgstr "Baza danych biblioteki jest uszkodzona i nie można jej odczytać ({}):\n{}\n\nZacząć od nowej biblioteki? Pliki muzyczne pozostaną bez zmian. Uszkodzony plik zostanie zachowany pod inną nazwą obok nowego pliku, a foldery z muzyką zostaną ponownie odczytane. Nowa biblioteka nie będzie zawierać historii odtworzeń, ulubionych ani playlist.\n\nWybierz Nie, aby zamknąć Marquee Player bez wprowadzania zmian."
+
+#: crates/app/src/main.rs
+msgid "Library restored from the backup of {}"
+msgstr "Przywrócono bibliotekę z kopii zapasowej z dnia {}"
+
+#: crates/app/src/main.rs
+msgid "The restored library database could not be opened ({}):\n{}"
+msgstr "Nie udało się otworzyć przywróconej bazy danych biblioteki ({}):\n{}"
+
+#: crates/app/src/main.rs
+msgid "The backup could not be restored ({}):\n{}\n\nRestart Marquee Player."
+msgstr "Nie udało się przywrócić kopii zapasowej ({}):\n{}\n\nUruchom ponownie Marquee Player."
 
 #: crates/app/src/main.rs
 msgid "A new library database could not be made either ({}):\n{}"
@@ -1522,10 +1657,6 @@ msgstr "Nie udało się też utworzyć nowej bazy danych biblioteki ({}):\n{}"
 #: crates/app/src/main.rs
 msgid "The damaged library database could not be renamed ({}):\n{}\n\nQuit any program using it and try again."
 msgstr "Nie udało się zmienić nazwy uszkodzonej bazy danych biblioteki ({}):\n{}\n\nZamknij programy, które jej używają, i spróbuj ponownie."
-
-#: crates/app/src/main.rs
-msgid "Marquee Player cannot open its library database ({}):\n{}"
-msgstr "Marquee Player nie może otworzyć bazy danych biblioteki ({}):\n{}"
 
 #: crates/app/src/main.rs crates/app/src/playlists/newplaylist.rs crates/app/src/selected.rs
 msgid "Could not add to the playlist"
@@ -1546,10 +1677,6 @@ msgstr "Nie udało się zmienić: {}"
 #: crates/app/src/main.rs
 msgid "Could not open Windows' Default apps settings"
 msgstr "Nie udało się otworzyć ustawień Aplikacji domyślnych systemu Windows"
-
-#: crates/app/src/main.rs crates/app/src/playlists/smart.rs
-msgid "Could not delete the playlist"
-msgstr "Nie udało się usunąć playlisty"
 
 #: crates/app/src/menus.rs
 msgid "New playlist…"
@@ -1630,6 +1757,10 @@ msgstr "Duplikuj…"
 #: crates/app/src/menus.rs
 msgid "Save as ordinary playlist…"
 msgstr "Zapisz jako zwykłą playlistę…"
+
+#: crates/app/src/menus.rs crates/app/src/views.rs
+msgid "Could not open the playlist"
+msgstr "Nie udało się otworzyć playlisty"
 
 #: crates/app/src/menus.rs
 msgid "That track is no longer in this list"
@@ -2225,7 +2356,7 @@ msgstr "Ten plik nie ma daty: data albumu z jego innych utworów"
 msgid "No date tags"
 msgstr "Brak tagów daty"
 
-#: crates/app/src/metadata/view.rs crates/app/src/nav.rs crates/app/ui/chrome.slint crates/app/ui/pages/browse.slint crates/app/ui/pages/listening.slint
+#: crates/app/src/metadata/view.rs crates/app/src/nav.rs crates/app/src/views.rs crates/app/ui/chrome.slint crates/app/ui/pages/browse.slint crates/app/ui/pages/listening.slint
 msgid "Genres"
 msgstr "Gatunki"
 
@@ -2991,10 +3122,6 @@ msgstr "Start"
 msgid "Albums"
 msgstr "Albumy"
 
-#: crates/app/src/nav.rs crates/app/ui/chrome.slint crates/app/ui/pages/playlists.slint
-msgid "Playlists"
-msgstr "Playlisty"
-
 #: crates/app/src/nav.rs crates/app/src/settings/nav.rs crates/app/ui/pages/settings/interface.slint crates/app/ui/pages/shelves.slint
 msgid "Home shelves"
 msgstr "Sekcje ekranu Start"
@@ -3003,7 +3130,7 @@ msgstr "Sekcje ekranu Start"
 msgid "Artists"
 msgstr "Wykonawcy"
 
-#: crates/app/src/nav.rs crates/app/ui/pages/browse.slint
+#: crates/app/src/nav.rs crates/app/src/views.rs crates/app/ui/pages/browse.slint
 msgid "Labels"
 msgstr "Wytwórnie"
 
@@ -3011,7 +3138,7 @@ msgstr "Wytwórnie"
 msgid "Listening"
 msgstr "Statystyki"
 
-#: crates/app/src/nav.rs crates/app/ui/chrome.slint crates/app/ui/pages/radio.slint
+#: crates/app/src/nav.rs crates/app/ui/chrome.slint crates/app/ui/mini.slint crates/app/ui/pages/radio.slint
 msgid "Radio"
 msgstr "Radio"
 
@@ -4105,7 +4232,7 @@ msgstr "Buforowanie…"
 msgid "Reconnecting…"
 msgstr "Ponowne łączenie…"
 
-#: crates/app/src/radio/mod.rs
+#: crates/app/src/radio/mod.rs crates/app/ui/mini.slint
 msgid "Stopped"
 msgstr "Zatrzymano"
 
@@ -5729,6 +5856,14 @@ msgid "Nothing to go forward to"
 msgstr "Nie ma dokąd iść dalej"
 
 #: crates/app/src/views.rs
+msgid "{}: the library cannot be read now"
+msgstr "{}: nie można teraz odczytać biblioteki"
+
+#: crates/app/src/views.rs
+msgid "Could not open the album"
+msgstr "Nie udało się otworzyć albumu"
+
+#: crates/app/src/views.rs
 msgid "{}: the library cannot be written now"
 msgstr "{}: biblioteki nie można teraz zapisać"
 
@@ -6364,7 +6499,7 @@ msgstr "Usuń odtwarzany utwór z ulubionych"
 msgid "Add the playing track to favourites"
 msgstr "Dodaj odtwarzany utwór do ulubionych"
 
-#: crates/app/ui/chrome.slint
+#: crates/app/ui/chrome.slint crates/app/ui/mini.slint
 msgid "Previous station"
 msgstr "Poprzednia stacja"
 
@@ -6372,15 +6507,15 @@ msgstr "Poprzednia stacja"
 msgid "Loading from the server. "
 msgstr "Wczytywanie z serwera."
 
-#: crates/app/ui/chrome.slint crates/app/ui/radio.slint
+#: crates/app/ui/chrome.slint crates/app/ui/mini.slint crates/app/ui/radio.slint
 msgid "Stop the station"
 msgstr "Zatrzymaj stację"
 
-#: crates/app/ui/chrome.slint
+#: crates/app/ui/chrome.slint crates/app/ui/mini.slint
 msgid "Play the station live"
 msgstr "Słuchaj stacji na żywo"
 
-#: crates/app/ui/chrome.slint
+#: crates/app/ui/chrome.slint crates/app/ui/mini.slint
 msgid "Next station"
 msgstr "Następna stacja"
 
@@ -6567,7 +6702,7 @@ msgstr "Kopiuj w innym formacie: krzywa GraphicEQ lub preset EasyEffects"
 msgid "Copy as…"
 msgstr "Kopiuj jako…"
 
-#: crates/app/ui/eq.slint
+#: crates/app/ui/eq.slint crates/app/ui/pages/browse.slint
 msgid "Reading…"
 msgstr "Odczytywanie…"
 
@@ -6927,12 +7062,16 @@ msgid "Unsaved changes"
 msgstr "Niezapisane zmiany"
 
 #: crates/app/ui/mini.slint
-msgid "Mini player: {}, {}"
-msgstr "Miniodtwarzacz: {}, {}"
-
-#: crates/app/ui/mini.slint
 msgid "Nothing playing"
 msgstr "Nic nie jest odtwarzane"
+
+#: crates/app/ui/mini.slint crates/app/ui/radio.slint
+msgid "Live"
+msgstr "Na żywo"
+
+#: crates/app/ui/mini.slint
+msgid "Mini player: {}, {}"
+msgstr "Miniodtwarzacz: {}, {}"
 
 #: crates/app/ui/mini.slint
 msgid "Back to the full window"
@@ -7025,6 +7164,14 @@ msgstr "Malejąco, zmień na rosnąco"
 msgid "Ascending, change to descending"
 msgstr "Rosnąco, zmień na malejąco"
 
+#: crates/app/ui/pages/browse.slint crates/app/ui/pages/playlists.slint crates/app/ui/pages/search.slint
+msgid "No results for “{}”"
+msgstr "Brak wyników dla „{}”"
+
+#: crates/app/ui/pages/browse.slint
+msgid "Filter artists"
+msgstr "Filtruj wykonawców"
+
 #: crates/app/ui/pages/browse.slint
 msgid "{n} label"
 msgid_plural "{n} labels"
@@ -7046,6 +7193,14 @@ msgstr "Żaden album nie ma tagu wytwórni."
 #: crates/app/ui/pages/browse.slint
 msgid "No album has a genre tag."
 msgstr "Żaden album nie ma tagu gatunku."
+
+#: crates/app/ui/pages/browse.slint
+msgid "Filter labels"
+msgstr "Filtruj wytwórnie"
+
+#: crates/app/ui/pages/browse.slint
+msgid "Filter genres"
+msgstr "Filtruj gatunki"
 
 #: crates/app/ui/pages/home.slint
 msgid "See all of {}"
@@ -7415,6 +7570,10 @@ msgid "Visualizer: off. Options"
 msgstr "Wizualizacja: wył. Opcje"
 
 #: crates/app/ui/pages/playlists.slint
+msgid "Filter playlists"
+msgstr "Filtruj playlisty"
+
+#: crates/app/ui/pages/playlists.slint
 msgid "New playlist name"
 msgstr "Nazwa nowej playlisty"
 
@@ -7442,6 +7601,14 @@ msgstr "Nowa inteligentna playlista: wypełnia się sama według reguł"
 msgid "Dismiss"
 msgstr "Zamknij"
 
+#: crates/app/ui/pages/playlists.slint crates/app/ui/platform/macos/window.slint
+msgid "Undo"
+msgstr "Cofnij"
+
+#: crates/app/ui/pages/playlists.slint
+msgid "Put the playlist back"
+msgstr "Przywróć playlistę"
+
 #: crates/app/ui/pages/playlists.slint
 msgid "No playlists yet."
 msgstr "Nie ma jeszcze playlist."
@@ -7462,29 +7629,9 @@ msgstr "Eksportuj…"
 msgid "Export the playlist as a file"
 msgstr "Eksportuj playlistę do pliku"
 
-#: crates/app/ui/pages/playlists.slint crates/app/ui/smart.slint
-msgid "Click again to delete"
-msgstr "Kliknij ponownie, aby usunąć"
-
-#: crates/app/ui/pages/playlists.slint crates/app/ui/smart.slint
-msgid "Click again: {}"
-msgstr "Kliknij ponownie: {}"
-
-#: crates/app/ui/pages/playlists.slint crates/app/ui/smart.slint
-msgid "Delete"
-msgstr "Usuń"
-
 #: crates/app/ui/pages/playlists.slint
 msgid "Delete the playlist"
 msgstr "Usuń playlistę"
-
-#: crates/app/ui/pages/playlists.slint
-msgid "Delete the playlist: press again to confirm"
-msgstr "Usuń playlistę: naciśnij ponownie, aby potwierdzić"
-
-#: crates/app/ui/pages/playlists.slint
-msgid "Delete the playlist: press again to confirm. {}: its rule about this playlist will then match nothing"
-msgstr "Usuń playlistę: naciśnij ponownie, aby potwierdzić. {}: jej reguła dotycząca tej playlisty nie będzie wtedy do niczego pasować"
 
 #: crates/app/ui/pages/radio.slint
 msgid "Remove {} from your stations"
@@ -7657,10 +7804,6 @@ msgstr "Zapisz jako inteligentną playlistę"
 #: crates/app/ui/pages/search.slint
 msgid "Artist {}"
 msgstr "Wykonawca {}"
-
-#: crates/app/ui/pages/search.slint
-msgid "No results for “{}”"
-msgstr "Brak wyników dla „{}”"
 
 #: crates/app/ui/pages/settings/about.slint
 msgid "Version {}"
@@ -8081,10 +8224,6 @@ msgstr "Anuluj odświeżanie adresów serwera Plex"
 #: crates/app/ui/pages/settings/library.slint
 msgid "Look up this server’s current addresses with Plex"
 msgstr "Pobierz z Plex bieżące adresy tego serwera"
-
-#: crates/app/ui/pages/settings/library.slint
-msgid "Sign out"
-msgstr "Wyloguj"
 
 #: crates/app/ui/pages/settings/library.slint
 msgid "Sign out of the server. Its music leaves the library; your folders' music stays as it is"
@@ -8807,10 +8946,6 @@ msgid "Edit"
 msgstr "Edycja"
 
 #: crates/app/ui/platform/macos/window.slint
-msgid "Undo"
-msgstr "Cofnij"
-
-#: crates/app/ui/platform/macos/window.slint
 msgid "Redo"
 msgstr "Ponów"
 
@@ -8909,10 +9044,6 @@ msgstr "Zmień rozmiar"
 #: crates/app/ui/platform/macos/window.slint
 msgid "Bring All to Front"
 msgstr "Wszystkie na wierzch"
-
-#: crates/app/ui/radio.slint
-msgid "Live"
-msgstr "Na żywo"
 
 #: crates/app/ui/radio.slint
 msgid "LIVE"
@@ -9041,14 +9172,6 @@ msgstr "Więcej: zmień nazwę, duplikuj, zapisz jako zwykłą playlistę, ekspo
 #: crates/app/ui/smart.slint
 msgid "Delete the smart playlist"
 msgstr "Usuń inteligentną playlistę"
-
-#: crates/app/ui/smart.slint
-msgid "Delete the smart playlist: press again to confirm"
-msgstr "Usuń inteligentną playlistę: naciśnij ponownie, aby potwierdzić"
-
-#: crates/app/ui/smart.slint
-msgid "Delete the smart playlist: press again to confirm. {}: its rule about this playlist will then match nothing"
-msgstr "Usuń inteligentną playlistę: naciśnij ponownie, aby potwierdzić. {}: jej reguła dotycząca tej playlisty nie będzie wtedy nic obejmować"
 
 #: crates/app/ui/smart.slint
 msgid "{}, chosen"
@@ -9905,6 +10028,24 @@ msgstr "Jasny"
 #: crates/player-core/src/eq/presets.rs
 msgid "Spoken word"
 msgstr "Mowa"
+
+#~ msgid "Click again to delete"
+#~ msgstr "Kliknij ponownie, aby usunąć"
+
+#~ msgid "Click again: {}"
+#~ msgstr "Kliknij ponownie: {}"
+
+#~ msgid "Delete the playlist: press again to confirm"
+#~ msgstr "Usuń playlistę: naciśnij ponownie, aby potwierdzić"
+
+#~ msgid "Delete the playlist: press again to confirm. {}: its rule about this playlist will then match nothing"
+#~ msgstr "Usuń playlistę: naciśnij ponownie, aby potwierdzić. {}: jej reguła dotycząca tej playlisty nie będzie wtedy do niczego pasować"
+
+#~ msgid "Delete the smart playlist: press again to confirm"
+#~ msgstr "Usuń inteligentną playlistę: naciśnij ponownie, aby potwierdzić"
+
+#~ msgid "Delete the smart playlist: press again to confirm. {}: its rule about this playlist will then match nothing"
+#~ msgstr "Usuń inteligentną playlistę: naciśnij ponownie, aby potwierdzić. {}: jej reguła dotycząca tej playlisty nie będzie wtedy nic obejmować"
 
 #~ msgid "To Last.fm and ListenBrainz."
 #~ msgstr "Do Last.fm i ListenBrainz."

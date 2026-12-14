@@ -308,6 +308,10 @@ msgstr "Marquee Player 內部發生錯誤（{}）。"
 msgid "marquee-player.log in the app's data folder"
 msgstr "應用程式資料夾中的 marquee-player.log"
 
+#: crates/app/src/crash.rs
+msgid "{}\n\nMarquee Player has to close. Your library, playlists and settings are kept.\n\nWhat happened is written in its log:\n{}\n(When Marquee Player starts again, this log is kept as marquee-player.previous.log.)\n\nTo report it: start Marquee Player again, open Settings > About and press “Copy diagnostics”, then paste that into an issue on the project's page (Settings > About gives its address)."
+msgstr "{}\n\nMarquee Player 必須關閉。你的音樂庫、播放清單和設定都會保留。\n\n錯誤詳情已寫入以下記錄檔：\n{}\n（下次啟動 Marquee Player 時，此記錄檔會另存為 marquee-player.previous.log。）\n\n如要回報問題，請重新啟動 Marquee Player，開啟「設定 > 關於」，按一下「複製診斷資訊」，然後將內容貼到專案頁面的議題中（專案網址可在「設定 > 關於」中找到）。"
+
 #: crates/app/src/dates.rs
 msgid "January"
 msgstr "1月"
@@ -515,6 +519,91 @@ msgctxt "month and year"
 msgid "{0} {1}"
 msgstr "{1}年{0}"
 
+#: crates/app/src/deletion.rs
+msgid "Remove {} from the library?"
+msgstr "從音樂庫移除 {}？"
+
+#: crates/app/src/deletion.rs
+msgid "Its tracks leave the library with their plays, favourites and playlist entries. The files stay on the disk."
+msgstr "此資料夾中的歌曲將從音樂庫和播放清單移除，相關的播放紀錄和收藏也會一併移除。檔案仍會保留在磁碟上。"
+
+#: crates/app/src/deletion.rs
+msgid "Remove"
+msgstr "移除"
+
+#: crates/app/src/deletion.rs
+msgid "The folders changed: nothing was removed"
+msgstr "資料夾清單已變更，未移除任何內容"
+
+#: crates/app/src/deletion.rs
+msgid "Sign out of the server?"
+msgstr "登出伺服器？"
+
+#: crates/app/src/deletion.rs
+msgid "Sign out of {}?"
+msgstr "登出 {}？"
+
+#: crates/app/src/deletion.rs
+msgid "Remove the server's music from the library?"
+msgstr "從音樂庫移除伺服器的音樂？"
+
+#: crates/app/src/deletion.rs
+msgid "This removes server-only tracks and their plays, favourites and playlist entries. It also deletes downloaded tracks and plays not yet sent. Your folders' music stays."
+msgstr "僅來自伺服器的歌曲將從音樂庫和播放清單移除，相關的播放紀錄和收藏也會一併移除。已下載的歌曲和尚未傳送的播放紀錄也會刪除。本機資料夾中的音樂會保留。"
+
+#: crates/app/src/deletion.rs crates/app/ui/pages/settings/library.slint
+msgid "Sign out"
+msgstr "登出"
+
+#: crates/app/src/deletion.rs
+msgid "The sign-in changed: nothing was removed"
+msgstr "登入狀態已變更，未移除任何內容"
+
+#: crates/app/src/deletion.rs
+msgid "Its rules are deleted. The tracks stay in the library."
+msgstr "此播放清單的規則將會刪除。歌曲仍會保留在音樂庫中。"
+
+#: crates/app/src/deletion.rs
+msgid "It is empty."
+msgstr "此播放清單是空的。"
+
+#: crates/app/src/deletion.rs
+msgid "Its track stays in the library."
+msgid_plural "Its {n} tracks stay in the library."
+msgstr[0] "其中的 {n} 首歌曲仍會保留在音樂庫中。"
+
+#: crates/app/src/deletion.rs
+msgid "Delete {}?"
+msgstr "刪除 {}？"
+
+#: crates/app/src/deletion.rs
+msgid "{}: its rule about this playlist will then match nothing."
+msgstr "{}：刪除後，將沒有任何歌曲符合參照此播放清單的規則。"
+
+#: crates/app/src/deletion.rs crates/app/ui/pages/playlists.slint crates/app/ui/smart.slint
+msgid "Delete"
+msgstr "刪除"
+
+#: crates/app/src/deletion.rs crates/app/src/nav.rs crates/app/src/views.rs crates/app/ui/chrome.slint crates/app/ui/pages/playlists.slint
+msgid "Playlists"
+msgstr "播放清單"
+
+#: crates/app/src/deletion.rs
+msgid "Could not delete the playlist"
+msgstr "無法刪除播放清單"
+
+#: crates/app/src/deletion.rs crates/app/src/eq.rs crates/app/src/visualizer/presets.rs
+msgid "Deleted “{}”"
+msgstr "已刪除「{}」"
+
+#: crates/app/src/deletion.rs
+msgid "{} is back"
+msgstr "已還原 {}"
+
+#: crates/app/src/deletion.rs
+msgid "Could not put the playlist back"
+msgstr "無法還原播放清單"
+
 #: crates/app/src/edition.rs
 msgid "Portable: everything it keeps is in {}, beside the app."
 msgstr "可攜版：儲存的所有內容都在應用程式旁的 {} 中。"
@@ -658,10 +747,6 @@ msgstr "播放清單名稱"
 #: crates/app/src/eq.rs crates/app/src/playlists/smart.rs crates/app/src/visualizer/presets.rs
 msgid "Saved “{}”"
 msgstr "已儲存「{}」"
-
-#: crates/app/src/eq.rs crates/app/src/visualizer/presets.rs
-msgid "Deleted “{}”"
-msgstr "已刪除「{}」"
 
 #: crates/app/src/eq.rs
 msgid "Equalizer copied{}"
@@ -1472,6 +1557,10 @@ msgid "Marquee Player ran into an internal error while starting."
 msgstr "Marquee Player 啟動時發生內部錯誤。"
 
 #: crates/app/src/main.rs
+msgid "Marquee Player cannot write to the folder where it keeps your library and settings:\n{}\n\nCheck that the folder is not read-only and that you may change it (and that the disk is not full), then start Marquee Player again."
+msgstr "Marquee Player 無法寫入用來儲存音樂庫和設定的資料夾：\n{}\n\n請確認該資料夾未設為唯讀、你有修改權限且磁碟空間足夠，然後重新啟動 Marquee Player。"
+
+#: crates/app/src/main.rs
 msgid "Marquee Player could not open its window ({}).\n\nThis is usually the graphics driver: updating it, or restarting the computer, often helps. The details are in the log:\n{}"
 msgstr "Marquee Player 無法開啟視窗（{}）。\n\n這通常是顯示卡驅動程式的問題：更新驅動程式或重新啟動電腦往往有用。詳細資訊在記錄檔中：\n{}"
 
@@ -1492,12 +1581,56 @@ msgid "Marquee Player could not show its window ({}).\n\nThis is usually the gra
 msgstr "Marquee Player 無法顯示視窗（{}）。\n\n這通常是顯示卡驅動程式的問題：更新驅動程式或重新啟動電腦往往有用。"
 
 #: crates/app/src/main.rs
+msgid "Marquee Player found its library database damaged ({}):\n{}\n\nIt closes now, before anything more is written into it. When you start it again, it offers to restore a backup or to start with a new library, keeping the damaged file beside it; your music files are not touched."
+msgstr "Marquee Player 偵測到音樂庫資料庫已損毀（{}）：\n{}\n\n為避免繼續寫入，Marquee Player 將立即關閉。下次啟動時，你可以選擇從備份還原或使用新的音樂庫。損毀的檔案會保留在同一個資料夾中，音樂檔案不會變更。"
+
+#: crates/app/src/main.rs
 msgid "\n\nA copy from before the last update is kept as {}."
 msgstr "\n\n上次更新前的副本已保留為 {}。"
 
 #: crates/app/src/main.rs
+msgid "This library was last opened by a newer version of Marquee Player (its database is format {}; this version reads up to {}).\n\nStart the newer version again, or, to go back to this version, see “To go back” in the README."
+msgstr "上次開啟此音樂庫時使用的是較新版本的 Marquee Player（資料庫格式為 {}，目前版本最多只能讀取格式 {}）。\n\n請重新啟動較新的版本。如要回到目前的版本，請參閱 README 中的「To go back」。"
+
+#: crates/app/src/main.rs
+msgid "The library: {}"
+msgstr "音樂庫：{}"
+
+#: crates/app/src/main.rs
+msgid "Another program is using the library database, so Marquee Player cannot open it:\n{}\n\nClose that program (another copy of Marquee Player using the same folder, or a backup or sync tool working on it) and start Marquee Player again."
+msgstr "其他程式正在使用音樂庫資料庫，Marquee Player 無法開啟：\n{}\n\n請關閉該程式（可能是使用相同資料夾的另一個 Marquee Player，或正在備份或同步該資料夾的工具），然後重新啟動 Marquee Player。"
+
+#: crates/app/src/main.rs
+msgid "Marquee Player cannot write to its library database ({}):\n{}\n\nCheck that the file and its folder are not read-only and that you may change them, then start Marquee Player again."
+msgstr "Marquee Player 無法寫入音樂庫資料庫（{}）：\n{}\n\n請確認檔案及其所在的資料夾均未設為唯讀，且你有權修改兩者，然後重新啟動 Marquee Player。"
+
+#: crates/app/src/main.rs
 msgid "The disk holding Marquee Player's library is full:\n{}\n\nMake some room on it and start Marquee Player again."
 msgstr "存放 Marquee Player 音樂庫的磁碟已滿：\n{}\n\n請清出空間後重新啟動 Marquee Player。"
+
+#: crates/app/src/main.rs
+msgid "Marquee Player cannot open its library database ({}):\n{}"
+msgstr "Marquee Player 無法開啟音樂庫資料庫（{}）：\n{}"
+
+#: crates/app/src/main.rs
+msgid "The library database is damaged and cannot be read ({}):\n{}\n\nRestore the backup from {}? Plays, favourites and playlists changed since then are lost.\n\nYes: restore the backup.\nNo: start with a new library, where plays, favourites and playlists start afresh.\nCancel: close Marquee Player and leave everything as it is.\n\nYour music files are not touched, and the damaged file is kept beside the library, renamed."
+msgstr "音樂庫資料庫已損毀，無法讀取（{}）：\n{}\n\n要從 {} 的備份還原嗎？此後對播放紀錄、收藏和播放清單所做的變更都會遺失。\n\n是：從備份還原。\n否：使用新的音樂庫，播放紀錄、收藏和播放清單都會重設。\n取消：關閉 Marquee Player，維持原狀。\n\n音樂檔案不會變更，損毀的檔案會重新命名並保留在音樂庫所在的資料夾中。"
+
+#: crates/app/src/main.rs
+msgid "The library database is damaged and cannot be read ({}):\n{}\n\nStart with a new library? Your music files are not touched; the damaged file is kept beside the new one, renamed, and your music folders are read again. Plays, favourites and playlists start afresh.\n\nChoose No to close Marquee Player and leave everything as it is."
+msgstr "音樂庫資料庫已損毀，無法讀取（{}）：\n{}\n\n要使用新的音樂庫嗎？音樂檔案不會變更。損毀的檔案會重新命名並保留在新音樂庫所在的資料夾中，系統會重新讀取音樂資料夾。播放紀錄、收藏和播放清單都會重設。\n\n選擇「否」會關閉 Marquee Player 並維持原狀。"
+
+#: crates/app/src/main.rs
+msgid "Library restored from the backup of {}"
+msgstr "已從 {} 的備份還原音樂庫"
+
+#: crates/app/src/main.rs
+msgid "The restored library database could not be opened ({}):\n{}"
+msgstr "無法開啟還原後的音樂庫資料庫（{}）：\n{}"
+
+#: crates/app/src/main.rs
+msgid "The backup could not be restored ({}):\n{}\n\nRestart Marquee Player."
+msgstr "無法還原備份（{}）：\n{}\n\n請重新啟動 Marquee Player。"
 
 #: crates/app/src/main.rs
 msgid "A new library database could not be made either ({}):\n{}"
@@ -1506,10 +1639,6 @@ msgstr "也無法建立新的音樂庫資料庫（{}）：\n{}"
 #: crates/app/src/main.rs
 msgid "The damaged library database could not be renamed ({}):\n{}\n\nQuit any program using it and try again."
 msgstr "無法重新命名損毀的音樂庫資料庫（{}）：\n{}\n\n請結束正在使用它的程式後重試。"
-
-#: crates/app/src/main.rs
-msgid "Marquee Player cannot open its library database ({}):\n{}"
-msgstr "Marquee Player 無法開啟音樂庫資料庫（{}）：\n{}"
 
 #: crates/app/src/main.rs crates/app/src/playlists/newplaylist.rs crates/app/src/selected.rs
 msgid "Could not add to the playlist"
@@ -1530,10 +1659,6 @@ msgstr "無法變更：{}"
 #: crates/app/src/main.rs
 msgid "Could not open Windows' Default apps settings"
 msgstr "無法開啟 Windows 的預設應用程式設定"
-
-#: crates/app/src/main.rs crates/app/src/playlists/smart.rs
-msgid "Could not delete the playlist"
-msgstr "無法刪除播放清單"
 
 #: crates/app/src/menus.rs
 msgid "New playlist…"
@@ -1614,6 +1739,10 @@ msgstr "製作副本…"
 #: crates/app/src/menus.rs
 msgid "Save as ordinary playlist…"
 msgstr "另存為一般播放清單…"
+
+#: crates/app/src/menus.rs crates/app/src/views.rs
+msgid "Could not open the playlist"
+msgstr "無法開啟播放清單"
 
 #: crates/app/src/menus.rs
 msgid "That track is no longer in this list"
@@ -2189,7 +2318,7 @@ msgstr "此檔案沒有日期：使用其他歌曲中的專輯日期"
 msgid "No date tags"
 msgstr "沒有日期標籤"
 
-#: crates/app/src/metadata/view.rs crates/app/src/nav.rs crates/app/ui/chrome.slint crates/app/ui/pages/browse.slint crates/app/ui/pages/listening.slint
+#: crates/app/src/metadata/view.rs crates/app/src/nav.rs crates/app/src/views.rs crates/app/ui/chrome.slint crates/app/ui/pages/browse.slint crates/app/ui/pages/listening.slint
 msgid "Genres"
 msgstr "曲風"
 
@@ -2943,10 +3072,6 @@ msgstr "首頁"
 msgid "Albums"
 msgstr "專輯"
 
-#: crates/app/src/nav.rs crates/app/ui/chrome.slint crates/app/ui/pages/playlists.slint
-msgid "Playlists"
-msgstr "播放清單"
-
 #: crates/app/src/nav.rs crates/app/src/settings/nav.rs crates/app/ui/pages/settings/interface.slint crates/app/ui/pages/shelves.slint
 msgid "Home shelves"
 msgstr "首頁區塊"
@@ -2955,7 +3080,7 @@ msgstr "首頁區塊"
 msgid "Artists"
 msgstr "藝人"
 
-#: crates/app/src/nav.rs crates/app/ui/pages/browse.slint
+#: crates/app/src/nav.rs crates/app/src/views.rs crates/app/ui/pages/browse.slint
 msgid "Labels"
 msgstr "廠牌"
 
@@ -2963,7 +3088,7 @@ msgstr "廠牌"
 msgid "Listening"
 msgstr "統計"
 
-#: crates/app/src/nav.rs crates/app/ui/chrome.slint crates/app/ui/pages/radio.slint
+#: crates/app/src/nav.rs crates/app/ui/chrome.slint crates/app/ui/mini.slint crates/app/ui/pages/radio.slint
 msgid "Radio"
 msgstr "電台"
 
@@ -4045,7 +4170,7 @@ msgstr "正在緩衝…"
 msgid "Reconnecting…"
 msgstr "正在重新連線…"
 
-#: crates/app/src/radio/mod.rs
+#: crates/app/src/radio/mod.rs crates/app/ui/mini.slint
 msgid "Stopped"
 msgstr "已停止"
 
@@ -5621,6 +5746,14 @@ msgid "Nothing to go forward to"
 msgstr "沒有可前進的頁面"
 
 #: crates/app/src/views.rs
+msgid "{}: the library cannot be read now"
+msgstr "{}：目前無法讀取音樂庫"
+
+#: crates/app/src/views.rs
+msgid "Could not open the album"
+msgstr "無法開啟專輯"
+
+#: crates/app/src/views.rs
 msgid "{}: the library cannot be written now"
 msgstr "{}：音樂庫現在無法寫入"
 
@@ -6256,7 +6389,7 @@ msgstr "將播放中的歌曲移出收藏"
 msgid "Add the playing track to favourites"
 msgstr "收藏播放中的歌曲"
 
-#: crates/app/ui/chrome.slint
+#: crates/app/ui/chrome.slint crates/app/ui/mini.slint
 msgid "Previous station"
 msgstr "上一個電台"
 
@@ -6264,15 +6397,15 @@ msgstr "上一個電台"
 msgid "Loading from the server. "
 msgstr "正在從伺服器載入。"
 
-#: crates/app/ui/chrome.slint crates/app/ui/radio.slint
+#: crates/app/ui/chrome.slint crates/app/ui/mini.slint crates/app/ui/radio.slint
 msgid "Stop the station"
 msgstr "停止電台"
 
-#: crates/app/ui/chrome.slint
+#: crates/app/ui/chrome.slint crates/app/ui/mini.slint
 msgid "Play the station live"
 msgstr "收聽電台直播"
 
-#: crates/app/ui/chrome.slint
+#: crates/app/ui/chrome.slint crates/app/ui/mini.slint
 msgid "Next station"
 msgstr "下一個電台"
 
@@ -6457,7 +6590,7 @@ msgstr "複製為其他格式：GraphicEQ 曲線或 EasyEffects 預設組"
 msgid "Copy as…"
 msgstr "複製為…"
 
-#: crates/app/ui/eq.slint
+#: crates/app/ui/eq.slint crates/app/ui/pages/browse.slint
 msgid "Reading…"
 msgstr "正在讀取…"
 
@@ -6815,12 +6948,16 @@ msgid "Unsaved changes"
 msgstr "未儲存的變更"
 
 #: crates/app/ui/mini.slint
-msgid "Mini player: {}, {}"
-msgstr "迷你播放器：{}，{}"
-
-#: crates/app/ui/mini.slint
 msgid "Nothing playing"
 msgstr "沒有正在播放的內容"
+
+#: crates/app/ui/mini.slint crates/app/ui/radio.slint
+msgid "Live"
+msgstr "直播"
+
+#: crates/app/ui/mini.slint
+msgid "Mini player: {}, {}"
+msgstr "迷你播放器：{}，{}"
 
 #: crates/app/ui/mini.slint
 msgid "Back to the full window"
@@ -6911,6 +7048,14 @@ msgstr "遞減，改為遞增"
 msgid "Ascending, change to descending"
 msgstr "遞增，改為遞減"
 
+#: crates/app/ui/pages/browse.slint crates/app/ui/pages/playlists.slint crates/app/ui/pages/search.slint
+msgid "No results for “{}”"
+msgstr "沒有「{}」的結果"
+
+#: crates/app/ui/pages/browse.slint
+msgid "Filter artists"
+msgstr "篩選藝人"
+
 #: crates/app/ui/pages/browse.slint
 msgid "{n} label"
 msgid_plural "{n} labels"
@@ -6928,6 +7073,14 @@ msgstr "沒有專輯帶廠牌標籤。"
 #: crates/app/ui/pages/browse.slint
 msgid "No album has a genre tag."
 msgstr "沒有專輯帶曲風標籤。"
+
+#: crates/app/ui/pages/browse.slint
+msgid "Filter labels"
+msgstr "篩選廠牌"
+
+#: crates/app/ui/pages/browse.slint
+msgid "Filter genres"
+msgstr "篩選曲風"
 
 #: crates/app/ui/pages/home.slint
 msgid "See all of {}"
@@ -7293,6 +7446,10 @@ msgid "Visualizer: off. Options"
 msgstr "視覺效果：關閉。選項"
 
 #: crates/app/ui/pages/playlists.slint
+msgid "Filter playlists"
+msgstr "篩選播放清單"
+
+#: crates/app/ui/pages/playlists.slint
 msgid "New playlist name"
 msgstr "新播放清單名稱"
 
@@ -7320,6 +7477,14 @@ msgstr "新增智慧型播放清單：依規則自動填入"
 msgid "Dismiss"
 msgstr "關閉"
 
+#: crates/app/ui/pages/playlists.slint crates/app/ui/platform/macos/window.slint
+msgid "Undo"
+msgstr "還原"
+
+#: crates/app/ui/pages/playlists.slint
+msgid "Put the playlist back"
+msgstr "還原播放清單"
+
 #: crates/app/ui/pages/playlists.slint
 msgid "No playlists yet."
 msgstr "還沒有播放清單。"
@@ -7340,29 +7505,9 @@ msgstr "匯出…"
 msgid "Export the playlist as a file"
 msgstr "將播放清單匯出為檔案"
 
-#: crates/app/ui/pages/playlists.slint crates/app/ui/smart.slint
-msgid "Click again to delete"
-msgstr "再按一次以刪除"
-
-#: crates/app/ui/pages/playlists.slint crates/app/ui/smart.slint
-msgid "Click again: {}"
-msgstr "再按一次：{}"
-
-#: crates/app/ui/pages/playlists.slint crates/app/ui/smart.slint
-msgid "Delete"
-msgstr "刪除"
-
 #: crates/app/ui/pages/playlists.slint
 msgid "Delete the playlist"
 msgstr "刪除播放清單"
-
-#: crates/app/ui/pages/playlists.slint
-msgid "Delete the playlist: press again to confirm"
-msgstr "刪除播放清單：再按一次確認"
-
-#: crates/app/ui/pages/playlists.slint
-msgid "Delete the playlist: press again to confirm. {}: its rule about this playlist will then match nothing"
-msgstr "刪除播放清單：再按一次確認。{}：其關於此播放清單的規則將不再符合任何內容"
 
 #: crates/app/ui/pages/radio.slint
 msgid "Remove {} from your stations"
@@ -7535,10 +7680,6 @@ msgstr "另存為智慧型播放清單"
 #: crates/app/ui/pages/search.slint
 msgid "Artist {}"
 msgstr "藝人 {}"
-
-#: crates/app/ui/pages/search.slint
-msgid "No results for “{}”"
-msgstr "沒有「{}」的結果"
 
 #: crates/app/ui/pages/settings/about.slint
 msgid "Version {}"
@@ -7959,10 +8100,6 @@ msgstr "取消重新整理 Plex 伺服器位址"
 #: crates/app/ui/pages/settings/library.slint
 msgid "Look up this server’s current addresses with Plex"
 msgstr "向 Plex 查詢此伺服器目前的位址"
-
-#: crates/app/ui/pages/settings/library.slint
-msgid "Sign out"
-msgstr "登出"
 
 #: crates/app/ui/pages/settings/library.slint
 msgid "Sign out of the server. Its music leaves the library; your folders' music stays as it is"
@@ -8677,10 +8814,6 @@ msgid "Edit"
 msgstr "編輯"
 
 #: crates/app/ui/platform/macos/window.slint
-msgid "Undo"
-msgstr "還原"
-
-#: crates/app/ui/platform/macos/window.slint
 msgid "Redo"
 msgstr "重做"
 
@@ -8779,10 +8912,6 @@ msgstr "縮放"
 #: crates/app/ui/platform/macos/window.slint
 msgid "Bring All to Front"
 msgstr "將此程式所有視窗移至最前"
-
-#: crates/app/ui/radio.slint
-msgid "Live"
-msgstr "直播"
 
 #: crates/app/ui/radio.slint
 msgid "LIVE"
@@ -8911,14 +9040,6 @@ msgstr "更多：重新命名、製作副本、存為一般播放清單、匯出
 #: crates/app/ui/smart.slint
 msgid "Delete the smart playlist"
 msgstr "刪除智慧型播放清單"
-
-#: crates/app/ui/smart.slint
-msgid "Delete the smart playlist: press again to confirm"
-msgstr "刪除智慧型播放清單：再按一次確認"
-
-#: crates/app/ui/smart.slint
-msgid "Delete the smart playlist: press again to confirm. {}: its rule about this playlist will then match nothing"
-msgstr "刪除智慧型播放清單：再按一次確認。{}：它關於此播放清單的規則將不再符合任何內容"
 
 #: crates/app/ui/smart.slint
 msgid "{}, chosen"
@@ -9749,6 +9870,24 @@ msgstr "明亮"
 #: crates/player-core/src/eq/presets.rs
 msgid "Spoken word"
 msgstr "語音"
+
+#~ msgid "Click again to delete"
+#~ msgstr "再按一次以刪除"
+
+#~ msgid "Click again: {}"
+#~ msgstr "再按一次：{}"
+
+#~ msgid "Delete the playlist: press again to confirm"
+#~ msgstr "刪除播放清單：再按一次確認"
+
+#~ msgid "Delete the playlist: press again to confirm. {}: its rule about this playlist will then match nothing"
+#~ msgstr "刪除播放清單：再按一次確認。{}：其關於此播放清單的規則將不再符合任何內容"
+
+#~ msgid "Delete the smart playlist: press again to confirm"
+#~ msgstr "刪除智慧型播放清單：再按一次確認"
+
+#~ msgid "Delete the smart playlist: press again to confirm. {}: its rule about this playlist will then match nothing"
+#~ msgstr "刪除智慧型播放清單：再按一次確認。{}：它關於此播放清單的規則將不再符合任何內容"
 
 #~ msgid "To Last.fm and ListenBrainz."
 #~ msgstr "傳送到 Last.fm 和 ListenBrainz。"
