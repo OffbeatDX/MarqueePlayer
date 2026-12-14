@@ -74,7 +74,7 @@ fn a_next_track_whose_open_hangs_does_not_hold_up_the_commands() {
     let deadline = Instant::now() + Duration::from_secs(2);
     loop {
         match events.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
-            Ok(Event::TrackStarted { token: 2 }) => break,
+            Ok(Event::TrackStarted { token: 2, .. }) => break,
             Ok(_) => {}
             Err(_) => panic!("the play waited for the hanging open"),
         }
@@ -110,7 +110,7 @@ fn a_played_track_whose_open_hangs_does_not_hold_up_the_commands() {
     std::thread::sleep(Duration::from_millis(200));
     // Still opening: neither started nor failed.
     while let Ok(e) = events.try_recv() {
-        assert!(!matches!(e, Event::Error { .. } | Event::TrackStarted { .. } | Event::Ended), "the open did not hang: {e:?}");
+        assert!(!matches!(e, Event::Error { .. } | Event::TrackStarted { .. } | Event::Ended { .. }), "the open did not hang: {e:?}");
     }
 
     // The user picks another track, from a point in: it starts there, without waiting.
@@ -118,8 +118,8 @@ fn a_played_track_whose_open_hangs_does_not_hold_up_the_commands() {
     let deadline = Instant::now() + Duration::from_secs(2);
     loop {
         match events.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
-            Ok(Event::TrackStarted { token: 1 }) => break,
-            Ok(Event::TrackStarted { token }) => panic!("track {token} started"),
+            Ok(Event::TrackStarted { token: 1, .. }) => break,
+            Ok(Event::TrackStarted { token, .. }) => panic!("track {token} started"),
             Ok(_) => {}
             Err(_) => panic!("the play waited for the hanging open"),
         }

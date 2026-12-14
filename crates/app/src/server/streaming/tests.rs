@@ -260,7 +260,7 @@ fn each_format_starts_well_before_its_download_ends() {
         let req = s.request(1, &info(&id, &bytes, name.rsplit('.').next().unwrap())).unwrap();
         let feed = feed_of(&req);
         p.play(req);
-        until(&rx, Duration::from_secs(15), name, |e| matches!(e, Event::TrackStarted { token: 1 }));
+        until(&rx, Duration::from_secs(15), name, |e| matches!(e, Event::TrackStarted { token: 1, .. }));
         let started = t.elapsed();
         // What had come from the server by then (the folder's sizes lag for a file being written).
         let sent_at_start = mock.sent();
@@ -320,7 +320,7 @@ fn a_seek_ahead_is_a_range_request() {
     let req = s.request(1, &info("f", &bytes, "flac")).unwrap();
     let feed = feed_of(&req);
     p.play(req);
-    until(&rx, Duration::from_secs(10), "start", |e| matches!(e, Event::TrackStarted { token: 1 }));
+    until(&rx, Duration::from_secs(10), "start", |e| matches!(e, Event::TrackStarted { token: 1, .. }));
     let t = Instant::now();
     p.seek(15.0);
     wait_until(Duration::from_secs(6), "playing past 15 s", || p.status().position > 15.2);
@@ -394,7 +394,7 @@ fn a_server_that_ignores_ranges_is_read_in_order() {
     let req = s.request(1, &info("o", &bytes, "opus")).unwrap();
     let feed = feed_of(&req);
     p.play(req);
-    until(&rx, Duration::from_secs(15), "start", |e| matches!(e, Event::TrackStarted { token: 1 }));
+    until(&rx, Duration::from_secs(15), "start", |e| matches!(e, Event::TrackStarted { token: 1, .. }));
     wait_until(Duration::from_secs(15), "whole", || feed.is_complete());
     let n = mock.streams().len();
     eprintln!("ranges ignored: {n} requests");
@@ -437,7 +437,7 @@ fn a_missing_file_fails_at_once_and_the_engine_moves_on() {
     };
     eprintln!("404: {e:?} after {:?}", t.elapsed());
     assert!(matches!(&e, Event::Error { token: 1, message } if message.contains("no longer on the server")), "{e:?}");
-    until(&rx, Duration::from_secs(5), "ended", |e| matches!(e, Event::Ended));
+    until(&rx, Duration::from_secs(5), "ended", |e| matches!(e, Event::Ended { .. }));
     assert_eq!(mock.streams().len(), 1, "not retried");
     assert!(s.shutdown_and_wait(Duration::from_secs(5)));
     assert_eq!(s.failure("gone").as_deref(), Some("the file is no longer on the server"));
@@ -465,7 +465,7 @@ fn a_cached_file_plays_with_no_request_signed_in_or_not() {
     assert!(req.feed.is_none(), "a plain file");
     let (p, rx) = player();
     p.play(req);
-    until(&rx, Duration::from_secs(5), "start", |e| matches!(e, Event::TrackStarted { token: 2 }));
+    until(&rx, Duration::from_secs(5), "start", |e| matches!(e, Event::TrackStarted { token: 2, .. }));
     again.set_client(Some(mock.client()));
     assert!(again.request(3, &i).unwrap().feed.is_none());
     assert_eq!(mock.seen().len(), asked, "no request at all");
@@ -534,17 +534,17 @@ fn two_server_tracks_are_gapless() {
     p.play(s.request(1, &ia).unwrap());
     p.set_next(Some(s.request(2, &ib).unwrap()));
     s.keep(&[ia, ib], None);
-    until(&rx, Duration::from_secs(10), "first", |e| matches!(e, Event::TrackStarted { token: 1 }));
+    until(&rx, Duration::from_secs(10), "first", |e| matches!(e, Event::TrackStarted { token: 1, .. }));
     let mut seen = Vec::new();
     let deadline = Instant::now() + Duration::from_secs(20);
     loop {
         let e = rx.recv_timeout(deadline.saturating_duration_since(Instant::now())).expect("the second track");
-        if matches!(e, Event::TrackStarted { token: 2 }) {
+        if matches!(e, Event::TrackStarted { token: 2, .. }) {
             break;
         }
         seen.push(e);
     }
-    assert!(!seen.iter().any(|e| matches!(e, Event::Ended | Event::Error { .. } | Event::Buffering { token: 2, on: true })), "gapless: {seen:?}");
+    assert!(!seen.iter().any(|e| matches!(e, Event::Ended { .. } | Event::Error { .. } | Event::Buffering { token: 2, on: true })), "gapless: {seen:?}");
     p.stop();
     assert!(s.shutdown_and_wait(Duration::from_secs(5)));
 }
@@ -600,7 +600,7 @@ fn skipping_signing_out_and_quitting_leave_nothing_behind() {
     let (p, rx) = player();
     p.play(s.request(1, &ik).unwrap());
     s.keep(std::slice::from_ref(&ik), None);
-    until(&rx, Duration::from_secs(10), "start", |e| matches!(e, Event::TrackStarted { token: 1 }));
+    until(&rx, Duration::from_secs(10), "start", |e| matches!(e, Event::TrackStarted { token: 1, .. }));
     assert_eq!(s.running.load(Ordering::SeqCst), 1);
     // Skipped to another: the engine lets go of the first, which is no longer kept.
     let t = Instant::now();
@@ -616,7 +616,7 @@ fn skipping_signing_out_and_quitting_leave_nothing_behind() {
     let feed = s.lock().downloads.get(&key(&il)).unwrap().feed.clone();
     s.set_client(None);
     wait_until(Duration::from_secs(3), "signed out", || feed.failure().as_deref() == Some(SIGNED_OUT));
-    until(&rx, Duration::from_secs(5), "the track's error", |e| matches!(e, Event::Error { token: 2, .. }) || matches!(e, Event::Ended));
+    until(&rx, Duration::from_secs(5), "the track's error", |e| matches!(e, Event::Error { token: 2, .. }) || matches!(e, Event::Ended { .. }));
     wait_until(Duration::from_secs(3), "no download", || s.running.load(Ordering::SeqCst) == 0);
     wait_until(Duration::from_secs(3), "no connection", || mock.open() == 0);
     assert_eq!(s.request(3, &ik).unwrap_err(), Refusal::NoClient);
@@ -979,7 +979,7 @@ fn a_chunked_mp3_transcode_can_play_before_the_encoding_finishes() {
     let feed = feed_of(&req);
     let (p, rx) = player();
     p.play(req);
-    until(&rx, Duration::from_secs(6), "audible MP3", |e| matches!(e, Event::TrackStarted { token: 1 }));
+    until(&rx, Duration::from_secs(6), "audible MP3", |e| matches!(e, Event::TrackStarted { token: 1, .. }));
     assert!(!feed.is_complete(), "first sound before the HTTP stream ends");
     wait_until(Duration::from_secs(10), "MP3 cached", || feed.is_complete());
     assert_eq!(mock.streams().len(), 1);

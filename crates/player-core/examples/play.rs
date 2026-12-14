@@ -44,7 +44,7 @@ fn main() {
     let (mut paused, mut sought) = (env_secs("PLAY_PAUSE_AT"), env_secs("PLAY_SEEK_AT"));
     loop {
         match events.recv_timeout(Duration::from_millis(20)) {
-            Ok(Event::TrackStarted { token }) => {
+            Ok(Event::TrackStarted { token, .. }) => {
                 eprintln!("started {} ({})", files[token as usize], player.status().position);
                 if token == 0 {
                     started = Instant::now();
@@ -56,7 +56,7 @@ fn main() {
             }
             Ok(Event::Output(info)) => eprintln!("output: {info:?}"),
             Ok(Event::NoOutput(why)) => eprintln!("no output: {why:?}"),
-            Ok(Event::Ended) => break,
+            Ok(Event::Ended { .. }) => break,
             Ok(Event::Error { message, .. }) => {
                 eprintln!("error: {message}");
                 std::process::exit(1);

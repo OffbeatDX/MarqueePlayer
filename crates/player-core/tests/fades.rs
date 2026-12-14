@@ -140,12 +140,12 @@ fn play(files: &[PathBuf], mut on_start: impl FnMut(&Player, &FadingCapture, usi
     let deadline = Instant::now() + Duration::from_secs(60);
     loop {
         match events.recv_timeout(Duration::from_millis(50)) {
-            Ok(Event::TrackStarted { token }) => {
+            Ok(Event::TrackStarted { token, .. }) => {
                 let i = token as usize;
                 player.set_next((i + 1 < files.len()).then(|| req(i + 1)));
                 on_start(&player, &cap, i);
             }
-            Ok(Event::Ended) => break,
+            Ok(Event::Ended { .. }) => break,
             Ok(Event::Error { message, .. }) => panic!("engine error: {message}"),
             Ok(Event::Output(_) | Event::NoOutput(_) | Event::Buffering { .. }) => {}
             Err(_) => assert!(Instant::now() < deadline, "timed out"),

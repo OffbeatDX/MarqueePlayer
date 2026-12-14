@@ -473,7 +473,7 @@ pub fn event(st: &Rc<State>, ev: &Event) -> bool {
     }
     let token = with(|r| r.on_air.as_ref().and_then(|a| a.token)).flatten();
     match ev {
-        Event::TrackStarted { token: t } if Some(*t) == token => {
+        Event::TrackStarted { token: t, request } if Some(*t) == token && *request == st.player.request_id() => {
             st.track_started(*t);
             // What the decoder found, kept for when the station is stopped.
             let codec = st.player.stream_info(*t).and_then(|i| i.codec);
@@ -538,13 +538,13 @@ pub fn event(st: &Rc<State>, ev: &Event) -> bool {
             true
         }
         // The stream ended (closed, or failed: said above), or a stop's: the station stays.
-        Event::Ended => {
+        Event::Ended { request } if *request == st.player.request_id() && token.is_some() => {
             disconnect(st, false);
             show(st);
             true
         }
         // A track's event from before the station (it was let go of): nothing to do.
-        Event::TrackStarted { .. } | Event::Buffering { .. } | Event::Error { .. } => true,
+        Event::TrackStarted { .. } | Event::Buffering { .. } | Event::Error { .. } | Event::Ended { .. } => true,
         Event::Output(_) | Event::NoOutput(_) => false,
     }
 }

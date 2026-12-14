@@ -149,7 +149,7 @@ impl Run {
             match self.events.recv_timeout(Duration::from_millis(5)) {
                 Ok(Event::Output(i)) => self.infos.push(i),
                 Ok(Event::NoOutput(why)) => self.no_output.push(why),
-                Ok(Event::Ended) => return false,
+                Ok(Event::Ended { .. }) => return false,
                 Ok(Event::Error { message, .. }) => panic!("{message}"),
                 _ => {}
             }

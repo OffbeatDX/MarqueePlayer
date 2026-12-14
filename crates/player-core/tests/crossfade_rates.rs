@@ -220,14 +220,14 @@ fn the_current_track_changes_in_the_middle_and_positions_are_the_track_s_own() {
     loop {
         if let Ok(e) = events.recv_timeout(Duration::from_millis(2)) {
             match e {
-                Event::TrackStarted { token: 0 } => {
+                Event::TrackStarted { token: 0, .. } => {
                     player.set_next_with(Some(TrackRequest::new(1, fx.b44.clone())), Transition::Crossfade { secs: 2.0 });
                 }
-                Event::TrackStarted { token: 1 } => {
+                Event::TrackStarted { token: 1, .. } => {
                     let st = player.status();
                     seen = Some((st.token, st.position, st.duration));
                 }
-                Event::Ended => break,
+                Event::Ended { .. } => break,
                 _ => {}
             }
         }
@@ -339,10 +339,10 @@ fn a_next_track_that_fails_after_a_converted_one_lets_it_play_out() {
     let mut errors = 0;
     loop {
         match events.recv_timeout(Duration::from_secs(30)).expect("ends") {
-            Event::TrackStarted { token: 0 } => player.set_next_with(Some(TrackRequest::new(1, fx.b44.clone())), Transition::Crossfade { secs: 2.0 }),
-            Event::TrackStarted { token: 1 } => player.set_next_with(Some(TrackRequest::new(2, bad.clone())), Transition::Crossfade { secs: 2.0 }),
+            Event::TrackStarted { token: 0, .. } => player.set_next_with(Some(TrackRequest::new(1, fx.b44.clone())), Transition::Crossfade { secs: 2.0 }),
+            Event::TrackStarted { token: 1, .. } => player.set_next_with(Some(TrackRequest::new(2, bad.clone())), Transition::Crossfade { secs: 2.0 }),
             Event::Error { token: 2, .. } => errors += 1,
-            Event::Ended => break,
+            Event::Ended { .. } => break,
             _ => {}
         }
     }
@@ -593,14 +593,14 @@ fn formats_across_a_crossfade(server: Option<&'static str>) -> (Vec<(u32, bool)>
     let deadline = Instant::now() + Duration::from_secs(60);
     loop {
         match events.recv_timeout(Duration::from_millis(5)) {
-            Ok(Event::TrackStarted { token: 0 }) => player.set_next_with(Some(TrackRequest::new(1, fx.b44.clone())), Transition::Crossfade { secs: 2.0 }),
+            Ok(Event::TrackStarted { token: 0, .. }) => player.set_next_with(Some(TrackRequest::new(1, fx.b44.clone())), Transition::Crossfade { secs: 2.0 }),
             Ok(Event::Output(info)) => {
                 assert!(info.exclusive.is_some(), "the exclusive or bit-perfect format throughout");
                 if conversions.last() != Some(&info.converted_from) {
                     conversions.push(info.converted_from);
                 }
             }
-            Ok(Event::Ended) => break,
+            Ok(Event::Ended { .. }) => break,
             _ => {}
         }
         if !paused && player.status().token == Some(1) && fake.cap.frames() > 48_000 * 15 {

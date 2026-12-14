@@ -141,14 +141,14 @@ fn the_current_track_changes_in_the_middle_of_the_overlap() {
     loop {
         if let Ok(e) = events.recv_timeout(Duration::from_millis(2)) {
             match e {
-                player_core::Event::TrackStarted { token: 0 } => {
+                player_core::Event::TrackStarted { token: 0, .. } => {
                     player.set_next_with(Some(TrackRequest::new(1, fx.b.clone())), Transition::Crossfade { secs: 2.0 });
                 }
-                player_core::Event::TrackStarted { token: 1 } => {
+                player_core::Event::TrackStarted { token: 1, .. } => {
                     let st = player.status();
                     s.lock().unwrap().push((st.token, st.position, last_a));
                 }
-                player_core::Event::Ended => break,
+                player_core::Event::Ended { .. } => break,
                 _ => {}
             }
         }
@@ -256,11 +256,11 @@ fn the_end_of_the_queue_or_a_next_track_that_fails_plays_the_last_track_out() {
     let mut errors = 0;
     loop {
         match events.recv_timeout(Duration::from_secs(30)).expect("ends") {
-            player_core::Event::TrackStarted { token: 0 } => {
+            player_core::Event::TrackStarted { token: 0, .. } => {
                 player.set_next_with(Some(TrackRequest::new(1, bad.clone())), Transition::Crossfade { secs: 2.0 });
             }
             player_core::Event::Error { token: 1, .. } => errors += 1,
-            player_core::Event::Ended => break,
+            player_core::Event::Ended { .. } => break,
             _ => {}
         }
     }

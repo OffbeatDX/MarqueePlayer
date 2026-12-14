@@ -296,7 +296,7 @@ impl Run {
     }
 
     fn until_ended(&mut self) {
-        self.until(Duration::from_secs(60), |e| matches!(e, Event::Ended));
+        self.until(Duration::from_secs(60), |e| matches!(e, Event::Ended { .. }));
     }
 
     /// Take what is there without waiting.
@@ -443,7 +443,7 @@ fn a_stalled_download_waits_in_silence_and_commands_stay_prompt() {
     let mut run = Run::new(Capture::default());
     let w = Writer::start(flac, Plan { stop_at: Some(0.4), ..Plan::steady(true) });
     run.p().play(w.request(0));
-    run.until(Duration::from_secs(20), |e| matches!(e, Event::TrackStarted { token: 0 }));
+    run.until(Duration::from_secs(20), |e| matches!(e, Event::TrackStarted { token: 0, .. }));
     w.wait_stalled(&run);
     run.drain();
     // Waiting: the position holds, nothing is written, and what the container says is known.
@@ -500,14 +500,14 @@ fn skipping_or_changing_the_next_track_lets_go_of_the_file() {
     // Skipped while it waits.
     let w = Writer::start(flac, Plan { stop_at: Some(0.3), ..Plan::steady(true) });
     run.p().play(w.request(0));
-    run.until(Duration::from_secs(20), |e| matches!(e, Event::TrackStarted { token: 0 }));
+    run.until(Duration::from_secs(20), |e| matches!(e, Event::TrackStarted { token: 0, .. }));
     w.wait_stalled(&run);
     assert_eq!(w.feed.readers(), 1);
     let at = Instant::now();
     run.p().play(TrackRequest::new(1, fx.a.clone()));
     let skip = within(prompt(), "skip", || w.feed.readers() == 0);
     run.until(prompt(), |e| matches!(e, Event::Buffering { token: 0, on: false }));
-    run.until(prompt(), |e| matches!(e, Event::TrackStarted { token: 1 }));
+    run.until(prompt(), |e| matches!(e, Event::TrackStarted { token: 1, .. }));
     let started = at.elapsed();
     // A next track whose file has not even its first bytes: opening, then dropped.
     let w2 = Writer::start(flac, Plan { stop_at: Some(0.0), ..Plan::steady(true) });
@@ -553,7 +553,7 @@ fn a_download_that_fails_midway_plays_what_came_then_errs() {
     run.buffering_pairs();
     // The error comes before the end.
     let at = |f: &dyn Fn(&Event) -> bool| run.log.iter().position(|(_, e)| f(e)).unwrap();
-    assert!(at(&|e| matches!(e, Event::Error { .. })) < at(&|e| matches!(e, Event::Ended)));
+    assert!(at(&|e| matches!(e, Event::Error { .. })) < at(&|e| matches!(e, Event::Ended { .. })));
     assert_eq!(w.feed.readers(), 0);
 }
 
@@ -563,7 +563,7 @@ fn a_download_that_fails_while_a_seek_waits_is_the_tracks_error() {
     let mut run = Run::new(Capture::default());
     let w = Writer::start(&fx.files[0].1, Plan { stop_at: Some(0.3), tail: true, ..Plan::steady(false) });
     run.p().play(w.request(0));
-    run.until(Duration::from_secs(20), |e| matches!(e, Event::TrackStarted { token: 0 }));
+    run.until(Duration::from_secs(20), |e| matches!(e, Event::TrackStarted { token: 0, .. }));
     w.wait_stalled(&run);
     run.p().seek(3.0);
     // The seek's own wait: a new pair.
@@ -596,7 +596,7 @@ fn a_seek_past_the_download_waits_for_it_and_says_where() {
         let mut run = Run::new(Capture::default());
         let w = Writer::start(path, Plan { slices: 60, delay: Duration::from_millis(8), tail: true, ..Plan::steady(jump) });
         run.p().play(w.request(0));
-        run.until(Duration::from_secs(20), |e| matches!(e, Event::TrackStarted { token: 0 }));
+        run.until(Duration::from_secs(20), |e| matches!(e, Event::TrackStarted { token: 0, .. }));
         run.until(Duration::from_secs(20), |e| matches!(e, Event::Buffering { token: 0, on: true }));
         let ahead = w.wanted.lock().unwrap().len();
         run.p().seek(to);

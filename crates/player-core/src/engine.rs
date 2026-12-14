@@ -134,11 +134,13 @@ impl TrackRequest {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Event {
     /// The first frame of this track reached the device.
-    TrackStarted { token: u64 },
+    TrackStarted { token: u64, request: u64 },
     /// The last track finished and no next track was set. Also follows a `play` whose
     /// track could not be opened (nothing is playing then), so moving on to the next
     /// queue item on `Ended` is the one place a failed track is skipped.
-    Ended,
+    /// Compare `request` with `Player::request_id` when handling the event: it may have
+    /// waited in a UI queue while another play, seek or stop was requested.
+    Ended { request: u64 },
     /// A track could not be opened or decoded. Reported only: the engine itself moves on
     /// as if the track had ended (into the `set_next` track, or `Ended`). Callers must not
     /// skip on this as well, or the track after the bad one is skipped too. A `set_next`
@@ -151,7 +153,7 @@ pub enum Event {
     Output(OutputInfo),
     /// `Some(why)`: the device cannot be opened (no device, one that refuses the format, one
     /// removed with nothing to fall back to): nothing is heard, and the engine keeps trying.
-    /// Sent once when it starts failing; `None` once a device opens again.
+    /// Sent once when opening, writing or starting fails; `None` once audio plays again.
     NoOutput(Option<String>),
     /// Playback waits for the bytes of the track with this token, a file still being written
     /// (`TrackRequest::feed`): nothing is heard and the position holds (`on: true`) until they
@@ -271,6 +273,7 @@ pub(crate) struct SeekTrace {
 /// Decoded audio on its way to the device.
 pub(crate) struct Chunk {
     pub generation: u64,
+    pub request: u64,
     pub token: u64,
     pub rate: u32,
     /// Content frame of the first frame in `samples`.
@@ -297,16 +300,16 @@ pub(crate) struct Chunk {
 pub(crate) enum Msg {
     Audio(Chunk),
     /// Nothing follows in this generation.
-    EndOfQueue { generation: u64 },
+    EndOfQueue { generation: u64, request: u64 },
 }
 
 pub(crate) enum Cmd {
     /// Play from this many seconds in; with a crossfade of this many seconds from what is
     /// playing (a manual skip), done by the output thread.
-    Play(TrackRequest, f64, Option<f32>),
+    Play(TrackRequest, f64, Option<f32>, u64),
     SetNext(Option<TrackRequest>, Transition),
     /// Seek within the track with this token (the audible one).
-    Seek { token: Option<u64>, secs: f64 },
+    Seek { token: Option<u64>, secs: f64, request: u64 },
     /// From the output thread, paused in a converted track: play on from this frame (counted
     /// at `rate`, the converted stream's) at the track's own rate, if this generation is
     /// still the decoder's. The resume reopens the device at that rate.
@@ -387,6 +390,7 @@ impl Shared {
 
 pub struct Player {
     cmd: Sender<Cmd>,
+    request: AtomicU64,
     shared: Arc<Shared>,
     threads: Vec<thread::JoinHandle<()>>,
     /// `mp-open`: waited for a moment only, as an open can hang (a network share gone away).
@@ -469,7 +473,17 @@ impl Player {
                 .spawn(move || output::run(make_device(), chunk_rx, wake_rx, shared, ev_tx, cmd))
                 .expect("spawn output thread")
         };
-        (Self { cmd: cmd_tx, shared, threads: vec![dec, out], opener: Some(opener) }, ev_rx)
+        (Self { cmd: cmd_tx, request: AtomicU64::new(0), shared, threads: vec![dec, out], opener: Some(opener) }, ev_rx)
+    }
+
+    /// The latest play, seek or stop requested, even before the decoder takes it.
+    /// Gapless hand-overs and crossfades into a preloaded track keep the same request.
+    pub fn request_id(&self) -> u64 {
+        self.request.load(Ordering::Acquire)
+    }
+
+    fn new_request(&self) -> u64 {
+        self.request.fetch_add(1, Ordering::AcqRel) + 1
     }
 
     /// Play this track now, dropping whatever is buffered.
@@ -481,7 +495,7 @@ impl Player {
     /// before anything is decoded, so its start is never heard.
     pub fn play_from(&self, req: TrackRequest, seconds: f64) {
         self.shared.paused.store(false, Ordering::Relaxed);
-        let _ = self.cmd.send(Cmd::Play(req, seconds.max(0.0), None));
+        let _ = self.cmd.send(Cmd::Play(req, seconds.max(0.0), None, self.new_request()));
         self.shared.wake_output();
     }
 
@@ -494,7 +508,7 @@ impl Player {
     pub fn play_crossfade(&self, req: TrackRequest, secs: f32) {
         self.shared.paused.store(false, Ordering::Relaxed);
         let fade = (secs.is_finite() && secs > 0.0).then_some(secs);
-        let _ = self.cmd.send(Cmd::Play(req, 0.0, fade));
+        let _ = self.cmd.send(Cmd::Play(req, 0.0, fade, self.new_request()));
         self.shared.wake_output();
     }
 
@@ -526,10 +540,11 @@ impl Player {
         }
         let token = self.status().token;
         *self.shared.seek_trace.lock().unwrap() = SeekTrace { requested: Some(Instant::now()), ..SeekTrace::default() };
-        let _ = self.cmd.send(Cmd::Seek { token, secs: seconds.max(0.0) });
+        let _ = self.cmd.send(Cmd::Seek { token, secs: seconds.max(0.0), request: self.new_request() });
     }
 
     pub fn stop(&self) {
+        self.new_request();
         let _ = self.cmd.send(Cmd::Stop);
         self.shared.wake_output();
     }
@@ -973,6 +988,7 @@ struct Decoder {
     events: Sender<Event>,
     gain_cfg: GainConfig,
     generation: u64,
+    request: u64,
     current: Option<Playing>,
     next: Option<Playing>,
     /// Opens `set_next` tracks off this thread; results come back on `opened`.
@@ -1046,6 +1062,7 @@ impl Decoder {
             events,
             gain_cfg: GainConfig::default(),
             generation: 0,
+            request: 0,
             current: None,
             next: None,
             open,
@@ -1243,15 +1260,6 @@ impl Decoder {
                 cur.convert(f);
             }
         }
-        if self.current.is_none() {
-            // No longer waiting for it (said before the end, or the output would see a wait
-            // after it).
-            self.starved = None;
-            self.say_starved();
-            // Let the app move on: same as a track that ended immediately.
-            let _ = self.out.send(Msg::EndOfQueue { generation: self.generation });
-            self.idle = true;
-        }
     }
 
     fn new_generation(&mut self) {
@@ -1269,7 +1277,8 @@ impl Decoder {
     /// Returns false on shutdown.
     fn handle(&mut self, cmd: Cmd) -> bool {
         match cmd {
-            Cmd::Play(req, from, fade) => {
+            Cmd::Play(req, from, fade, request) => {
+                self.request = request;
                 // The rate the output would crossfade at (0: it would not).
                 let mut mix_rate = 0;
                 if let Some(secs) = fade {
@@ -1294,7 +1303,13 @@ impl Decoder {
                 self.starting = Some(Starting { opening, req, from, mix_rate });
             }
             Cmd::SetNext(req, via) => self.open_next(req, via),
-            Cmd::Seek { token, secs } => self.seek(token, SeekTo::Secs(secs)),
+            Cmd::Seek { token, secs, request } => {
+                self.request = request;
+                self.seek(token, SeekTo::Secs(secs));
+                if self.idle && self.shared.stopped.load(Ordering::Acquire) != self.generation {
+                    self.idle = false;
+                }
+            }
             Cmd::Native { generation, token, frame, rate } => {
                 // Only for the track it names, wherever the decoder is with it (still current,
                 // being mixed in, or already finished: `seek` handles each).
@@ -1310,6 +1325,7 @@ impl Decoder {
                 self.new_generation();
                 self.shared.stopped.store(self.generation, Ordering::Release);
                 self.current = None;
+                self.prev = None;
                 self.starting = None;
                 self.open_next(None, Transition::Gapless);
                 self.idle = true;
@@ -1575,6 +1591,7 @@ impl Decoder {
         }
         let chunk = Chunk {
             generation: self.generation,
+            request: self.request,
             token: label.0,
             rate: label.1,
             start: label.2,
@@ -1658,6 +1675,7 @@ impl Decoder {
             }
             let chunk = (!self.buf.is_empty()).then(|| Chunk {
                 generation: self.generation,
+                request: self.request,
                 token: cur.token,
                 rate,
                 start,
@@ -1689,19 +1707,26 @@ impl Decoder {
             if self.current.is_none() && self.starting.is_none() {
                 self.starved = None;
                 self.say_starved();
-                if !self.idle {
-                    self.idle = true;
-                    if self.out.send(Msg::EndOfQueue { generation: self.generation }).is_err() {
-                        return;
-                    }
-                }
-                match cmds.recv() {
-                    Ok(cmd) => {
-                        if !self.handle(cmd) {
-                            return;
+                let cmd = if self.idle {
+                    cmds.recv()
+                } else {
+                    // This includes a failed open. A full queue while output retries or
+                    // is paused must not hold up the next play, seek or stop.
+                    let end = Msg::EndOfQueue { generation: self.generation, request: self.request };
+                    crossbeam_channel::select! {
+                        recv(cmds) -> cmd => cmd,
+                        send(self.out, end) -> sent => {
+                            if sent.is_err() {
+                                return;
+                            }
+                            self.idle = true;
+                            continue;
                         }
                     }
-                    Err(_) => return,
+                };
+                let Ok(cmd) = cmd else { return };
+                if !self.handle(cmd) {
+                    return;
                 }
                 continue;
             }
@@ -1738,7 +1763,7 @@ impl Decoder {
             // (play, seek, stop) makes it stale, and it is dropped.
             let generation = match &msg {
                 Msg::Audio(c) => c.generation,
-                Msg::EndOfQueue { generation } => *generation,
+                Msg::EndOfQueue { generation, .. } => *generation,
             };
             let mut pending = Some(msg);
             while let Some(m) = pending.take() {
@@ -1944,12 +1969,35 @@ mod tests {
         assert!(pos_before > 0);
 
         // A seek meant for A (still audible in the output buffer) must not touch C.
-        d.handle(Cmd::Seek { token: Some(1), secs: 0.5 });
+        d.handle(Cmd::Seek { token: Some(1), secs: 0.5, request: 1 });
         assert_eq!(d.generation, gen_before, "ignored seek must not bump generation");
         assert_eq!(d.current.as_ref().unwrap().token, 3);
         assert_eq!(d.current.as_ref().unwrap().pos(), pos_before, "C must not be repositioned");
 
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_stop_overtakes_an_end_that_has_no_room_in_the_output_queue() {
+        let (player, _events) = Player::with_device(|| Box::new(Null));
+        let (out, blocked) = bounded(0);
+        let (events, _rx) = unbounded();
+        let (open, _open_rx) = unbounded();
+        let (_opened_tx, opened) = unbounded();
+        let mut d = Decoder::new(player.shared.clone(), out, events, open, opened, bounded(1));
+        d.new_generation();
+        let (tx, cmds) = unbounded();
+        let (done, finished) = bounded(1);
+        let decoder = thread::spawn(move || {
+            d.run(cmds);
+            done.send(()).unwrap();
+        });
+        tx.send(Cmd::Stop).unwrap();
+        tx.send(Cmd::Shutdown).unwrap();
+        finished.recv_timeout(Duration::from_secs(5)).expect("decoder blocked on EndOfQueue");
+        drop(blocked);
+        decoder.join().unwrap();
+        assert_eq!(player.shared.stopped.load(Ordering::Acquire), 2);
     }
 
     #[test]
@@ -1972,12 +2020,12 @@ mod tests {
         let (_opened_tx, opened) = unbounded();
         let mut d = Decoder::new(player.shared.clone(), out, ev, open, opened, bounded(1));
 
-        d.handle(Cmd::Play(TrackRequest::growing(10, growing_path.clone(), feed.clone()), 0.0, None));
+        d.handle(Cmd::Play(TrackRequest::growing(10, growing_path.clone(), feed.clone()), 0.0, None, 1));
         assert!(d.current.is_none());
         assert!(d.starting.is_some());
 
         // Seek while the growing file has no bytes yet and is still opening.
-        d.handle(Cmd::Seek { token: None, secs: 1.0 });
+        d.handle(Cmd::Seek { token: None, secs: 1.0, request: 2 });
 
         // Deliver the file so opening completes.
         std::fs::write(&growing_path, &bytes).unwrap();

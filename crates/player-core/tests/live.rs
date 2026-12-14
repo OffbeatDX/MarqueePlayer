@@ -103,11 +103,11 @@ fn a_stream_plays_on_across_reconnects_and_ends_when_closed() {
         })
     };
     let mut seen = Vec::new();
-    wait_for(&events, "start", |e| matches!(e, Event::TrackStarted { token: 1 }), &mut seen);
+    wait_for(&events, "start", |e| matches!(e, Event::TrackStarted { token: 1, .. }), &mut seen);
     let s = player.status();
     assert_eq!(s.duration, None, "a live stream has no length");
     assert_eq!(player.stream_info(1).and_then(|i| i.codec), Some("MP3"));
-    wait_for(&events, "end", |e| matches!(e, Event::Ended), &mut seen);
+    wait_for(&events, "end", |e| matches!(e, Event::Ended { .. }), &mut seen);
     writer.join().unwrap();
     assert!(!seen.iter().any(|e| matches!(e, Event::Error { .. })), "{seen:?}");
     let on = seen.iter().filter(|e| matches!(e, Event::Buffering { on: true, .. })).count();
@@ -133,7 +133,7 @@ fn a_stop_while_waiting_for_the_network_is_prompt_and_lets_go() {
     live.begin(8 * 1024, None);
     assert!(live.push(&mp3[..64 * 1024]));
     let mut seen = Vec::new();
-    wait_for(&events, "start", |e| matches!(e, Event::TrackStarted { token: 7 }), &mut seen);
+    wait_for(&events, "start", |e| matches!(e, Event::TrackStarted { token: 7, .. }), &mut seen);
     // Nothing more comes: the engine waits for the network.
     let deadline = Instant::now() + Duration::from_secs(10);
     while !live.starved() {
@@ -162,7 +162,7 @@ fn a_stream_that_fails_is_the_tracks_error() {
     live.fail("the station cannot be reached");
     let mut seen = Vec::new();
     wait_for(&events, "error", |e| matches!(e, Event::Error { token: 3, message } if message.contains("cannot be reached")), &mut seen);
-    wait_for(&events, "end", |e| matches!(e, Event::Ended), &mut seen);
+    wait_for(&events, "end", |e| matches!(e, Event::Ended { .. }), &mut seen);
 
     // After some: what was buffered plays, then the error.
     let cap = Capture::paced();
@@ -175,10 +175,10 @@ fn a_stream_that_fails_is_the_tracks_error() {
     live.begin(8 * 1024, None);
     assert!(live.push(&mp3[..48 * 1024]));
     let mut seen = Vec::new();
-    wait_for(&events, "start", |e| matches!(e, Event::TrackStarted { token: 4 }), &mut seen);
+    wait_for(&events, "start", |e| matches!(e, Event::TrackStarted { token: 4, .. }), &mut seen);
     live.fail("the station went away");
     wait_for(&events, "error", |e| matches!(e, Event::Error { token: 4, .. }), &mut seen);
-    wait_for(&events, "end", |e| matches!(e, Event::Ended), &mut seen);
+    wait_for(&events, "end", |e| matches!(e, Event::Ended { .. }), &mut seen);
     // 48 KB of 128 kbit/s MP3: about three seconds.
     let played = cap.frames() as f64 / 44_100.0;
     assert!(played > 2.5, "{played:.2} s of what was buffered played");
@@ -207,7 +207,7 @@ fn a_chained_ogg_stream_plays_through_its_songs() {
         })
     };
     let mut seen = Vec::new();
-    wait_for(&events, "end", |e| matches!(e, Event::Ended), &mut seen);
+    wait_for(&events, "end", |e| matches!(e, Event::Ended { .. }), &mut seen);
     writer.join().unwrap();
     assert!(!seen.iter().any(|e| matches!(e, Event::Error { .. })), "{seen:?}");
     let played = cap.frames() as f64 / 44_100.0;

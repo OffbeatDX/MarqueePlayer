@@ -164,18 +164,15 @@ pub fn play_current(st: &Rc<State>) {
     crate::radio::leave(st);
     let item = st.queue.borrow().current().cloned();
     let Some(item) = item else {
-        crate::metadata::details::ended();
-        st.player.stop();
-        STARTING.with(|s| s.set(None));
-        release_queue_streams();
-        show_loading(st);
-        refresh_now_playing(st);
+        stop(st);
         return;
     };
     crate::ticker::kick();
     if !ADVANCING.with(Cell::get) {
         // Asked for: a refusal of this one is the first of its row.
         REFUSED_IN_ROW.with(|c| c.set(0));
+        LAST_FAILURE.with(|l| l.borrow_mut().take());
+        st.play_failures.set(0);
     }
     let req = match request(st, item.uid, &item.track) {
         Ok(req) => req,
@@ -628,6 +625,28 @@ fn say_if_ended_early(st: &Rc<State>) {
     }
 }
 
+/// Drop stale queued events that were sent before a newer play, seek or stop.
+/// `is_current_track`: whether `token` belongs to the queue's current item (so a seek
+/// before the current track's first `TrackStarted` still lets that first start through).
+fn queue_event(ev: &Event, active: bool, is_current_track: impl FnOnce(u64) -> bool, request_id: u64) -> bool {
+    match ev {
+        Event::Ended { request } => active && *request == request_id,
+        Event::TrackStarted { token, request } => active && (*request == request_id || is_current_track(*token)),
+        Event::Error { .. } | Event::Buffering { .. } => active,
+        Event::Output(_) | Event::NoOutput(_) => true,
+    }
+}
+
+/// A natural end honors Repeat One; a failed track skips past it just as Next does.
+fn after_end(q: &mut crate::queue::Queue, failed: bool) -> bool {
+    if failed {
+        return q.skip_next().is_some();
+    }
+    let Some(uid) = q.peek_next().map(|item| item.uid) else { return false };
+    q.moved_on_to(uid);
+    true
+}
+
 /// Drain engine events and refresh position. Runs as each engine event arrives and on
 /// the ticker's timer (ticker.rs: 100 ms while playing, less often or not at all when
 /// nothing moves).
@@ -638,8 +657,15 @@ pub fn tick(st: &Rc<State>) {
         if crate::radio::event(st, &ev) {
             continue;
         }
+        let is_current = |token: u64| {
+            let current_uid = st.queue.borrow().current().map(|i| i.uid);
+            current_uid.is_some() && st.tokens.borrow().get(&token).copied() == current_uid
+        };
+        if !queue_event(&ev, QUEUE_ACTIVE.get(), is_current, st.player.request_id()) {
+            continue;
+        }
         match ev {
-            Event::TrackStarted { token } => {
+            Event::TrackStarted { token, .. } => {
                 // The gapless hand-over: the track before may have stopped well short of its
                 // length (`say_if_ended_early`).
                 let handed_over = st.requested_next.get().map(|(t, _)| t) == Some(token);
@@ -676,7 +702,7 @@ pub fn tick(st: &Rc<State>) {
                 keep_heard(st, true);
                 *st.listening.borrow_mut() = Listening { token, scrobble, ..Default::default() };
             }
-            Event::Ended => {
+            Event::Ended { .. } => {
                 keep_heard(st, true);
                 // A track that could not be opened was said already (`Error`); one that ran out
                 // of readable audio before its end (reached before its successor was set) here.
@@ -711,7 +737,7 @@ pub fn tick(st: &Rc<State>) {
                     refresh_now_playing(st);
                     continue;
                 }
-                let more = st.queue.borrow_mut().skip_next().is_some();
+                let more = after_end(&mut st.queue.borrow_mut(), failures > 0);
                 if more {
                     advance(st);
                 } else {
@@ -1016,11 +1042,17 @@ pub fn refresh_now_playing(st: &Rc<State>) {
     }
     let Some(item) = current else {
         p.set_has_track(false);
+        p.set_playing(false);
+        show_position(st, 0.0, 0.0);
         p.set_title("".into());
         p.set_artist("".into());
         p.set_track_id(0);
         p.set_album("".into());
+        p.set_album_id(0);
+        p.set_has_cover(false);
+        p.set_favourite(false);
         p.set_cover(Default::default());
+        p.set_full(Default::default());
         crate::metadata::details::now_playing(st);
         crate::media::update_metadata(st, None);
         crate::lyrics::track_changed(st, None);
@@ -1146,6 +1178,35 @@ pub fn apply_gain(st: &Rc<State>) {
 #[cfg(test)]
 mod tests {
     use super::counts_after;
+
+    #[test]
+    fn forwarded_events_ignore_stale_ends_and_handovers() {
+        use player_core::Event;
+        let is_cur = |t| t == 11;
+        assert!(super::queue_event(&Event::Ended { request: 7 }, true, is_cur, 7));
+        assert!(!super::queue_event(&Event::Ended { request: 6 }, true, is_cur, 7));
+        assert!(!super::queue_event(&Event::Ended { request: 7 }, false, is_cur, 7));
+        assert!(super::queue_event(&Event::TrackStarted { token: 11, request: 6 }, true, is_cur, 7), "first start of current track after seek");
+        assert!(super::queue_event(&Event::TrackStarted { token: 13, request: 7 }, true, is_cur, 7), "current request handover");
+        assert!(!super::queue_event(&Event::TrackStarted { token: 13, request: 6 }, true, is_cur, 7), "stale handover dropped");
+        assert!(!super::queue_event(&Event::TrackStarted { token: 10, request: 6 }, true, is_cur, 7), "previous track start dropped");
+        assert!(super::queue_event(&Event::NoOutput(None), false, is_cur, 7));
+    }
+
+    #[test]
+    fn a_natural_end_repeats_one_while_a_failure_moves_on() {
+        use crate::queue::{Queue, Repeat};
+        let mut q = Queue::default();
+        q.replace(vec![library::Track::default(); 3], 0);
+        q.repeat = Repeat::One;
+        assert!(super::after_end(&mut q, false));
+        assert_eq!(q.current_index(), Some(0));
+        assert!(super::after_end(&mut q, true));
+        assert_eq!(q.current_index(), Some(1));
+        q.repeat = Repeat::Off;
+        q.jump(2);
+        assert!(!super::after_end(&mut q, false));
+    }
 
     /// A shuffled album of ten starts on any of its tracks (the clock's nanoseconds alone
     /// always gave the first on Windows, where they come in hundreds).

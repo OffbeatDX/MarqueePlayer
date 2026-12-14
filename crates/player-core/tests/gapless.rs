@@ -230,7 +230,7 @@ fn play_through_engine_with(files: &[PathBuf], seek: Option<(usize, f64)>, cfg: 
     let mut seeked = false;
     loop {
         match events.recv_timeout(Duration::from_millis(50)) {
-            Ok(Event::TrackStarted { token }) => {
+            Ok(Event::TrackStarted { token, .. }) => {
                 let i = token as usize;
                 if let Some((at, secs)) = seek
                     && at == i && !seeked
@@ -247,7 +247,7 @@ fn play_through_engine_with(files: &[PathBuf], seek: Option<(usize, f64)>, cfg: 
                     cap.until.store(if whole { hold(i + 1) } else { usize::MAX }, Ordering::Release);
                 }
             }
-            Ok(Event::Ended) => break,
+            Ok(Event::Ended { .. }) => break,
             Ok(Event::Error { message, .. }) => panic!("engine error: {message}"),
             Ok(Event::Output(_) | Event::NoOutput(_) | Event::Buffering { .. }) => {}
             Err(_) => assert!(Instant::now() < deadline, "timed out"),
@@ -417,7 +417,7 @@ fn play_from_starts_exactly_at_the_offset() {
     let deadline = Instant::now() + Duration::from_secs(30);
     loop {
         match events.recv_timeout(Duration::from_millis(50)) {
-            Ok(Event::Ended) => break,
+            Ok(Event::Ended { .. }) => break,
             Ok(Event::Error { message, .. }) => panic!("engine error: {message}"),
             Ok(Event::Output(_) | Event::NoOutput(_) | Event::Buffering { .. }) => {}
             Ok(_) => {}
@@ -566,14 +566,14 @@ fn play_queue_like_the_app(files: &[PathBuf]) -> (Vec<usize>, Vec<usize>, Vec<f3
     let deadline = Instant::now() + Duration::from_secs(60);
     loop {
         match events.recv_timeout(Duration::from_millis(50)) {
-            Ok(Event::TrackStarted { token }) => {
+            Ok(Event::TrackStarted { token, .. }) => {
                 current = index(token);
                 started.push(current);
                 if token > 0 {
                     player.set_next((current + 1 < files.len()).then(|| req(current + 1)));
                 }
             }
-            Ok(Event::Ended) => {
+            Ok(Event::Ended { .. }) => {
                 if current + 1 < files.len() {
                     current += 1;
                     player.play(req(current));

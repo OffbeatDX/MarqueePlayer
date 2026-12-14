@@ -13,6 +13,34 @@ use common::{Capture, dir, write_wav};
 use player_core::{Event, Player, TrackRequest};
 
 #[test]
+fn an_end_already_forwarded_to_the_ui_belongs_only_to_its_request() {
+    let d = dir("ended-fixtures");
+    let path = d.join("short.wav");
+    write_wav(&path, 48_000, &[0.25; 960]);
+    let (player, events) = Player::with_device(|| Box::new(Capture::default()));
+    let end = || loop {
+        if let Event::Ended { request } = events.recv_timeout(Duration::from_secs(5)).unwrap() {
+            break request;
+        }
+    };
+    player.play(TrackRequest::new(1, &path));
+    let first = end();
+    assert_eq!(first, player.request_id());
+    player.play(TrackRequest::new(1, &path));
+    assert_ne!(first, player.request_id());
+    let second = end();
+    assert_eq!(second, player.request_id());
+    player.seek(0.0);
+    assert_ne!(second, player.request_id());
+    let third = end();
+    assert_eq!(third, player.request_id());
+    player.stop();
+    assert_ne!(third, player.request_id());
+    player.play(TrackRequest::new(2, d.join("missing.wav")));
+    assert_eq!(end(), player.request_id(), "a failed open ends its own request");
+}
+
+#[test]
 fn a_track_started_while_the_last_one_plays_out_is_not_ended_by_it() {
     let d = dir("ended-fixtures");
     let tone = |secs: f64, f: f64| -> Vec<f32> {
@@ -43,8 +71,8 @@ fn a_track_started_while_the_last_one_plays_out_is_not_ended_by_it() {
     let mut seen = Vec::new();
     loop {
         match events.recv_timeout(Duration::from_secs(10)).expect("an end") {
-            Event::TrackStarted { token } => seen.push(format!("started {token}")),
-            Event::Ended => {
+            Event::TrackStarted { token, .. } => seen.push(format!("started {token}")),
+            Event::Ended { .. } => {
                 seen.push("ended".to_owned());
                 break;
             }

@@ -180,14 +180,14 @@ pub fn play(
     let deadline = Instant::now() + Duration::from_secs(120);
     loop {
         match events.recv_timeout(Duration::from_millis(20)) {
-            Ok(Event::TrackStarted { token }) => {
+            Ok(Event::TrackStarted { token, .. }) => {
                 let i = token as usize;
                 if i > 0 && i < files.len() {
                     player.set_next_with((i + 1 < files.len()).then(|| req(i + 1)), how(i));
                 }
                 on_start(&player, &cap, i);
             }
-            Ok(Event::Ended) => break,
+            Ok(Event::Ended { .. }) => break,
             Ok(Event::Error { message, .. }) => panic!("engine error: {message}"),
             Ok(Event::Output(_) | Event::NoOutput(_) | Event::Buffering { .. }) => {}
             Err(_) => assert!(Instant::now() < deadline, "timed out"),

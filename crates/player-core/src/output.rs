@@ -386,9 +386,9 @@ struct Output {
     seen_gen: u64,
     cur: Option<Cursor>,
     last_token: Option<u64>,
-    /// EndOfQueue received (of this generation); report Ended once the device has
+    /// EndOfQueue received (of this generation and request); report Ended once the device has
     /// drained.
-    ending: Option<u64>,
+    ending: Option<(u64, u64)>,
     /// Volume applied at the end of the previous write, for ramping.
     last_volume: f32,
     scratch: Vec<f32>,
@@ -585,6 +585,7 @@ impl Output {
                 self.drain();
                 if let Err(e) = self.dev.open(rate) {
                     log::error!("output open failed: {e}");
+                    self.rate = None;
                     self.no_output(&e);
                     std::thread::sleep(Duration::from_millis(500));
                     continue;
@@ -597,9 +598,6 @@ impl Output {
                 self.limiter.reset();
                 self.latency_frames = (self.dev.latency().as_secs_f64() * f64::from(rate)) as u64;
                 self.report_output();
-                if self.failing.take().is_some() {
-                    let _ = self.events.send(Event::NoOutput(None));
-                }
             }
 
             if self.running && !std::mem::take(&mut self.write_now) {
@@ -607,6 +605,9 @@ impl Output {
             }
             if let Err(e) = self.fill() {
                 log::warn!("output write failed ({e}); reopening device");
+                self.no_output(&e);
+                self.dev.stop();
+                self.dev.flush();
                 self.rate = None;
                 self.running = false;
                 self.awaiting = None;
@@ -617,11 +618,16 @@ impl Output {
                 if let Err(e) = self.dev.start() {
                     log::warn!("output start failed: {e}");
                     self.no_output(&e);
+                    self.dev.stop();
+                    self.dev.flush();
                     std::thread::sleep(Duration::from_millis(500));
                     self.rate = None;
                     continue;
                 }
                 self.running = true;
+            }
+            if self.failing.take().is_some() {
+                let _ = self.events.send(Event::NoOutput(None));
             }
             self.publish_position();
             self.publish_soft_rate();
@@ -794,7 +800,7 @@ impl Output {
                 mix: None,
                 ending: None,
             });
-            if self.ending.is_some_and(|g| g < generation) {
+            if self.ending.is_some_and(|(g, _)| g < generation) {
                 self.ending = None;
             }
             self.fade = None;
@@ -814,7 +820,7 @@ impl Output {
         // A play that fails to open sends its EndOfQueue right after bumping the
         // generation, and it can be taken before this loop sees the bump: clearing it
         // here dropped that Ended, and the app never moved past the failed track.
-        if self.ending.is_some_and(|g| g < generation) {
+        if self.ending.is_some_and(|(g, _)| g < generation) {
             self.ending = None;
         }
         // A fade in progress belongs to the old position.
@@ -1087,9 +1093,9 @@ impl Output {
                     self.cur = Some(Cursor { chunk: c, offset: 0 });
                     return true;
                 }
-                Msg::EndOfQueue { generation: g } if g < generation => continue,
-                Msg::EndOfQueue { generation: g } => {
-                    self.ending = Some(g);
+                Msg::EndOfQueue { generation: g, .. } if g < generation => continue,
+                Msg::EndOfQueue { generation, request } => {
+                    self.ending = Some((generation, request));
                     return true;
                 }
             }
@@ -1127,10 +1133,10 @@ impl Output {
         }
         while want > 0 {
             if let Some(c) = self.cur.as_ref().filter(|c| c.offset == 0) {
-                let (token, from) = (c.chunk.token, c.chunk.converted_from);
+                let (token, request, from) = (c.chunk.token, c.chunk.request, c.chunk.converted_from);
                 if self.last_token != Some(token) {
                     self.last_token = Some(token);
-                    let _ = self.events.send(Event::TrackStarted { token });
+                    let _ = self.events.send(Event::TrackStarted { token, request });
                 }
                 self.note_conversion(from);
             }
@@ -1344,7 +1350,7 @@ impl Output {
     }
 
     fn idle(&mut self) {
-        if let Some(g) = self.ending {
+        if let Some((g, request)) = self.ending {
             self.drain();
             self.ending = None;
             self.last_token = None;
@@ -1358,7 +1364,7 @@ impl Output {
                 let mut st = self.shared.status.lock().unwrap();
                 st.state = PlayState::Stopped;
             }
-            let _ = self.events.send(Event::Ended);
+            let _ = self.events.send(Event::Ended { request });
             if self.dev.release() {
                 self.rate = None;
             }
@@ -1645,6 +1651,7 @@ mod tests {
     fn chunk(samples: Vec<f32>, limit: bool, limited: bool) -> Chunk {
         Chunk {
             generation: 1,
+            request: 1,
             token: 1,
             rate: 48_000,
             start: 0,

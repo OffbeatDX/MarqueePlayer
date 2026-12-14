@@ -223,7 +223,7 @@ fn gapless(a: &Path, b: &Path) -> Vec<f32> {
     let deadline = Instant::now() + Duration::from_secs(30);
     loop {
         match events.recv_timeout(Duration::from_millis(50)) {
-            Ok(Event::Ended) => break,
+            Ok(Event::Ended { .. }) => break,
             Ok(Event::Error { message, .. }) => panic!("{message}"),
             _ => assert!(Instant::now() < deadline),
         }
