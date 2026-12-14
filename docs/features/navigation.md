@@ -84,6 +84,14 @@ The search box also takes operators. **?** beside it shows a short version of th
   Keep both or Cancel.
 - **Export…** saves M3U8 with absolute paths or paths relative to the file.
 
+### Deleting and undoing
+
+- Removing a music folder, signing out of a server and deleting a playlist (ordinary or smart)
+  each open a confirmation prompt with no timer. **Cancel** has focus by default; `Esc` and
+  clicking outside cancel.
+- A deleted playlist can be restored from the **Undo** notice on the Playlists page until used,
+  dismissed or the app closes.
+
 ## Selecting several tracks
 
 Every track list and the queue take several rows, as a file manager does.

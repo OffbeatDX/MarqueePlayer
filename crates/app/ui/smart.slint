@@ -9,7 +9,7 @@
 // cannot be yet is said under it.
 import { Theme } from "theme.slint";
 import { SmartRow, SmartSlot, TrackRow } from "types.slint";
-import { SmartEdit, SmartList, Picker, Nav, Focus, Actions, Playlists } from "stores.slint";
+import { SmartEdit, SmartList, Picker, Nav, Focus, Actions } from "stores.slint";
 import { Icon, Icons, IconButton, TextButton, LineField, Switch, FocusRing, SectionTitle, SettingCard } from "widgets.slint";
 import { TrackList, LongTrackList } from "lists.slint";
 import { AutoFlickable } from "autoscroll.slint";
@@ -322,17 +322,10 @@ export component SmartEditorPage inherits Rectangle {
 export component SmartPlaylistPage inherits Rectangle {
     private property <bool> renaming;
     private property <string> draft;
-    // Delete asks once: the first click arms it for a few seconds.
-    private property <bool> confirm-delete;
     private property <int> rename-seq: SmartList.rename-seq;
     changed rename-seq => {
         root.draft = SmartList.name;
         root.renaming = true;
-    }
-    Timer {
-        interval: 4s;
-        running: root.confirm-delete;
-        triggered => { root.confirm-delete = false; }
     }
     LongTrackList {
         tracks: SmartList.tracks;
@@ -377,18 +370,13 @@ export component SmartPlaylistPage inherits Rectangle {
                 label: @tr("More: rename, duplicate, save as an ordinary playlist, export");
                 clicked => { SmartList.more(self.absolute-position.x, self.absolute-position.y + self.height + 6px); }
             }
+            // Delete asks first, in a prompt that waits (deletion.rs), and can be undone
+            // from the Playlists page.
             TextButton {
-                text: root.confirm-delete ? (Playlists.used-by == "" ? @tr("Click again to delete") : @tr("Click again: {}", Playlists.used-by)) : @tr("Delete");
+                text: @tr("Delete");
                 glyph: Icons.close;
-                label: !root.confirm-delete ? @tr("Delete the smart playlist") : Playlists.used-by == "" ? @tr("Delete the smart playlist: press again to confirm") : @tr("Delete the smart playlist: press again to confirm. {}: its rule about this playlist will then match nothing", Playlists.used-by);
-                clicked => {
-                    if root.confirm-delete {
-                        root.confirm-delete = false;
-                        SmartList.delete();
-                    } else {
-                        root.confirm-delete = true;
-                    }
-                }
+                label: @tr("Delete the smart playlist");
+                clicked => { SmartList.delete(); }
             }
         }
     }

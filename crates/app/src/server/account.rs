@@ -371,7 +371,10 @@ mod tests {
         assert!(!saved.contains("plex_library"));
         assert!(!saved.contains("plex_alternate_urls"), "older single-address sessions stay pinned");
         let library = plex::MusicLibrary { key: "7".into(), title: "FLAC collection".into() };
+        let target = crate::server::session_target(&after, 1);
+        assert_ne!(target, crate::server::session_target(&after, 2));
         after.select_plex_library(library.clone()).unwrap();
+        assert_ne!(target, crate::server::session_target(&after, 1));
         let invalid = plex::MusicLibrary { key: "invalid/section".into(), title: "Invalid".into() };
         assert!(after.select_plex_library(invalid).is_err());
         assert_eq!(after.account.plex_library(), Some(&library));

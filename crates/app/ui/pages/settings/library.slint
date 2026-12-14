@@ -47,6 +47,7 @@ component ServerSettings inherits VerticalLayout {
             label: Server.signing-in ? @tr("Cancel refreshing Plex server addresses") : @tr("Look up this server’s current addresses with Plex");
             clicked => { if Server.signing-in { Actions.plex-cancel(); } else { Actions.plex-sign-in(); } }
         }
+        // Sign out asks first, saying what leaves the library with it (deletion.rs).
         if Server.signed-in: TextButton {
             text: @tr("Sign out");
             label: @tr("Sign out of the server. Its music leaves the library; your folders' music stays as it is");
@@ -155,6 +156,8 @@ export component LibrarySection inherits VerticalLayout {
     SettingCard {
         title: @tr("Folders");
         note: Library.folders.length == 0 ? @tr("No folders yet.") : "";
+        // A folder's × asks first, saying what leaves the library with it (deletion.rs): the
+        // row and the path it shows go with the question, so its answer removes that folder.
         for f[i] in Library.folders: Rectangle {
             height: 52px;
             Hairline { y: 0; width: parent.width; }
@@ -164,7 +167,7 @@ export component LibrarySection inherits VerticalLayout {
                 spacing: 12px;
                 Icon { y: (parent.height - self.height) / 2; glyph: Icons.folder; color: Theme.text-dim; }
                 Text { text: f; vertical-alignment: center; color: Theme.text; overflow: elide; horizontal-stretch: 1; }
-                IconButton { y: 8px; glyph: Icons.close; size: 36px; icon-size: 16px; label: @tr("Remove {} from the library", f); tooltip: @tr("Remove from the library"); clicked => { Actions.remove-folder(i); } }
+                IconButton { y: 8px; glyph: Icons.close; size: 36px; icon-size: 16px; label: @tr("Remove {} from the library", f); tooltip: @tr("Remove from the library"); clicked => { Actions.remove-folder(i, f); } }
             }
         }
         Hairline { }

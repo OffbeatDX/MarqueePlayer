@@ -88,8 +88,10 @@ names the server software and those counts, never its address or user.
 With the first two off, nothing is ever written to the server. Ratings, playlists, deletes and
 tags are never sent.
 
-**Signing out** removes the server's music (server-only tracks with their plays), deletes
-`navidrome.json`, unsent plays and the stream cache. Your folders' music is unchanged.
+**Signing out** asks first ([Deleting and undoing](navigation.md#deleting-and-undoing)). It
+removes the server's music (server-only tracks with their plays, favourites and playlist
+entries), deletes `navidrome.json`, unsent plays and the stream cache. Your folders' music is
+unchanged.
 
 **Signing in under another address or user** keeps everything when the catalog is recognised as
 the same server. A different server's catalog is kept until you choose **Remove it from the

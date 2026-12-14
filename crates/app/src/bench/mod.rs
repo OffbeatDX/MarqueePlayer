@@ -958,7 +958,20 @@ fn tour() {
                 let n = library::query::playlist_tracks(&st.db, pid).map(|t| t.len()).unwrap_or(0);
                 write_report("playlist", &format!("playlist {pid}: {n} tracks after adding the open album
 "));
-                app.global::<crate::Actions>().invoke_delete_playlist(pid as i32);
+                // Delete asks first (deletion.rs): nothing goes before the answer.
+                let a = app.global::<crate::Actions>();
+                a.invoke_delete_playlist(pid as i32);
+                let asked = app.global::<crate::Dialog>().get_confirm_open() && crate::deletion::waiting() && library::query::playlist_name(&st.db, pid).ok().flatten().is_some();
+                a.invoke_confirm_answer(true);
+                let gone = library::query::playlist_name(&st.db, pid).ok().flatten().is_none();
+                let notice = app.global::<crate::Playlists>().get_deleted().to_string();
+                // And Undo puts it back as it was, under its id.
+                a.invoke_playlist_undo_delete();
+                let back = library::query::playlist_tracks(&st.db, pid).map(|t| t.len()).unwrap_or(0);
+                write_report("playlist-delete", &format!("asked first {asked}; deleted on yes {gone} ({notice:?}); put back by Undo with {back} of {n} tracks\n"));
+                a.invoke_delete_playlist(pid as i32);
+                a.invoke_confirm_answer(true);
+                a.invoke_playlist_undo_dismiss();
             }
         })),
         (100, Box::new(|st, _| views::go(st, Page::Settings))),

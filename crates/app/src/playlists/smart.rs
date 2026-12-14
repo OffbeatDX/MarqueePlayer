@@ -301,7 +301,6 @@ pub fn fill_page(st: &Rc<State>, id: i64) -> bool {
     p.set_random(rules.random());
     app.global::<Playlists>().set_current_id(id as i32);
     app.global::<Playlists>().set_current_name(name.into());
-    app.global::<Playlists>().set_used_by(crate::views::used_by(st, id).into());
     st.open_playlist.set(Some(id));
     let cached = UI.with(|u| u.borrow().pages.iter().find(|c| c.0 == id).map(|c| (c.1, c.2.clone(), c.3.clone())));
     match cached {
@@ -1237,18 +1236,19 @@ pub fn wire(app: &AppWindow) {
     l.on_delete(|| {
         state::with(|st| {
             let Some(id) = st.open_playlist.get() else { return };
-            // Not deleted: it stays open.
-            if let Err(e) = query::delete_playlist(&st.db, id) {
-                return views::not_written(st, &tr!("Could not delete the playlist"), &e);
-            }
-            UI.with(|u| u.borrow_mut().pages.retain(|c| c.0 != id));
-            views::playlists_changed(st);
-            views::go(st, Page::Playlists);
+            // Asked first, and kept to be put back (deletion.rs).
+            crate::deletion::ask_delete_playlist(st, id);
         });
     });
     l.on_hint(|| {
         state::with(hint);
     });
+}
+
+/// Playlist `id` was deleted: what its page held is forgotten (an id is given again once its
+/// playlist is gone).
+pub fn deleted(id: i64) {
+    UI.with(|u| u.borrow_mut().pages.retain(|c| c.0 != id));
 }
 
 /// "Save as ordinary playlist": the name prompt, with what the smart playlist holds now.

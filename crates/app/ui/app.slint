@@ -14,7 +14,7 @@ import { ListeningPage } from "pages/listening.slint";
 import { RadioPage } from "pages/radio.slint";
 import { Sidebar, PlayerBar, QueueSidebar, NavPill, TitleStrip, CaptionButtons, SidebarEntries, SoundPanel } from "chrome.slint";
 import { AppMenu } from "menu.slint";
-import { NamePrompt, ClashPrompt } from "dialogs.slint";
+import { NamePrompt, ClashPrompt, ConfirmPrompt } from "dialogs.slint";
 import { MetadataPanel } from "metaview.slint";
 import { EqPreviewPanel } from "eq.slint";
 import { SmartEditorPage, SmartPlaylistPage, SmartPicker } from "smart.slint";
@@ -130,7 +130,7 @@ export component AppWindow inherits PlatformWindow {
             self.transitioning = true;
         }
     }
-    private property <float> transition-t: self.transitioning
+    private property <float> transition-t: self.transitioning && Theme.dur-page > 0ms
         ? clamp((animation-tick() - self.transition-start) / Theme.dur-page, 0, 1) : 1;
     private property <float> transition-e: 1 - pow(1 - self.transition-t, 3);
     out property <float> page-fade: 0.35 + 0.65 * self.transition-e;
@@ -374,6 +374,10 @@ export component AppWindow inherits PlatformWindow {
                 window-height: full.height;
             }
             if Dialog.clash-open: ClashPrompt {
+                window-width: full.width;
+                window-height: full.height;
+            }
+            if Dialog.confirm-open: ConfirmPrompt {
                 window-width: full.width;
                 window-height: full.height;
             }

@@ -1255,6 +1255,68 @@ pub fn delete_playlist(conn: &Connection, id: i64) -> rusqlite::Result<()> {
     Ok(())
 }
 
+/// A playlist as `take_playlist` deleted it, kept in memory so Undo can put it back.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DeletedPlaylist {
+    pub id: i64,
+    pub name: String,
+    pub created_at: i64,
+    /// A smart playlist's rule set; None for an ordinary playlist.
+    pub rules: Option<String>,
+    /// An ordinary playlist's tracks, in order (empty for a smart playlist).
+    pub tracks: Vec<i64>,
+}
+
+/// Read and delete playlist `id` in one transaction.
+pub fn take_playlist(conn: &Connection, id: i64) -> rusqlite::Result<Option<DeletedPlaylist>> {
+    let tx = crate::db::write(conn)?;
+    let Some((name, created_at, rules)) =
+        tx.query_row("SELECT name, created_at, rules FROM playlists WHERE id = ?1", [id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).optional()?
+    else {
+        return Ok(None);
+    };
+    let tracks: Vec<i64> = {
+        let mut st = tx.prepare_cached("SELECT track_id FROM playlist_items WHERE playlist_id = ?1 ORDER BY position")?;
+        st.query_map([id], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?
+    };
+    tx.execute("DELETE FROM playlists WHERE id = ?1", [id])?;
+    tx.commit()?;
+    Ok(Some(DeletedPlaylist { id, name, created_at, rules, tracks }))
+}
+
+/// Put a deleted playlist back under `name`, keeping its original id if unused (so shelves and
+/// smart-playlist rules pointing at it continue to match) and restoring tracks still in `tracks`.
+pub fn restore_playlist(conn: &Connection, gone: &DeletedPlaylist, name: &str) -> rusqlite::Result<i64> {
+    let tx = crate::db::write(conn)?;
+    let taken: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM playlists WHERE id = ?1)", [gone.id], |r| r.get(0))?;
+    let id = if !taken {
+        tx.execute(
+            "INSERT INTO playlists (id, name, created_at, rules) VALUES (?1, ?2, ?3, ?4)",
+            params![gone.id, name, gone.created_at, gone.rules],
+        )?;
+        gone.id
+    } else {
+        tx.execute(
+            "INSERT INTO playlists (name, created_at, rules) VALUES (?1, ?2, ?3)",
+            params![name, gone.created_at, gone.rules],
+        )?;
+        tx.last_insert_rowid()
+    };
+    if gone.rules.is_none() {
+        let mut exists = tx.prepare_cached("SELECT 1 FROM tracks WHERE id = ?1")?;
+        let mut ins = tx.prepare_cached("INSERT INTO playlist_items (playlist_id, position, track_id) VALUES (?1, ?2, ?3)")?;
+        let mut pos = 0i64;
+        for &track_id in &gone.tracks {
+            if exists.exists([track_id])? {
+                ins.execute(params![id, pos, track_id])?;
+                pos += 1;
+            }
+        }
+    }
+    tx.commit()?;
+    Ok(id)
+}
+
 /// Append tracks to a playlist, all or none (one transaction).
 /// Replace everything in the playlist with `track_ids`, in one transaction. The playlist
 /// keeps its id, so a home shelf showing it keeps showing it.
@@ -1830,5 +1892,21 @@ mod tests {
         assert!(!rewrite_playlist(&c, p, &[10, 20, 30, 11], &[30]).unwrap());
         assert_eq!(ids(&c), vec![10, 11]);
         assert_eq!(playlists(&c).unwrap()[0].tracks, 2);
+    }
+
+    #[test]
+    fn take_and_restore_playlist_preserves_id_and_skips_gone_tracks() {
+        let c = db::open_in_memory().unwrap();
+        seed(&c);
+        let p = create_playlist_with(&c, "Mix", &[10, 20, 30]).unwrap();
+        let gone = take_playlist(&c, p).unwrap().unwrap();
+        assert_eq!(gone.tracks, vec![10, 20, 30]);
+        assert!(playlist_name(&c, p).unwrap().is_none());
+        // Track 20 leaves the library before Undo.
+        c.execute("DELETE FROM tracks WHERE id = 20", []).unwrap();
+        let back = restore_playlist(&c, &gone, "Mix").unwrap();
+        assert_eq!(back, p);
+        let ids: Vec<i64> = playlist_tracks(&c, back).unwrap().iter().map(|t| t.id).collect();
+        assert_eq!(ids, vec![10, 30]);
     }
 }

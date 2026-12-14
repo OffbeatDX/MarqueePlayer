@@ -78,6 +78,30 @@ export component PlaylistsPage inherits Rectangle {
                     for m in Playlists.import-missing: Text { text: m; font-size: Theme.font-small; color: Theme.text-dim; wrap: word-wrap; }
                 }
             }
+            // The playlist deleted last can be put back (deletion.rs): the notice stays until
+            // it is used or dismissed, and is read out when it comes.
+            if Playlists.deleted != "": Rectangle {
+                height: 52px;
+                border-radius: Theme.radius-control;
+                background: Theme.surface;
+                HorizontalLayout {
+                    padding-left: 14px;
+                    padding-right: 8px;
+                    spacing: 8px;
+                    Text {
+                        text: Playlists.deleted;
+                        font-size: Theme.font-body;
+                        color: Theme.text;
+                        overflow: elide;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                        accessible-role: text;
+                        accessible-live-region: AccessibleLiveness.polite;
+                    }
+                    TextButton { y: 8px; horizontal-stretch: 0; text: @tr("Undo"); label: @tr("Put the playlist back"); clicked => { Actions.playlist-undo-delete(); } }
+                    IconButton { y: 10px; horizontal-stretch: 0; glyph: Icons.close; size: 32px; icon-size: 16px; label: @tr("Dismiss"); clicked => { Actions.playlist-undo-dismiss(); } }
+                }
+            }
             if root.shown.length == 0: Text {
                 text: Playlists.list.length == 0 ? @tr("No playlists yet.") : @tr("No results for “{}”", root.filter);
                 font-size: Theme.font-body;
@@ -125,13 +149,6 @@ export component PlaylistsPage inherits Rectangle {
 export component PlaylistPage inherits Rectangle {
     private property <bool> renaming;
     private property <string> draft;
-    // Delete asks once: the first click arms it for a few seconds.
-    private property <bool> confirm-delete;
-    Timer {
-        interval: 4s;
-        running: root.confirm-delete;
-        triggered => { root.confirm-delete = false; }
-    }
     LongTrackList {
         tracks: Playlists.tracks;
         ctx: "playlist";
@@ -158,18 +175,13 @@ export component PlaylistPage inherits Rectangle {
                 label: @tr("Export the playlist as a file");
                 clicked => { Actions.playlist-export-menu(Playlists.current-id, self.absolute-position.x, self.absolute-position.y + self.height + 6px); }
             }
+            // Delete asks first, in a prompt that waits (deletion.rs), and can be undone
+            // from the Playlists page.
             TextButton {
-                text: root.confirm-delete ? (Playlists.used-by == "" ? @tr("Click again to delete") : @tr("Click again: {}", Playlists.used-by)) : @tr("Delete");
+                text: @tr("Delete");
                 glyph: Icons.close;
-                label: !root.confirm-delete ? @tr("Delete the playlist") : Playlists.used-by == "" ? @tr("Delete the playlist: press again to confirm") : @tr("Delete the playlist: press again to confirm. {}: its rule about this playlist will then match nothing", Playlists.used-by);
-                clicked => {
-                    if root.confirm-delete {
-                        root.confirm-delete = false;
-                        Actions.delete-playlist(Playlists.current-id);
-                    } else {
-                        root.confirm-delete = true;
-                    }
-                }
+                label: @tr("Delete the playlist");
+                clicked => { Actions.delete-playlist(Playlists.current-id); }
             }
         }
     }

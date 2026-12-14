@@ -17,6 +17,7 @@ mod covers;
 mod crash;
 mod crossfade;
 mod dates;
+mod deletion;
 mod dnd;
 mod edition;
 mod eq;
@@ -1258,7 +1259,8 @@ fn wire(app: &AppWindow) {
         state::with(server::stop);
     });
     a.on_server_sign_out(|| {
-        state::with(server::sign_out);
+        // Asked first (deletion.rs).
+        state::with(deletion::ask_sign_out);
     });
     a.on_server_toggle(|which| {
         let which = match which {
@@ -1709,8 +1711,9 @@ fn wire(app: &AppWindow) {
     a.on_add_folder(|| {
         state::with(scanning::pick_and_add_folder);
     });
-    a.on_remove_folder(|i| {
-        state::with(|st| scanning::remove_folder(st, i.max(0) as usize));
+    a.on_remove_folder(|i, shown| {
+        // Asked first, by the folder's path rather than its row (deletion.rs).
+        state::with(|st| deletion::ask_remove_folder(st, i.max(0) as usize, &shown));
     });
     a.on_rescan(|| {
         state::with(scanning::rescan);
@@ -1852,20 +1855,22 @@ fn wire(app: &AppWindow) {
         state::with(|st| playlists::nameclash::create(st, &name));
     });
     a.on_delete_playlist(|id| {
-        state::with(|st| {
-            // Not deleted: it stays open.
-            if let Err(e) = query::delete_playlist(&st.db, i64::from(id)) {
-                return views::not_written(st, &tr!("Could not delete the playlist"), &e);
-            }
-            views::playlists_changed(st);
-            views::go(st, Page::Playlists);
-        });
+        state::with(|st| deletion::ask_delete_playlist(st, i64::from(id)));
+    });
+    a.on_playlist_undo_delete(|| {
+        state::with(deletion::undo_delete_playlist);
+    });
+    a.on_playlist_undo_dismiss(|| {
+        state::with(deletion::dismiss_deleted_playlist);
     });
     a.on_rename_playlist(|id, name| {
         state::with(|st| playlists::nameclash::rename(st, i64::from(id), &name));
     });
     a.on_clash_choose(|choice, for_rest| {
         state::with(|st| playlists::nameclash::choose(st, playlists::nameclash::Choice::from_index(choice), for_rest));
+    });
+    a.on_confirm_answer(|yes| {
+        state::with(|st| deletion::answer(st, yes));
     });
     a.on_playlist_move(|from, at| {
         state::with(|st| views::move_in_playlist(st, from.max(0) as usize, at.max(0) as usize));

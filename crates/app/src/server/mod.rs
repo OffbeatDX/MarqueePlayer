@@ -640,6 +640,22 @@ fn lost_sign_in(st: &Rc<State>) {
     }
 }
 
+/// What Sign out would act on now, for the question asked before it (deletion.rs): the
+/// identity of the account signed in, or "" for a server's music left in the library with no
+/// sign-in. None when there is neither, or a sign-out runs.
+pub fn sign_out_target() -> Option<(String, u64, Option<String>)> {
+    with(|c| match &c.signed_in {
+        _ if c.signing_out => None,
+        Some(session) => Some(session_target(session, c.attempt)),
+        None => c.facts.connected.then(|| (String::new(), c.attempt, None)),
+    })
+}
+
+// A Plex machine can serve several libraries and accounts under the same identity.
+fn session_target(session: &Session, attempt: u64) -> (String, u64, Option<String>) {
+    (session.account.identity(), attempt, session.account.plex_library().map(|l| l.key.clone()))
+}
+
 /// Sign out: the server's music leaves the library (on a thread), the sign-in is forgotten.
 pub fn sign_out(st: &Rc<State>) {
     if with(|c| c.signing_out) {

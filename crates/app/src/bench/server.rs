@@ -820,7 +820,15 @@ pub fn run() {
     });
     stage!(200, until "a rescan and a sync", idle, 60_000, |_st, app, r| {
         check_seen(r, "a rescan with a sync right after it", &[Job::Scan, Job::Sync], false);
-        app.global::<Actions>().invoke_server_sign_out();
+        // Sign out asks first (deletion.rs): Cancel leaves the sign-in, yes signs out.
+        let a = app.global::<Actions>();
+        a.invoke_server_sign_out();
+        let d = app.global::<crate::Dialog>();
+        check(r, "Sign out asks first, saying what leaves the library", d.get_confirm_open() && d.get_confirm_title().starts_with("Sign out of ") && d.get_confirm_text().contains("plays, favourites and playlist entries") && d.get_confirm_action() == "Sign out", format!("{:?} / {:?}", d.get_confirm_title(), d.get_confirm_text()));
+        a.invoke_confirm_answer(false);
+        check(r, "Cancel: still signed in, nothing removed", !d.get_confirm_open() && app.global::<Server>().get_signed_in() && !crate::deletion::waiting(), String::new());
+        a.invoke_server_sign_out();
+        a.invoke_confirm_answer(true);
     });
     {
         let local_before = local_before.clone();

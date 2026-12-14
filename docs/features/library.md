@@ -35,7 +35,8 @@ Two lookalike copies match nothing.
   removes them when intended.
 - A folder the scan cannot read is never taken for empty: its tracks stay until it reads again.
 - A folder that is not there is checked every 30 s, then watched and rescanned when it is back.
-- Removing a folder runs in the background, after any scan.
+- Removing a folder asks first ([Deleting and undoing](navigation.md#deleting-and-undoing)),
+  then runs in the background, after any scan.
 
 ## Artists, albums and imperfect tags
 

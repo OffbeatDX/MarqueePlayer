@@ -211,6 +211,7 @@ export component ServerSignIn inherits SettingCard {
             color: Theme.text;
             wrap: word-wrap;
         }
+        // Asked first, as Sign out is (deletion.rs).
         if Server.leftover != "": HorizontalLayout {
             alignment: start;
             TextButton {

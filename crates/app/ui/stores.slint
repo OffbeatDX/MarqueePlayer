@@ -36,7 +36,9 @@ export global Dialog {
     in-out property <bool> eq-preview-open;
     // A playlist name another playlist has (playlists/nameclash.rs, ClashPrompt in dialogs.slint).
     in-out property <bool> clash-open;
-    out property <bool> open: prompt-open || meta-open || eq-preview-open || clash-open;
+    // Asked before something is removed (deletion.rs, ConfirmPrompt in dialogs.slint).
+    in-out property <bool> confirm-open;
+    out property <bool> open: prompt-open || meta-open || eq-preview-open || clash-open || confirm-open;
     // A list lost the focus to the dialog and will take it back (set by the list).
     in-out property <bool> returns;
     // Where it was asked for (the menu's place, a drop point), window coordinates.
@@ -63,6 +65,15 @@ export global Dialog {
     in-out property <int> clash-rest;
     in-out property <bool> clash-same;
     in-out property <int> clash-shown;
+
+    // The confirm prompt: what it asks, what goes and what stays, what else follows ("" for
+    // nothing), the confirming button's text ("Remove", "Delete"...); bumped each time it
+    // asks (the keyboard goes to Cancel).
+    in-out property <string> confirm-title;
+    in-out property <string> confirm-text;
+    in-out property <string> confirm-note;
+    in-out property <string> confirm-action;
+    in-out property <int> confirm-shown;
 }
 
 // "View metadata" (metadata/view.rs, metaview.slint): what the panel shows.
@@ -369,15 +380,15 @@ export global Playlists {
     in-out property <[PlaylistRow]> list;
     in-out property <int> current-id: -1;
     in-out property <string> current-name;
-    // The smart playlists whose rules name the open playlist (`query::smart_playlists_using`),
-    // said when Delete is armed: their rule about it would then match nothing.
-    in-out property <string> used-by;
     // "12 tracks · 54 min" for the open playlist.
     in-out property <string> current-info;
     // The last playlist file imported: how it went, and the entries not found.
     in-out property <string> import-summary;
     in-out property <[string]> import-missing;
     in-out property <[TrackRow]> tracks;
+    // The playlist deleted last, while it can be put back (deletion.rs): "Deleted “Mix”"; ""
+    // for none.
+    in-out property <string> deleted;
 }
 
 export global Player {
@@ -1396,7 +1407,8 @@ export global Actions {
     callback add-folder();
     // Home's "Connect a server": Settings > Library, the server's sign-in (server/mod.rs).
     callback server-open-sign-in();
-    callback remove-folder(int);
+    // A folder's row and the path it shows: asked first (deletion.rs).
+    callback remove-folder(int, string);
     callback rescan();
     // Refresh the library from the navigation pill: local folders first, then the server if connected.
     callback refresh-library();
@@ -1459,7 +1471,10 @@ export global Actions {
     callback create-playlist(string);
     // The smart playlist editor, for a new one.
     callback new-smart-playlist();
+    // Delete asks first (deletion.rs); the notice it leaves: put the playlist back, or let it go.
     callback delete-playlist(int);
+    callback playlist-undo-delete();
+    callback playlist-undo-dismiss();
     callback rename-playlist(int, string);
     callback playlist-remove(int /* index */);
     // Drag reorder on the playlist page: the row at `from` dropped on the line before `at`.
@@ -1477,6 +1492,8 @@ export global Actions {
     // The clash prompt's answer (playlists/nameclash.rs): 0 Cancel, 1 Replace, 2 Keep both; and whether
     // it stands for the rest of the batch.
     callback clash-choose(int, bool);
+    // The confirm prompt's answer (deletion.rs): yes, or no (Cancel, Esc, a click outside).
+    callback confirm-answer(bool);
     // View metadata (metadata/view.rs): close; copy a row, or everything; show the file or folder
     // in Explorer; Enter or a click on a row (open a track, list more, expand, copy); fold
     // or expand a long value; the list's keys; back to the album; a click on a row.
