@@ -9,7 +9,7 @@
 //!   stays the app's (double click maximizes; right click opens the window menu).
 //! - **Resizing**: an invisible band along every edge (wider at the corners) shows the
 //!   resize cursor and, pressed, hands the resize to the compositor
-//!   (`drag_resize_window`). None while maximized.
+//!   (`drag_resize_window`). Hovering a side also reveals its sidebar. None while maximized.
 //! - **The caption buttons**: drawn by the app (chrome.slint) and shown when the pointer
 //!   nears the top right corner; the maximize button's hover and press come from here, as
 //!   Windows' non-client messages give them there (`FrameEvent`).
@@ -110,6 +110,9 @@ pub fn edge_at(x: f64, y: f64, width: f64, height: f64, scale: f64) -> Option<Re
         _ if (top && near_right) || (right && near_top) => ResizeDirection::NorthEast,
         _ if (bottom && near_left) || (left && near_bottom) => ResizeDirection::SouthWest,
         _ if (bottom && near_right) || (right && near_bottom) => ResizeDirection::SouthEast,
+        // The caption buttons reach the top. Keep the corner grip, but give the
+        // buttons their full height everywhere else.
+        _ if top && x >= width - 3.0 * f64::from(BUTTON_W) * scale => return None,
         _ if top => ResizeDirection::North,
         _ if bottom => ResizeDirection::South,
         _ if left => ResizeDirection::West,
@@ -224,8 +227,9 @@ fn pointer_moved(window: &slint::Window, x: f64, y: f64) -> bool {
         let icon = dir.map_or(winit::window::CursorIcon::Default, cursor_for);
         window.with_winit_window(|w| w.set_cursor(icon));
     }
-    // On a resize edge the page does not see the pointer (it would set its own cursor).
-    dir.is_some()
+    // Both sidebar hover strips occupy the resize band. Let Slint see motion there,
+    // but keep the press for drag_resize_window in mouse_input.
+    !matches!(dir, None | Some(ResizeDirection::West | ResizeDirection::East))
 }
 
 fn held_bit(button: MouseButton) -> u32 {
@@ -382,12 +386,15 @@ pub fn set_capturing(on: bool) {
     CAPTURING.with(|c| c.set(on));
 }
 
+// Wayland doesn't report when a minimized window is restored. Setting Slint's
+// minimized property leaves it stuck true, suppressing subsequent minimize requests
+// and preventing Slint from tracking compositor changes to the maximized state.
 pub fn minimize() {
-    with_window(|app, _| app.window().set_minimized(true));
+    with_window(|_, w| w.set_minimized(true));
 }
 
 pub fn toggle_maximize() {
-    with_window(|app, w| app.window().set_maximized(!w.is_maximized()));
+    with_window(|_, w| w.set_maximized(!w.is_maximized()));
 }
 
 /// The same path as Alt+F4 or the desktop's close: a close request, which hides to the
@@ -426,4 +433,39 @@ pub fn simulate_drop(_hwnd: isize, paths: &[PathBuf], x: i32, y: i32) -> usize {
         return n;
     }
     0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
+
+    #[test]
+    fn sidebar_edges_pass_motion_to_slint_but_take_resize_presses() {
+        let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+        window.set_size(slint::PhysicalSize::new(1200, 800));
+        for (x, dir) in [(2.0, ResizeDirection::West), (1198.0, ResizeDirection::East)] {
+            assert!(!pointer_moved(&window, x, 400.0));
+            assert_eq!(EDGE_DIR.with(Cell::get), Some(dir));
+            assert!(mouse_input(&window, ElementState::Pressed, MouseButton::Left));
+        }
+        assert!(pointer_moved(&window, 2.0, 2.0));
+        assert_eq!(EDGE_DIR.with(Cell::get), Some(ResizeDirection::NorthWest));
+        assert!(!pointer_moved(&window, 600.0, 400.0));
+        assert_eq!(EDGE_DIR.with(Cell::get), None);
+    }
+
+    #[test]
+    fn caption_buttons_take_the_top_strip_except_for_the_corner_grip() {
+        for scale in [1.0, 1.35, 2.0] {
+            let width = 1200.0 * scale;
+            let top = |from_right: f64| edge_at(width - from_right * scale, 2.0 * scale, width, 800.0 * scale, scale);
+            assert_eq!(top(150.0), Some(ResizeDirection::North));
+            assert_eq!(top(115.0), None); // minimize
+            assert_eq!(top(69.0), None); // maximize
+            assert!(on_max_button(width - 69.0 * scale, 2.0 * scale, width, scale));
+            assert_eq!(top(23.0), None); // close
+            assert_eq!(top(2.0), Some(ResizeDirection::NorthEast));
+        }
+    }
 }

@@ -193,6 +193,15 @@ component StationItem inherits Rectangle {
     FocusRing { shown: fs.has-focus; radius: Theme.radius-control; inset: true; }
 }
 
+// Linux shares these strips with the window's resize grips. Keep the strip above
+// the sliding panel so moving back from a link doesn't clear the resize cursor.
+component SidebarEdge inherits TouchArea {
+    in property <bool> right;
+    width: 6px;
+    mouse-cursor: Chrome.frameless && !Chrome.maximized
+        ? (root.right ? MouseCursor.e-resize : MouseCursor.w-resize) : MouseCursor.default;
+}
+
 // The navigation sidebar. It lives over the content (no reflow): hidden off the left
 // edge, it slides in when the pointer touches the edge or on its pin key (Ctrl+B), and slides out
 // again when the pointer leaves. Pinned, it stays out (the content then makes room).
@@ -221,10 +230,10 @@ export component Sidebar inherits Rectangle {
     animate bar-room { duration: Theme.dur-sidebar; easing: ease-out; }
 
     // Pointer hits this strip at the window edge to open the sidebar.
-    edge := TouchArea {
+    edge := SidebarEdge {
+        z: 1;
         x: 0;
         y: 0;
-        width: 6px;
         height: root.height - root.bar-room;
     }
     // A drag reaching the left edge opens it, so a playlist can take the drop. (It has to
@@ -1748,9 +1757,10 @@ export component QueueSidebar inherits Rectangle {
         }
     }
     // Pointer at the window edge.
-    edge := TouchArea {
-        x: root.width - 6px;
-        width: 6px;
+    edge := SidebarEdge {
+        z: 1;
+        right: true;
+        x: root.width - self.width;
     }
     // A drag reaching the edge opens the queue (otherwise it could not be reached);
     // a drop right on the edge appends.

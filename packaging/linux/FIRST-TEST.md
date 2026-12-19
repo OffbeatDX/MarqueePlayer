@@ -48,11 +48,15 @@ renderer and the sound output. Settings > About > Copy gives one line with the s
    second and goes on from where it was. Choose a device in Settings > Playback, unplug it while
    playing: *expected:* it goes on on the default and the pill says so; plug it back: it returns.
    *Report:* silence, a restart from the beginning, or a stuck "not connected".
-8. **The window frame.** Drag the top strip: the window moves (and snaps to a screen edge as
-   your desktop does). Double-click it: maximize and back. Right-click it: your desktop's window
-   menu (Wayland; X11 has none). Move the pointer to any edge or corner: a resize cursor; drag it:
-   the window resizes. Near the top right corner the three buttons show: minimize, maximize,
-   close all work. *Report:* which of these does not, and on Wayland or X11.
+8. **The window frame.** Drag the top strip to move or snap the window. Double-click it to
+   maximize and restore. On Wayland, right-click it for the desktop's window menu. With both
+   sidebars unpinned, hover at the left and right edges in both windowed and maximized mode.
+   The sidebar and queue should slide in and stay open under the pointer. In windowed mode,
+   check that dragging each edge and corner still resizes the window.
+   Use the top-right button to minimize, bring the window back from the taskbar and repeat.
+   Maximize from the desktop's window menu or shortcut, then click Restore in the player.
+   Check the player's Maximize and Close buttons too. Report any failures and whether you
+   were using Wayland or X11.
 9. **Tray icon.** *Expected:* the app's icon in the panel's system tray (KDE: maybe under the
    arrow; GNOME: only with the AppIndicator extension). While playing, its bars move. Left click:
    the window comes back. Right click: Play/Pause, Next, Previous, Show, About, Quit, all working.
