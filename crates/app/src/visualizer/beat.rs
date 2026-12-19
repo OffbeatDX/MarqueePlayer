@@ -77,10 +77,9 @@ pub struct Heard {
     pub phase: f32,
 }
 
+#[cfg(feature = "bench")]
 impl Heard {
     /// Beats a minute, 0 while no tempo is known.
-    #[cfg_attr(not(any(test, feature = "bench")), allow(dead_code))]
-    #[allow(dead_code)]
     pub fn bpm(&self) -> f32 {
         if self.period > 0.0 { 60.0 / self.period } else { 0.0 }
     }

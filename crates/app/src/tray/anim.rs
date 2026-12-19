@@ -109,12 +109,6 @@ impl Anim {
         }
         (h, true)
     }
-
-    #[cfg_attr(not(test), allow(dead_code))]
-    #[allow(dead_code)]
-    pub fn at_rest(&self) -> bool {
-        self.mix <= 0.0
-    }
 }
 
 /// The tray icon's size here (Windows: the notification area's small icon at the system
