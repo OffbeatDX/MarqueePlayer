@@ -3,7 +3,7 @@
 
 import { Theme } from "theme.slint";
 import { Radio } from "stores.slint";
-import { Icon, Icons, TextButton } from "widgets.slint";
+import { Icon, Icons, TextButton, TipAbove } from "widgets.slint";
 
 // A station's logo; without one (none, or too small: radio/logos.rs), a tile from its name:
 // a gradient of a hue from a hash of the name, its initials and a small radio mark.
@@ -113,13 +113,19 @@ export component LiveCard inherits Rectangle {
         }
         HorizontalLayout {
             alignment: start;
-            TextButton {
+            resume := TextButton {
+                elide: true;
                 text: Radio.queue-place != "" ? @tr("Back to the queue · {}", Radio.queue-place) : @tr("Leave the station");
                 glyph: Icons.queue;
                 tabbable: root.tabbable;
                 zone: root.zone;
                 label: Radio.queue-place != "" ? @tr("Stop the station and go back to the queue, at {}", Radio.queue-place) : @tr("Stop the station");
                 clicked => { Radio.back-to-queue(); }
+                if resume.width < resume.preferred-width: TipAbove {
+                    text: resume.text;
+                    hovered: resume.has-hover;
+                    align-right: true;
+                }
             }
         }
     }
