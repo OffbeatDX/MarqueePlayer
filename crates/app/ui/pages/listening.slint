@@ -328,7 +328,7 @@ component OverTime inherits Rectangle {
         border-width: 1px;
         border-color: Theme.border;
         drop-shadow-blur: 18px;
-        drop-shadow-color: #00000099;
+        drop-shadow-color: Theme.shadow(0.60);
         tip := VerticalLayout {
             padding-left: 10px;
             padding-right: 10px;
@@ -478,7 +478,7 @@ component AlbumCell inherits Rectangle {
         tint: root.item.tint;
         label: root.item.title;
         drop-shadow-blur: ta.has-hover ? 18px : 8px;
-        drop-shadow-color: #00000080;
+        drop-shadow-color: Theme.shadow(0.50);
         drop-shadow-offset-y: 4px;
         Rectangle {
             x: 8px;
@@ -635,7 +635,7 @@ component Clock inherits Rectangle {
         border-width: 1px;
         border-color: Theme.border;
         drop-shadow-blur: 18px;
-        drop-shadow-color: #00000099;
+        drop-shadow-color: Theme.shadow(0.60);
         htip := Text { text: ListenStats.heat[root.hovered].text; font-size: Theme.font-caption; color: Theme.text; }
     }
 }
@@ -734,7 +734,7 @@ component Hero inherits Rectangle {
                     has-cover: c.has-cover;
                     tint: c.tint;
                     drop-shadow-blur: 30px;
-                    drop-shadow-color: #000000aa;
+                    drop-shadow-color: Theme.shadow(0.67);
                     drop-shadow-offset-y: 12px;
                 }
                 TouchArea {

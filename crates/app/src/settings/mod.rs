@@ -436,6 +436,13 @@ pub struct Settings {
     /// Settings > Interface > Interface size: the whole window's zoom, percent (`zoom.rs`; 70 to
     /// 200, a value outside them clamped when it applies).
     pub zoom: u32,
+    /// Empty follows the original theme.toml. Other IDs are matched against the
+    /// catalogue, never opened as paths.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub theme: String,
+    /// Until the switch is used, respect the original file's accent source.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub follow_art: Option<bool>,
     /// Settings > Interface > Sidebar: the sidebar's entries left out, by their id (chrome.slint,
     /// `SidebarEntries`). Everything shows when it is empty, as in files from before it existed;
     /// an id this version does not have (a later version's page) is kept and does nothing, and
@@ -547,6 +554,8 @@ impl Default for Settings {
             listenbrainz_love: false,
             portable_volume: None,
             zoom: crate::zoom::DEFAULT,
+            theme: String::new(),
+            follow_art: None,
             sidebar_hidden: Vec::new(),
         }
     }

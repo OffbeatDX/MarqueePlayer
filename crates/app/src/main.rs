@@ -207,16 +207,7 @@ fn run() {
     app.global::<Chrome>().set_frameless(cfg!(target_os = "linux"));
     set_platform_words(&app);
     app.set_app_icon(tray::icon::app_icon(64));
-    theme::accent::install(
-        &app,
-        theme::accent::Config {
-            follow_art: true,
-            fixed: ([0xff, 0xb3, 0x47], [0x1a, 0x12, 0x06]),
-            fallback: [0xb4, 0xa6, 0xe8],
-            transition: Duration::from_millis(1200),
-        },
-    );
-    let theme_watch = theme::install(&app, paths.theme());
+    let (themes, theme_watch) = theme::install(&app, &paths, &settings);
 
     // What the desktop's mixer shows beside the stream (Linux: PipeWire's application name
     // and icon).
@@ -235,6 +226,7 @@ fn run() {
         app: app.as_weak(),
         paths: paths.clone(),
         settings: RefCell::new(settings),
+        themes: RefCell::new(themes),
         settings_dirty: Cell::new(true),
         settings_delay: Cell::default(),
         settings_held: !settings_replaceable,

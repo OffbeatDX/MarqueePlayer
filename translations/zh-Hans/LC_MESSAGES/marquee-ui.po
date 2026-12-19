@@ -5210,6 +5210,18 @@ msgstr "帧率"
 msgid "Reset the visualizer"
 msgstr "重置可视化效果"
 
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/appearance.slint
+msgid "Bundled themes"
+msgstr "内置主题"
+
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/appearance.slint
+msgid "Your themes"
+msgstr "你的主题"
+
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/appearance.slint
+msgid "Use album artwork colours"
+msgstr "使用专辑封面的颜色"
+
 #: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/interface.slint
 msgid "Sidebar"
 msgstr "侧边栏"
@@ -5301,6 +5313,18 @@ msgstr "报告问题"
 #: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/about.slint
 msgid "Built with"
 msgstr "构建于"
+
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/appearance.slint
+msgid "Appearance"
+msgstr "外观"
+
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/appearance.slint
+msgid "Restore default theme"
+msgstr "恢复默认主题"
+
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/appearance.slint
+msgid "Open themes folder"
+msgstr "打开主题文件夹"
 
 #: crates/app/src/sound.rs
 msgid "not connected"
@@ -5700,6 +5724,26 @@ msgstr "已 {}未播放"
 #: crates/app/src/stats.rs
 msgid "never played, a favourite for {}"
 msgstr "从未播放，已收藏 {}"
+
+#: crates/app/src/theme/catalog.rs
+msgid "Default"
+msgstr "默认"
+
+#: crates/app/src/theme/catalog.rs
+msgid "Factory default"
+msgstr "出厂默认"
+
+#: crates/app/src/theme/catalog.rs
+msgid "Theme unavailable. Using the default theme until {} returns."
+msgstr "主题不可用。在 {} 恢复可用之前，将使用默认主题。"
+
+#: crates/app/src/theme/catalog.rs
+msgid "Could not load {}. Check the log for details."
+msgstr "无法加载 {}。请查看日志了解详情。"
+
+#: crates/app/src/theme/mod.rs
+msgid "Could not open the themes folder"
+msgstr "无法打开主题文件夹"
 
 #: crates/app/src/tray/mod.rs
 msgid "Marquee Player {}"
@@ -7761,6 +7805,22 @@ msgstr "所在位置"
 msgid "Open-source software. Thank you to everyone who makes it."
 msgstr "开源软件。感谢所有参与开发的人。"
 
+#: crates/app/ui/pages/settings/appearance.slint crates/app/ui/pages/settings/now-playing.slint crates/app/ui/widgets.slint
+msgid "Left and Right choose"
+msgstr "左右方向键选择"
+
+#: crates/app/ui/pages/settings/appearance.slint
+msgid "Edit the files in themes/Bundled/ to customise them."
+msgstr "编辑 themes/Bundled/ 中的文件即可自定义这些主题。"
+
+#: crates/app/ui/pages/settings/appearance.slint
+msgid "Add a .toml file to the themes folder."
+msgstr "将 .toml 文件添加到主题文件夹。"
+
+#: crates/app/ui/pages/settings/appearance.slint
+msgid "Turn off to keep the theme’s accent colour."
+msgstr "关闭此选项可保留主题的强调色。"
+
 #: crates/app/ui/pages/settings/connections.slint
 msgid "Nothing is sent until you connect a service."
 msgstr "在你连接服务之前，不会发送任何内容。"
@@ -8258,10 +8318,6 @@ msgstr "清除标签编辑的撤销历史"
 #: crates/app/ui/pages/settings/now-playing.slint
 msgid "Your preset: {}"
 msgstr "你的预设：{}"
-
-#: crates/app/ui/pages/settings/now-playing.slint crates/app/ui/widgets.slint
-msgid "Left and Right choose"
-msgstr "左右方向键选择"
 
 #: crates/app/ui/pages/settings/now-playing.slint
 msgid "{}: previous colour"

@@ -1,21 +1,23 @@
-//! theme.toml: the one token file. Colours, radii, font, sizes, motion. Saved edits
-//! apply live (the file is watched). A missing file is written out with the defaults,
-//! so every token is there to edit; a broken file keeps the last good theme.
-//!
-//! `accent` is the accent colour that follows the playing track's art.
+//! theme.toml supplies personal preferences and the original palette. Named
+//! themes supply only a palette. Both use the same defaults and colour parser.
 
 pub(crate) mod accent;
+mod catalog;
+mod watch;
 
-use std::path::{Path, PathBuf};
+use std::io::Write;
 use std::time::Duration;
 
 use serde::Deserialize;
 use slint::{Color, ComponentHandle};
 
-use crate::{AppWindow, Theme};
+use crate::{AppWindow, Appearance, Theme, paths::Paths, settings::Settings, state};
+
+pub use catalog::Catalog;
 
 /// Written when theme.toml does not exist, and the base every user file is merged onto.
 const DEFAULT_THEME: &str = r##"# Marquee Player theme. Save to apply; no restart needed.
+# Settings > Interface can override the palette and the artwork switch.
 # Colours are #rrggbb or #rrggbbaa. Sizes are logical pixels, durations milliseconds.
 
 [colors]
@@ -26,7 +28,7 @@ border = "#ffffff14"
 text = "#f3f0f7"
 text_dim = "#a9a3b6"
 text_faint = "#928da0"
-# The accent pinned when [accent] source = "fixed", and the text on it.
+# The fixed accent and the text on it.
 accent = "#ffb347"
 accent_text = "#1a1206"
 hover = "#ffffff10"
@@ -40,8 +42,8 @@ bar_tint = "#0c0b10c8"
 opacity = 0.55
 
 [accent]
-# "art": the accent follows the playing track's cover (a vivid colour from the art,
-# clamped to stay legible). "fixed": always [colors] accent.
+# "art" follows the cover. "fixed" always uses [colors] accent.
+# The artwork switch in Settings takes precedence once used.
 source = "art"
 # Used when nothing is playing or the art has no usable colour (greyscale covers).
 fallback = "#b4a6e8"
@@ -125,8 +127,10 @@ sidebar_linger = 250
 bar_linger = 600
 "##;
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, PartialEq)]
 struct ThemeFile {
+    #[serde(default)]
+    meta: catalog::Metadata,
     colors: Colors,
     backdrop: BackdropT,
     accent: AccentT,
@@ -141,7 +145,7 @@ struct ThemeFile {
     motion: Motion,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, PartialEq)]
 struct AutoscrollT {
     dead_zone: f32,
     speed: f32,
@@ -149,12 +153,12 @@ struct AutoscrollT {
     max_speed: f32,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, PartialEq)]
 struct TrayT {
     fps: u32,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, PartialEq)]
 struct VisualizerT {
     opacity: f32,
     height: f32,
@@ -165,49 +169,49 @@ struct VisualizerT {
     peaks: bool,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
 struct Colors {
-    bg: String,
-    surface: String,
-    surface_hi: String,
-    border: String,
-    text: String,
-    text_dim: String,
-    text_faint: String,
-    accent: String,
-    accent_text: String,
-    hover: String,
-    press: String,
-    backdrop_tint: String,
-    bar_tint: String,
+    bg: Hex,
+    surface: Hex,
+    surface_hi: Hex,
+    border: Hex,
+    text: Hex,
+    text_dim: Hex,
+    text_faint: Hex,
+    accent: Hex,
+    accent_text: Hex,
+    hover: Hex,
+    press: Hex,
+    backdrop_tint: Hex,
+    bar_tint: Hex,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, PartialEq)]
 struct BackdropT {
     opacity: f32,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, PartialEq)]
 struct AccentT {
     source: String,
-    fallback: String,
+    fallback: Hex,
     transition_ms: u64,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, PartialEq)]
 struct Glass {
     blur: f32,
-    tint: String,
+    tint: Hex,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, PartialEq)]
 struct Shape {
     radius_cover: f32,
     radius_card: f32,
     radius_control: f32,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, PartialEq)]
 struct TypeT {
     font_family: String,
     font_small: f32,
@@ -217,7 +221,7 @@ struct TypeT {
     font_display: f32,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, PartialEq)]
 struct Size {
     cover: f32,
     sidebar_width: f32,
@@ -226,7 +230,7 @@ struct Size {
     page_margin: f32,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, PartialEq)]
 struct Motion {
     hover: u64,
     sidebar: u64,
@@ -261,7 +265,7 @@ const UPGRADES: &[(&str, &str, &str, &str)] = &[
     ("visualizer", "reflection_opacity", "1.6", "0.55"),
 ];
 
-/// Rewrite lines of a theme file that still hold an old default. Returns the new text,
+/// Upgrade old defaults in memory for the personal file only. Returns the new text,
 /// or `None` when nothing changed.
 fn upgrade_text(text: &str) -> Option<String> {
     let mut section = String::new();
@@ -304,9 +308,40 @@ fn builtin() -> ThemeFile {
     toml::from_str(&default_theme()).expect("built-in theme parses")
 }
 
-fn parse(text: &str) -> Result<ThemeFile, String> {
-    let mut table: toml::Table = toml::from_str(&default_theme()).expect("built-in theme parses");
+fn parse(text: &str, named: bool) -> Result<ThemeFile, String> {
+    static BASE: std::sync::LazyLock<toml::Table> =
+        std::sync::LazyLock::new(|| toml::from_str(&default_theme()).expect("built-in theme parses"));
+    let mut table = BASE.clone();
     let mut user: toml::Table = toml::from_str(text).map_err(|e| e.to_string())?;
+    if named {
+        // Even a copy of the full personal file can only change these tokens.
+        user.retain(|section, value| {
+            let key = match section {
+                "meta" | "colors" => return true,
+                "accent" => "fallback",
+                "glass" => "tint",
+                "backdrop" => "opacity",
+                _ => return false,
+            };
+            if let Some(fields) = value.as_table_mut() {
+                fields.retain(|k, _| k == key);
+            }
+            true
+        });
+        // A one-colour theme should show its accent even before a track plays.
+        if let Some(colors) = user.get("colors")
+            && let Some(accent) = colors.get("accent")
+        {
+            table["accent"]["fallback"] = accent.clone();
+            // The dark default lettering can disappear on a dark fixed accent.
+            if let Some(value) = accent.as_str()
+                && colors.get("accent_text").is_none()
+                && library::accent::luminance(Hex::try_from(value.to_owned())?.rgb()) < 0.179
+            {
+                table["colors"]["accent_text"] = "#ffffff".into();
+            }
+        }
+    }
     drop_non_numbers(&mut user, "");
     merge(&mut table, user);
     table.try_into().map_err(|e: toml::de::Error| e.to_string())
@@ -328,67 +363,75 @@ fn drop_non_numbers(t: &mut toml::Table, at: &str) {
     });
 }
 
-fn parse_color(s: &str) -> Option<Color> {
-    let h = s.trim().strip_prefix('#')?;
-    let v = u32::from_str_radix(h, 16).ok()?;
-    match h.len() {
-        6 => Some(Color::from_argb_u8(0xff, (v >> 16) as u8, (v >> 8) as u8, v as u8)),
-        8 => Some(Color::from_argb_u8(v as u8, (v >> 24) as u8, (v >> 16) as u8, (v >> 8) as u8)),
-        _ => None,
-    }
-}
+/// Decode once, before publishing any token. A bad colour cannot leave behind
+/// a token from a previously selected palette.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+#[serde(try_from = "String")]
+struct Hex(Color);
 
-/// The theme in `path`, old defaults moved to their new values. `write_back` (at start): the
-/// file is changed to show them too, durably and only when it parses (a theme being saved,
-/// which the watcher may see half-written, is never written over).
-fn load(path: &Path, write_back: bool) -> Result<ThemeFile, String> {
-    let mut text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
-    if let Some(up) = upgrade_text(&text) {
-        text = up;
-        let theme = parse(&text)?;
-        // The watcher then reloads the same values, which is harmless.
-        if write_back && crate::settings::write_durably(path, text.as_bytes()).is_ok() {
-            log::info!("theme.toml: moved unchanged defaults to their new values");
+impl TryFrom<String> for Hex {
+    type Error = String;
+
+    fn try_from(s: String) -> Result<Self, String> {
+        let h = s.trim().strip_prefix('#').unwrap_or_default();
+        if matches!(h.len(), 6 | 8) && h.bytes().all(|b| b.is_ascii_hexdigit()) {
+            let v = u32::from_str_radix(h, 16).unwrap();
+            let argb = if h.len() == 6 { 0xff000000 | v } else { v.rotate_right(8) };
+            Ok(Self(Color::from_argb_encoded(argb)))
+        } else {
+            Err(format!("expected #rrggbb or #rrggbbaa, got {s:?}"))
         }
-        return Ok(theme);
     }
-    parse(&text)
 }
 
-fn apply(app: &AppWindow, t: &ThemeFile) {
-    let g = app.global::<Theme>();
-    let c = |s: &str, f: &dyn Fn(Color)| match parse_color(s) {
-        Some(col) => f(col),
-        None => log::warn!("theme: bad colour {s:?}"),
-    };
-    let k = &t.colors;
-    c(&k.bg, &|v| g.set_bg(v));
-    c(&k.surface, &|v| g.set_surface(v));
-    c(&k.surface_hi, &|v| g.set_surface_hi(v));
-    c(&k.border, &|v| g.set_border(v));
-    c(&k.text, &|v| g.set_text(v));
-    c(&k.text_dim, &|v| g.set_text_dim(v));
-    c(&k.text_faint, &|v| g.set_text_faint(v));
-    c(&k.hover, &|v| g.set_hover(v));
-    c(&k.press, &|v| g.set_press(v));
-    c(&k.backdrop_tint, &|v| g.set_backdrop_tint(v));
-    c(&k.bar_tint, &|v| g.set_bar_tint(v));
-    // The accent itself is set by `theme/accent.rs`, which follows the playing art.
-    let rgb = |s: &str, default: [u8; 3]| {
-        parse_color(s).map_or(default, |c| [c.red(), c.green(), c.blue()])
-    };
-    if !matches!(t.accent.source.as_str(), "art" | "fixed") {
-        log::warn!("theme: [accent] source must be \"art\" or \"fixed\", not {:?}", t.accent.source);
+impl Hex {
+    fn rgb(self) -> [u8; 3] {
+        [self.0.red(), self.0.green(), self.0.blue()]
     }
-    crate::theme::accent::set_config(crate::theme::accent::Config {
-        follow_art: t.accent.source != "fixed",
-        fixed: (rgb(&k.accent, [0xff, 0xb3, 0x47]), rgb(&k.accent_text, [0x1a, 0x12, 0x06])),
-        fallback: rgb(&t.accent.fallback, [0xb4, 0xa6, 0xe8]),
-        transition: Duration::from_millis(t.accent.transition_ms.min(60_000)),
-    });
-    g.set_backdrop_opacity(t.backdrop.opacity.clamp(0.0, 1.0));
+}
+
+/// All and only the values the picker switches.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Palette {
+    colors: Colors,
+    fallback: Hex,
+    tint: Hex,
+    opacity: f32,
+}
+
+impl ThemeFile {
+    fn palette(&self) -> Palette {
+        Palette { colors: self.colors, fallback: self.accent.fallback, tint: self.glass.tint, opacity: self.backdrop.opacity.clamp(0.0, 1.0) }
+    }
+}
+
+impl Palette {
+    fn apply(&self, app: &AppWindow) {
+        let g = app.global::<Theme>();
+        let k = &self.colors;
+        g.set_light(library::accent::luminance(k.bg.rgb()) > library::accent::luminance(k.text.rgb()));
+        g.set_bg(k.bg.0);
+        g.set_surface(k.surface.0);
+        g.set_surface_hi(k.surface_hi.0);
+        g.set_border(k.border.0);
+        g.set_text(k.text.0);
+        g.set_text_dim(k.text_dim.0);
+        g.set_text_faint(k.text_faint.0);
+        g.set_hover(k.hover.0);
+        g.set_press(k.press.0);
+        g.set_backdrop_tint(k.backdrop_tint.0);
+        g.set_bar_tint(k.bar_tint.0);
+        g.set_backdrop_opacity(self.opacity);
+        g.set_glass_tint(self.tint.0);
+    }
+}
+
+fn apply_preferences(app: &AppWindow, t: &ThemeFile) {
+    let g = app.global::<Theme>();
+    if !matches!(t.accent.source.as_str(), "art" | "fixed") {
+        log::warn!("theme.toml: expected [accent] source to be art or fixed, got {:?}", t.accent.source);
+    }
     g.set_glass_blur(t.glass.blur.clamp(0.0, 100.0));
-    c(&t.glass.tint, &|v| g.set_glass_tint(v));
     g.set_radius_cover(t.shape.radius_cover);
     g.set_radius_card(t.shape.radius_card);
     g.set_radius_control(t.shape.radius_control);
@@ -433,50 +476,52 @@ fn apply(app: &AppWindow, t: &ThemeFile) {
     g.set_bar_linger(ms(t.motion.bar_linger));
 }
 
-/// Load (creating the file if missing), apply, and watch for edits.
-pub fn install(app: &AppWindow, path: PathBuf) -> Option<library::dirwatch::DirWatch> {
-    if !path.exists() {
-        let _ = std::fs::write(&path, default_theme());
+/// Only create missing files. An update or a concurrent save must never
+/// replace a customised palette or the personal settings.
+pub fn install(app: &AppWindow, paths: &Paths, settings: &Settings) -> (Catalog, watch::Watch) {
+    catalog::install_bundles(paths);
+    if let Ok(mut file) = std::fs::File::create_new(paths.theme())
+        && let Err(e) = file.write_all(default_theme().as_bytes())
+    {
+        log::warn!("creating theme.toml: {e}");
     }
-    match load(&path, true) {
-        Ok(t) => apply(app, &t),
-        Err(e) => {
-            log::error!("theme.toml: {e}; using built-in theme");
-            apply(app, &builtin());
-        }
-    }
+    let watch = watch::start(paths);
+    let catalog = Catalog::load(paths);
+    apply_preferences(app, &catalog.personal);
+    catalog.publish(app, settings);
+    catalog.activate(app, settings, true);
 
-    // Windows reports changes per folder, and this folder also holds library.db, its WAL
-    // and the log: only theme.toml, by name (an editor that replaces the file on save
-    // still counts), goes further than the watch's own thread.
-    let weak = app.as_weak();
-    let file = path.clone();
-    let name = path.file_name()?.to_owned();
-    let watch = library::dirwatch::watch_dir(path.parent()?, false, move |seen| {
-        let library::dirwatch::Seen::Path(p) = seen else { return };
-        if p.file_name() != Some(name.as_os_str()) || !p.is_file() {
-            return;
-        }
-        let file = file.clone();
-        let weak = weak.clone();
-        let _ = slint::invoke_from_event_loop(move || {
-            let Some(app) = weak.upgrade() else { return };
-            match load(&file, false) {
-                Ok(t) => {
-                    apply(&app, &t);
-                    log::info!("theme reloaded");
-                }
-                // Editors often save in two steps; a half-written file is not an error worth
-                // reverting for. Keep the last good theme.
-                Err(e) => log::warn!("theme.toml not applied: {e}"),
+    let picker = app.global::<Appearance>();
+    picker.on_choose(|id| choose(Some(&id)));
+    picker.on_restore(|| choose(None));
+    picker.on_toggle_art(|| {
+        state::with(|st| {
+            let Some(app) = st.app.upgrade() else { return };
+            st.settings.borrow_mut().follow_art = Some(!app.global::<Appearance>().get_follow_art());
+            st.themes.borrow().activate(&app, &st.settings.borrow(), false);
+            st.save_settings_soon();
+        });
+    });
+    picker.on_open_folder(|| {
+        state::with(|st| {
+            let path = st.paths.themes();
+            if std::fs::create_dir_all(&path).is_err() || !crate::explorer::open_folder(&path) {
+                crate::views::flash(st, &tr!("Could not open the themes folder"));
             }
         });
     });
-    match watch {
-        Ok(w) => Some(w),
-        Err(e) => {
-            log::warn!("theme.toml is not watched: {e}");
-            None
+    (catalog, watch)
+}
+
+fn choose(id: Option<&str>) {
+    state::with(|st| {
+        let Some(app) = st.app.upgrade() else { return };
+        let catalog = st.themes.borrow();
+        let id = id.unwrap_or_else(|| catalog.original_id());
+        if catalog.contains(id) {
+            st.settings.borrow_mut().theme = id.to_owned();
+            catalog.activate(&app, &st.settings.borrow(), false);
+            st.save_settings_soon();
         }
-    }
+    });
 }

@@ -1,0 +1,29 @@
+# Adapted for Marquee Player. See NOTICE.txt for the palette source and MIT licence.
+[meta]
+name = "Tokyo Night"
+author = "Enkia"
+version = "1.0"
+
+[colors]
+bg = "#1a1b26"
+surface = "#202330"
+surface_hi = "#292e42"
+border = "#7aa2f746"
+text = "#c0caf5"
+text_dim = "#a9b1d6"
+text_faint = "#969fc2"
+accent = "#7aa2f7"
+accent_text = "#101014"
+hover = "#7aa2f713"
+press = "#7aa2f738"
+backdrop_tint = "#1a1b26c4"
+bar_tint = "#16161ed9"
+
+[backdrop]
+opacity = 0.48
+
+[accent]
+fallback = "#7aa2f7"
+
+[glass]
+tint = "#202330ea"

@@ -10,7 +10,7 @@ One section at a time:
 | Playback | Output device, exclusive mode, crossfade, volume levelling, preamp, clipping protection, the limiter |
 | Equalizer | See [Equalizer](playback.md#equalizer) |
 | Now playing | Looking up lyrics online, the visualizer |
-| Interface | Interface size, technical details, hiding the player bar, middle-click scrolling, home shelves, the sidebar |
+| Interface | [Appearance](theming.md), interface size, language, technical details, hiding the player bar, middle-click scrolling, home shelves, the sidebar |
 | System | Closing the window, starting with the system, the default app for music files, the tray icon (the menu bar on macOS) |
 | Connections | Last.fm, ListenBrainz, Discord |
 | Keys | See [Keys](navigation.md#keys) |
@@ -42,16 +42,25 @@ tooltip. In the mini player, radio shows the station’s live or connection stat
 track time. Previous and Next change stations, Stop and Play leave and rejoin the live stream,
 and Tab skips seeking.
 
+## Appearance
+
+In **Settings > Interface > Appearance**, choose a bundled theme or select **Open themes
+folder** and drop in a TOML file. To customise a bundled theme, edit its copy in
+`themes/Bundled/`. The previews and the active theme update as files change.
+**Restore default theme** returns to the original colours without replacing your edits. See the
+[theming guide](theming.md) for locations, examples and the original `theme.toml` settings.
+
 ## Accent
 
-The accent colour follows the playing track's cover (its most prominent vivid hue, kept
-legible). Greyscale covers, no art and nothing playing use `[accent] fallback` in `theme.toml`;
-`[accent] source = "fixed"` pins `[colors] accent` instead.
+**Use album artwork colours** follows the playing track's cover. A greyscale cover, missing
+art or an empty player uses the theme's fallback colour. Turn it off for the fixed accent.
+Until you use the switch, the original `[accent] source` in `theme.toml` applies.
 
 ## Glass
 
 The sidebar, player bar, queue and pill blur the page behind them. `[glass]` in `theme.toml`
-sets the strength (`blur`, 0 turns it off) and the tint. Without blur the panels are near-opaque.
+sets the strength (`blur`, 0 turns it off). The active theme supplies the tint. Without blur
+the panels are near-opaque.
 
 ## About
 

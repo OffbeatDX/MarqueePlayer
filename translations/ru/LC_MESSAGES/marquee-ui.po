@@ -5296,6 +5296,18 @@ msgstr "Частота кадров"
 msgid "Reset the visualizer"
 msgstr "Сбросить визуализацию"
 
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/appearance.slint
+msgid "Bundled themes"
+msgstr "Встроенные темы"
+
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/appearance.slint
+msgid "Your themes"
+msgstr "Ваши темы"
+
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/appearance.slint
+msgid "Use album artwork colours"
+msgstr "Использовать цвета обложки альбома"
+
 #: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/interface.slint
 msgid "Sidebar"
 msgstr "Боковая панель"
@@ -5387,6 +5399,18 @@ msgstr "Сообщить о проблеме"
 #: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/about.slint
 msgid "Built with"
 msgstr "Создано с помощью"
+
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/appearance.slint
+msgid "Appearance"
+msgstr "Внешний вид"
+
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/appearance.slint
+msgid "Restore default theme"
+msgstr "Вернуть тему по умолчанию"
+
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/appearance.slint
+msgid "Open themes folder"
+msgstr "Открыть папку тем"
 
 #: crates/app/src/sound.rs
 msgid "not connected"
@@ -5810,6 +5834,26 @@ msgstr "не слушали {}"
 #: crates/app/src/stats.rs
 msgid "never played, a favourite for {}"
 msgstr "ни разу не слушали, в избранном {}"
+
+#: crates/app/src/theme/catalog.rs
+msgid "Default"
+msgstr "По умолчанию"
+
+#: crates/app/src/theme/catalog.rs
+msgid "Factory default"
+msgstr "Исходная тема"
+
+#: crates/app/src/theme/catalog.rs
+msgid "Theme unavailable. Using the default theme until {} returns."
+msgstr "Тема недоступна. Пока {} снова не станет доступна, будет использоваться тема по умолчанию."
+
+#: crates/app/src/theme/catalog.rs
+msgid "Could not load {}. Check the log for details."
+msgstr "Не удалось загрузить {}. Подробности см. в журнале."
+
+#: crates/app/src/theme/mod.rs
+msgid "Could not open the themes folder"
+msgstr "Не удалось открыть папку тем"
 
 #: crates/app/src/tray/mod.rs
 msgid "Marquee Player {}"
@@ -7885,6 +7929,22 @@ msgstr "Где они"
 msgid "Open-source software. Thank you to everyone who makes it."
 msgstr "Открытое ПО. Спасибо всем, кто его создаёт."
 
+#: crates/app/ui/pages/settings/appearance.slint crates/app/ui/pages/settings/now-playing.slint crates/app/ui/widgets.slint
+msgid "Left and Right choose"
+msgstr "Влево и Вправо для выбора"
+
+#: crates/app/ui/pages/settings/appearance.slint
+msgid "Edit the files in themes/Bundled/ to customise them."
+msgstr "Для настройки тем измените файлы в themes/Bundled/."
+
+#: crates/app/ui/pages/settings/appearance.slint
+msgid "Add a .toml file to the themes folder."
+msgstr "Добавьте файл .toml в папку тем."
+
+#: crates/app/ui/pages/settings/appearance.slint
+msgid "Turn off to keep the theme’s accent colour."
+msgstr "Отключите эту настройку, чтобы сохранить акцентный цвет темы."
+
 #: crates/app/ui/pages/settings/connections.slint
 msgid "Nothing is sent until you connect a service."
 msgstr "Ничего не отправляется, пока вы не подключите сервис."
@@ -8386,10 +8446,6 @@ msgstr "Очистить историю отмены правок тегов"
 #: crates/app/ui/pages/settings/now-playing.slint
 msgid "Your preset: {}"
 msgstr "Ваш пресет: {}"
-
-#: crates/app/ui/pages/settings/now-playing.slint crates/app/ui/widgets.slint
-msgid "Left and Right choose"
-msgstr "Влево и Вправо для выбора"
 
 #: crates/app/ui/pages/settings/now-playing.slint
 msgid "{}: previous colour"

@@ -96,6 +96,7 @@
 //! app quits when the run is over.
 
 // The modes that have a file of their own, named for what they exercise.
+mod appearance; // theme: switching, discovery and the light palette
 mod about; // about: Settings > About
 mod autoscroll; // autoscroll, tray: middle-click scrolling and the tray icon
 mod bigscan; // bigscan, soak: the first scan of a large library and a long run
@@ -815,6 +816,7 @@ fn gapless() {
 
 /// Edit theme.toml while running and check the window picks it up.
 fn theme_reload() {
+    assert!(crate::paths::Paths::overridden(), "theme bench requires a disposable MP_DATA_DIR");
     fn count_near(img: &image::RgbaImage, rgb: [u8; 3]) -> usize {
         img.pixels()
             .filter(|p| p.0[..3].iter().zip(rgb).all(|(&a, b)| (i16::from(a) - i16::from(b)).abs() <= 6))
@@ -861,8 +863,7 @@ accent pixels 2 s after saving theme.toml: old {} / new {}
                 verdict(&mut text, "theme.toml saved while running: the window takes the new accent", count_near(&after, new) > 500, count_near(&after, new));
                 let _ = std::fs::write(st.paths.theme(), original);
             }
-            write_report("theme", &text);
-            let _ = slint::quit_event_loop();
+            appearance::verify(st, text);
         })),
     ];
     run_steps(steps);

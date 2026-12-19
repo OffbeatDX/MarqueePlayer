@@ -44,7 +44,7 @@ export component StationLogo inherits Rectangle {
     }
 }
 
-// "LIVE", red, with a white dot (dimmed while the station is not heard: connecting,
+// "LIVE", red, with a contrasting dot (dimmed while the station is not heard: connecting,
 // buffering). Still: a dot that breathed would redraw the window every frame a station plays.
 export component LivePill inherits Rectangle {
     in property <bool> moving: true;
@@ -52,7 +52,7 @@ export component LivePill inherits Rectangle {
     height: root.pill-height;
     width: row.preferred-width;
     border-radius: self.height / 2;
-    background: #ff5a5f;
+    background: Theme.live;
     accessible-role: text;
     accessible-label: @tr("Live");
     row := HorizontalLayout {
@@ -65,12 +65,12 @@ export component LivePill inherits Rectangle {
             width: 6px;
             height: 6px;
             border-radius: 3px;
-            background: #ffffff;
+            background: Theme.live-text;
             opacity: root.moving ? 1 : 0.45;
         }
         Text {
             text: @tr("LIVE");
-            color: #ffffff;
+            color: Theme.live-text;
             font-size: 10px;
             font-weight: 800;
             letter-spacing: 1px;
@@ -85,9 +85,9 @@ export component LiveCard inherits Rectangle {
     in property <bool> tabbable: true;
     in property <string> zone;
     border-radius: Theme.radius-card;
-    background: @linear-gradient(135deg, #ff5a5f22 0%, #ff5a5f08 100%);
+    background: @linear-gradient(135deg, Theme.live.with-alpha(0.13) 0%, Theme.live.with-alpha(0.03) 100%);
     border-width: 1px;
-    border-color: #ff5a5f40;
+    border-color: Theme.live.with-alpha(0.25);
     height: lay.preferred-height;
     lay := VerticalLayout {
         padding: 12px;

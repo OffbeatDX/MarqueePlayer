@@ -5,11 +5,13 @@ import { Page } from "../../types.slint";
 import { Nav, Player, Actions, Autoscroll, Chrome } from "../../stores.slint";
 import { SidebarEntries } from "../../chrome.slint";
 import { Icons, TextButton, Stepper, SettingCard, SettingRow, SwitchRow } from "../../widgets.slint";
+import { AppearanceCard } from "appearance.slint";
 import { SectionHead } from "parts.slint";
 
 export component InterfaceSection inherits VerticalLayout {
     spacing: 16px;
     SectionHead { title: @tr("Interface"); }
+    AppearanceCard { }
     SettingCard {
         title: @tr("Display");
         SettingRow {

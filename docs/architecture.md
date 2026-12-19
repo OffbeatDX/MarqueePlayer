@@ -39,7 +39,7 @@ Each folder is one area; its `mod.rs` says what each file does.
 | `server/` | Plex and Subsonic servers: sign-in, sync, write-back, streaming |
 | `playlists/`, `metadata/`, `lyrics/`, `radio/`, `visualizer/` | Those features |
 | `connections/` | Last.fm, ListenBrainz, Discord |
-| `keys/`, `settings/`, `theme/`, `tray/` | Key bindings, settings.json, theme.toml, the tray icon (and the app icon's art) |
+| `keys/`, `settings/`, `theme/`, `tray/` | Key bindings, settings.json, the [theme catalogue](features/theming.md), the tray icon (and the app icon's art) |
 | `platform/` | The platform seam (below) |
 | `bench/` | The measurement harness, `bench` feature only; one file per subject ([Testing](testing.md#the-bench-runner)) |
 
@@ -59,7 +59,7 @@ compiles `app.slint`.
 | What | Windows | Linux |
 | --- | --- | --- |
 | Settings (`settings.json`) | `%APPDATA%\MarqueePlayer` | `~/.config/marquee-player` |
-| Theme tokens (`theme.toml`, hot-reloaded) | `%APPDATA%\MarqueePlayer` | `~/.config/marquee-player` |
+| Personal settings and installed palettes (`theme.toml`, `themes/`) | `%APPDATA%\MarqueePlayer` | `~/.config/marquee-player` |
 | Library database (`library.db`: plays, favourites, playlists, the queue, tags) | `%APPDATA%\MarqueePlayer` | `~/.local/share/marquee-player` |
 | Log (`marquee-player.log`, and the previous run's `marquee-player.previous.log`) | `%APPDATA%\MarqueePlayer` | `~/.local/state/marquee-player` |
 | Tag editing's undo journal and writes under way (`edits`) | `%APPDATA%\MarqueePlayer` | `~/.local/share/marquee-player` |
@@ -71,5 +71,26 @@ compiles `app.slint`.
 - macOS: `~/Library/Application Support/MarqueePlayer`, caches in `~/Library/Caches/MarqueePlayer`.
 - `MP_DATA_DIR` puts everything in one folder, as the portable edition's `Data` folder and the
   AppImage's `.home` folder do ([Editions](releases.md#editions)).
-- `theme.toml` is written with every token on first start; saving it updates the window. Missing
-  keys keep their defaults.
+
+## Themes
+
+`Paths::themes()` places the [themes folder](features/theming.md#folder-locations) under
+the resolved configuration directory. On startup `theme/catalog.rs` creates missing
+copies of the eight bundled palettes and their notices in `themes/Bundled/` using
+`create_new`. Each bundled ID maps to a stable filename there. Top-level TOML files
+keep their separate `file:` IDs even when names coincide. Embedded copies supply
+the colours when a bundled file is missing or unreadable at startup. The original
+palette remains available for Restore if Default has been edited. Only the personal `theme.toml`
+can set layout, type, motion and other preferences. Every palette inherits the same
+built-in defaults. The selected ID and optional artwork switch live in `settings.json`.
+An ID is looked up in the catalogue and never used to construct a path.
+
+`theme/watch.rs` uses non-recursive `library::dirwatch` watches for the configuration
+directory, `themes/` and `themes/Bundled/`. A worker groups rapid saves and reads the
+files. The UI thread applies the snapshot against the current selection. An invalid
+edit keeps the previous good palette. A removed bundled file uses its packaged colours.
+A removed user theme falls back to Default until the file returns. `theme/accent.rs`
+retains the playing cover's colour across switches and adjusts artwork contrast
+for the current surfaces.
+The Slint `Appearance` global connects the picker to the catalogue and `Theme` supplies
+the active tokens to the window and visualizer.

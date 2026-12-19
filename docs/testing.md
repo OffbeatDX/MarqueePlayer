@@ -42,7 +42,8 @@ xtask bench -- --list` lists them.
 
 | Mode | Subject |
 | --- | --- |
-| `grid`, `sidebar`, `tour`, `covers`, `theme` | Frame timings, the page tour, covers, the theme file (`bench/mod.rs`) |
+| `grid`, `sidebar`, `tour`, `covers` | Frame timings, the page tour and covers (`bench/mod.rs`) |
+| `theme` | Personal file reload, picker keyboard navigation, persistence, visualizer preferences, file discovery and recovery, light theme snapshots (`bench/appearance.rs`). Requires a fresh disposable `MP_DATA_DIR` |
 | `gapless`, `skip`, `skip-damaged` | Playback across tracks, skipping, a damaged file |
 | `session-save`, `session-check`, `session`, `guard` | The session across restarts; the missing-tracks guard |
 | `idle-paused`, `idle-stopped`, `viz-idle` | Nothing runs while idle |

@@ -283,7 +283,7 @@ export component VisualizerStage inherits Rectangle {
         has-cover: Player.has-cover;
         radius: Visualizer.square ? Theme.radius-card : root.hub;
         drop-shadow-blur: 24px;
-        drop-shadow-color: #00000090;
+        drop-shadow-color: Theme.shadow(0.56);
         drop-shadow-offset-y: 4px;
     }
     if root.cover && Visualizer.ring && !Visualizer.native-underlay: Cover {
@@ -294,7 +294,7 @@ export component VisualizerStage inherits Rectangle {
         has-cover: Player.has-cover;
         radius: Visualizer.square ? Theme.radius-card : self.width / 2;
         drop-shadow-blur: 24px;
-        drop-shadow-color: Visualizer.cover-pulse ? transparent : #00000090;
+        drop-shadow-color: Visualizer.cover-pulse ? transparent : Theme.shadow(0.56);
         drop-shadow-offset-y: 4px;
     }
     if root.cover && Visualizer.ring && !Visualizer.native-underlay: VisualizerFront { x: 0; y: 0; width: root.width; height: root.height; }

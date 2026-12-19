@@ -54,6 +54,14 @@ impl Paths {
         self.config.join("theme.toml")
     }
 
+    pub fn themes(&self) -> PathBuf {
+        self.config.join("themes")
+    }
+
+    pub fn bundled_themes(&self) -> PathBuf {
+        self.themes().join("Bundled")
+    }
+
     pub fn database(&self) -> PathBuf {
         self.data.join("library.db")
     }

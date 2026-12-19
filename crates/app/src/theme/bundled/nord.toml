@@ -1,0 +1,29 @@
+# Adapted for Marquee Player. See NOTICE.txt for the palette source and MIT licence.
+[meta]
+name = "Nord"
+author = "Sven Greb"
+version = "1.0"
+
+[colors]
+bg = "#2e3440"
+surface = "#353e4d"
+surface_hi = "#3b4252"
+border = "#81a1c155"
+text = "#eceff4"
+text_dim = "#d8dee9"
+text_faint = "#b8c6dc"
+accent = "#88c0d0"
+accent_text = "#202732"
+hover = "#8fbcbb0f"
+press = "#8fbcbb32"
+backdrop_tint = "#2e3440cf"
+bar_tint = "#2e3440e4"
+
+[backdrop]
+opacity = 0.4
+
+[accent]
+fallback = "#88c0d0"
+
+[glass]
+tint = "#353e4df0"

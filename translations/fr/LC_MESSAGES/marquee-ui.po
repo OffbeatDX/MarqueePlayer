@@ -5253,6 +5253,18 @@ msgstr "Fréquence d'images"
 msgid "Reset the visualizer"
 msgstr "Réinitialiser le visualiseur"
 
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/appearance.slint
+msgid "Bundled themes"
+msgstr "Thèmes intégrés"
+
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/appearance.slint
+msgid "Your themes"
+msgstr "Vos thèmes"
+
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/appearance.slint
+msgid "Use album artwork colours"
+msgstr "Utiliser les couleurs de la pochette de l'album"
+
 #: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/interface.slint
 msgid "Sidebar"
 msgstr "Barre latérale"
@@ -5344,6 +5356,18 @@ msgstr "Signaler un problème"
 #: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/about.slint
 msgid "Built with"
 msgstr "Conçu avec"
+
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/appearance.slint
+msgid "Appearance"
+msgstr "Apparence"
+
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/appearance.slint
+msgid "Restore default theme"
+msgstr "Rétablir le thème par défaut"
+
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/appearance.slint
+msgid "Open themes folder"
+msgstr "Ouvrir le dossier des thèmes"
 
 #: crates/app/src/sound.rs
 msgid "not connected"
@@ -5755,6 +5779,26 @@ msgstr "pas écouté depuis {}"
 #: crates/app/src/stats.rs
 msgid "never played, a favourite for {}"
 msgstr "jamais écouté, favori depuis {}"
+
+#: crates/app/src/theme/catalog.rs
+msgid "Default"
+msgstr "Par défaut"
+
+#: crates/app/src/theme/catalog.rs
+msgid "Factory default"
+msgstr "Thème d’origine"
+
+#: crates/app/src/theme/catalog.rs
+msgid "Theme unavailable. Using the default theme until {} returns."
+msgstr "Thème indisponible. Le thème par défaut sera utilisé en attendant le retour de {}."
+
+#: crates/app/src/theme/catalog.rs
+msgid "Could not load {}. Check the log for details."
+msgstr "Impossible de charger {}. Consultez le journal pour en savoir plus."
+
+#: crates/app/src/theme/mod.rs
+msgid "Could not open the themes folder"
+msgstr "Impossible d'ouvrir le dossier des thèmes"
 
 #: crates/app/src/tray/mod.rs
 msgid "Marquee Player {}"
@@ -7823,6 +7867,22 @@ msgstr "Emplacement"
 msgid "Open-source software. Thank you to everyone who makes it."
 msgstr "Logiciels libres. Merci à toutes celles et ceux qui les font."
 
+#: crates/app/ui/pages/settings/appearance.slint crates/app/ui/pages/settings/now-playing.slint crates/app/ui/widgets.slint
+msgid "Left and Right choose"
+msgstr "Gauche et Droite pour choisir"
+
+#: crates/app/ui/pages/settings/appearance.slint
+msgid "Edit the files in themes/Bundled/ to customise them."
+msgstr "Pour les personnaliser, modifiez les fichiers dans themes/Bundled/."
+
+#: crates/app/ui/pages/settings/appearance.slint
+msgid "Add a .toml file to the themes folder."
+msgstr "Ajoutez un fichier .toml dans le dossier des thèmes."
+
+#: crates/app/ui/pages/settings/appearance.slint
+msgid "Turn off to keep the theme’s accent colour."
+msgstr "Désactivez cette option pour conserver la couleur d'accentuation du thème."
+
 #: crates/app/ui/pages/settings/connections.slint
 msgid "Nothing is sent until you connect a service."
 msgstr "Rien n'est envoyé tant que vous ne connectez pas de service."
@@ -8322,10 +8382,6 @@ msgstr "Effacer l'historique d'annulation des tags"
 #: crates/app/ui/pages/settings/now-playing.slint
 msgid "Your preset: {}"
 msgstr "Votre préréglage : {}"
-
-#: crates/app/ui/pages/settings/now-playing.slint crates/app/ui/widgets.slint
-msgid "Left and Right choose"
-msgstr "Gauche et Droite pour choisir"
 
 #: crates/app/ui/pages/settings/now-playing.slint
 msgid "{}: previous colour"

@@ -177,7 +177,7 @@ component HeroThumb inherits Rectangle {
     // The others a little dimmed, so the featured one reads as chosen.
     Rectangle {
         border-radius: Theme.radius-cover;
-        background: root.current || ta.has-hover ? transparent : #00000059;
+        background: root.current || ta.has-hover ? transparent : Theme.bg.with-alpha(0.35);
         border-width: root.current ? 2px : 0px;
         border-color: Theme.text;
     }
@@ -211,7 +211,11 @@ component HeroShelf inherits Rectangle {
             image-fit: cover;
             opacity: 0.9;
         }
-        Rectangle { background: @linear-gradient(90deg, #000000a0 0%, #00000030 100%); }
+        // Taper the tint past the title, keeping the labels legible over bright and dark covers.
+        Rectangle {
+            background: @linear-gradient(90deg, Theme.bg.with-alpha(0.66) 0%,
+                Theme.bg.with-alpha(0.86) 35%, Theme.bg.with-alpha(0.79) 70%, Theme.bg.with-alpha(0.28) 100%);
+        }
         if root.shelf.albums.length > 0: HorizontalLayout {
             padding: 30px;
             spacing: 30px;
@@ -222,7 +226,7 @@ component HeroShelf inherits Rectangle {
                 tint: root.album.tint;
                 label: root.album.title;
                 drop-shadow-blur: 24px;
-                drop-shadow-color: #000000a0;
+                drop-shadow-color: Theme.shadow(0.63);
                 cover-ta := TouchArea { mouse-cursor: pointer; clicked => { Actions.open-album(root.album.id); } }
                 // Play, over the jacket while the pointer is on it (as on an album's tile).
                 Rectangle {
@@ -231,11 +235,11 @@ component HeroShelf inherits Rectangle {
                     width: 56px;
                     height: 56px;
                     border-radius: 28px;
-                    background: cover-play.has-hover ? Theme.accent.brighter(10%) : Theme.accent;
+                    background: cover-play.has-hover ? Theme.accent-hover : Theme.accent;
                     opacity: cover-ta.has-hover || cover-play.has-hover ? 1 : 0;
                     animate opacity { duration: Theme.dur-hover; }
                     drop-shadow-blur: 10px;
-                    drop-shadow-color: #00000080;
+                    drop-shadow-color: Theme.shadow(0.50);
                     accessible-role: none;
                     // Drawn transparent until the pointer is on the cover: a press where it was
                     // not yet shown (a touch, with no hover before it) opens the album as the
@@ -258,7 +262,7 @@ component HeroShelf inherits Rectangle {
                         text: root.shelf.title;
                         font-size: Theme.font-small;
                         font-weight: 700;
-                        color: hero-ta.has-hover || hero-fs.has-focus ? Theme.accent.brighter(20%) : Theme.accent;
+                        color: hero-ta.has-hover || hero-fs.has-focus ? Theme.text : Theme.accent-on-tint;
                         letter-spacing: 1px;
                         accessible-role: button;
                         accessible-label: @tr("See all of {}", root.shelf.title);

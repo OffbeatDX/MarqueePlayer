@@ -18,7 +18,8 @@ library, on Windows, Linux and macOS.
   output (WASAPI exclusive, native PipeWire rates).
 - **A real equalizer.** Up to 32 bands, one setting per device. Imports Equalizer APO, AutoEq,
   Room EQ Wizard and EasyEffects.
-- **Covers first.** The accent colour follows the album; the visualizer follows what you hear.
+- **[Themes](docs/features/theming.md)** let you switch palettes, install your own and choose
+  whether the accent follows the album cover. The visualizer follows what you hear.
 - **Internet radio.** Your stations and the radio-browser.info directory.
 - **Listening stats.** What you played, and when.
 - **Smart playlists.** Rules, search operators like `year:1990s -is:remote`, M3U import and export.

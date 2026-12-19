@@ -57,7 +57,7 @@ component StationTile inherits Rectangle {
             StationLogo { logo: root.s.logo; has-logo: root.s.has-logo; hue: root.s.hue; initials: root.s.initials; size: 140px; radius: Theme.radius-card; }
             if root.hovered: Rectangle {
                 border-radius: Theme.radius-card;
-                background: #00000050;
+                background: Theme.bg.with-alpha(0.32);
                 Rectangle {
                     width: 48px;
                     height: 48px;
@@ -78,6 +78,8 @@ component StationTile inherits Rectangle {
                 x: parent.width - self.width - 4px;
                 y: 4px;
                 visible: root.hovered;
+                background: Theme.surface.with-alpha(0.94);
+                danger: self.has-hover;
                 glyph: Icons.close;
                 size: 28px;
                 icon-size: 16px;
@@ -127,14 +129,14 @@ component ResultRow inherits Rectangle {
                 height: 24px;
                 width: min(parent.width, fmt.preferred-width + 20px);
                 border-radius: 12px;
-                background: root.s.unplayable != "" ? #f0a58a26 : Theme.surface;
+                background: root.s.unplayable != "" ? Theme.warning.with-alpha(0.15) : Theme.surface;
                 border-width: 1px;
-                border-color: root.s.unplayable != "" ? #f0a58a70 : Theme.border;
+                border-color: root.s.unplayable != "" ? Theme.warning.with-alpha(0.44) : Theme.border;
                 fmt := Text {
                     text: root.s.unplayable != "" ? @tr("{} · can\u{2019}t play", root.s.format) : root.s.format;
                     font-size: Theme.font-small;
                     font-weight: 600;
-                    color: root.s.unplayable != "" ? #f0a58a : Theme.text-dim;
+                    color: root.s.unplayable != "" ? Theme.warning : Theme.text-dim;
                     overflow: elide;
                     horizontal-alignment: center;
                     vertical-alignment: center;
@@ -211,7 +213,7 @@ component AddStream inherits Rectangle {
                 width: 18px;
                 height: 18px;
                 glyph: Radio.add-ok ? Icons.check : Icons.warning;
-                color: Radio.add-ok ? Theme.accent : #f0a58a;
+                color: Radio.add-ok ? Theme.accent : Theme.warning;
             }
             Text {
                 text: Radio.add-result;

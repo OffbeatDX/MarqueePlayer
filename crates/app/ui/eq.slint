@@ -322,7 +322,7 @@ component EqSlider inherits Rectangle {
         width: 4px;
         height: root.track-h;
         border-radius: 2px;
-        background: #ffffff1c;
+        background: Theme.track;
     }
     Rectangle {
         x: (parent.width - self.width) / 2;
@@ -840,7 +840,7 @@ export component EqPreviewPanel inherits Rectangle {
     function scroll(by: length) {
         flick.content-y = max(min(0px, flick.content-y - by), min(0px, flick.height - flick.content-height));
     }
-    Rectangle { background: #00000070; }
+    Rectangle { background: Theme.scrim; }
     // Anywhere outside: cancels. The wheel does nothing under it.
     TouchArea {
         pointer-event(ev) => {

@@ -1,0 +1,28 @@
+[meta]
+name = "Apricot Dusk"
+author = "Offbeat"
+version = "1.0"
+
+[colors]
+bg = "#17192e"
+surface = "#22213a"
+surface_hi = "#302944"
+border = "#baa3ff33"
+text = "#f6eaf4"
+text_dim = "#c6badb"
+text_faint = "#a99fc1"
+accent = "#ffb77e"
+accent_text = "#271932"
+hover = "#baa3ff1c"
+press = "#baa3ff35"
+backdrop_tint = "#17192eb8"
+bar_tint = "#211e37d4"
+
+[backdrop]
+opacity = 0.55
+
+[accent]
+fallback = "#ffb77e"
+
+[glass]
+tint = "#22213acb"

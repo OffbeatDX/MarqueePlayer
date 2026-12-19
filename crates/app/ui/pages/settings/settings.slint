@@ -382,7 +382,7 @@ export component SettingsPage inherits Rectangle {
         height: root.pin-h;
         compact: !root.side;
         drop-shadow-blur: root.stuck ? 18px : 0px;
-        drop-shadow-color: #00000070;
+        drop-shadow-color: Theme.shadow(0.44);
     }
     if root.pins && !root.eq-pin: VizPreview {
         x: root.side ? root.side-x : root.col-x;
@@ -391,6 +391,6 @@ export component SettingsPage inherits Rectangle {
         height: root.pin-h;
         compact: !root.side;
         drop-shadow-blur: root.stuck ? 18px : 0px;
-        drop-shadow-color: #00000070;
+        drop-shadow-color: Theme.shadow(0.44);
     }
 }

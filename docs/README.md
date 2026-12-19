@@ -13,7 +13,8 @@ Features:
 - [Metadata](features/metadata.md): technical details, View metadata, tag editing.
 - [Internet radio](features/radio.md): the directory, your stations, what is sent where.
 - [Scrobbling](features/scrobbling.md): Last.fm, ListenBrainz, Discord.
-- [Settings](features/settings.md): the Settings page, interface size, accent colour, glass, About.
+- [Settings](features/settings.md) covers interface size, appearance, glass and About.
+- [Themes](features/theming.md) explains how to install, create and share colour palettes.
 
 Platforms: [Linux](linux.md), [macOS](macos.md). When something goes wrong:
 [troubleshooting.md](troubleshooting.md).

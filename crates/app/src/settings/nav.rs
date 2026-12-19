@@ -94,6 +94,9 @@ const SETTINGS: &[(&str, usize, &str)] = &[
     (tr_noop!("Opacity"), NOW_PLAYING, "visualizer prominence opacity faint strong strength transparency transparent see-through dim behind the page"),
     (tr_noop!("Frame rate"), NOW_PLAYING, "visualizer fps frames 30 60 auto automatic battery laptop cpu low power mode"),
     (tr_noop!("Reset the visualizer"), NOW_PLAYING, "visualizer defaults default reset restore classic presets start over"),
+    (tr_noop!("Bundled themes"), INTERFACE, "appearance colour color palette theme switch select dark light restore default reset"),
+    (tr_noop!("Your themes"), INTERFACE, "appearance colour color palette open themes folder install add custom file toml"),
+    (tr_noop!("Use album artwork colours"), INTERFACE, "appearance theme accent color colour fixed album art cover dynamic follow"),
     (tr_noop!("Home shelves"), INTERFACE, "home page shelves edit order hide recently added random explore favourites"),
     (tr_noop!("Sidebar"), INTERFACE, "home sidebar navigation menu left entries items pages links show hide remove albums artists genres labels search playlists now playing radio"),
     (tr_noop!("Your playlists"), INTERFACE, "home sidebar playlists list under the entries show hide drop drag"),
@@ -195,7 +198,17 @@ fn find_with_words(query: &str, offered: impl Fn(&str) -> bool, platform_words: 
             _ => (label, marquee_i18n::tr_static(label)),
         };
         let name = if shown == source { fold(source) } else { format!("{} {}", fold(shown), fold(source)) };
-        let hay = format!("{} {} {} {}", name, fold(marquee_i18n::tr_static(SECTIONS[section])), fold(SECTIONS[section]), fold(other));
+        let mut hay = format!("{} {} {} {}", name, fold(marquee_i18n::tr_static(SECTIONS[section])), fold(SECTIONS[section]), fold(other));
+        // A palette can also be found by the translated heading or its row's button.
+        let aliases: &[&str] = match label {
+            "Bundled themes" => &[tr_noop!("Appearance"), tr_noop!("Restore default theme")],
+            "Your themes" => &[tr_noop!("Open themes folder")],
+            _ => &[],
+        };
+        for &alias in aliases {
+            hay.push(' ');
+            hay.push_str(&fold(marquee_i18n::tr_static(alias)));
+        }
         if !words.iter().all(|w| hay.contains(w.as_str())) {
             continue;
         }
@@ -208,4 +221,24 @@ fn find_with_words(query: &str, offered: impl Fn(&str) -> bool, platform_words: 
     }
     by_name.extend(by_other);
     by_name
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn theme_search_goes_to_the_picker_before_the_file_in_about() {
+        for (query, label) in [
+            ("theme", "Bundled themes"),
+            ("appearance", "Bundled themes"),
+            ("restore default theme", "Bundled themes"),
+            ("open themes folder", "Your themes"),
+            ("fixed accent", "Use album artwork colours"),
+        ] {
+            let hits = find_in(query, |_| true);
+            assert_eq!(hits.first(), Some(&Hit { label: label.to_owned(), section: INTERFACE }), "{query}");
+        }
+        assert!(find_in("theme.toml", |_| true).iter().any(|h| h.section == ABOUT));
+    }
 }

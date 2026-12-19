@@ -5210,6 +5210,18 @@ msgstr "フレームレート"
 msgid "Reset the visualizer"
 msgstr "ビジュアライザをリセット"
 
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/appearance.slint
+msgid "Bundled themes"
+msgstr "内蔵テーマ"
+
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/appearance.slint
+msgid "Your themes"
+msgstr "マイテーマ"
+
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/appearance.slint
+msgid "Use album artwork colours"
+msgstr "アルバムジャケットの色を使う"
+
 #: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/interface.slint
 msgid "Sidebar"
 msgstr "サイドバー"
@@ -5301,6 +5313,18 @@ msgstr "問題を報告"
 #: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/about.slint
 msgid "Built with"
 msgstr "使用技術"
+
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/appearance.slint
+msgid "Appearance"
+msgstr "外観"
+
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/appearance.slint
+msgid "Restore default theme"
+msgstr "既定のテーマに戻す"
+
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/appearance.slint
+msgid "Open themes folder"
+msgstr "テーマフォルダを開く"
 
 #: crates/app/src/sound.rs
 msgid "not connected"
@@ -5700,6 +5724,26 @@ msgstr "{} 再生していません"
 #: crates/app/src/stats.rs
 msgid "never played, a favourite for {}"
 msgstr "未再生、お気に入り歴 {}"
+
+#: crates/app/src/theme/catalog.rs
+msgid "Default"
+msgstr "デフォルト"
+
+#: crates/app/src/theme/catalog.rs
+msgid "Factory default"
+msgstr "初期設定"
+
+#: crates/app/src/theme/catalog.rs
+msgid "Theme unavailable. Using the default theme until {} returns."
+msgstr "テーマを利用できません。{} が再び利用できるまで、デフォルトのテーマを使用します。"
+
+#: crates/app/src/theme/catalog.rs
+msgid "Could not load {}. Check the log for details."
+msgstr "{} を読み込めませんでした。詳しくはログを確認してください。"
+
+#: crates/app/src/theme/mod.rs
+msgid "Could not open the themes folder"
+msgstr "テーマフォルダを開けませんでした"
 
 #: crates/app/src/tray/mod.rs
 msgid "Marquee Player {}"
@@ -7761,6 +7805,22 @@ msgstr "場所"
 msgid "Open-source software. Thank you to everyone who makes it."
 msgstr "オープンソースソフトウェア。開発に関わるすべての人に感謝します。"
 
+#: crates/app/ui/pages/settings/appearance.slint crates/app/ui/pages/settings/now-playing.slint crates/app/ui/widgets.slint
+msgid "Left and Right choose"
+msgstr "左右キーで選択"
+
+#: crates/app/ui/pages/settings/appearance.slint
+msgid "Edit the files in themes/Bundled/ to customise them."
+msgstr "themes/Bundled/ 内のファイルを編集してカスタマイズできます。"
+
+#: crates/app/ui/pages/settings/appearance.slint
+msgid "Add a .toml file to the themes folder."
+msgstr "テーマフォルダに .toml ファイルを追加してください。"
+
+#: crates/app/ui/pages/settings/appearance.slint
+msgid "Turn off to keep the theme’s accent colour."
+msgstr "オフにすると、テーマのアクセントカラーがそのまま使われます。"
+
 #: crates/app/ui/pages/settings/connections.slint
 msgid "Nothing is sent until you connect a service."
 msgstr "サービスに接続するまで何も送信されません。"
@@ -8258,10 +8318,6 @@ msgstr "タグ編集の取り消し履歴を消去"
 #: crates/app/ui/pages/settings/now-playing.slint
 msgid "Your preset: {}"
 msgstr "マイプリセット: {}"
-
-#: crates/app/ui/pages/settings/now-playing.slint crates/app/ui/widgets.slint
-msgid "Left and Right choose"
-msgstr "左右キーで選択"
 
 #: crates/app/ui/pages/settings/now-playing.slint
 msgid "{}: previous colour"

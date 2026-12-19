@@ -1,0 +1,219 @@
+// Settings > Interface > Appearance. Each preview draws the same little player in
+// the palette's own colours. The label, selection and focus always use the live theme.
+
+import { Theme } from "../../theme.slint";
+import { ThemeChoice } from "../../types.slint";
+import { Actions, Appearance, Focus } from "../../stores.slint";
+import { Icon, Icons, IconButton, TextButton, SettingCard, SettingRow, SwitchRow, FocusRing, TipBubble } from "../../widgets.slint";
+
+component ThemeTile inherits Rectangle {
+    in property <ThemeChoice> choice;
+    in property <bool> focused;
+    private property <bool> current: Appearance.selected == root.choice.id;
+    private property <string> details: root.choice.author
+        + (root.choice.author != "" && root.choice.description != "" ? "\n" : "") + root.choice.description;
+    border-radius: Theme.radius-control;
+    border-width: 1px;
+    border-color: root.current ? Theme.accent : area.has-hover ? Theme.text-dim : Theme.border;
+    background: root.current ? Theme.accent : area.pressed ? Theme.press : area.has-hover ? Theme.hover : Theme.surface-hi;
+    animate border-color { duration: Theme.dur-hover; }
+    accessible-role: radio-button;
+    accessible-label: root.choice.name;
+    accessible-description: root.details;
+    accessible-checkable: true;
+    accessible-checked: root.current;
+    accessible-action-default => { Appearance.choose(root.choice.id); }
+
+    Rectangle {
+        x: 2px;
+        y: 2px;
+        width: parent.width - 4px;
+        height: 50px;
+        border-radius: max(0px, Theme.radius-control - 2px);
+        background: root.choice.bg;
+        Rectangle {
+            x: 8px;
+            y: 8px;
+            width: parent.width - 16px;
+            height: 34px;
+            border-radius: 5px;
+            background: root.choice.surface;
+            // A record sleeve, title, progress and play button.
+            Rectangle {
+                x: 5px;
+                y: 5px;
+                width: 24px;
+                height: 24px;
+                border-radius: 3px;
+                background: @linear-gradient(145deg, root.choice.accent, root.choice.surface-hi);
+                Rectangle {
+                    width: 16px;
+                    height: 16px;
+                    border-radius: 8px;
+                    background: root.choice.bg;
+                    Rectangle { width: 6px; height: 6px; border-radius: 3px; background: root.choice.accent; }
+                }
+            }
+            Rectangle {
+                x: 36px;
+                y: 11px;
+                width: parent.width - 72px;
+                height: 12px;
+                Rectangle { x: 0; y: 0; width: 75%; height: 4px; border-radius: 2px; background: root.choice.text; }
+                Rectangle {
+                    y: 9px;
+                    height: 3px;
+                    border-radius: 2px;
+                    background: root.choice.surface-hi;
+                    Rectangle { x: 0; width: 40%; border-radius: 2px; background: root.choice.accent; }
+                }
+            }
+            Rectangle {
+                x: parent.width - 28px;
+                width: 20px;
+                height: 20px;
+                border-radius: 10px;
+                background: root.choice.accent;
+                Icon {
+                    width: 15px;
+                    height: 15px;
+                    glyph: root.current ? Icons.check : Icons.play;
+                    color: root.choice.accent-text;
+                }
+            }
+        }
+    }
+    Text {
+        y: 52px;
+        width: parent.width - 12px;
+        height: parent.height - self.y;
+        text: root.choice.name;
+        font-size: Theme.font-small;
+        font-weight: 600;
+        color: root.current ? Theme.accent-text : Theme.text;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        overflow: elide;
+        accessible-role: none;
+    }
+    area := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { Appearance.choose(root.choice.id); }
+    }
+    FocusRing { shown: root.focused; radius: Theme.radius-control; }
+    Tooltip { TipBubble { wrap-at: 360px; text: root.choice.name + (root.details == "" ? "" : "\n" + root.details); } }
+}
+
+// One Tab stop per collection. Arrows choose immediately. When the current theme
+// belongs to the other collection, Enter chooses this one's first tile.
+component ThemeGrid inherits Rectangle {
+    in property <[ThemeChoice]> choices;
+    in property <string> label;
+    in property <int> offset;
+    private property <length> gap: 10px;
+    private property <length> content: root.width - 40px;
+    private property <int> cols: clamp(floor((root.content + root.gap) / (11 * Theme.font-small + root.gap)), 1, 4);
+    private property <length> cell: (root.content - (root.cols - 1) * root.gap) / root.cols;
+    private property <length> stride: 68px + Theme.font-small + root.gap;
+    private property <int> selected: Appearance.selected-index - root.offset;
+    private property <bool> active: root.selected >= 0 && root.selected < root.choices.length;
+    private property <int> cursor: root.active ? root.selected : 0;
+    height: ceil(root.choices.length / root.cols) * root.stride + 6px;
+    accessible-role: radio-group;
+    accessible-label: root.label;
+    accessible-value: root.active ? root.choices[root.cursor].name : "";
+    accessible-description: @tr("Left and Right choose");
+    accessible-action-increment => { root.pick(root.cursor + 1); }
+    accessible-action-decrement => { root.pick(root.cursor - 1); }
+
+    function pick(i: int) {
+        if i >= 0 && i < root.choices.length { Appearance.choose(root.choices[i].id); }
+    }
+    function reveal() {
+        Actions.reveal(root.absolute-position.y + floor(root.cursor / root.cols) * root.stride - 4px, root.stride);
+    }
+    changed cursor => { if fs.has-focus { root.reveal(); } }
+    fs := FocusScope {
+        focus-on-click: false;
+        focus-gained(reason) => {
+            Focus.zone = "";
+            if reason == FocusReason.tab-navigation { root.reveal(); }
+        }
+        key-pressed(ev) => {
+            if ev.modifiers.control || ev.modifiers.alt || ev.modifiers.shift { return reject; }
+            if ev.text == Key.Return { root.pick(root.cursor); return accept; }
+            if ev.text == Key.RightArrow { root.pick(root.cursor + 1); return accept; }
+            if ev.text == Key.LeftArrow { root.pick(root.cursor - 1); return accept; }
+            if ev.text == Key.DownArrow { root.pick(min(root.choices.length - 1, root.cursor + root.cols)); return accept; }
+            if ev.text == Key.UpArrow { root.pick(max(0, root.cursor - root.cols)); return accept; }
+            if ev.text == Key.Home { root.pick(0); return accept; }
+            if ev.text == Key.End { root.pick(root.choices.length - 1); return accept; }
+            reject
+        }
+    }
+    for theme[i] in root.choices: ThemeTile {
+        x: 20px + mod(i, root.cols) * (root.cell + root.gap);
+        y: floor(i / root.cols) * root.stride;
+        width: root.cell;
+        height: root.stride - root.gap;
+        choice: theme;
+        focused: fs.has-focus && root.cursor == i;
+    }
+}
+
+export component AppearanceCard inherits SettingCard {
+    title: @tr("Appearance");
+    private property <bool> narrow: root.width < 520px;
+    SettingRow {
+        divider: false;
+        label: @tr("Bundled themes");
+        hint: @tr("Edit the files in themes/Bundled/ to customise them.");
+        if !root.narrow: TextButton {
+            text: @tr("Restore default theme");
+            glyph: Icons.refresh;
+            clicked => { Appearance.restore(); }
+        }
+        if root.narrow: IconButton {
+            glyph: Icons.refresh;
+            tooltip: @tr("Restore default theme");
+            clicked => { Appearance.restore(); }
+        }
+    }
+    ThemeGrid {
+        label: @tr("Bundled themes");
+        choices: Appearance.bundled;
+    }
+    SettingRow {
+        label: @tr("Your themes");
+        hint: Appearance.installed.length == 0 ? @tr("Add a .toml file to the themes folder.") : "";
+        if !root.narrow: TextButton {
+            text: @tr("Open themes folder");
+            glyph: Icons.folder;
+            clicked => { Appearance.open-folder(); }
+        }
+        if root.narrow: IconButton {
+            glyph: Icons.folder;
+            tooltip: @tr("Open themes folder");
+            clicked => { Appearance.open-folder(); }
+        }
+    }
+    if Appearance.warning != "": HorizontalLayout {
+        padding-left: 20px;
+        padding-right: 20px;
+        padding-bottom: 14px;
+        spacing: 8px;
+        Icon { y: 0; glyph: Icons.warning; color: Theme.accent; width: 18px; height: 18px; }
+        Text { text: Appearance.warning; font-size: Theme.font-small; color: Theme.text; wrap: word-wrap; }
+    }
+    if Appearance.installed.length > 0: ThemeGrid {
+        label: @tr("Your themes");
+        choices: Appearance.installed;
+        offset: Appearance.bundled.length;
+    }
+    SwitchRow {
+        label: @tr("Use album artwork colours");
+        hint: @tr("Turn off to keep the theme’s accent colour.");
+        checked: Appearance.follow-art;
+        toggled => { Appearance.toggle-art(); }
+    }
+}

@@ -1,0 +1,29 @@
+# Adapted for Marquee Player. See NOTICE.txt for the palette source and MIT licence.
+[meta]
+name = "Dracula"
+author = "Dracula Theme"
+version = "1.0"
+
+[colors]
+bg = "#21222c"
+surface = "#282a36"
+surface_hi = "#323444"
+border = "#bd93f946"
+text = "#f8f8f2"
+text_dim = "#cdd1eb"
+text_faint = "#a9b4da"
+accent = "#ff79c6"
+accent_text = "#191a21"
+hover = "#bd93f914"
+press = "#bd93f937"
+backdrop_tint = "#21222cce"
+bar_tint = "#21222ce0"
+
+[backdrop]
+opacity = 0.48
+
+[accent]
+fallback = "#ff79c6"
+
+[glass]
+tint = "#282a36ec"

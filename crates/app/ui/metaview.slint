@@ -79,7 +79,8 @@ component EditValue inherits Rectangle {
         font-size: root.table ? Theme.font-small : Theme.font-body;
         single-line: true;
         changed has-focus => { Focus.typing = self.has-focus; }
-        selection-background-color: Theme.accent.with-alpha(0.4);
+        selection-background-color: Theme.accent;
+        selection-foreground-color: Theme.accent-text;
         accessible-label: root.label;
         accessible-description: Meta.edit-error != "" ? Meta.edit-error : @tr("Editable. Enter keeps it, Escape cancels.");
         edited => { Actions.meta-edit-text(root.slot, self.text); }
@@ -595,7 +596,7 @@ export component MetadataPanel inherits Rectangle {
     y: 0;
     width: window-width;
     height: window-height;
-    background: #00000070;
+    background: Theme.scrim;
     private property <length> label-width: panel.width < 760px ? 132px : 176px;
     private property <bool> has-draft: Meta.draft-text != "";
 
@@ -894,7 +895,7 @@ export component MetadataPanel inherits Rectangle {
     // Saving: the review, the progress, the result; and the question before closing with
     // unsaved edits. Over the panel, which waits under it.
     if Meta.stage > 0: Rectangle {
-        background: #00000050;
+        background: Theme.scrim.with-alpha(0.3);
         TouchArea { scroll-event(ev) => { accept } }
         Panel {
             width: min(640px, root.width - 64px);

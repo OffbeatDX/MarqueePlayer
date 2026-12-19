@@ -1,5 +1,7 @@
-// Design tokens. Rust supplies the colours from theme.toml (hot-reloaded).
-// Components use tokens, not literals. Deeper changes happen in source.
+// Rust supplies the active palette and the user's layout and motion preferences.
+// Slint's own list scrollbars and About logo follow the same light/dark choice.
+import { Palette } from "std-widgets.slint";
+
 export global Theme {
     // ---- Colour ------------------------------------------------------------
     in-out property <color> bg: #0c0b10;
@@ -13,6 +15,25 @@ export global Theme {
     in-out property <color> accent-text: #1e182c;
     in-out property <color> hover: #ffffff10;
     in-out property <color> press: #ffffff1c;
+    in-out property <bool> light: false;
+    changed light => { Palette.color-scheme = light ? ColorScheme.light : ColorScheme.dark; }
+
+    out property <color> accent-hover: light ? accent.darker(10%) : accent.brighter(8%);
+    // Accent lettering on a tinted selection needs more contrast than the icon alone.
+    out property <color> accent-on-tint: accent.mix(text, 0.65);
+    out property <color> track: text.with-alpha(light ? 0.21 : 0.16);
+    out property <color> danger: light ? #a31b31 : #ff8a80;
+    out property <color> warning: light ? #8c3717 : #f0a58a;
+    out property <color> live: light ? #b72138 : #ff5a5f;
+    out property <color> live-text: light ? #ffffff : #280711;
+    out property <color> scrim: light ? text.with-alpha(0.32) : #00000070;
+    // The Now Playing panel and cover shadows are also drawn by the macOS visualizer.
+    out property <color> panel-tint: light ? surface.with-alpha(0.65) : #00000040;
+    out property <float> shadow-strength: light ? 0.36 : 1;
+    public pure function shadow(opacity: float) -> color {
+        rgba(0, 0, 0, opacity * shadow-strength)
+    }
+
     // How much of the blurred art shows through behind pages (0 = none, 1 = full).
     in-out property <float> backdrop-opacity: 0.55;
     // The tint over the backdrop, mixed toward `bg`.

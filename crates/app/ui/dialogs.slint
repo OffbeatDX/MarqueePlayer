@@ -16,7 +16,7 @@ export component Panel inherits Rectangle {
     border-width: 1px;
     border-color: Theme.border;
     drop-shadow-blur: 24px;
-    drop-shadow-color: #00000080;
+    drop-shadow-color: Theme.shadow(0.50);
     drop-shadow-offset-y: 6px;
     // Clicks on the panel's empty parts stay here.
     TouchArea { }
@@ -186,7 +186,7 @@ export component ClashPrompt inherits Rectangle {
             keep.focus-button();
         }
     }
-    Rectangle { background: #00000070; }
+    Rectangle { background: Theme.scrim; }
     // Anywhere outside: cancels. The wheel does nothing under it.
     TouchArea {
         pointer-event(ev) => {
@@ -302,7 +302,7 @@ export component ConfirmPrompt inherits Rectangle {
             cancel.focus-button();
         }
     }
-    Rectangle { background: #00000070; }
+    Rectangle { background: Theme.scrim; }
     // Anywhere outside: cancels. The wheel does nothing under it.
     TouchArea {
         pointer-event(ev) => {

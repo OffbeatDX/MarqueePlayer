@@ -1,7 +1,7 @@
 //! THIRD-PARTY-NOTICES.txt, shipped in every package: every package linked into the binary,
 //! with its licence and the licence files it ships, the C and C++ libraries bundled inside some
-//! of them (Skia, libopus, SQLite), and what the package carries besides the binary (the
-//! Visual C++ runtime on Windows, the AppImage's libraries and font on Linux).
+//! of them (Skia, libopus, SQLite), the theme palettes, and what the package carries besides the
+//! binary (the Visual C++ runtime on Windows, the AppImage's libraries and font on Linux).
 //!
 //! MIT, BSD, Apache-2.0, ISC, Zlib and the like ask that their copyright and licence notices go
 //! with every binary copy; MPL-2.0 (Symphonia) asks that the recipient be told where its source
@@ -267,6 +267,10 @@ fn render(list: &[Package], version: &str, profile_dir: &Path, extras: &[Extra])
         missing.push("SQLite (libsqlite3-sys not found)".into());
     }
 
+    section(&mut w, "Bundled theme palettes", "MIT", "");
+    w.extend(include_str!("../../../app/src/theme/bundled/NOTICE.txt").lines().map(str::to_owned));
+    w.push(String::new());
+
     for e in extras {
         section(&mut w, &e.title, &e.licence, &e.source);
         match &e.body {
@@ -406,6 +410,15 @@ mod tests {
         let names: Vec<String> = third_party(&meta, "marquee-player").unwrap().into_iter().map(|p| p.name).collect();
         assert_eq!(names, ["alpha", "zeta"]);
         assert!(third_party(&meta, "nothing").is_err());
+    }
+
+    #[test]
+    fn releases_include_the_palette_attributions() {
+        let notices = render(&[], "", Path::new("unused"), &[]);
+        for palette in ["Catppuccin Mocha", "Tokyo Night", "Nord", "Rosé Pine", "Dracula"] {
+            assert!(notices.text.lines().any(|line| line == palette), "missing {palette}");
+        }
+        assert!(notices.text.contains("Permission is hereby granted"));
     }
 
     #[test]

@@ -136,6 +136,7 @@ static inline float4 to_ndc(float2 stage_pos, constant ViewportUniforms &vp) {
 struct BackdropUniforms {
     float4 bg;
     float4 tint;
+    float4 panel_tint;
     float4 panel_rect;
     float2 layer_origin;
     float2 layer_size;
@@ -146,6 +147,7 @@ struct BackdropUniforms {
     float visible;
     float has_art;
     float panel_radius;
+    float2 _pad;
 };
 
 struct BackdropOut {
@@ -193,7 +195,7 @@ fragment float4 fs_backdrop(
         float2 q = abs(in.win_pos - center) - (half_size - float2(r));
         float dist = length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
         if (dist <= 0.0) {
-            rgb *= (1.0 - 64.0 / 255.0);
+            rgb = mix(rgb, bd.panel_tint.rgb, bd.panel_tint.a);
         }
     }
     return float4(rgb, 1.0);
@@ -560,6 +562,7 @@ fragment float4 fs_shadow(
 
 // ---- 6. Ring cover image with analytic rounded-rect / circular clip ----
 struct CoverUniforms {
+    float4 placeholder;
     float2 center;
     float2 half_size;
     float radius;
@@ -606,7 +609,7 @@ fragment float4 fs_cover(
     if (cov <= 0.001) {
         discard_fragment();
     }
-    float4 col = cv.has_cover > 0.5 ? tex.sample(samp, in.uv) : float4(0.12, 0.12, 0.14, 1.0);
+    float4 col = cv.has_cover > 0.5 ? tex.sample(samp, in.uv) : cv.placeholder;
     float a = col.a * cov;
     return float4(col.rgb * a, a);
 }
@@ -654,6 +657,7 @@ impl Default for BrushUniforms {
 struct BackdropUniforms {
     bg: [f32; 4],
     tint: [f32; 4],
+    panel_tint: [f32; 4],
     panel_rect: [f32; 4],
     layer_origin: [f32; 2],
     layer_size: [f32; 2],
@@ -664,6 +668,7 @@ struct BackdropUniforms {
     visible: f32,
     has_art: f32,
     panel_radius: f32,
+    _pad: [f32; 2],
 }
 
 #[repr(C)]
@@ -722,6 +727,7 @@ struct ShadowUniforms {
 #[repr(C)]
 #[derive(Clone, Copy)]
 struct CoverUniforms {
+    placeholder: [f32; 4],
     center: [f32; 2],
     half_size: [f32; 2],
     radius: f32,
@@ -777,11 +783,21 @@ impl Default for GpuBrushes {
     }
 }
 
-#[derive(Clone, PartialEq)]
-struct BackdropState {
+/// One snapshot for the static Core Animation layers, the Metal stage and bench captures.
+/// Keep these separate from the visualizer's own brushes and user-selected colours.
+#[derive(Clone, Copy, PartialEq)]
+struct ScenePalette {
     bg: Color,
     tint: Color,
     opacity: f32,
+    panel_tint: Color,
+    placeholder: Color,
+    shadow_strength: f32,
+}
+
+#[derive(Clone, PartialEq)]
+struct BackdropState {
+    palette: ScenePalette,
     visible: bool,
     image: Option<Image>,
     win_aspect_milli: u32,
@@ -825,9 +841,7 @@ struct LastRender {
     radius_card: f32,
     has_cover: bool,
     refl_opacity: f32,
-    bg: Color,
-    tint: Color,
-    backdrop_opacity: f32,
+    palette: ScenePalette,
     backdrop_visible: bool,
     panel_rect: [f32; 4],
     panel_radius: f32,
@@ -1047,7 +1061,15 @@ impl Presenter {
         };
         let panel_radius = t.get_radius_card();
 
-        self.sync_backdrop(app, win_w, win_h);
+        let palette = ScenePalette {
+            bg: t.get_bg(),
+            tint: t.get_backdrop_tint(),
+            opacity: t.get_backdrop_opacity(),
+            panel_tint: t.get_panel_tint(),
+            placeholder: t.get_surface_hi(),
+            shadow_strength: t.get_shadow_strength(),
+        };
+        self.sync_backdrop(app, win_w, win_h, palette);
         self.sync_layout(win_px.width, scale, vx, vy, vw, vh, dw, dh, panel_rect, panel_radius);
         // Keep the NSWindow opaque while the Metal underlay is active: `scene` and `viz_layer`
         // are opaque, so WindowServer stays on its opaque-window fast path instead of blending
@@ -1055,9 +1077,6 @@ impl Presenter {
         keep_window_opaque(app);
 
         let bd = app.global::<Backdrop>();
-        let bg = t.get_bg();
-        let tint = t.get_backdrop_tint();
-        let backdrop_opacity = t.get_backdrop_opacity();
         let backdrop_visible = bd.get_visible();
 
         let has_cover = p.get_has_cover();
@@ -1105,9 +1124,7 @@ impl Presenter {
             radius_card,
             has_cover,
             refl_opacity,
-            bg,
-            tint,
-            backdrop_opacity,
+            palette,
             backdrop_visible,
             panel_rect,
             panel_radius,
@@ -1149,9 +1166,7 @@ impl Presenter {
                 radius_card,
                 has_cover,
                 refl_opacity,
-                bg,
-                tint,
-                backdrop_opacity,
+                palette,
                 backdrop_visible,
                 panel_rect,
                 panel_radius,
@@ -1171,14 +1186,11 @@ impl Presenter {
             return;
         }
 
-        let t = app.global::<Theme>();
         let bd = app.global::<Backdrop>();
         let mut out = render_backdrop_rgba(
             w,
             h,
-            t.get_bg(),
-            t.get_backdrop_tint(),
-            t.get_backdrop_opacity(),
+            last.palette,
             bd.get_visible(),
             bd.get_visible().then(|| bd.get_image()),
             last.panel_rect,
@@ -1267,9 +1279,7 @@ impl Presenter {
             radius_card: last.radius_card,
             has_cover: last.has_cover,
             refl_opacity: last.refl_opacity,
-            bg: last.bg,
-            tint: last.tint,
-            backdrop_opacity: last.backdrop_opacity,
+            palette: last.palette,
             backdrop_visible: last.backdrop_visible,
             panel_rect: last.panel_rect,
             panel_radius: last.panel_radius,
@@ -1413,8 +1423,6 @@ impl Presenter {
         scene.setFrame(root.bounds());
 
         let panel = CALayer::layer();
-        let panel_color = CGColor::new_srgb(0.0, 0.0, 0.0, 64.0 / 255.0);
-        panel.setBackgroundColor(Some(&panel_color));
         panel.setHidden(true);
         scene.addSublayer(&panel);
 
@@ -1437,15 +1445,12 @@ impl Presenter {
         true
     }
 
-    fn sync_backdrop(&mut self, app: &AppWindow, win_w: f32, win_h: f32) {
-        let t = app.global::<Theme>();
+    fn sync_backdrop(&mut self, app: &AppWindow, win_w: f32, win_h: f32, palette: ScenePalette) {
         let bd = app.global::<Backdrop>();
         let visible = bd.get_visible();
         let aspect = ((win_w / win_h.max(1.0)) * 1000.0).round() as u32;
         let state = BackdropState {
-            bg: t.get_bg(),
-            tint: t.get_backdrop_tint(),
-            opacity: t.get_backdrop_opacity(),
+            palette,
             visible,
             image: visible.then(|| bd.get_image()),
             win_aspect_milli: aspect,
@@ -1457,20 +1462,15 @@ impl Presenter {
             return;
         };
 
-        let bg_cg = cg_color(state.bg);
-        let baked = bake_backdrop_cgimage(
-            win_w,
-            win_h,
-            state.bg,
-            state.tint,
-            state.opacity,
-            state.visible,
-            state.image.as_ref(),
-        );
+        let bg_cg = cg_color(palette.bg);
+        let baked = bake_backdrop_cgimage(win_w, win_h, palette, state.visible, state.image.as_ref());
 
         CATransaction::begin();
         CATransaction::setDisableActions(true);
         scene.setBackgroundColor(Some(&bg_cg));
+        if let Some(panel) = &self.panel_layer {
+            panel.setBackgroundColor(Some(&cg_color(palette.panel_tint)));
+        }
         if let Some(img) = baked {
             // SAFETY: CGImage is toll-free bridged to an Objective-C object for CALayer.contents.
             unsafe {
@@ -1824,13 +1824,14 @@ impl Presenter {
                 half_size: [sh_hub, sh_hub],
                 radius: sh_rad,
                 sigma: blur * 0.5,
-                alpha,
+                alpha: alpha * r.palette.shadow_strength,
                 _pad: 0.0,
             }));
 
             let cv_hub = h.hub * cover_scale;
             let cv_rad = if r.square { r.radius_card.min(cv_hub) } else { cv_hub };
             cmds.push(DrawCmd::Cover(CoverUniforms {
+                placeholder: rgba_f32(r.palette.placeholder),
                 center: [h.cx, h.cy],
                 half_size: [cv_hub, cv_hub],
                 radius: cv_rad,
@@ -1879,7 +1880,7 @@ impl Presenter {
         let pass = MTLRenderPassDescriptor::renderPassDescriptor();
         // SAFETY: attachment 0 always exists on a newly created render pass descriptor.
         let att = unsafe { pass.colorAttachments().objectAtIndexedSubscript(0) };
-        let bg_c = rgba_f32(r.bg);
+        let bg_c = rgba_f32(r.palette.bg);
         att.setLoadAction(MTLLoadAction::DontCare);
         att.setClearColor(MTLClearColor {
             red: f64::from(bg_c[0]),
@@ -1923,17 +1924,19 @@ impl Presenter {
         };
         let bd_u = BackdropUniforms {
             bg: bg_c,
-            tint: rgba_f32(r.tint),
+            tint: rgba_f32(r.palette.tint),
+            panel_tint: rgba_f32(r.palette.panel_tint),
             panel_rect: r.panel_rect,
             layer_origin: [r.vx, r.vy],
             layer_size: [r.vw, r.vh],
             win_size: [r.win_w, r.win_h],
             art_origin,
             art_size,
-            opacity: r.backdrop_opacity,
+            opacity: r.palette.opacity,
             visible: if r.backdrop_visible { 1.0 } else { 0.0 },
             has_art,
             panel_radius: r.panel_radius,
+            _pad: [0.0; 2],
         };
         let pipes = &ctx.pipes;
 
@@ -2129,9 +2132,7 @@ struct RenderParams<'a> {
     radius_card: f32,
     has_cover: bool,
     refl_opacity: f32,
-    bg: Color,
-    tint: Color,
-    backdrop_opacity: f32,
+    palette: ScenePalette,
     backdrop_visible: bool,
     panel_rect: [f32; 4],
     panel_radius: f32,
@@ -2709,9 +2710,7 @@ fn cg_color(c: Color) -> objc2_core_foundation::CFRetained<CGColor> {
 fn bake_backdrop_cgimage(
     win_w: f32,
     win_h: f32,
-    bg: Color,
-    tint: Color,
-    opacity: f32,
+    palette: ScenePalette,
     visible: bool,
     img: Option<&Image>,
 ) -> Option<objc2_core_foundation::CFRetained<CGImage>> {
@@ -2724,9 +2723,7 @@ fn bake_backdrop_cgimage(
     let rgba = render_backdrop_rgba(
         w,
         h,
-        bg,
-        tint,
-        opacity,
+        palette,
         visible,
         img.cloned(),
         [0.0; 4],
@@ -2760,15 +2757,14 @@ fn bake_backdrop_cgimage(
 fn render_backdrop_rgba(
     w: u32,
     h: u32,
-    bg: Color,
-    tint: Color,
-    opacity: f32,
+    palette: ScenePalette,
     visible: bool,
     img: Option<Image>,
     panel_rect: [f32; 4],
     panel_radius: f32,
     scale: f32,
 ) -> image::RgbaImage {
+    let ScenePalette { bg, tint, opacity, panel_tint, .. } = palette;
     let mut out = image::RgbaImage::from_pixel(w, h, image::Rgba([bg.red(), bg.green(), bg.blue(), 255]));
     if visible {
         if let Some(rgba) = img.and_then(|i| i.to_rgba8()) {
@@ -2844,7 +2840,7 @@ fn render_backdrop_rgba(
         let cy = py0 as f32 + ph as f32 * 0.5;
         let hx = pw as f32 * 0.5;
         let hy = ph as f32 * 0.5;
-        let pa = 64.0 / 255.0;
+        let pa = f32::from(panel_tint.alpha()) / 255.0;
         let inv = 1.0 - pa;
         for y in py0..(py0 + ph).min(h) {
             for x in px0..(px0 + pw).min(w) {
@@ -2853,12 +2849,35 @@ fn render_backdrop_rgba(
                 let dist = qx.max(0.0).hypot(qy.max(0.0)) + qx.max(qy).min(0.0) - rad;
                 if dist <= 0.0 {
                     let px = out.get_pixel_mut(x, y);
-                    px[0] = (f32::from(px[0]) * inv).round().clamp(0.0, 255.0) as u8;
-                    px[1] = (f32::from(px[1]) * inv).round().clamp(0.0, 255.0) as u8;
-                    px[2] = (f32::from(px[2]) * inv).round().clamp(0.0, 255.0) as u8;
+                    px[0] = (f32::from(panel_tint.red()) * pa + f32::from(px[0]) * inv).round() as u8;
+                    px[1] = (f32::from(panel_tint.green()) * pa + f32::from(px[1]) * inv).round() as u8;
+                    px[2] = (f32::from(panel_tint.blue()) * pa + f32::from(px[2]) * inv).round() as u8;
                 }
             }
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn snapshot_composites_the_active_panel_tint_only_inside_the_panel() {
+        let palette = ScenePalette {
+            bg: Color::from_rgb_u8(10, 20, 30),
+            tint: Color::default(),
+            opacity: 0.0,
+            panel_tint: Color::from_argb_u8(128, 210, 120, 70),
+            placeholder: Color::default(),
+            shadow_strength: 1.0,
+        };
+        let draw = |palette| render_backdrop_rgba(4, 4, palette, false, None, [1.0, 1.0, 2.0, 2.0], 0.0, 1.0);
+        let light = draw(palette);
+        assert_eq!(light.get_pixel(0, 0).0, [10, 20, 30, 255]);
+        assert_eq!(light.get_pixel(2, 2).0, [110, 70, 50, 255]);
+        let dark = draw(ScenePalette { panel_tint: Color::from_argb_u8(64, 0, 0, 0), ..palette });
+        assert_eq!(dark.get_pixel(2, 2).0, [7, 15, 22, 255]);
+    }
 }

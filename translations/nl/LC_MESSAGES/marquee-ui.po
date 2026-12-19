@@ -5253,6 +5253,18 @@ msgstr "Framerate"
 msgid "Reset the visualizer"
 msgstr "De visualisatie herstellen"
 
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/appearance.slint
+msgid "Bundled themes"
+msgstr "Meegeleverde thema's"
+
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/appearance.slint
+msgid "Your themes"
+msgstr "Je thema's"
+
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/appearance.slint
+msgid "Use album artwork colours"
+msgstr "Kleuren van de albumhoes gebruiken"
+
 #: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/interface.slint
 msgid "Sidebar"
 msgstr "Zijbalk"
@@ -5344,6 +5356,18 @@ msgstr "Een probleem melden"
 #: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/about.slint
 msgid "Built with"
 msgstr "Gemaakt met"
+
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/appearance.slint
+msgid "Appearance"
+msgstr "Uiterlijk"
+
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/appearance.slint
+msgid "Restore default theme"
+msgstr "Standaardthema herstellen"
+
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/appearance.slint
+msgid "Open themes folder"
+msgstr "Themamap openen"
 
 #: crates/app/src/sound.rs
 msgid "not connected"
@@ -5755,6 +5779,26 @@ msgstr "al {} niet gespeeld"
 #: crates/app/src/stats.rs
 msgid "never played, a favourite for {}"
 msgstr "nooit gespeeld, al {} favoriet"
+
+#: crates/app/src/theme/catalog.rs
+msgid "Default"
+msgstr "Standaard"
+
+#: crates/app/src/theme/catalog.rs
+msgid "Factory default"
+msgstr "Fabrieksinstelling"
+
+#: crates/app/src/theme/catalog.rs
+msgid "Theme unavailable. Using the default theme until {} returns."
+msgstr "Thema niet beschikbaar. Het standaardthema wordt gebruikt totdat {} weer beschikbaar is."
+
+#: crates/app/src/theme/catalog.rs
+msgid "Could not load {}. Check the log for details."
+msgstr "Kan {} niet laden. Zie het logboek voor meer informatie."
+
+#: crates/app/src/theme/mod.rs
+msgid "Could not open the themes folder"
+msgstr "Kan de themamap niet openen"
 
 #: crates/app/src/tray/mod.rs
 msgid "Marquee Player {}"
@@ -7823,6 +7867,22 @@ msgstr "Waar ze staan"
 msgid "Open-source software. Thank you to everyone who makes it."
 msgstr "Opensourcesoftware. Dank aan iedereen die het maakt."
 
+#: crates/app/ui/pages/settings/appearance.slint crates/app/ui/pages/settings/now-playing.slint crates/app/ui/widgets.slint
+msgid "Left and Right choose"
+msgstr "Links en Rechts om te kiezen"
+
+#: crates/app/ui/pages/settings/appearance.slint
+msgid "Edit the files in themes/Bundled/ to customise them."
+msgstr "Bewerk de bestanden in themes/Bundled/ om ze aan te passen."
+
+#: crates/app/ui/pages/settings/appearance.slint
+msgid "Add a .toml file to the themes folder."
+msgstr "Voeg een .toml-bestand toe aan de themamap."
+
+#: crates/app/ui/pages/settings/appearance.slint
+msgid "Turn off to keep the theme’s accent colour."
+msgstr "Schakel dit uit om de accentkleur van het thema te behouden."
+
 #: crates/app/ui/pages/settings/connections.slint
 msgid "Nothing is sent until you connect a service."
 msgstr "Er wordt niets verzonden tot je een dienst verbindt."
@@ -8322,10 +8382,6 @@ msgstr "Geschiedenis voor ongedaan maken van tagbewerkingen wissen"
 #: crates/app/ui/pages/settings/now-playing.slint
 msgid "Your preset: {}"
 msgstr "Je voorinstelling: {}"
-
-#: crates/app/ui/pages/settings/now-playing.slint crates/app/ui/widgets.slint
-msgid "Left and Right choose"
-msgstr "Links en Rechts om te kiezen"
 
 #: crates/app/ui/pages/settings/now-playing.slint
 msgid "{}: previous colour"

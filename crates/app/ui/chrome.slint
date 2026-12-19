@@ -186,7 +186,7 @@ component StationItem inherits Rectangle {
                 width: 8px;
                 height: 8px;
                 border-radius: 4px;
-                background: #ff5a5f;
+                background: Theme.live;
             }
         }
     }
@@ -274,7 +274,7 @@ export component Sidebar inherits Rectangle {
             border-width: 1px;
             border-color: Theme.border;
             drop-shadow-blur: Nav.sidebar-pinned ? 0px : 28px;
-            drop-shadow-color: #00000070;
+            drop-shadow-color: Theme.shadow(0.44);
             // macOS: the panel's top is the title bar's row, with the traffic lights on it: it
             // moves the window as the rest of the row does (the pin, after this, keeps its
             // clicks).
@@ -1037,7 +1037,7 @@ component SoundFoot inherits Rectangle {
     height: lay.preferred-height;
     border-bottom-left-radius: 13px;
     border-bottom-right-radius: 13px;
-    background: ta.has-hover ? Theme.surface.mix(Theme.bg, 0.5).brighter(15%) : Theme.surface.mix(Theme.bg, 0.5);
+    background: ta.has-hover ? Theme.surface-hi : Theme.surface.mix(Theme.bg, 0.5);
     animate background { duration: Theme.dur-hover; }
     accessible-role: button;
     accessible-label: @tr("Output device: {}, {}", Sound.output-device, Sound.output-line);
@@ -1251,7 +1251,7 @@ export component SoundPanel inherits Rectangle {
             border-width: 1px;
             border-color: Theme.border;
             drop-shadow-blur: 32px;
-            drop-shadow-color: #00000090;
+            drop-shadow-color: Theme.shadow(0.56);
             drop-shadow-offset-y: 12px;
             accessible-role: groupbox;
             accessible-label: @tr("Sound");
@@ -1651,7 +1651,7 @@ export component PlayerBar inherits Rectangle {
                         max-width: 420px;
                         height: 2px;
                         border-radius: 1px;
-                        background: @linear-gradient(90deg, #ff5a5f00 0%, #ff5a5f80 20%, #ff5a5f80 80%, #ff5a5f00 100%);
+                        background: @linear-gradient(90deg, Theme.live.with-alpha(0) 0%, Theme.live.with-alpha(0.5) 20%, Theme.live.with-alpha(0.5) 80%, Theme.live.with-alpha(0) 100%);
                         opacity: Radio.live ? 1 : 0.3;
                     }
                     Text { text: Radio.format; font-size: Theme.font-small; color: Theme.text-faint; vertical-alignment: center; horizontal-stretch: 0; }
@@ -1790,7 +1790,7 @@ export component QueueSidebar inherits Rectangle {
             border-width: 1px;
             border-color: Theme.border;
             drop-shadow-blur: Nav.queue-pinned ? 0px : 28px;
-            drop-shadow-color: #00000070;
+            drop-shadow-color: Theme.shadow(0.44);
             VerticalLayout {
                 padding: 14px;
                 // Clear of the caption buttons above the header.

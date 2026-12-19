@@ -5253,6 +5253,18 @@ msgstr "Frame rate"
 msgid "Reset the visualizer"
 msgstr "Reset the visualizer"
 
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/appearance.slint
+msgid "Bundled themes"
+msgstr "Bundled themes"
+
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/appearance.slint
+msgid "Your themes"
+msgstr "Your themes"
+
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/appearance.slint
+msgid "Use album artwork colours"
+msgstr "Use album artwork colors"
+
 #: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/interface.slint
 msgid "Sidebar"
 msgstr "Sidebar"
@@ -5344,6 +5356,18 @@ msgstr "Report a problem"
 #: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/about.slint
 msgid "Built with"
 msgstr "Built with"
+
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/appearance.slint
+msgid "Appearance"
+msgstr "Appearance"
+
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/appearance.slint
+msgid "Restore default theme"
+msgstr "Restore default theme"
+
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/appearance.slint
+msgid "Open themes folder"
+msgstr "Open themes folder"
 
 #: crates/app/src/sound.rs
 msgid "not connected"
@@ -5755,6 +5779,26 @@ msgstr "not played for {}"
 #: crates/app/src/stats.rs
 msgid "never played, a favourite for {}"
 msgstr "never played, a favorite for {}"
+
+#: crates/app/src/theme/catalog.rs
+msgid "Default"
+msgstr "Default"
+
+#: crates/app/src/theme/catalog.rs
+msgid "Factory default"
+msgstr "Factory default"
+
+#: crates/app/src/theme/catalog.rs
+msgid "Theme unavailable. Using the default theme until {} returns."
+msgstr "Theme unavailable. Using the default theme until {} returns."
+
+#: crates/app/src/theme/catalog.rs
+msgid "Could not load {}. Check the log for details."
+msgstr "Could not load {}. Check the log for details."
+
+#: crates/app/src/theme/mod.rs
+msgid "Could not open the themes folder"
+msgstr "Could not open the themes folder"
 
 #: crates/app/src/tray/mod.rs
 msgid "Marquee Player {}"
@@ -7823,6 +7867,22 @@ msgstr "Where they are"
 msgid "Open-source software. Thank you to everyone who makes it."
 msgstr "Open-source software. Thank you to everyone who makes it."
 
+#: crates/app/ui/pages/settings/appearance.slint crates/app/ui/pages/settings/now-playing.slint crates/app/ui/widgets.slint
+msgid "Left and Right choose"
+msgstr "Left and Right choose"
+
+#: crates/app/ui/pages/settings/appearance.slint
+msgid "Edit the files in themes/Bundled/ to customise them."
+msgstr "Edit the files in themes/Bundled/ to customize them."
+
+#: crates/app/ui/pages/settings/appearance.slint
+msgid "Add a .toml file to the themes folder."
+msgstr "Add a .toml file to the themes folder."
+
+#: crates/app/ui/pages/settings/appearance.slint
+msgid "Turn off to keep the theme’s accent colour."
+msgstr "Turn off to keep the theme’s accent color."
+
 #: crates/app/ui/pages/settings/connections.slint
 msgid "Nothing is sent until you connect a service."
 msgstr "Nothing is sent until you connect a service."
@@ -8322,10 +8382,6 @@ msgstr "Clear the undo history of tag edits"
 #: crates/app/ui/pages/settings/now-playing.slint
 msgid "Your preset: {}"
 msgstr "Your preset: {}"
-
-#: crates/app/ui/pages/settings/now-playing.slint crates/app/ui/widgets.slint
-msgid "Left and Right choose"
-msgstr "Left and Right choose"
 
 #: crates/app/ui/pages/settings/now-playing.slint
 msgid "{}: previous colour"

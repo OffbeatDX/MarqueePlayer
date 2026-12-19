@@ -1,0 +1,28 @@
+[meta]
+name = "Daylight"
+author = "Marquee Player"
+version = "1.0"
+
+[colors]
+bg = "#f6f5f0"
+surface = "#fffefa"
+surface_hi = "#e6efee"
+border = "#17414434"
+text = "#19262d"
+text_dim = "#405258"
+text_faint = "#56636a"
+accent = "#006861"
+accent_text = "#ffffff"
+hover = "#00686114"
+press = "#00686126"
+backdrop_tint = "#f6f5f0d8"
+bar_tint = "#fffefae8"
+
+[backdrop]
+opacity = 0.4
+
+[accent]
+fallback = "#006861"
+
+[glass]
+tint = "#fffefae6"

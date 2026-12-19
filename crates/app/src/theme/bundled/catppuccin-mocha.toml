@@ -1,0 +1,29 @@
+# Adapted for Marquee Player. See NOTICE.txt for the palette source and MIT licence.
+[meta]
+name = "Catppuccin Mocha"
+author = "Catppuccin"
+version = "1.0"
+
+[colors]
+bg = "#181825"
+surface = "#1e1e2e"
+surface_hi = "#313244"
+border = "#cdd6f432"
+text = "#cdd6f4"
+text_dim = "#bac2de"
+text_faint = "#a6adc8"
+accent = "#cba6f7"
+accent_text = "#11111b"
+hover = "#b4befe1a"
+press = "#b4befe30"
+backdrop_tint = "#181825c2"
+bar_tint = "#181825d9"
+
+[backdrop]
+opacity = 0.5
+
+[accent]
+fallback = "#cba6f7"
+
+[glass]
+tint = "#1e1e2eda"

@@ -254,6 +254,20 @@ export struct VizPresetRow {
     user: bool,
 }
 
+// A palette shown in Settings > Interface, including its preview colours.
+export struct ThemeChoice {
+    id: string,
+    name: string,
+    author: string,
+    description: string,
+    bg: color,
+    surface: color,
+    surface-hi: color,
+    text: color,
+    accent: color,
+    accent-text: color,
+}
+
 // A setting found by Settings' filter box (settings/nav.rs): its name, the section it is
 // in (SettingsView.section) and that section's name.
 export struct SettingHit {

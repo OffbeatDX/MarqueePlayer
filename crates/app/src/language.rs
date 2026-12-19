@@ -102,6 +102,7 @@ pub fn choose(st: &Rc<State>, code: String) {
 fn refresh(st: &Rc<State>, app: &AppWindow) {
     crate::set_platform_words(app);
     crate::refresh_words(st);
+    st.themes.borrow().publish(app, &st.settings.borrow());
     // The page's name in the title bar, whichever page is open (Settings, where the language
     // is chosen, or another through the bench).
     crate::views::language_changed(st);

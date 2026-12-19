@@ -5210,6 +5210,18 @@ msgstr "프레임 레이트"
 msgid "Reset the visualizer"
 msgstr "시각화 초기화"
 
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/appearance.slint
+msgid "Bundled themes"
+msgstr "내장 테마"
+
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/appearance.slint
+msgid "Your themes"
+msgstr "내 테마"
+
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/appearance.slint
+msgid "Use album artwork colours"
+msgstr "앨범 아트 색상 사용"
+
 #: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/interface.slint
 msgid "Sidebar"
 msgstr "사이드바"
@@ -5301,6 +5313,18 @@ msgstr "문제 보고"
 #: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/about.slint
 msgid "Built with"
 msgstr "사용한 기술"
+
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/appearance.slint
+msgid "Appearance"
+msgstr "모양"
+
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/appearance.slint
+msgid "Restore default theme"
+msgstr "기본 테마로 복원"
+
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/appearance.slint
+msgid "Open themes folder"
+msgstr "테마 폴더 열기"
 
 #: crates/app/src/sound.rs
 msgid "not connected"
@@ -5700,6 +5724,26 @@ msgstr "{}째 재생 안 함"
 #: crates/app/src/stats.rs
 msgid "never played, a favourite for {}"
 msgstr "재생한 적 없음, {}째 즐겨찾기"
+
+#: crates/app/src/theme/catalog.rs
+msgid "Default"
+msgstr "기본"
+
+#: crates/app/src/theme/catalog.rs
+msgid "Factory default"
+msgstr "초기 기본값"
+
+#: crates/app/src/theme/catalog.rs
+msgid "Theme unavailable. Using the default theme until {} returns."
+msgstr "테마를 사용할 수 없습니다. {} 테마를 다시 사용할 수 있을 때까지 기본 테마를 사용합니다."
+
+#: crates/app/src/theme/catalog.rs
+msgid "Could not load {}. Check the log for details."
+msgstr "{} 항목을 불러올 수 없습니다. 자세한 내용은 로그를 확인하세요."
+
+#: crates/app/src/theme/mod.rs
+msgid "Could not open the themes folder"
+msgstr "테마 폴더를 열 수 없음"
 
 #: crates/app/src/tray/mod.rs
 msgid "Marquee Player {}"
@@ -7761,6 +7805,22 @@ msgstr "위치"
 msgid "Open-source software. Thank you to everyone who makes it."
 msgstr "오픈 소스 소프트웨어. 만드는 모든 분께 감사드립니다."
 
+#: crates/app/ui/pages/settings/appearance.slint crates/app/ui/pages/settings/now-playing.slint crates/app/ui/widgets.slint
+msgid "Left and Right choose"
+msgstr "왼쪽/오른쪽으로 선택"
+
+#: crates/app/ui/pages/settings/appearance.slint
+msgid "Edit the files in themes/Bundled/ to customise them."
+msgstr "themes/Bundled/ 안의 파일을 편집해 테마를 꾸밀 수 있습니다."
+
+#: crates/app/ui/pages/settings/appearance.slint
+msgid "Add a .toml file to the themes folder."
+msgstr "테마 폴더에 .toml 파일을 추가하세요."
+
+#: crates/app/ui/pages/settings/appearance.slint
+msgid "Turn off to keep the theme’s accent colour."
+msgstr "이 옵션을 끄면 테마의 강조 색상이 유지됩니다."
+
 #: crates/app/ui/pages/settings/connections.slint
 msgid "Nothing is sent until you connect a service."
 msgstr "서비스를 연결하기 전에는 아무것도 보내지 않습니다."
@@ -8258,10 +8318,6 @@ msgstr "태그 편집 실행 취소 기록 지우기"
 #: crates/app/ui/pages/settings/now-playing.slint
 msgid "Your preset: {}"
 msgstr "내 프리셋: {}"
-
-#: crates/app/ui/pages/settings/now-playing.slint crates/app/ui/widgets.slint
-msgid "Left and Right choose"
-msgstr "왼쪽/오른쪽으로 선택"
 
 #: crates/app/ui/pages/settings/now-playing.slint
 msgid "{}: previous colour"

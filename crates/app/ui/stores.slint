@@ -1,6 +1,6 @@
 // One global per area. Pages bind to these directly; Rust fills them
 // (`app.global::<X>()`) and handles every callback in `Actions`.
-import { AlbumCard, TrackRow, ShelfView, QueueRow, PlaylistRow, NamedCount, ShelfEdit, Page, ShelfLayout, MenuItemData, KeyHelp, KeyRow, LyricLine, SettingHit, MetaRow, AboutFile, AboutCredit, ArtistLink, SmartRow, EqBandRow, EqSliderPoint, EqNote, VizPresetRow, StationRow, SoundChoice } from "types.slint";
+import { AlbumCard, TrackRow, ShelfView, QueueRow, PlaylistRow, NamedCount, ShelfEdit, Page, ShelfLayout, MenuItemData, KeyHelp, KeyRow, LyricLine, ThemeChoice, SettingHit, MetaRow, AboutFile, AboutCredit, ArtistLink, SmartRow, EqBandRow, EqSliderPoint, EqNote, VizPresetRow, StationRow, SoundChoice } from "types.slint";
 import { ListenTile, ListenBar, ListenRank, ListenCell, ListenGenre } from "types.slint";
 
 // The open context menu (menu.slint). Rust fills the entries and runs the chosen one.
@@ -932,6 +932,21 @@ export global Visualizer {
     in-out property <[brush]> swatches;
     in-out property <[color]> custom;
     in-out property <[string]> custom-names;
+}
+
+// Settings > Interface. The installed palettes follow the bundled ones in selected-index.
+// Only the stable id goes back to Rust when the user chooses one.
+export global Appearance {
+    in-out property <[ThemeChoice]> bundled;
+    in-out property <[ThemeChoice]> installed;
+    in-out property <string> selected;
+    in-out property <int> selected-index;
+    in-out property <bool> follow-art;
+    in-out property <string> warning;
+    callback choose(string);
+    callback toggle-art();
+    callback open-folder();
+    callback restore();
 }
 
 // Settings: which section shows, and the filter box (settings/nav.rs, views.rs). The

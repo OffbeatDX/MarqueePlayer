@@ -51,7 +51,7 @@ component StripSeek inherits Rectangle {
         y: parent.height - self.height;
         height: root.thick ? 5px : 3px;
         animate height { duration: Theme.dur-hover; }
-        background: #ffffff26;
+        background: Theme.track;
         Rectangle {
             x: 0;
             width: round(parent.width * root.shown / 1phx) * 1phx;
@@ -89,7 +89,7 @@ component StripSeek inherits Rectangle {
     }
 }
 
-// A window button: small, on a dark disc so it reads over any cover.
+// A window button: small, on a tinted disc so it reads over any cover.
 component StripButton inherits Rectangle {
     in property <string> glyph;
     in property <string> label;
@@ -100,13 +100,14 @@ component StripButton inherits Rectangle {
     width: 26px;
     height: 26px;
     border-radius: 13px;
-    background: b.has-hover && root.danger ? #c42b1c : #0c0b1066;
+    background: b.has-hover && root.danger ? Theme.danger.with-alpha(0.15) : Theme.bg.with-alpha(0.4);
     animate background { duration: Theme.dur-hover; }
     b := IconButton {
         glyph: root.glyph;
         size: 26px;
         icon-size: 15px;
         active: root.active;
+        danger: root.danger && self.has-hover;
         label: root.label;
         tooltip: root.label;
         zone: "mini";

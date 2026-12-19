@@ -5251,6 +5251,18 @@ msgstr ""
 msgid "Reset the visualizer"
 msgstr ""
 
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/appearance.slint
+msgid "Bundled themes"
+msgstr ""
+
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/appearance.slint
+msgid "Your themes"
+msgstr ""
+
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/appearance.slint
+msgid "Use album artwork colours"
+msgstr ""
+
 #: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/interface.slint
 msgid "Sidebar"
 msgstr ""
@@ -5341,6 +5353,18 @@ msgstr ""
 
 #: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/about.slint
 msgid "Built with"
+msgstr ""
+
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/appearance.slint
+msgid "Appearance"
+msgstr ""
+
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/appearance.slint
+msgid "Restore default theme"
+msgstr ""
+
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/appearance.slint
+msgid "Open themes folder"
 msgstr ""
 
 #: crates/app/src/sound.rs
@@ -5752,6 +5776,26 @@ msgstr ""
 
 #: crates/app/src/stats.rs
 msgid "never played, a favourite for {}"
+msgstr ""
+
+#: crates/app/src/theme/catalog.rs
+msgid "Default"
+msgstr ""
+
+#: crates/app/src/theme/catalog.rs
+msgid "Factory default"
+msgstr ""
+
+#: crates/app/src/theme/catalog.rs
+msgid "Theme unavailable. Using the default theme until {} returns."
+msgstr ""
+
+#: crates/app/src/theme/catalog.rs
+msgid "Could not load {}. Check the log for details."
+msgstr ""
+
+#: crates/app/src/theme/mod.rs
+msgid "Could not open the themes folder"
 msgstr ""
 
 #: crates/app/src/tray/mod.rs
@@ -7821,6 +7865,22 @@ msgstr ""
 msgid "Open-source software. Thank you to everyone who makes it."
 msgstr ""
 
+#: crates/app/ui/pages/settings/appearance.slint crates/app/ui/pages/settings/now-playing.slint crates/app/ui/widgets.slint
+msgid "Left and Right choose"
+msgstr ""
+
+#: crates/app/ui/pages/settings/appearance.slint
+msgid "Edit the files in themes/Bundled/ to customise them."
+msgstr ""
+
+#: crates/app/ui/pages/settings/appearance.slint
+msgid "Add a .toml file to the themes folder."
+msgstr ""
+
+#: crates/app/ui/pages/settings/appearance.slint
+msgid "Turn off to keep the theme’s accent colour."
+msgstr ""
+
 #: crates/app/ui/pages/settings/connections.slint
 msgid "Nothing is sent until you connect a service."
 msgstr ""
@@ -8319,10 +8379,6 @@ msgstr ""
 
 #: crates/app/ui/pages/settings/now-playing.slint
 msgid "Your preset: {}"
-msgstr ""
-
-#: crates/app/ui/pages/settings/now-playing.slint crates/app/ui/widgets.slint
-msgid "Left and Right choose"
 msgstr ""
 
 #: crates/app/ui/pages/settings/now-playing.slint

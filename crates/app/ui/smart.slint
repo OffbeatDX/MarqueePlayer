@@ -26,7 +26,7 @@ component ChoiceButton inherits Rectangle {
     border-radius: Theme.radius-control;
     background: ta.pressed ? Theme.press : ta.has-hover ? Theme.surface-hi : Theme.surface;
     border-width: 1px;
-    border-color: root.invalid ? #ff8a80a0 : fs.has-focus ? Theme.accent : Theme.border;
+    border-color: root.invalid ? Theme.danger.with-alpha(0.63) : fs.has-focus ? Theme.accent : Theme.border;
     animate background { duration: Theme.dur-hover; }
     accessible-role: combobox;
     accessible-label: root.label;
@@ -101,7 +101,7 @@ component SlotText inherits Rectangle {
     if root.slot.invalid && !f.focused: Rectangle {
         border-radius: Theme.radius-control;
         border-width: 1px;
-        border-color: #ff8a80a0;
+        border-color: Theme.danger.with-alpha(0.63);
     }
 }
 
@@ -202,7 +202,7 @@ component RuleLine inherits Rectangle {
         if root.line.error != "": Text {
             text: root.line.error;
             font-size: Theme.font-small;
-            color: #ff8a80;
+            color: Theme.danger;
             wrap: word-wrap;
         }
         if root.line.note != "" && root.line.kind != 2: Text {
@@ -246,7 +246,7 @@ export component SmartEditorPage inherits Rectangle {
                             edited(t) => { SmartEdit.name-edited(t); }
                             accepted => { SmartEdit.save(); }
                         }
-                        if SmartEdit.name-error != "": Text { text: SmartEdit.name-error; font-size: Theme.font-small; color: #ff8a80; wrap: word-wrap; }
+                        if SmartEdit.name-error != "": Text { text: SmartEdit.name-error; font-size: Theme.font-small; color: Theme.danger; wrap: word-wrap; }
                     }
                     VerticalLayout {
                         alignment: start;
@@ -260,14 +260,14 @@ export component SmartEditorPage inherits Rectangle {
                         }
                     }
                 }
-                if SmartEdit.save-error != "": Text { text: SmartEdit.save-error; font-size: Theme.font-body; color: #ff8a80; wrap: word-wrap; }
+                if SmartEdit.save-error != "": Text { text: SmartEdit.save-error; font-size: Theme.font-body; color: Theme.danger; wrap: word-wrap; }
                 // What the rules hold now, at a glance while they are edited.
                 HorizontalLayout {
                     spacing: 10px;
                     accessible-role: text;
                     accessible-label: SmartEdit.count;
-                    Icon { y: (parent.height - self.height) / 2; glyph: Icons.smart; color: SmartEdit.count-attention ? #ff8a80 : Theme.accent; }
-                    Text { text: SmartEdit.count; vertical-alignment: center; font-size: Theme.font-title; font-weight: 600; color: SmartEdit.count-attention ? #ff8a80 : Theme.text; wrap: word-wrap; }
+                    Icon { y: (parent.height - self.height) / 2; glyph: Icons.smart; color: SmartEdit.count-attention ? Theme.danger : Theme.accent; }
+                    Text { text: SmartEdit.count; vertical-alignment: center; font-size: Theme.font-title; font-weight: 600; color: SmartEdit.count-attention ? Theme.danger : Theme.text; wrap: word-wrap; }
                 }
                 // Starting points, in two rows (they fit beside each other at the smallest window).
                 if SmartEdit.is-new && SmartEdit.templates.length > 0: VerticalLayout {
@@ -354,7 +354,7 @@ export component SmartPlaylistPage inherits Rectangle {
         }
         for p in SmartList.problems: HorizontalLayout {
             spacing: 8px;
-            Icon { glyph: Icons.warning; width: 18px; height: 18px; color: #ff8a80; }
+            Icon { glyph: Icons.warning; width: 18px; height: 18px; color: Theme.danger; }
             Text { text: p; font-size: Theme.font-small; color: Theme.text-dim; wrap: word-wrap; }
         }
         HorizontalLayout {
@@ -500,7 +500,7 @@ export component SmartPicker inherits Rectangle {
             border-width: 1px;
             border-color: Theme.border;
             drop-shadow-blur: 24px;
-            drop-shadow-color: #00000080;
+            drop-shadow-color: Theme.shadow(0.50);
             drop-shadow-offset-y: 6px;
             accessible-role: AccessibleRole.list;
             accessible-label: Picker.title;
@@ -536,7 +536,8 @@ export component SmartPicker inherits Rectangle {
                         vertical-alignment: center;
                         color: Theme.text;
                         font-size: Theme.font-body;
-                        selection-background-color: Theme.accent.with-alpha(0.4);
+                        selection-background-color: Theme.accent;
+                        selection-foreground-color: Theme.accent-text;
                         accessible-label: @tr("Filter: {}", Picker.title);
                         init => { self.focus(); }
                         edited => {

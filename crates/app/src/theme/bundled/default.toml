@@ -1,0 +1,28 @@
+[meta]
+name = "Default"
+author = "Marquee Player"
+version = "1.0"
+
+[colors]
+bg = "#0c0b10"
+surface = "#17151e"
+surface_hi = "#221f2b"
+border = "#ffffff14"
+text = "#f3f0f7"
+text_dim = "#a9a3b6"
+text_faint = "#928da0"
+accent = "#ffb347"
+accent_text = "#1a1206"
+hover = "#ffffff10"
+press = "#ffffff1c"
+backdrop_tint = "#0c0b10b0"
+bar_tint = "#0c0b10c8"
+
+[backdrop]
+opacity = 0.55
+
+[accent]
+fallback = "#b4a6e8"
+
+[glass]
+tint = "#17151ec2"

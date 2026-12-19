@@ -152,16 +152,20 @@ export component Icon inherits Path {
 // input: what is under it keeps its clicks). One line, or several ("\n" between them).
 export component TipBubble inherits Rectangle {
     in property <string> text;
-    width: tip.preferred-width + 20px;
+    // Bound longer descriptions and filenames without widening short tooltips.
+    in property <length> wrap-at: 0px;
+    width: tip.width + 20px;
     height: max(28px, tip.preferred-height + 10px);
     border-radius: 6px;
     background: Theme.surface-hi;
     border-width: 1px;
     border-color: Theme.border;
     drop-shadow-blur: 12px;
-    drop-shadow-color: #00000080;
+    drop-shadow-color: Theme.shadow(0.50);
     tip := Text {
         text: root.text;
+        width: root.wrap-at > 0px ? min(root.wrap-at, self.preferred-width) : self.preferred-width;
+        wrap: root.wrap-at > 0px ? TextWrap.word-wrap : TextWrap.no-wrap;
         font-size: Theme.font-small;
         color: Theme.text;
     }
@@ -226,7 +230,7 @@ export component IconButton inherits Rectangle {
         zone: root.zone;
         activated => { root.clicked(); }
     }
-    background: primary ? (ta.pressed ? Theme.accent.darker(15%) : ta.has-hover ? Theme.accent.brighter(8%) : Theme.accent)
+    background: primary ? (ta.pressed ? Theme.accent.darker(15%) : ta.has-hover ? Theme.accent-hover : Theme.accent)
         : ta.pressed ? Theme.press : ta.has-hover ? Theme.hover : transparent;
     animate background { duration: Theme.dur-hover; }
     ta := TouchArea {
@@ -244,7 +248,7 @@ export component IconButton inherits Rectangle {
         height: root.icon-size;
         transform-rotation: root.spin;
         color: !root.enabled ? Theme.text-faint.with-alpha(0.5)
-            : root.danger ? #ff8a80
+            : root.danger ? Theme.danger
             : root.primary ? Theme.accent-text : root.active ? Theme.accent : ta.has-hover || fs.has-focus ? Theme.text : Theme.text-dim;
     }
     FocusRing { shown: fs.has-focus; radius: root.width / 2; }
@@ -297,7 +301,7 @@ export component TextButton inherits Rectangle {
         zone: root.zone;
         activated => { root.clicked(); }
     }
-    background: primary ? (ta.has-hover ? Theme.accent.brighter(8%) : Theme.accent) : (ta.has-hover ? Theme.surface-hi : Theme.surface);
+    background: primary ? (ta.has-hover ? Theme.accent-hover : Theme.accent) : (ta.has-hover ? Theme.surface-hi : Theme.surface);
     border-width: primary ? 0 : 1px;
     border-color: Theme.border;
     animate background { duration: Theme.dur-hover; }
@@ -411,13 +415,16 @@ export component Cover inherits Rectangle {
     height: size;
     border-radius: radius;
     clip: true;
+    // A generated sleeve is dark even in light mode, but a plain placeholder
+    // uses this theme's raised surface. Choose the ink from the actual tint.
+    private property <color> ink: tint.to-oklch().lightness > 0.65 ? #000000 : #ffffff;
     // No art: a sleeve in the album's tint, lit from the top left, with its title.
     background: has-cover ? Theme.surface : @linear-gradient(135deg, tint.brighter(35%) 0%, tint 55%, tint.darker(45%) 100%);
     if !root.has-cover && (root.label == "" || root.size < 120px): Icon {
         glyph: Icons.note;
         width: root.size * 0.3;
         height: root.size * 0.3;
-        color: #ffffff38;
+        color: root.ink.with-alpha(0.3);
     }
     if !root.has-cover && root.label != "" && root.size >= 120px: Rectangle {
         Icon {
@@ -426,7 +433,7 @@ export component Cover inherits Rectangle {
             glyph: Icons.note;
             width: root.size * 0.12;
             height: root.size * 0.12;
-            color: #ffffff40;
+            color: root.ink.with-alpha(0.3);
         }
         Text {
             x: root.size * 0.09;
@@ -438,7 +445,7 @@ export component Cover inherits Rectangle {
             overflow: elide;
             font-size: max(Theme.font-small, root.size * 0.085);
             font-weight: 800;
-            color: #ffffffd8;
+            color: root.ink.with-alpha(0.85);
             vertical-alignment: bottom;
         }
     }
@@ -507,7 +514,7 @@ export component AlbumTile inherits Rectangle {
         // A round placeholder has no room for the name (it is under the tile anyway).
         label: root.round ? "" : root.album.title;
         drop-shadow-blur: ta.has-hover ? 18px : 8px;
-        drop-shadow-color: #00000080;
+        drop-shadow-color: Theme.shadow(0.50);
         drop-shadow-offset-y: 4px;
         // Drag the cover onto the queue to add the album there.
         DragArea {
@@ -534,11 +541,11 @@ export component AlbumTile inherits Rectangle {
             height: 44px;
             border-radius: 22px;
             visible: !root.group;
-            background: play-ta.has-hover ? Theme.accent.brighter(10%) : Theme.accent;
+            background: play-ta.has-hover ? Theme.accent-hover : Theme.accent;
             opacity: ta.has-hover || play-ta.has-hover || root.focused ? 1 : 0;
             animate opacity { duration: Theme.dur-hover; }
             drop-shadow-blur: 10px;
-            drop-shadow-color: #00000080;
+            drop-shadow-color: Theme.shadow(0.50);
             play-ta := TouchArea {
                 mouse-cursor: pointer;
                 clicked => { root.play(); }
@@ -677,7 +684,7 @@ export component Slider inherits Rectangle {
         height: ta.has-hover || ta.pressed ? 6px : 4px;
         animate height { duration: Theme.dur-hover; }
         border-radius: self.height / 2;
-        background: #ffffff26;
+        background: Theme.track;
         Rectangle {
             x: 0;
             width: root.end;
@@ -737,7 +744,7 @@ export component SectionTitle inherits Text {
 // current row a fainter accent).
 export global RowLook {
     public pure function background(selected: bool, hover: bool) -> color {
-        return selected ? Theme.accent.with-alpha(hover ? 0.30 : 0.22) : hover ? Theme.hover : transparent;
+        return selected ? Theme.accent.with-alpha(hover ? 0.22 : 0.17) : hover ? Theme.hover : transparent;
     }
 }
 
@@ -850,7 +857,7 @@ export component TrackListRow inherits Rectangle {
                     overflow: elide;
                     font-size: Theme.font-body;
                     font-weight: 500;
-                    color: root.track.playing ? Theme.accent : Theme.text;
+                    color: !root.track.playing ? Theme.text : root.track.selected ? Theme.accent-on-tint : Theme.accent;
                 }
                 if root.track.remote: RemoteMark { }
             }
@@ -962,7 +969,8 @@ export component SearchField inherits Rectangle {
                     vertical-alignment: center;
                     color: Theme.text;
                     font-size: Theme.font-title;
-                    selection-background-color: Theme.accent.with-alpha(0.4);
+                    selection-background-color: Theme.accent;
+                    selection-foreground-color: Theme.accent-text;
                     accessible-label: root.placeholder;
                     changed has-focus => { Focus.typing = self.has-focus; }
                     edited => { root.edited(self.text); }
@@ -1021,7 +1029,8 @@ export component LineField inherits Rectangle {
             vertical-alignment: center;
             color: Theme.text;
             font-size: Theme.font-body;
-            selection-background-color: Theme.accent.with-alpha(0.4);
+            selection-background-color: Theme.accent;
+            selection-foreground-color: Theme.accent-text;
             accessible-label: root.label != "" ? root.label : root.placeholder;
             changed has-focus => { Focus.typing = self.has-focus; }
             accepted => { root.accepted(self.text); }
@@ -1047,7 +1056,7 @@ export component LineField inherits Rectangle {
 // Each is one Tab stop; Enter (or a click) acts, as on every button of the app (Space
 // stays play / pause).
 
-// On / off. Accent track with a dark knob at the right when on; a quiet outlined track
+// On / off. Accent track with a contrasting knob at the right when on; a quiet outlined track
 // with the knob at the left when off.
 export component Switch inherits Rectangle {
     in property <bool> checked;
@@ -1064,7 +1073,7 @@ export component Switch inherits Rectangle {
     width: 44px;
     height: 24px;
     border-radius: self.height / 2;
-    background: root.checked ? (ta.has-hover || root.hovered ? Theme.accent.brighter(8%) : Theme.accent)
+    background: root.checked ? (ta.has-hover || root.hovered ? Theme.accent-hover : Theme.accent)
         : ta.has-hover || root.hovered ? Theme.press : Theme.hover;
     border-width: root.checked ? 0px : 1px;
     border-color: Theme.text-faint.with-alpha(0.55);

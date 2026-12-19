@@ -102,6 +102,7 @@ pub struct State {
     pub app: slint::Weak<AppWindow>,
     pub paths: Paths,
     pub settings: RefCell<Settings>,
+    pub themes: RefCell<crate::theme::Catalog>,
     pub settings_dirty: Cell<bool>,
     /// When the changes in `settings_dirty` are to be written (`SaveDelay`).
     pub settings_delay: Cell<SaveDelay>,

@@ -1,8 +1,8 @@
 //! The UI accent follows the playing track's art.
 //!
 //! The colour is extracted once per cover and cached next to the art
-//! (`library::accent`, `ArtCache::accent`), read on a worker thread, made usable on the
-//! dark theme (`accent::usable`), and eased in over `[accent] transition_ms` by stepping
+//! (`library::accent`, `ArtCache::accent`), read on a worker thread, made legible against
+//! the active palette, and eased in over `[accent] transition_ms` by stepping
 //! through OKLCH here, since Slint's own colour animation mixes in sRGB and passes
 //! through grey between complementary hues. Nothing playing or no usable colour in the
 //! art: `[accent] fallback`. `[accent] source = "fixed"` pins `[colors] accent` instead.
@@ -21,6 +21,7 @@ pub struct Config {
     pub follow_art: bool,
     pub fixed: ([u8; 3], [u8; 3]),
     pub fallback: [u8; 3],
+    pub background: [u8; 3],
     pub transition: Duration,
 }
 
@@ -47,7 +48,7 @@ fn to_color([r, g, b]: [u8; 3]) -> Color {
 }
 
 pub fn install(app: &AppWindow, config: Config) {
-    let start = if config.follow_art { accent::usable(config.fallback).0 } else { config.fixed.0 };
+    let start = config.fallback;
     STATE.with(|s| {
         *s.borrow_mut() = Some(Anim {
             app: app.as_weak(),
@@ -156,7 +157,7 @@ fn retarget(instant: bool) {
         let mut s = s.borrow_mut();
         let Some(a) = s.as_mut() else { return };
         let target = if a.config.follow_art {
-            accent::usable(a.art.unwrap_or(a.config.fallback)).0
+            a.art.map_or(a.config.fallback, |rgb| accent::usable(rgb).0)
         } else {
             a.config.fixed.0
         };
@@ -196,12 +197,46 @@ fn tick() {
     });
 }
 
+/// Keep the extracted hue, including during a transition. On a light palette
+/// it needs darkening instead of the usual pale accent and dark lettering.
+fn readable(rgb: [u8; 3], background: [u8; 3]) -> ([u8; 3], [u8; 3]) {
+    let light = accent::luminance(background) > 0.179;
+    let towards = if light { [0; 3] } else { [255; 3] };
+    let mut color = rgb;
+    if accent::contrast(color, background) < 4.5 {
+        let (mut lo, mut hi) = (0.0, 1.0);
+        color = towards;
+        for _ in 0..8 {
+            let mid = (lo + hi) / 2.0;
+            let candidate = accent::mix(rgb, towards, mid);
+            if accent::contrast(candidate, background) >= 4.5 {
+                hi = mid;
+                color = candidate;
+            } else {
+                lo = mid;
+            }
+        }
+    }
+    let ink = if light { [255; 3] } else { accent::usable(color).1 };
+    (color, if accent::contrast(color, ink) >= 4.5 { ink } else { [0; 3] })
+}
+
+#[test]
+fn artwork_stays_legible_on_light_and_dark_surfaces() {
+    for surface in [[230, 239, 238], [34, 31, 43], [59, 66, 82]] {
+        for raw in [[255, 255, 0], [255, 0, 0], [0, 0, 255], [0; 3], [255; 3]] {
+            let (fill, ink) = readable(accent::usable(raw).0, surface);
+            assert!(accent::contrast(fill, surface) >= 4.5);
+            assert!(accent::contrast(fill, ink) >= 4.5);
+        }
+    }
+}
+
 fn paint(a: &Anim) {
     let Some(app) = a.app.upgrade() else { return };
     let theme = app.global::<Theme>();
-    theme.set_accent(to_color(a.shown));
-    // Text on the accent: the fixed pin keeps its own; otherwise the same hue, very dark.
-    let text = if a.config.follow_art { accent::usable(a.shown).1 } else { a.config.fixed.1 };
+    let (color, text) = if a.config.follow_art { readable(a.shown, a.config.background) } else { a.config.fixed };
+    theme.set_accent(to_color(color));
     theme.set_accent_text(to_color(text));
     // The visualizer's brushes take the accent from here (its Accent and Cover colours).
     crate::visualizer::accent_changed();
