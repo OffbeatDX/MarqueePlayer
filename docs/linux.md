@@ -2,20 +2,26 @@
 
 ## Arch Linux
 
-The [AppImage](releases.md#linux-appimage) works on Arch. For a native install, the
-[Arch package recipes](../packaging/linux/aur/) are available here in the repository.
-The [release command](releases.md#publishing-from-arch) targets `marqueeplayer-bin`
-on the AUR. The source recipe stays in this repository.
-
-With `base-devel` installed, review the recipe and run these commands as a regular user
-from the root of this checkout.
+On x86_64, install [`marqueeplayer-bin` from the AUR](https://aur.archlinux.org/packages/marqueeplayer-bin).
+[Verify and import the release key](#verifying-linux-downloads) before your first install
+so `makepkg` can check the AppImage signature. With `paru`, install the package in one step.
 
 ```sh
-cd packaging/linux/aur/marqueeplayer-bin
+paru -S marqueeplayer-bin
+```
+
+For a manual install, make sure `git` and `base-devel` are installed. Run these commands
+as a regular user and review the `PKGBUILD` before running `makepkg`.
+
+```sh
+git clone https://aur.archlinux.org/marqueeplayer-bin.git
+cd marqueeplayer-bin
+less PKGBUILD
 makepkg -si
 ```
 
-Choose **one** of the two packages. Both install the same player, menu entry, file
+The standalone [AppImage](releases.md#linux-appimage) also works on Arch. If you prefer
+a native package, choose **one** of the following. Both install the same player, menu entry, file
 associations and icons. Run `marqueeplayer` from a terminal. Settings and the library
 use the normal [XDG folders](architecture.md#files). A portable AppImage's `.home`
 folder stays with that AppImage.
@@ -23,7 +29,8 @@ folder stays with that AppImage.
 - **`marqueeplayer-bin`** extracts the executable and desktop files from the release
   AppImage. It uses Arch's libraries and fonts and needs neither FUSE nor a Rust build.
 - **`marqueeplayer`** builds the player from the tagged source. Run `makepkg -si` in
-  `packaging/linux/aur/marqueeplayer` instead. Cargo fetches the locked dependencies.
+  the [source recipe directory](../packaging/linux/aur/marqueeplayer/) in a checkout
+  of this repository. Cargo fetches the locked dependencies.
   The recipe checks the prebuilt Skia archive used by the desktop build.
 
 Each recipe pins a release. To package a newer version, see

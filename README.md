@@ -4,6 +4,7 @@
 library, on Windows, Linux and macOS.
 
 [**Download**](https://github.com/OffbeatDX/MarqueePlayer/releases/latest) ·
+[Arch Linux (AUR)](https://aur.archlinux.org/packages/marqueeplayer-bin) ·
 [Docs](docs/README.md) · [Android app](android/README.md)
 
 ![Marquee Player: the Home page](docs/images/home.webp)
@@ -77,15 +78,15 @@ Plays Opus, Vorbis, FLAC, MP3, WAV, AIFF, AAC and ALAC. Details in the [docs](do
 
 ## Install
 
-| System | Download |
+| System | Install |
 | --- | --- |
 | Windows | `-setup.exe`, or `-portable.zip` to run from any folder |
 | Linux | `.AppImage` ([verify the signature](docs/linux.md#verifying-linux-downloads) when available, then `chmod +x` and run it) |
-| Arch Linux (x86_64) | [Build a native package](docs/linux.md#arch-linux) from the release binary or source |
+| [Arch Linux (x86_64)](docs/linux.md#arch-linux) | [Import the release key](docs/linux.md#verifying-linux-downloads) once, then install from the [AUR](https://aur.archlinux.org/packages/marqueeplayer-bin) with `paru -S marqueeplayer-bin` |
 | macOS (Apple Silicon) | `.dmg`, not notarised: see [first launch](docs/macos.md#first-launch) |
 
-From the [releases page](https://github.com/OffbeatDX/MarqueePlayer/releases/latest). On first
-start, add a folder or a server. Your files are only read, unless you turn on tag editing.
+Download the installers and standalone builds from [GitHub Releases](https://github.com/OffbeatDX/MarqueePlayer/releases/latest).
+On first start, add a folder or a server. Your files are only read, unless you turn on tag editing.
 
 > macOS is new and less tested than Windows and Linux: [what to expect](docs/macos.md).
 
