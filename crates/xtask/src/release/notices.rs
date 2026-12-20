@@ -362,7 +362,11 @@ fn read_text_at(path: &Path, depth: u32) -> String {
 fn skia_licence(profile_dir: &Path) -> Option<PathBuf> {
     let build = profile_dir.join("build");
     let mut found: Vec<(std::time::SystemTime, PathBuf)> = Vec::new();
-    let mut stack: Vec<PathBuf> = std::fs::read_dir(&build).into_iter().flatten().filter_map(Result::ok).map(|e| e.path()).filter(|p| file_name(p).starts_with("skia-bindings-")).collect();
+    // Cargo puts the hash either beside the crate name or one level below it.
+    let mut stack: Vec<PathBuf> = std::fs::read_dir(&build).into_iter().flatten().filter_map(Result::ok).map(|e| e.path()).filter(|p| {
+        let name = file_name(p);
+        name == "skia-bindings" || name.starts_with("skia-bindings-")
+    }).collect();
     while let Some(d) = stack.pop() {
         for e in std::fs::read_dir(&d).into_iter().flatten().filter_map(Result::ok) {
             let p = e.path();
@@ -379,6 +383,20 @@ fn skia_licence(profile_dir: &Path) -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn skia_licence_in_both_cargo_layouts() {
+        let profile = std::env::temp_dir().join(format!("marquee-skia-{}", std::process::id()));
+        for dir in ["skia-bindings-0123", "skia-bindings/0123"] {
+            std::fs::create_dir(&profile).unwrap();
+            let out = profile.join("build").join(dir).join("out/skia");
+            std::fs::create_dir_all(&out).unwrap();
+            let licence = out.join("LICENSE_SKIA");
+            std::fs::write(&licence, "Skia").unwrap();
+            assert_eq!(skia_licence(&profile), Some(licence));
+            std::fs::remove_dir_all(&profile).unwrap();
+        }
+    }
 
     fn pkg(id: &str, name: &str, deps: &[(&str, &str)]) -> (Value, Value) {
         let kind = |k: &str| if k == "normal" { Value::Null } else { Value::String(k.into()) };

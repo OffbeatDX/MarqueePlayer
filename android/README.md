@@ -50,7 +50,7 @@ an update only when it is signed with the same key. Certificate SHA-256 (for `ap
 --print-certs`): `45c802cc9a79e72b7503165b66a64e1255867217c8de04b0a99420d6806d3ec1`.
 
 **Versions.** The desktop's release number, `YYYY.M.D.count`: `version` in
-[version.properties](version.properties) (set by hand to the last release's), or
+[version.properties](version.properties) (updated by [release.py](../release.py)), or
 `-Pmarquee.version=` (the release workflow passes the tag's). The `versionCode` is the date as
 YYMMDD and the count in two digits (`2026.11.20.1` is 26112001).
 

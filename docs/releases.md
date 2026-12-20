@@ -1,5 +1,61 @@
 # Releases
 
+## Publishing from Arch
+
+The maintainer can publish all five GitHub downloads and update **`marqueeplayer-bin`**
+on the AUR from one terminal. The AppImage stays available on GitHub. The
+[`marqueeplayer` source recipe](../packaging/linux/aur/marqueeplayer/) stays in this
+repository and can be [prepared separately](#preparing-the-aur-packages).
+
+Review the changes, including any dependency, licence or packaging changes in the
+[binary recipe](../packaging/linux/aur/marqueeplayer-bin/PKGBUILD). Commit the work to
+`master` and plug in the YubiKey. From a clean checkout, **this starts a real release**.
+
+```sh
+python3 release.py
+```
+
+1. The command chooses the next `vYYYY.M.D.count` in UTC, commits the Android version
+   and signs the Git tag with your configured Git signing key. It pushes `master` and
+   the tag together to GitHub. **The commits and tag are public at this point.**
+2. Leave the terminal open and the computer awake. The command waits up to three hours
+   for the Release and Android workflows on that tag. It matches every draft download
+   against the successful build, including the signed APK. A missing APK stops publication.
+3. **First touch** signs the AppImage with OpenPGP. Enter the OpenPGP user PIN if asked.
+   The command verifies the signature and builds and checks the Arch package locally.
+   It installs nothing.
+4. **Second touch** signs in to the AUR over SSH. Enter the FIDO2 PIN if asked. The
+   command checks the AUR checkout, attaches the signature to the draft, publishes
+   and verifies the GitHub release, then pushes only `PKGBUILD`, `.SRCINFO` and
+   `LICENSE` to the AUR. The SSH connection is reused for the push while available.
+
+Touch only when the key flashes. Watch the terminal for prompts. Desktop notifications
+are available with `notify-send`. A timeout or new SSH connection may require another
+touch. Neither PIN goes into the project or GitHub Actions.
+
+### Setup and recovery
+
+- Use x86_64 Arch with Python 3.11+, `base-devel`, `git`, `github-cli`, `openssh`,
+  GnuPG 2.4.1+, `jq`, `appstream`, `desktop-file-utils` and the binary recipe's dependencies.
+  Configure Git signing and verification, GitHub write access for Git and `gh`, and the
+  touch-required signing subkey matching the [public release key](linux.md#verifying-linux-downloads).
+- Register the SSH public key on the AUR account. Configure `aur.archlinux.org` in
+  OpenSSH with user `aur`, the matching `IdentityFile` and `IdentitiesOnly yes`. Verify
+  the [AUR host fingerprint](https://aur.archlinux.org/) before adding the host to
+  `known_hosts`. Follow the [AUR submission guidelines](https://wiki.archlinux.org/title/AUR_submission_guidelines)
+  before the first release and review the recipe when the software changes.
+- **To check access without publishing**, run `python3 release.py --check`. It checks
+  the card and connects to the AUR, which may prompt for a FIDO2 PIN and a touch.
+  This checks read access. Only a real push can confirm AUR write permission.
+- **If interrupted**, fix the reported problem and return to the same commit.
+  Run `python3 release.py --resume vYYYY.M.D.count` with the exact tag printed by the command.
+  Rerun a failed tag workflow in GitHub Actions if needed. Resume can push an existing
+  local signed tag, reuse the verified signature from `dist/` or GitHub, and retry a
+  failed AUR push after GitHub publication. It leaves published GitHub files alone.
+  Keep the local `.AppImage.asc` until the release is complete.
+- To test the release logic offline, run
+  `python3 -B -m unittest discover -b -s packaging/linux -p 'test_release.py'`.
+
 ## Version and releases
 
 The version is `YYYY.M.D.count`: the build date (local time) and that day's release count
@@ -79,9 +135,9 @@ same number.
 
 - **On a tag** `v<number>`: all three systems, one number for all (`MP_RELEASE_VERSION`), which
   must be dated today or yesterday (UTC). It ends with a **draft** GitHub release with the
-  packages (not the symbols) and notes from the commits. Nothing is public until the owner
-  publishes the draft. Pushing the tag again updates the draft; a published release is never
-  changed.
+  packages (not the symbols) and notes from the commits. Downloads stay private until
+  publication. Rerunning the workflow updates an unsigned draft. The workflow
+  refuses to replace a signed AppImage or change a published release.
 - **By hand** (Actions > Release > Run workflow): an optional number and a tick box per system
   and for Android. Artifacts only, no release. "A test build" skips the checks.
 - The same run builds the signed Android APK (`MarqueePlayer-<version>-android.apk`) when the
@@ -211,9 +267,64 @@ it with `--appimage-extract-and-run`. It installs nothing on first run.
 holds only the settings. Library folders follow the drive's mount point. Rename the folder with a
 new AppImage.
 
-The metainfo has no homepage URL (there is none yet): AppStream 1.0's `appstreamcli validate`
-fails on that warning (`url-homepage-missing`), so a release on a system newer than Ubuntu 22.04
-stops there until `<url type="homepage">` is added.
+#### Signing the AppImage
+
+For a manual release, review the tag, workflow run and draft assets first.
+The [release command](#publishing-from-arch) handles signing and upload automatically.
+On the release machine use
+GnuPG 2.4.1 or newer, `jq` and an authenticated GitHub CLI. With the signing
+YubiKey connected, run the following from the checkout for the new tag.
+
+```sh
+bash packaging/linux/sign-appimage.sh vYYYY.M.D.count
+```
+
+The script downloads the draft AppImage, checks its SHA-256 against the GitHub asset
+digest and requires a signing subkey with touch enabled for every signature. Enter the
+OpenPGP user PIN when prompted and touch the key when it flashes. The script verifies
+the detached signature locally and prints the command to attach it to the draft.
+Run that command and check both assets before publishing. GitHub Actions needs no
+OpenPGP secrets. Keep the certification key and revocation certificate backed up offline.
+
+To rebuild a signed draft, remove its old signature from the draft and move the local
+`.AppImage.asc` aside. Sign the new AppImage after the workflow finishes.
+
+### Preparing the AUR packages
+
+The [two recipes](../packaging/linux/aur/) target x86_64. The release command
+publishes only the binary recipe. To prepare both recipes manually once the release
+is public, run the following from the checkout on Arch with `base-devel`, `curl` and
+`jq` installed, replacing the example tag with the release tag.
+
+```sh
+bash packaging/linux/aur/prepare.sh v2026.12.19.1
+```
+
+The script stages two independent directories under `dist/aur/2026.12.19.1/`. It
+hashes the tag archive, takes the AppImage digest from GitHub, checks all downloads with
+`makepkg --verifysource` and generates each `.SRCINFO` with `makepkg --printsrcinfo`.
+It leaves the checkout's recipes alone and refuses to replace an existing output directory.
+When updating Skia, check the archive name, version and SHA-256 in the source recipe
+against the new `skia-bindings` build before preparing the release.
+
+For versions after `2026.12.19.1`, preparation requires the AppImage signature. It
+verifies the signature with the [release key](../packaging/linux/release-key.asc)
+in a temporary keyring and pins the full primary fingerprint in `marqueeplayer-bin`.
+Follow the [key import instructions](linux.md#verifying-linux-downloads) before
+building a signed package locally. The source recipe verifies the tag archive by SHA-256.
+
+Review both directories and run `makepkg -s` in each as a regular user. With `appstream`
+and `desktop-file-utils` installed, check both archives without installing them.
+
+```sh
+bash packaging/linux/aur/check.sh dist/aur/2026.12.19.1
+```
+
+Before submitting, check for an existing package and follow the
+[AUR submission guidelines](https://wiki.archlinux.org/title/AUR_submission_guidelines).
+Copy only each recipe's `PKGBUILD`, `.SRCINFO`, `LICENSE` and, for the source build,
+`arch-notices.rs` to its own AUR Git repository. The 0BSD licences cover the packaging
+files only. Marquee Player remains GPL-3.0-or-later. These manual helpers do not push.
 
 ### macOS disk image
 

@@ -103,6 +103,10 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Test release automation offline
+        if: runner.os == 'Linux'
+        run: python3 -B -m unittest discover -b -s packaging/linux -p 'test_release.py'
+
       # The toolchain rust-toolchain.toml names, with its components.
       - name: Rust (rust-toolchain.toml)
         run: |
@@ -140,7 +144,7 @@ jobs:
           HOMEBREW_NO_INSTALL_CLEANUP: "1"
         run: |
           command -v cmake >/dev/null || brew install cmake
-          has() { command -v ffmpeg >/dev/null && ffmpeg -hide_banner -encoders 2>/dev/null | grep -q "$1"; }
+          has() { command -v ffmpeg >/dev/null && ffmpeg -hide_banner -encoders 2>/dev/null | grep "$1" >/dev/null; }
           if ! has libvorbis; then
             brew install ffmpeg-full
             bin="$(brew --prefix ffmpeg-full)/bin"

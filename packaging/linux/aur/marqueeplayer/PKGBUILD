@@ -1,0 +1,76 @@
+# Maintainer: Offbeat <offbeatdx at pm dot me>
+pkgname=marqueeplayer
+pkgver=2026.12.19.1
+pkgrel=1
+pkgdesc="Music player for local libraries, Plex and Subsonic, with a focus on album art"
+arch=('x86_64')
+url="https://github.com/OffbeatDX/MarqueePlayer"
+license=('GPL-3.0-or-later')
+depends=(alsa-lib fontconfig freetype2 glibc hicolor-icon-theme libgcc libglvnd libpipewire 'libstdc++'
+         libx11 libxcb libxcursor libxi libxkbcommon libxkbcommon-x11 libxrender
+         wayland xdg-desktop-portal xdg-utils)
+optdepends=('noto-fonts-cjk: Chinese, Japanese and Korean text'
+            'pipewire-audio: PipeWire playback and device selection'
+            'vulkan-icd-loader: Vulkan rendering when OpenGL is unavailable')
+makedepends=(cargo clang cmake git)
+# The project's release profile already enables LTO and strips symbols.
+options=('!lto' '!debug')
+_id=app.marqueeplayer.MarqueePlayer
+_skia=skia-binaries-30669978c3f39a73e8a7-$CARCH-unknown-linux-gnu-ganesh-gl-jpegd-jpege-pdf-vulkan.tar.gz
+source=("MarqueePlayer-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz"
+        "https://github.com/rust-skia/skia-binaries/releases/download/0.157.0/$_skia"
+        'arch-notices.rs')
+noextract=("$_skia")
+sha256sums=('52523fb8a32e499a5c7fb83098761accbd5671b01251e5ec917a8ce9b13e979a'
+            '6e3dbc01dd725d31598513f24a3eb4cdd161eaf7530d355839f4447f01f94fbc'
+            '1924131412e776ed2ac464b37d97385f656d1f9cdbd13f0e75aebf8aa2f2041d')
+
+prepare() {
+    cd "MarqueePlayer-$pkgver"
+    # Backport the Cargo build directory fix to the first packaged release.
+    if [[ $pkgver == 2026.12.19.1 ]]; then
+        sed -i 's/starts_with("skia-bindings-")/starts_with("skia-bindings")/' crates/xtask/src/release/notices.rs
+    fi
+    install -Dm644 ../arch-notices.rs crates/xtask/examples/arch-notices.rs
+    cargo fetch --locked --target host-tuple
+}
+
+build() {
+    cd "MarqueePlayer-$pkgver"
+    export MP_RELEASE_BUILD=1 MP_RELEASE_VERSION="$pkgver" CARGO_TARGET_DIR="$PWD/target"
+    # Keep local paths out of Rust panic messages and native library assertions.
+    local cargo_home=${CARGO_HOME:-$HOME/.cargo}
+    export RUSTFLAGS="$RUSTFLAGS --remap-path-prefix=$srcdir=src --remap-path-prefix=$cargo_home=cargo"
+    export CFLAGS="$CFLAGS -ffile-prefix-map=$cargo_home=cargo"
+    export CXXFLAGS="$CXXFLAGS -ffile-prefix-map=$cargo_home=cargo"
+    # Use the same Skia build as upstream, checked by makepkg before Cargo runs.
+    export SKIA_BINARIES_URL="file://$srcdir/skia-binaries-{key}.tar.gz"
+    cargo build --frozen --release -p marquee-player
+    cargo run --frozen -p xtask --example arch-notices > THIRD-PARTY-NOTICES.txt
+}
+
+check() {
+    cd "MarqueePlayer-$pkgver"
+    [[ $(target/release/MarqueePlayer --version) == "Marquee Player $pkgver" ]]
+}
+
+package() {
+    cd "MarqueePlayer-$pkgver"
+    install -Dm755 target/release/MarqueePlayer "$pkgdir/usr/bin/MarqueePlayer"
+    ln -s MarqueePlayer "$pkgdir/usr/bin/marqueeplayer"
+    local share="$pkgdir/usr/share" day=${pkgver%.*} icon
+    day=$(date -d "${day//./-}" +%F)
+    install -Dm644 packaging/LICENSE.txt THIRD-PARTY-NOTICES.txt -t "$share/doc/marquee-player"
+    install -Dm644 packaging/user-README.md "$share/doc/marquee-player/README.md"
+    cd packaging/linux
+    install -Dm644 "$_id.desktop" -t "$share/applications"
+    for icon in icons/hicolor/*/apps/"$_id.png"; do
+        install -Dm644 "$icon" "$share/$icon"
+    done
+    install -Dm644 "$_id.metainfo.xml" -t "$share/metainfo"
+    sed -i "s|<release .*/>|<release version=\"$pkgver\" date=\"$day\" type=\"stable\"/>|" \
+        "$share/metainfo/$_id.metainfo.xml"
+    if [[ $pkgver == 2026.12.19.1 ]]; then
+        sed -i "/<project_license>/a\\  <url type=\"homepage\">$url</url>" "$share/metainfo/$_id.metainfo.xml"
+    fi
+}

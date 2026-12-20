@@ -1,5 +1,55 @@
 # Linux
 
+## Arch Linux
+
+The [AppImage](releases.md#linux-appimage) works on Arch. For a native install, the
+[Arch package recipes](../packaging/linux/aur/) are available here in the repository.
+The [release command](releases.md#publishing-from-arch) targets `marqueeplayer-bin`
+on the AUR. The source recipe stays in this repository.
+
+With `base-devel` installed, review the recipe and run these commands as a regular user
+from the root of this checkout.
+
+```sh
+cd packaging/linux/aur/marqueeplayer-bin
+makepkg -si
+```
+
+Choose **one** of the two packages. Both install the same player, menu entry, file
+associations and icons. Run `marqueeplayer` from a terminal. Settings and the library
+use the normal [XDG folders](architecture.md#files). A portable AppImage's `.home`
+folder stays with that AppImage.
+
+- **`marqueeplayer-bin`** extracts the executable and desktop files from the release
+  AppImage. It uses Arch's libraries and fonts and needs neither FUSE nor a Rust build.
+- **`marqueeplayer`** builds the player from the tagged source. Run `makepkg -si` in
+  `packaging/linux/aur/marqueeplayer` instead. Cargo fetches the locked dependencies.
+  The recipe checks the prebuilt Skia archive used by the desktop build.
+
+Each recipe pins a release. To package a newer version, see
+[Preparing the AUR packages](releases.md#preparing-the-aur-packages).
+
+## Verifying Linux downloads
+
+The AppImage for `2026.12.19.1` predates release signing. For signed downloads, save
+the [public key](../packaging/linux/release-key.asc) as `release-key.asc`. Check its
+primary fingerprint against a trusted copy before importing it. The fingerprint is
+`48B1 E7E2 F80F 65B9 1B57 6939 07B2 3597 4CFD 7C23`.
+
+```sh
+gpg --show-keys --fingerprint release-key.asc
+gpg --import release-key.asc
+```
+
+For a signed `marqueeplayer-bin` recipe, `makepkg` checks the signature with your
+user keyring. For a standalone AppImage, download the matching `.AppImage.asc`
+beside it. Replace the example version below and verify before running it.
+
+```sh
+image=MarqueePlayer-YYYY.M.D.count-x86_64.AppImage
+gpg --assert-signer 48B1E7E2F80F65B91B57693907B235974CFD7C23 --verify "$image.asc" "$image"
+```
+
 ## Building
 
 On Ubuntu 24.04 (other distributions have the same libraries under their own names):

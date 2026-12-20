@@ -80,7 +80,8 @@ Plays Opus, Vorbis, FLAC, MP3, WAV, AIFF, AAC and ALAC. Details in the [docs](do
 | System | Download |
 | --- | --- |
 | Windows | `-setup.exe`, or `-portable.zip` to run from any folder |
-| Linux | `.AppImage` (`chmod +x`, then run it) |
+| Linux | `.AppImage` ([verify the signature](docs/linux.md#verifying-linux-downloads) when available, then `chmod +x` and run it) |
+| Arch Linux (x86_64) | [Build a native package](docs/linux.md#arch-linux) from the release binary or source |
 | macOS (Apple Silicon) | `.dmg`, not notarised: see [first launch](docs/macos.md#first-launch) |
 
 From the [releases page](https://github.com/OffbeatDX/MarqueePlayer/releases/latest). On first

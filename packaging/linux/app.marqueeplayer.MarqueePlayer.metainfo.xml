@@ -6,6 +6,7 @@
   <id>app.marqueeplayer.MarqueePlayer</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-3.0-or-later</project_license>
+  <url type="homepage">https://github.com/OffbeatDX/MarqueePlayer</url>
   <name>Marquee Player</name>
   <summary>Play your music library, artwork first</summary>
   <developer id="app.marqueeplayer">

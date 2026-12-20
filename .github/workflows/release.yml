@@ -3,8 +3,7 @@
 # (the disk image, Apple Silicon), after the checks (desktop.yml) have passed for the commit on
 # those systems. The packages and their debug symbols are uploaded as this run's artifacts,
 # with the names the release gave them. A tag's run then makes a draft GitHub release with the
-# packages; nothing is public until the owner publishes that draft. Nothing is signed beyond
-# macOS' ad-hoc signature, which Apple Silicon requires.
+# packages. The owner signs the AppImage locally before publishing the draft.
 #
 # The release number (YYYY.M.D.count) is made once, by the first job, and given to every build
 # in MP_RELEASE_VERSION (crates/app/build.rs takes it instead of numbering the build from the
@@ -528,7 +527,7 @@ jobs:
 
   # A tag's release becomes a DRAFT GitHub release with every package attached (not the
   # symbols, which hold the build machines' paths and stay this run's artifacts) and notes
-  # generated from the commits; the owner reads it and publishes it, or not. A draft made by
+  # generated from the commits. The local release command signs and publishes it. A draft made by
   # an earlier run for the tag gets this run's files instead; a published release is never
   # changed. Runs by hand stop at the artifacts, even from a tag (those may leave systems out,
   # and this job takes every package). The one job that may write to the repository.
@@ -599,11 +598,17 @@ jobs:
             if [ "$draft" != true ]; then
               echo "::error::the release $TAG is published already; its files are left as they are"; exit 1
             fi
+            assets=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
+            if grep -Fxq "MarqueePlayer-$VERSION-x86_64.AppImage.asc" <<< "$assets"; then
+              echo "::error::This draft is signed. Remove its signature before rebuilding and sign the new AppImage."
+              exit 1
+            fi
             gh release upload "$TAG" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber
             echo "The draft release $TAG has this run's packages."
           else
             gh release create "$TAG" "${files[@]}" --repo "$GITHUB_REPOSITORY" \
               --draft --verify-tag --title "Marquee Player $VERSION" --generate-notes
-            echo "Draft release $TAG made: publish it from the repository's Releases page."
+            echo "Draft release $TAG made. Local signing is next."
           fi
           echo "Draft release: Marquee Player $VERSION ($TAG), not yet public." >> "$GITHUB_STEP_SUMMARY"
+          echo "Follow the local release command for signing. If interrupted, run \`python3 release.py --resume $TAG\` on the release machine. See docs/releases.md for manual signing." >> "$GITHUB_STEP_SUMMARY"

@@ -56,6 +56,10 @@ FUSE, run it with `--appimage-extract-and-run`. For a menu entry, use your deskt
 (Gear Lever, AppImageLauncher). To keep its library beside it, make a folder named like the file
 plus `.home`, or run it once with `--appimage-portable-home`.
 
+**Arch Linux packages.** If you installed `marqueeplayer` or `marqueeplayer-bin`, start
+Marquee Player from the applications menu or run `marqueeplayer`. Both packages use your
+usual Linux library and settings. The licence and credits are in `/usr/share/doc/marquee-player/`.
+
 **macOS.** Open the `.dmg` and drag Marquee Player onto Applications. Keys that use **Ctrl** use
 **Command** (⌘). The menu bar icon (top right) is the tray icon.
 
@@ -124,7 +128,8 @@ sign-ins, undo history), `~/.local/state/marquee-player` (log), `~/.cache/marque
 
 **To update**, quit Marquee Player, then run the new setup, extract the new zip over the old
 folder, replace the AppImage (renaming a `.home` folder with it), or replace the app in
-Applications. When a new version changes the library's format, it first keeps a copy of the old
+Applications. On Arch, update the installed package with the new recipe.
+When a new version changes the library's format, it first keeps a copy of the old
 one as `library.v<number>.bak.db`.
 
 **To go back**, install the earlier version. If it says the library is from a newer version:
@@ -137,6 +142,8 @@ with Marquee Player quit, rename `library.db` (for example to `library.newer.db`
   then asks whether to delete your library and settings too (**No** keeps them).
 - **Portable**: turn off Start with Windows if on, then delete the folder.
 - **Linux**: delete the AppImage (and its `.home` folder, or the folders above).
+- **Arch Linux packages** use `sudo pacman -R marqueeplayer-bin` or `sudo pacman -R marqueeplayer`,
+  depending on which package you installed. Your library and settings stay in your home folder.
 - **macOS**: turn off Open at login if on, move the app to the Trash (and the two folders under
   `~/Library` to remove your library).
 
