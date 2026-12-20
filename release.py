@@ -328,7 +328,8 @@ def publish_github(release, image, signature, digest):
         run("gh", "release", "upload", tag, signature, "--repo", REPO)
     require(state() == (release.draft, digest), "GitHub signature or draft state changed.")
     if release.draft:
-        api(f"/releases/{release.release_id}", "--method", "PATCH", "-F", "draft=false")
+        # Keep the draft attached to its signed tag when updating it through the API.
+        api(f"/releases/{release.release_id}", "--method", "PATCH", "-f", f"tag_name={tag}", "-F", "draft=false")
     require(state() == (False, digest), "Could not verify the public release. AUR push stopped.")
     print(f"Published https://github.com/{REPO}/releases/tag/{tag}", flush=True)
 

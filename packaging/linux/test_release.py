@@ -86,7 +86,7 @@ class Publication(unittest.TestCase):
         return 42, self.draft, self.signature
 
     def api(self, *args):
-        self.assertEqual(args, ("/releases/42", "--method", "PATCH", "-F", "draft=false"))
+        self.assertEqual(args, ("/releases/42", "--method", "PATCH", "-f", f"tag_name={TAG}", "-F", "draft=false"))
         self.assertTrue(self.draft and self.signature)
         self.draft = False
         self.events.append("publish")
