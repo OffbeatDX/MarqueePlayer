@@ -50,8 +50,12 @@ title, only in brackets). Each artist in a credit links to their page.
 
 **One name, one artist.** Names differing only in case, spacing or Unicode form are one;
 accents are not ignored ("Sigur Ros" and "Sigur Rós" stay two; search finds both). A
-MusicBrainz artist id decides when present. ARTISTSORT and ALBUMARTISTSORT sort all of an
-artist's albums.
+MusicBrainz artist id decides when present. Credits without an id join the artist of that
+name when only one id matches. ARTISTSORT and ALBUMARTISTSORT sort all of an artist's albums.
+
+If a compilation names a specific album artist but still carries the MusicBrainz id for
+"Various Artists", the player ignores that id and any matching "Various Artists" sort name.
+It uses the album artist you tagged and leaves the files untouched.
 
 **Which album a track is on.** The MusicBrainz release id; otherwise album artist, title and
 folder (disc subfolders such as "CD1" or "Disc 2" join their album).

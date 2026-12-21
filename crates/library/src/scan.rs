@@ -1244,8 +1244,10 @@ pub(crate) fn album_values(tx: &Connection, id: i64, touched: &mut Touched) -> r
         .unwrap_or_else(|| if local { Path::new(&folder).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default() } else { String::new() });
     let members: Vec<&group::Member> = tracks.iter().map(|t| &t.member).collect();
     let by = group::decide_one(&members);
+    let mut sort = None;
     let (artist, credits): (String, Vec<Credit>) = match &by {
         group::By::Explicit(norm) => {
+            sort = exact(|t| &t.album_artist_sort);
             let pick = names::most_common(tracks.iter().filter(|t| t.album_artist.as_deref().map(names::norm).as_ref() == Some(norm)), |t| t.album_artist.clone())
                 .or_else(|| tracks.iter().find(|t| t.album_artist.is_some()));
             match pick.and_then(|t| t.album_artist.clone().map(|a| (a, t.album_artist_mbids.clone()))) {
@@ -1254,7 +1256,13 @@ pub(crate) fn album_values(tx: &Connection, id: i64, touched: &mut Touched) -> r
                     let ids: Vec<&str> = ids.as_deref().map(|s| s.split(';').collect()).unwrap_or_default();
                     if ids.len() == credits.len() {
                         for (c, id) in credits.iter_mut().zip(ids) {
-                            c.mbid = Some(id.to_owned());
+                            // A compilation retagged with a named album artist can still carry
+                            // the shared id and sort name. Keep the other credits paired by position.
+                            if id.eq_ignore_ascii_case(names::VARIOUS_ARTISTS_MBID) && !names::is_various(&c.name) {
+                                sort = sort.filter(|s| !names::is_various(s));
+                            } else {
+                                c.mbid = Some(id.to_owned());
+                            }
                         }
                     }
                     (a, credits)
@@ -1275,10 +1283,6 @@ pub(crate) fn album_values(tx: &Connection, id: i64, touched: &mut Touched) -> r
             let a = tagged.unwrap_or_else(|| names::VARIOUS_ARTISTS.to_owned());
             (a.clone(), vec![Credit::new(&a, false)])
         }
-    };
-    let sort = match by {
-        group::By::Explicit(_) => exact(|t| &t.album_artist_sort),
-        _ => None,
     };
     let date = album_date(tracks.iter().filter_map(|t| t.date.as_deref()));
     let original = album_date(tracks.iter().filter_map(|t| t.original_date.as_deref()));
@@ -2088,6 +2092,45 @@ mod tests {
         }
 
         use ItemKey as K;
+
+        #[test]
+        fn various_artists_id_does_not_override_named_album_artists() {
+            let mut lib = Lib::new("various-id");
+            let va = "89ad4ac3-39f7-470e-963a-56509c546377";
+            for (title, artist, id, sort) in [
+                ("First", "Glass Owls", "owls", ""),
+                ("Second", "Glass Owls", "", ""),
+                ("Third", "Glass Owls", va, "Various Artists"),
+                ("Fourth", "The Foxes", va, "Foxes, The"),
+                ("Mix", "VA", va, ""),
+            ] {
+                let mut tags = vec![(K::AlbumTitle, title), (K::AlbumArtist, artist), (K::TrackArtist, "Guest")];
+                if !id.is_empty() {
+                    tags.push((K::MusicBrainzReleaseArtistId, id));
+                }
+                if !sort.is_empty() {
+                    tags.push((K::AlbumArtistSortOrder, sort));
+                }
+                lib.tagged(&format!("{title}/1.wav"), &tags);
+            }
+            lib.scan();
+            assert_eq!(lib.artist_page("mb:owls").0, ["First", "Second", "Third"]);
+            assert_eq!(lib.artist_page("The Foxes").0, ["Fourth"]);
+            assert_eq!(lib.album_of("Mix/1.wav"), ("Mix".into(), "VA".into(), true));
+            let sort = |title: &str| -> Option<String> {
+                lib.conn.query_row("SELECT sort_artist FROM albums WHERE title = ?1", [title], |r| r.get(0)).unwrap()
+            };
+            assert_eq!(sort("Third"), None);
+            assert_eq!(sort("Fourth").as_deref(), Some("Foxes, The"));
+
+            // A second real id still makes unidentified credits ambiguous.
+            lib.tagged("Other/1.wav", &[(K::AlbumTitle, "Other"), (K::AlbumArtist, "Glass Owls"), (K::MusicBrainzReleaseArtistId, "other")]);
+            lib.scan();
+            assert_eq!(lib.artist_page("mb:owls").0, ["First"]);
+            assert_eq!(lib.artist_page("mb:other").0, ["Other"]);
+            assert_eq!(lib.artist_page("n:glass owls").0, ["Second", "Third"]);
+            lib.assert_no_orphans();
+        }
 
         #[test]
         fn a_compilation_without_an_album_artist_is_one_album() {

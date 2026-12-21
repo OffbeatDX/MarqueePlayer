@@ -202,6 +202,9 @@ pub fn is_various(name: &str) -> bool {
 /// The name a compilation is listed under.
 pub const VARIOUS_ARTISTS: &str = "Various Artists";
 
+/// MusicBrainz's shared artist for compilations.
+pub(crate) const VARIOUS_ARTISTS_MBID: &str = "89ad4ac3-39f7-470e-963a-56509c546377";
+
 /// What a file name says when the tags do not: (disc, track, title).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct FromName {

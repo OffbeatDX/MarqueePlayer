@@ -11,7 +11,7 @@ use std::path::Path;
 use rusqlite::{Connection, params};
 
 /// The schema this build writes (`PRAGMA user_version`); Settings > About shows it.
-pub const SCHEMA_VERSION: i64 = 14;
+pub const SCHEMA_VERSION: i64 = 15;
 
 const SCHEMA_V1: &str = r#"
 CREATE TABLE albums (
@@ -432,6 +432,19 @@ DROP INDEX plays_time;
 CREATE INDEX plays_exact ON plays(played_at) WHERE listened_ms IS NOT NULL;
 "#;
 
+/// Schema 15: rebuild credits carrying the shared Various Artists id from cached tags.
+/// Resolving the affected names also rejoins albums without ids to their sole named artist.
+fn fill_v15(conn: &Connection) -> rusqlite::Result<()> {
+    let albums = conn.prepare("SELECT DISTINCT album_id FROM album_artists WHERE mbid = ?1 COLLATE NOCASE")?
+        .query_map([crate::names::VARIOUS_ARTISTS_MBID], |r| r.get::<_, i64>(0))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let mut touched = crate::relations::Touched::default();
+    for id in albums {
+        crate::scan::album_values(conn, id, &mut touched)?;
+    }
+    crate::relations::resolve(conn, &mut touched)
+}
+
 /// Schema 4: the play queue, so a restart resumes where it left off (`session.rs`).
 /// Only adds tables; nothing existing changes.
 /// - `queue_items`: the queue in order. `original` is the item's place in the order from
@@ -722,7 +735,7 @@ pub(crate) fn migrate_to(conn: &Connection, target: i64) -> rusqlite::Result<()>
     }
     // Each step's SQL, and what it fills in Rust in the same transaction.
     type Fill = fn(&Connection) -> rusqlite::Result<()>;
-    let steps: [(&str, Option<Fill>); 14] = [
+    let steps: [(&str, Option<Fill>); SCHEMA_VERSION as usize] = [
         (SCHEMA_V1, None),
         (SCHEMA_V2, None),
         (SCHEMA_V3, None),
@@ -737,6 +750,7 @@ pub(crate) fn migrate_to(conn: &Connection, target: i64) -> rusqlite::Result<()>
         (SCHEMA_V12, None),
         (SCHEMA_V13, None),
         (SCHEMA_V14, None),
+        ("", Some(fill_v15)),
     ];
     for (i, (sql, fill)) in steps.iter().enumerate() {
         let to = i as i64 + 1;
@@ -1825,6 +1839,34 @@ mod tests {
         for ext in ["", "-wal", "-shm"] {
             let _ = std::fs::remove_file(format!("{}{ext}", path.display()));
         }
+    }
+
+    #[test]
+    fn schema_14_repairs_various_artists_credits_from_cached_tags() {
+        let conn = Connection::open_in_memory().unwrap();
+        migrate_to(&conn, 14).unwrap();
+        let va = crate::names::VARIOUS_ARTISTS_MBID;
+        conn.execute_batch(&format!(
+            "INSERT INTO albums (id, key, title, album_artist, folder, added_at) VALUES
+                (1, 'a', 'First', 'Owls', 'A', 1), (2, 'b', 'Second', 'Owls', 'B', 2), (3, 'c', 'Third', 'Owls; Foxes', 'C', 3);
+             INSERT INTO tracks (id, path, album_id, title, artist, duration, mtime, size, added_at)
+                SELECT id, folder || '/1.flac', id, title, 'Guest', 10, 0, 0, added_at FROM albums;
+             INSERT INTO track_tags (track_id, album_title, album_artist, album_artist_mbids)
+                VALUES (1, 'First', 'Owls', 'owls'), (2, 'Second', 'Owls', NULL), (3, 'Third', 'Owls; Foxes', '{va};foxes');
+             INSERT INTO artists (id, key, norm, name) VALUES
+                (1, 'mb:owls', 'owls', 'Owls'), (2, 'n:owls', 'owls', 'Owls'), (3, 'mb:{va}', 'owls', 'Owls'), (4, 'mb:foxes', 'foxes', 'Foxes');
+             INSERT INTO album_artists (album_id, position, artist_id, name, norm, mbid) VALUES
+                (1, 0, 1, 'Owls', 'owls', 'owls'), (2, 0, 2, 'Owls', 'owls', NULL),
+                (3, 0, 3, 'Owls', 'owls', '{va}'), (3, 1, 4, 'Foxes', 'foxes', 'foxes');"
+        )).unwrap();
+
+        migrate(&conn).unwrap();
+        assert_eq!(crate::query::artist_albums(&conn, 1).unwrap().0.len(), 3);
+        let credits = crate::query::album_artist_refs(&conn, 3).unwrap();
+        assert_eq!(credits.iter().map(|a| a.key.as_str()).collect::<Vec<_>>(), ["mb:owls", "mb:foxes"]);
+        assert_eq!(conn.query_row("SELECT COUNT(*) FROM artists", [], |r| r.get::<_, i64>(0)).unwrap(), 2);
+        let raw: String = conn.query_row("SELECT album_artist_mbids FROM track_tags WHERE track_id = 3", [], |r| r.get(0)).unwrap();
+        assert_eq!(raw, format!("{va};foxes"));
     }
 
     /// A step that fails leaves the database as it was, at the version before it.
