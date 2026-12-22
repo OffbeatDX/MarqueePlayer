@@ -77,14 +77,22 @@ fn picker(app: &AppWindow) -> String {
     format!("open {}, title {:?}, {} items {:?}, highlight {}, filter {:?}", p.get_open(), p.get_title().to_string(), p.get_items().row_count(), items, p.get_highlight(), p.get_filter().to_string())
 }
 
-/// Where row `i` of the open list is (as `SmartPicker` lays it out: under its control).
+/// Where row `i` of the open list is, as `SmartPicker` lays it out: under its control, or over
+/// it where the window has more room there, and scrolled to the highlighted row.
 fn picker_row(app: &AppWindow, i: usize) -> (f32, f32) {
     let p = app.global::<Picker>();
-    let w = app.window().size().to_logical(app.window().scale_factor()).width;
+    let window = app.window().size().to_logical(app.window().scale_factor());
     let width = 260f32.max(p.get_min_width());
-    let x = p.get_x().min(w - width - 8.0).max(8.0);
+    let x = p.get_x().min(window.width - width - 8.0).max(8.0);
     let head = if p.get_filterable() { 44.0 } else { 0.0 };
-    (x + 60.0, p.get_y() + 6.0 + head + i as f32 * 34.0 + 17.0)
+    let (below, above) = (window.height - p.get_y() - 12.0, p.get_y() - 56.0);
+    let wanted = (p.get_items().row_count() as f32 * 34.0).clamp(34.0, 340.0);
+    let up = below < wanted + head + 16.0 && above > below;
+    let room = if up { above } else { below };
+    let list = wanted.min(room - head - 16.0).max(34.0);
+    let top = if up { (p.get_y() - 44.0 - (12.0 + head + list)).max(8.0) } else { p.get_y() };
+    let scrolled = ((p.get_highlight() + 1) as f32 * 34.0 - list).max(0.0);
+    (x + 60.0, top + 6.0 + head + i as f32 * 34.0 - scrolled + 17.0)
 }
 
 fn lines() -> String {

@@ -311,13 +311,15 @@ pub fn run() {
     });
 
     // ---- a fresh upgrade: no heard times -----------------------------------------------------
-    step!(200, |st, _app, r| {
+    step!(200, |st, app, r| {
         let n = fill_plays(st, 6000, 3 * 365, 22, false, 0x5eed);
         line(r, format!("[estimated] {n} plays over three years, none with a heard time"));
         // Favourites, a year ago; those not played since are forgotten.
         let ago = library::db::now() - 400 * 86_400;
         let _ = st.db.execute("INSERT OR IGNORE INTO favourite_tracks SELECT id, ?1 FROM tracks ORDER BY id DESC LIMIT 14", [ago]);
         views::go(st, Page::Listening);
+        // All time: these plays are 22 days old or more, so this month may have none of them.
+        app.global::<ListenStats>().invoke_choose_range(3);
     });
     step!(2500, |st, app, r| {
         let s = app.global::<ListenStats>();

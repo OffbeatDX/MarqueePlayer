@@ -351,8 +351,9 @@ pub fn run() {
         let scale = app.window().scale_factor();
         let (w, h) = logical(app);
         // The rows' right padding (their surface colour), down the page: the first run of
-        // about 60 px is the first shelf's row.
-        let x = w - 40.0 - 4.0;
+        // about 60 px is the first shelf's row. Past its rounded corner (8 px), which would
+        // cut the run short, and before its buttons (10 px).
+        let x = w - 40.0 - 9.0;
         let surface = app.global::<crate::Theme>().get_surface();
         let surface = [surface.red(), surface.green(), surface.blue()];
         let mut run_from = None;

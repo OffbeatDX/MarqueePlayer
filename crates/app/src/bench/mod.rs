@@ -204,6 +204,19 @@ pub fn exit_code() -> Option<i32> {
     Some(if n == 0 { 0 } else { 3 })
 }
 
+/// A key's name as the interface shows it: macOS has symbols ("⌘9"), the others words ("Ctrl+9").
+pub(crate) fn key_name(mac: &'static str, other: &'static str) -> &'static str {
+    if cfg!(target_os = "macos") { mac } else { other }
+}
+
+/// Size the window to 1920x1080 px, and larger on a scaled display (a Mac's 2x), where that
+/// would be too few logical pixels for the wide layouts: at least 1420x800 of those.
+pub(crate) fn size_wide(st: &State, app: &AppWindow) {
+    let sf = app.window().scale_factor();
+    let px = |least: f32, logical: f32| least.max((logical * sf).round()) as i32;
+    crate::platform::devwindow::resize_client(st.hwnd.get(), px(1920.0, 1420.0), px(1080.0, 800.0));
+}
+
 pub(crate) fn out_dir() -> PathBuf {
     let d = std::env::var_os("MP_BENCH_OUT").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."));
     let _ = std::fs::create_dir_all(&d);
@@ -272,6 +285,10 @@ pub(crate) fn write_report(name: &str, text: &str) {
 /// A sequence of steps, each run after a delay.
 pub(crate) type Step = (u64, Box<dyn FnOnce(&Rc<State>, &AppWindow)>);
 
+/// Run the steps in turn.
+///
+/// On macOS a key the menu bar has (Command and C, =, 0, ...) runs its action through a timer
+/// (`platform/macos/menus.rs`): press it in one step and look at what it did in the next.
 pub(crate) fn run_steps(steps: Vec<Step>) {
     let steps = Rc::new(RefCell::new(steps.into_iter()));
     fn next(steps: Rc<RefCell<std::vec::IntoIter<Step>>>) {

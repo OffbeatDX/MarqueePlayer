@@ -30,7 +30,7 @@ use std::rc::Rc;
 use slint::platform::{Key, WindowEvent};
 use slint::{ComponentHandle, Model};
 
-use crate::bench::{Step, menu_labels, out_dir, press, run_steps, snapshot, tabs, type_text, write_report};
+use crate::bench::{Step, key_name, menu_labels, out_dir, press, run_steps, size_wide, snapshot, tabs, type_text, write_report};
 use crate::state::State;
 use crate::visualizer::look::{Placement, Preset, Style, ThemeViz};
 use crate::{AppWindow, Dialog, Keys, MenuStore, Nav, Page, SettingsView, Visualizer, playback, settings, views};
@@ -313,7 +313,7 @@ pub fn run() {
     // ---- The pinned preview -------------------------------------------------------------------
     if part("pin") {
         step!(200, |st, app, _r| {
-            size_window(st, 1920, 1080);
+            size_wide(st, app);
             show(st, app, Preset::Classic, Placement::Behind);
             playback::play_tracks(st, album(st, "Night Shift"), 0);
             playback::seek(st, 6.0);
@@ -363,9 +363,9 @@ pub fn run() {
             app.invoke_focus_shortcuts();
         });
         step!(300, |_st, app, r| {
-            // The filter box, the list, the Lyrics card's More and switch, the switch, Where,
+            // The filter box, the list, the Lyrics card's switch, the switch, Where,
             // Opacity, the presets, Presets, Reset, Style, Colours, Detail...
-            tabs(app, 13);
+            tabs(app, 12);
             let v = app.global::<SettingsView>();
             check(r, "Tab moves down the column; the preview stays held", app.global::<Nav>().get_page_scroll() < 0.0 && v.get_pin_cover() > 0.0, format!("scroll {}", app.global::<Nav>().get_page_scroll()));
         });
@@ -394,7 +394,7 @@ pub fn run() {
         step!(900, |_st, app, r| check(r, "the section again: the preview runs", crate::visualizer::running().0, state(app)));
         // Wide again; the scroll on entering the section is the top.
         step!(200, |st, app, _r| {
-            size_window(st, 1920, 1080);
+            size_wide(st, app);
             app.global::<Nav>().set_page_scroll(-700.0);
             views::settings_section(st, settings::nav::EQUALIZER);
             views::settings_section(st, settings::nav::NOW_PLAYING);
@@ -412,7 +412,7 @@ pub fn run() {
         // The equalizer's curve, pinned the same way: beside the column, then held at the top
         // of a narrow one while its bands scroll under it.
         step!(200, |st, app, _r| {
-            size_window(st, 1920, 1080);
+            size_wide(st, app);
             crate::eq::choose(st, "Bass boost");
             crate::eq::set_mode(st, true);
             app.global::<Nav>().set_page_scroll(0.0);
@@ -487,7 +487,7 @@ pub fn run() {
             views::settings_section(st, settings::nav::KEYS);
             let rows = app.global::<Keys>().get_rows();
             let row = (0..rows.row_count()).filter_map(|i| rows.row_data(i)).find(|k| k.what.contains("Where the visualizer shows"));
-            check(r, "Settings > Keys lists it, Shift+V", row.as_ref().is_some_and(|k| k.key0 == "Shift+V"), format!("{:?}", row.map(|k| (k.what, k.key0))));
+            check(r, "Settings > Keys lists it, Shift+V", row.as_ref().is_some_and(|k| k.key0 == key_name("⇧V", "Shift+V")), format!("{:?}", row.map(|k| (k.what, k.key0))));
             let hits: Vec<String> = settings::nav::find("where the visualizer shows").into_iter().map(|h| h.label).collect();
             check(r, "and Find a setting finds it", hits.iter().any(|h| h.starts_with("Where the visualizer shows")), format!("{hits:?}"));
         });
@@ -518,9 +518,9 @@ pub fn run() {
         });
         step!(600, |st, app, r| {
             let before = look(st);
-            // The filter box, the list, the Lyrics card's More and switch, the switch, Where,
+            // The filter box, the list, the Lyrics card's switch, the switch, Where,
             // Opacity; Left: 5% down.
-            tabs(app, 7);
+            tabs(app, 6);
             press(app, Key::LeftArrow, &[]);
             press(app, Key::LeftArrow, &[]);
             let after = look(st);
@@ -588,9 +588,9 @@ pub fn run() {
         // Save as, by the keyboard: Tab to Presets, Enter, Enter on "Save as preset…", the
         // name typed over the one offered, Enter.
         step!(600, |_st, app, _r| {
-            // The filter box, the list, the Lyrics card's More and switch, the switch, Where,
+            // The filter box, the list, the Lyrics card's switch, the switch, Where,
             // Opacity, the presets, Presets.
-            tabs(app, 9);
+            tabs(app, 8);
             press(app, Key::Return, &[]);
         });
         step!(400, |_st, app, r| {
@@ -669,6 +669,8 @@ pub fn run() {
             crate::explorer::bench_set_clipboard(None);
             app.invoke_focus_shortcuts();
             chord(app, Key::Control, "c");
+        });
+        step!(300, |_st, _app, r| {
             check(r, "Ctrl+C on the page copies it too", clip().starts_with("MarqueeViz/1 name=\"Halo at night\""), clip());
         });
         // Paste the same: it is that preset already ("Use it").

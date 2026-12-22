@@ -322,14 +322,8 @@ pub fn run() {
         let c1 = m.get_cursor();
         check(r, "Down moves the cursor over the rows (headings skipped)", c1 > c0 && view::lines()[c1 as usize].selectable(), format!("{c0} -> {c1} ({:?})", view::lines().get(c1 as usize).map(|l| l.label.clone())));
         snapshot(app, "m-keys-01-cursor");
-        // Ctrl+C on the row: the clipboard has its value.
-        let want = view::lines()[c1 as usize].copy.clone();
-        press(app, Key::Control, &[]);
-        type_text(app, "c");
-        press(app, Key::Control, &[]);
-        let ctrl_c_ok = clipboard().as_deref() == Some(want.as_str());
-        // Slint delivers Ctrl+C as the letter with the control modifier only when the key is
-        // held: send the chord the way the keyboard does.
+        // Ctrl+C on the row. Slint delivers it as the letter with the control modifier only
+        // when the key is held: send the chord the way the keyboard does.
         {
             use slint::platform::WindowEvent;
             let w = app.window();
@@ -338,8 +332,13 @@ pub fn run() {
             w.dispatch_event(WindowEvent::KeyReleased { text: "c".into() });
             w.dispatch_event(WindowEvent::KeyReleased { text: Key::Control.into() });
         }
+    });
+    step!(300, |_st, app, r| {
+        // The clipboard has the row's value.
+        let m = app.global::<Meta>();
+        let want = view::lines()[m.get_cursor() as usize].copy.clone();
         let clip = clipboard();
-        check(r, "Ctrl+C copies the row's value", ctrl_c_ok || clip.as_deref() == Some(want.as_str()), format!("want {want:?}, clipboard {clip:?}; flash {:?}", m.get_flash().to_string()));
+        check(r, "Ctrl+C copies the row's value", clip.as_deref() == Some(want.as_str()), format!("want {want:?}, clipboard {clip:?}; flash {:?}", m.get_flash().to_string()));
         snapshot(app, "m-keys-02-copied");
     });
     step!(500, |_st, app, r| {

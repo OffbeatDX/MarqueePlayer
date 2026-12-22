@@ -450,9 +450,9 @@ pub fn run() {
             views::settings_section(st, settings::nav::NOW_PLAYING);
             app.invoke_focus_shortcuts();
         });
-        // The filter box, the section list, the Lyrics card's More and switch, the switch,
+        // The filter box, the section list, the Lyrics card's switch, the switch,
         // Where, Opacity, the presets.
-        step!(300, |_st, app, _r| tabs(app, 8));
+        step!(300, |_st, app, _r| tabs(app, 7));
         step!(300, |st, app, r| {
             snapshot(app, "vs-settings-keys-presets");
             press(app, slint::platform::Key::RightArrow, &[]);

@@ -184,10 +184,12 @@ pub fn run() {
         let back = formats::read(&text, None);
         check(r, "and it reads back as the same setting", back.as_ref().is_ok_and(|p| p.bands.len() == 10 && p.preamp == Some(Preamp::Auto)), format!("{:?}", back.map(|p| p.format)));
     });
-    step!(300, |_st, app, r| {
+    step!(300, |_st, app, _r| {
         crate::explorer::bench_set_clipboard(None);
         app.invoke_focus_shortcuts();
         ctrl(app, "c");
+    });
+    step!(300, |_st, _app, r| {
         check(r, "Ctrl+C on the page copies too", clip().starts_with("# Marquee Player equalizer preset: Bass boost"), clip().lines().next().unwrap_or_default().to_owned());
     });
     step!(300, |_st, app, r| {
@@ -342,7 +344,7 @@ pub fn run() {
         let before = setting(st);
         app.global::<Actions>().invoke_eq_mode(0);
         let note = app.global::<Equalizer>().get_graphic_note().to_string();
-        check(r, "Graphic: the sliders shown, the bands kept, why said", app.global::<Equalizer>().get_graphic() && before == setting(st) && note.contains("8 bands") && note.contains("low-pass") && note.contains("Nothing changes"), note);
+        check(r, "Graphic: the sliders shown, the bands kept, why said", app.global::<Equalizer>().get_graphic() && before == setting(st) && note.contains("8 bands") && note.contains("low-pass") && note.contains("the sliders show the closest they come"), note);
     });
     shots(&mut steps, "p-07-graphic-note");
     step!(300, |_st, app, _r| app.global::<Actions>().invoke_eq_mode(1));

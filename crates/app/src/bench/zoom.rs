@@ -37,7 +37,7 @@ use std::time::Duration;
 use slint::platform::{Key, PointerEventButton, WindowEvent};
 use slint::{ComponentHandle, LogicalPosition, Model};
 
-use crate::bench::{Step, run_steps, snapshot, write_report};
+use crate::bench::{Step, key_name, run_steps, snapshot, write_report};
 use crate::keys::map::Action;
 use crate::state::{self, State};
 use crate::zoom::Touch;
@@ -147,9 +147,12 @@ fn release_at(app: &AppWindow, x: f32, y: f32) {
     app.window().dispatch_event(WindowEvent::PointerExited);
 }
 
-/// The pill's Back button (chrome.slint, NavPill: 12 px in, 14 down, its second 32 px button
-/// after 4 px), with the sidebar not pinned.
-const BACK: (f32, f32) = (12.0 + 4.0 + 32.0 + 16.0, 14.0 + 4.0 + 16.0);
+/// The middle of the Back button (chrome.slint, NavPill: its second button; 32 px wide after
+/// 4 px, or on macOS, flat in the title bar's row, 28 px with 2 between).
+fn back(app: &AppWindow) -> (f32, f32) {
+    let x = if app.global::<Chrome>().get_native_caption() { 28.0 + 2.0 + 14.0 } else { 4.0 + 32.0 + 16.0 };
+    (app.get_pill_x() + x, app.get_pill_y() + app.get_pill_height() / 2.0)
+}
 
 pub fn run() {
     let r: Report = Rc::default();
@@ -232,25 +235,29 @@ pub fn run() {
         ("-", false, 110, "Ctrl+- again"),
         ("0", false, 100, "Ctrl+0"),
     ] {
-        step!(400, move |st, app, r| {
-            chord(app, text, shift);
+        step!(200, move |_st, app, _r| chord(app, text, shift));
+        step!(200, move |st, app, r| {
             zoom_is(r, st, app, &format!("{what}: {want}%"), want);
             pill_says(r, app, want);
         });
     }
     // At the limits it stays.
-    step!(400, |st, app, r| {
+    step!(400, |_st, app, _r| {
         for _ in 0..12 {
             chord(app, "=", false);
         }
+    });
+    step!(300, |st, app, r| {
         zoom_is(r, st, app, "Ctrl+= past the top: 200%", 200);
         for _ in 0..12 {
             chord(app, "-", false);
         }
+    });
+    step!(300, |st, app, r| {
         zoom_is(r, st, app, "Ctrl+- past the bottom: 70%", 70);
         chord(app, "0", false);
-        zoom_is(r, st, app, "and Ctrl+0: 100%", 100);
     });
+    step!(300, |st, app, r| zoom_is(r, st, app, "and Ctrl+0: 100%", 100));
 
     // ---- Settings > Keys: after the lyrics keys, remapped and reset -------------------------
     step!(400, |st, app, r| {
@@ -260,7 +267,7 @@ pub fn run() {
         let first = Action::ALL.iter().position(|a| *a == Action::ZoomIn).unwrap_or(0);
         let last: Vec<String> = (first..(first + 3).min(n)).filter_map(|i| rows.row_data(i)).map(|k| format!("{} [{}{}]", k.what, k.key0, if k.key1.is_empty() { String::new() } else { format!(" / {}", k.key1) })).collect();
         let heading = rows.row_data(first).map(|k| k.group.to_string()).unwrap_or_default();
-        let ok = n == Action::ALL.len() && last.len() == 3 && last[0].starts_with("Interface size larger") && last[0].contains("Ctrl+=") && last[0].contains("Ctrl++") && last[1].contains("Ctrl+-") && last[2].contains("Ctrl+0") && heading == "Interface size";
+        let ok = n == Action::ALL.len() && last.len() == 3 && last[0].starts_with("Interface size larger") && last[0].contains(key_name("⌘=", "Ctrl+=")) && last[0].contains(key_name("⌘+", "Ctrl++")) && last[1].contains(key_name("⌘-", "Ctrl+-")) && last[2].contains(key_name("⌘0", "Ctrl+0")) && heading == "Interface size";
         check(r, "Settings > Keys lists the three after the lyrics keys, under their heading", ok, format!("{n} rows; heading {heading:?}; {last:?}"));
         // The lyrics keys keep their rows (the cleanup bench counts on them).
         let g = rows.row_data(Action::ALL.iter().position(|a| *a == Action::LyricsEarlier).unwrap_or(0)).map(|k| k.key0.to_string()).unwrap_or_default();
@@ -271,15 +278,22 @@ pub fn run() {
         crate::keys::edit::captured(st, "9", true, false, false);
         let shown = rows.row_data(row as usize).map(|k| k.key0.to_string()).unwrap_or_default();
         let kept = st.settings.borrow().shortcuts.get("zoom_out").cloned().unwrap_or_default();
-        check(r, "zoom out remapped to Ctrl+9", shown == "Ctrl+9" && kept == ["Ctrl+9"], format!("shown {shown:?}, settings.json {kept:?}"));
+        check(r, "zoom out remapped to Ctrl+9", shown == key_name("⌘9", "Ctrl+9") && kept == ["Ctrl+9"], format!("shown {shown:?}, settings.json {kept:?}"));
         app.invoke_focus_shortcuts();
-        chord(app, "9", false);
+    });
+    // (Each in a step of its own: the menu bar has the new key a moment after the key map.)
+    step!(200, |_st, app, _r| chord(app, "9", false));
+    step!(200, |st, app, r| {
         zoom_is(r, st, app, "Ctrl+9: 90%", 90);
         chord(app, "-", false);
+    });
+    step!(200, |st, app, r| {
         zoom_is(r, st, app, "Ctrl+- no longer zooms out", 90);
+        let rows = app.global::<crate::Keys>().get_rows();
+        let row = Action::ALL.iter().position(|a| *a == Action::ZoomOut).unwrap_or(0) as i32;
         crate::keys::edit::reset(st, row);
         let shown = rows.row_data(row as usize).map(|k| k.key0.to_string()).unwrap_or_default();
-        check(r, "and reset to Ctrl+-", shown == "Ctrl+-" && !st.settings.borrow().shortcuts.contains_key("zoom_out"), format!("shown {shown:?}"));
+        check(r, "and reset to Ctrl+-", shown == key_name("⌘-", "Ctrl+-") && !st.settings.borrow().shortcuts.contains_key("zoom_out"), format!("shown {shown:?}"));
         chord(app, "0", false);
     });
 
@@ -334,8 +348,9 @@ pub fn run() {
         views::go(st, Page::Albums);
     });
     step!(900, |_st, app, r| {
-        press_at(app, BACK.0, BACK.1);
-        release_at(app, BACK.0, BACK.1);
+        let back = back(app);
+        press_at(app, back.0, back.1);
+        release_at(app, back.0, back.1);
         let page = app.global::<Nav>().get_page();
         check(r, "without a pinch, a press and release on Back goes back", page == Page::Home, format!("{page:?}"));
     });
@@ -343,9 +358,10 @@ pub fn run() {
     step!(900, |st, app, r| {
         // Finger 1 on Back: the handler leaves it to Slint, which presses Back (done here
         // as Slint's touch handling would).
-        let f1 = phys(app, BACK.0, BACK.1);
+        let back = back(app);
+        let f1 = phys(app, back.0, back.1);
         let took = crate::zoom::touch(app, 1, Touch::Started, f1);
-        press_at(app, BACK.0, BACK.1);
+        press_at(app, back.0, back.1);
         check(r, "pinch: the first finger is the page's", !took, format!("taken {took}"));
         // Finger 2, 300 px to the right: the pinch is on, the press undone.
         let f2 = (f1.0 + 300.0, f1.1 + 100.0);
@@ -371,7 +387,7 @@ pub fn run() {
         );
         // Finger 1 lifts: Slint hears it (and releases where the press was): no click.
         let took = crate::zoom::touch(app, 1, Touch::Ended, f1);
-        release_at(app, BACK.0, BACK.1);
+        release_at(app, back.0, back.1);
         check(r, "pinch: the first finger's end is Slint's", !took, format!("taken {took}"));
         let took = crate::zoom::touch(app, 2, Touch::Moved, (f2.0 + 40.0, f2.1));
         check(r, "pinch: the last finger's moves are not", took, format!("taken {took}"));
