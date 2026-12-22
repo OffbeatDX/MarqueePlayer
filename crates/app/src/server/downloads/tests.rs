@@ -77,7 +77,7 @@ fn long_names_are_cut_between_letters() {
     let file = dir.join(&path);
     fs::create_dir_all(file.parent().unwrap()).unwrap();
     fs::write(&file, "x").unwrap();
-    fs::write(vacant(&file, 5).unwrap().0, "x").unwrap();
+    fs::write(vacant(&file, 5, &nobodys).unwrap().0, "x").unwrap();
     fs::remove_dir_all(&dir).unwrap();
 }
 
@@ -87,6 +87,11 @@ fn the_record_follows_its_folder_to_another_drive() {
     assert_eq!(moved(Path::new("/old/Music"), &moves), Path::new("/new/Music"));
     assert_eq!(moved(Path::new("/old/Music/A/1.flac"), &moves), Path::new("/new/Music/A/1.flac"));
     assert_eq!(moved(Path::new("/old/Musical/1.flac"), &moves), Path::new("/old/Musical/1.flac"));
+}
+
+/// No path is another song's.
+fn nobodys(_: &Path) -> io::Result<bool> {
+    Ok(false)
 }
 
 /// A second of silence in 8-bit mono, `n` telling one from another.
@@ -289,6 +294,101 @@ fn a_file_already_there_is_taken_and_is_not_a_download() {
     assert!(!f.tracks()[0].is_remote());
 }
 
+/// The server's spelling differs from the disk's: one file where the disk ignores case, whose row
+/// the library may have already, and another file elsewhere.
+#[test]
+fn a_file_already_there_is_known_as_the_disk_spells_it() {
+    let mut f = Fixture::new("spelled", 1);
+    let spelled = f.music().join("ann/NIGHT/01 song 1.wav");
+    fs::create_dir_all(spelled.parent().unwrap()).unwrap();
+    fs::write(&spelled, wav(1)).unwrap();
+    let one_file = f.file(1).exists();
+    let done = f.run(&f.work());
+    assert_eq!(done.files, [if one_file { spelled.clone() } else { f.file(1) }]);
+    assert_eq!((f.mock.streams().is_empty(), f.recorded()), (one_file, usize::from(!one_file)));
+    if one_file {
+        assert_eq!(Path::new(&f.tracks()[0].path), spelled);
+        f.scan();
+        assert_eq!((f.tracks().len(), f.albums()), (1, 1), "one row for one file");
+    }
+}
+
+/// Two songs the server calls the same, of the same size: each has a file of its own.
+#[test]
+fn a_file_that_is_another_songs_is_not_taken() {
+    let twins = |name: &str| {
+        let mut f = Fixture::new(name, 2);
+        let mut second = wav(1);
+        *second.last_mut().unwrap() = 0x81;
+        f.mock.add("s2", second.clone(), "audio/wav");
+        (f.album.songs[1].path, f.album.songs[1].size) = (f.album.songs[0].path.clone(), second.len() as i64);
+        sync(&mut f.conn, &f.album);
+        let other = f.file(1).with_file_name("01 Song 1 (2).wav");
+        (f, other, second)
+    };
+    let (f, other, second) = twins("twins");
+    let done = f.run(&f.work());
+    assert_eq!((&done.files, &done.error), (&vec![f.file(1), other.clone()], &None));
+    assert_eq!((fs::read(f.file(1)).unwrap(), fs::read(&other).unwrap()), (wav(1), second.clone()));
+    let paths: Vec<PathBuf> = f.tracks().iter().map(|t| PathBuf::from(&t.path)).collect();
+    assert_eq!((paths, f.recorded()), (vec![f.file(1), other.clone()], 2));
+
+    // The user's own file, matched with the first song: the library alone knows.
+    let (f, other, second) = twins("twins-own");
+    fs::create_dir_all(other.parent().unwrap()).unwrap();
+    fs::write(f.file(1), wav(1)).unwrap();
+    assert_eq!(f.run(&f.work()).files, [f.file(1), other.clone()]);
+    assert_eq!((fs::read(&other).unwrap(), f.recorded()), (second, 1));
+
+    // Signed out and in again, the library knows neither: the record alone does.
+    let (mut f, other, _) = twins("twins-back");
+    f.run(&f.work());
+    remote::disconnect(&mut f.conn).unwrap();
+    f.conn.execute("DELETE FROM tracks", []).unwrap();
+    sync(&mut f.conn, &f.album);
+    let files = f.record().files().unwrap();
+    let is = |song: &str, path: &Path| claimed(&f.conn, &files, &f.music(), song, Some("test (me)"), path).unwrap();
+    assert_eq!([is("s1", &f.file(1)), is("s2", &f.file(1)), is("s1", &other), is("s2", &other)], [false, true, true, false]);
+    // A song the server has no more (its ids made anew) keeps no file from the one in its place.
+    f.conn.execute("DELETE FROM remote_songs WHERE id = 's1'", []).unwrap();
+    assert!(!is("s2", &f.file(1)));
+}
+
+/// A link in the download folder leads out of it; one the download folder is reached by does not.
+#[cfg(unix)]
+#[test]
+fn a_linked_folder_is_not_followed_out_of_the_download_folder() {
+    use std::os::unix::fs::symlink;
+    let refused = |r: io::Result<()>| assert_eq!(r.unwrap_err().kind(), io::ErrorKind::PermissionDenied);
+    let f = Fixture::new("linked", 2);
+    let outside = f.dir.join("outside");
+    fs::create_dir_all(outside.join("Night")).unwrap();
+    symlink(&outside, f.music().join("Ann")).unwrap();
+    let done = f.run(&f.work());
+    assert!(done.files.is_empty() && done.error.as_deref().is_some_and(|e| e.contains("symbolic link")), "{done:?}");
+    assert!(f.mock.streams().is_empty(), "nor fetched for it");
+    refused(create_folders(&f.music(), &f.music().join("Ann/New")).map(drop));
+    refused(write_cover(&f.work(), &f.music().join("Ann/Night/cover.jpg"), JPEG));
+    refused(inside(&outside, &f.music()));
+    assert_eq!((listed(&outside).unwrap(), listed(&outside.join("Night")).unwrap()), (vec![outside.join("Night")], vec![]));
+
+    // Downloaded, then moved away with a link in its place: not deleted there.
+    fs::remove_file(f.music().join("Ann")).unwrap();
+    assert_eq!(f.run(&f.work()).files.len(), 2);
+    let away = f.dir.join("moved");
+    fs::rename(f.music().join("Ann"), &away).unwrap();
+    symlink(&away, f.music().join("Ann")).unwrap();
+    assert_eq!(f.remove(&f.files()), Ok(2));
+    assert_eq!(listed(&away.join("Night")).unwrap().len(), 2);
+
+    let f = Fixture::new("linked-root", 1);
+    let root = f.dir.join("link");
+    symlink(f.music(), &root).unwrap();
+    let done = f.run(&Work { root: root.clone(), ..f.work() });
+    assert_eq!(done.files, [root.join("Ann/Night/01 Song 1.wav")], "{done:?}");
+    assert_eq!(fs::read(f.file(1)).unwrap(), wav(1));
+}
+
 #[test]
 fn stopped_goes_on_where_it_was() {
     let mut f = Fixture::new("stop", 2);
@@ -410,16 +510,16 @@ fn nothing_that_is_there_is_written_over() {
     let (part, mut file) = Part::create(&folder).unwrap();
     file.write_all(b"downloaded").unwrap();
     drop(file);
-    assert_eq!(vacant(&want, 10).unwrap(), (want.clone(), false));
+    assert_eq!(vacant(&want, 10, &nobodys).unwrap(), (want.clone(), false));
     fs::write(&want, "the user's, just now").unwrap();
     assert_eq!(atomic::publish(&part.0, &want).unwrap_err().kind(), io::ErrorKind::AlreadyExists);
-    assert_eq!(place(&part, &want, 10).unwrap(), (folder.join("new (2).wav"), false));
+    assert_eq!(place(&part, &want, 10, &nobodys).unwrap(), (folder.join("new (2).wav"), false));
     drop(part);
     assert_eq!(fs::read(&want).unwrap(), b"the user's, just now");
     assert_eq!(fs::read(folder.join("new (2).wav")).unwrap(), b"downloaded");
     // The song itself by now: taken, and no second one made.
     let (part, _) = Part::create(&folder).unwrap();
-    assert_eq!(place(&part, &want, 10).unwrap(), (folder.join("new (2).wav"), true));
+    assert_eq!(place(&part, &want, 10, &nobodys).unwrap(), (folder.join("new (2).wav"), true));
     drop(part);
     assert!(!f.on_disk().iter().any(|p| p.contains(PART)), "{:?}", f.on_disk());
 }
@@ -450,7 +550,7 @@ fn a_copy_to_another_disk_is_whole_or_not_there() {
             fs::write(&staged, wav(1)).unwrap();
             assert_eq!(atomic::publish(&staged, &there.join("x")).unwrap_err().kind(), io::ErrorKind::CrossesDevices);
             let part = Part::bring(&staged, &there, &go).unwrap().unwrap();
-            let (to, _) = place(&part, &there.join("01.wav"), 1).unwrap();
+            let (to, _) = place(&part, &there.join("01.wav"), 1, &nobodys).unwrap();
             let read = fs::read(&to).unwrap();
             drop(part);
             let left = listed(&there).unwrap();

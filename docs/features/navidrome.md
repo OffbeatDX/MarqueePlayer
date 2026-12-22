@@ -107,6 +107,8 @@ computer, whatever the streaming quality.
   server's folder and file names, and an album without a picture gets the server's as `cover.jpg` or
   `cover.png`. A file that is there already is never written over: the download is named
   "name (2)".
+- A symbolic link or junction inside the download folder is not followed: nothing is downloaded
+  or removed through it. The download folder itself may be one.
 - **One album, before and after.** The album loses its cloud and keeps its plays, favourites and
   places in playlists and the queue. Tracks not downloaded keep the cloud.
 - Albums download one at a time. The album's page shows how many tracks are done; **Stop

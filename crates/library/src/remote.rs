@@ -1688,6 +1688,11 @@ pub fn relink<'a>(conn: &mut Connection, links: impl IntoIterator<Item = (&'a st
     Ok(n)
 }
 
+/// Whether `path` is the file of a track matched with another song than `song`.
+pub fn is_file_of_another(conn: &Connection, song: &str, path: &Path) -> rusqlite::Result<bool> {
+    conn.prepare_cached("SELECT EXISTS(SELECT 1 FROM tracks WHERE path = ?1 AND remote_id <> ?2)")?.query_row(params![path.to_string_lossy(), song], |r| r.get(0))
+}
+
 // ---- the same server under another name ------------------------------------------
 
 /// What the kept catalog holds: albums, songs.

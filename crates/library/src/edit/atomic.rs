@@ -258,8 +258,30 @@ fn rename_new(from: &Path, to: &Path) -> std::io::Result<()> {
 fn rename_new(from: &Path, to: &Path) -> std::io::Result<()> {
     use windows_sys::Win32::Storage::FileSystem::{MOVEFILE_WRITE_THROUGH, MoveFileExW};
     let (f, t) = (wide(from), wide(to));
-    // SAFETY: NUL-terminated paths that outlive the call.
-    if unsafe { MoveFileExW(f.as_ptr(), t.as_ptr(), MOVEFILE_WRITE_THROUGH) } != 0 { Ok(()) } else { Err(std::io::Error::last_os_error()) }
+    while_held(to, || {
+        // SAFETY: NUL-terminated paths that outlive the call.
+        if unsafe { MoveFileExW(f.as_ptr(), t.as_ptr(), MOVEFILE_WRITE_THROUGH) } != 0 { Ok(()) } else { Err(std::io::Error::last_os_error()) }
+    })
+}
+
+/// `rename`, tried again for a moment (0.3 s in all) while Windows says that a program holds the
+/// file: an antivirus or the search indexer looks at one just written. "Access denied" can mean
+/// that too, unless something has the name `to`. Any other error is returned at once.
+#[cfg(any(windows, test))]
+fn while_held(to: &Path, mut rename: impl FnMut() -> std::io::Result<()>) -> std::io::Result<()> {
+    const ERROR_ACCESS_DENIED: i32 = 5;
+    const ERROR_SHARING_VIOLATION: i32 = 32;
+    const ERROR_LOCK_VIOLATION: i32 = 33;
+    let free = || std::fs::symlink_metadata(to).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound);
+    for wait in [20, 40, 80, 160] {
+        match rename() {
+            Err(e) if matches!(e.raw_os_error(), Some(ERROR_SHARING_VIOLATION | ERROR_LOCK_VIOLATION)) || (e.raw_os_error() == Some(ERROR_ACCESS_DENIED) && free()) => {
+                std::thread::sleep(std::time::Duration::from_millis(wait));
+            }
+            r => return r,
+        }
+    }
+    rename()
 }
 
 #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
@@ -722,6 +744,34 @@ mod tests {
             assert!(!from.exists(), "{name}");
             assert_eq!(way(&from, &dir.join("other")).unwrap_err().kind(), std::io::ErrorKind::NotFound, "{name}");
             assert!(!dir.join("other").exists(), "{name}: no empty file stays");
+        }
+    }
+
+    /// The errors are Windows' numbers, on any system.
+    #[test]
+    fn a_file_held_for_a_moment_is_renamed_after_it() {
+        let dir = crate::testdir::TestDir::new("publish-held");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let (free, taken) = (dir.join("free"), dir.join("taken"));
+        std::fs::write(&taken, "the user's").unwrap();
+        // The error (`held` times, then none), and how often it is tried.
+        let tried = |to: &Path, error: i32, held: usize| {
+            let mut n = 0;
+            let r = while_held(to, || {
+                n += 1;
+                if n > held { Ok(()) } else { Err(std::io::Error::from_raw_os_error(error)) }
+            });
+            (r.err().and_then(|e| e.raw_os_error()), n)
+        };
+        for error in [5, 32, 33] {
+            assert_eq!(tried(&free, error, 2), (None, 3), "{error}");
+            assert_eq!(tried(&free, error, 100), (Some(error), 5), "{error}: not for ever");
+        }
+        assert_eq!(tried(&taken, 5, 100), (Some(5), 1));
+        // ERROR_NOT_SAME_DEVICE, ERROR_FILE_EXISTS, ERROR_ALREADY_EXISTS.
+        for error in [17, 80, 183] {
+            assert_eq!(tried(&free, error, 100), (Some(error), 1), "{error}");
         }
     }
 

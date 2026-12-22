@@ -49,7 +49,7 @@ use library::remote::{self, RemoteAlbum, RemoteSong};
 use library::scan::{path_key, still_there, within};
 use slint::ComponentHandle;
 
-use self::record::{Entry, Now, Record};
+use self::record::{Entry, Files, Now, Record};
 use super::provider::Client;
 use super::streaming::{self, Streamer};
 use crate::deletion::{self, Ask};
@@ -130,22 +130,40 @@ fn destination(a: &RemoteAlbum, s: &RemoteSong) -> Option<PathBuf> {
     library::scan::is_audio(&path).then_some(path)
 }
 
-/// `path`, or where another file is there already, "name (2)", "name (3)"... The flag: a file of
-/// this very size is there, and is taken for the song.
-fn vacant(path: &Path, size: u64) -> io::Result<(PathBuf, bool)> {
+/// `path`, or where another file is there already or `claimed` says it is another song's, "name
+/// (2)", "name (3)"... The flag: a file of this very size is there, and is taken for the song.
+fn vacant(path: &Path, size: u64, claimed: &dyn Fn(&Path) -> io::Result<bool>) -> io::Result<(PathBuf, bool)> {
     let stem = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
     let ext = path.extension().unwrap_or_default().to_string_lossy().into_owned();
     let mut at = path.to_path_buf();
     let mut n = 1;
     loop {
-        match fs::symlink_metadata(&at) {
-            Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok((at, false)),
+        let there = match fs::symlink_metadata(&at) {
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Some(false),
             Err(e) => return Err(e),
-            Ok(m) if m.is_file() && size > 0 && m.len() == size => return Ok((at, true)),
-            Ok(_) => {}
+            Ok(m) => (m.is_file() && size > 0 && m.len() == size).then_some(true),
+        };
+        if let Some(there) = there
+            && !claimed(&at)?
+        {
+            return Ok((at, there));
         }
         n += 1;
         at = path.with_file_name(format!("{stem} ({n}).{ext}"));
+    }
+}
+
+/// Whether `path` (under `root`) is the file of another song than `song` of `server`: a track of
+/// the library matched with that one, or its download, while the server still has it.
+fn claimed(conn: &rusqlite::Connection, files: &Files, root: &Path, song: &str, server: Option<&str>, path: &Path) -> rusqlite::Result<bool> {
+    let path = library::scan::as_on_disk(path, root);
+    if remote::is_file_of_another(conn, song, &path)? {
+        return Ok(true);
+    }
+    let Some(e) = files.get(&path).filter(|e| e.server.as_deref() == server && matches!(e.now(), Ok(Now::Ours))) else { return Ok(false) };
+    match e.song.as_deref() {
+        Some(other) if other != song => Ok(remote::song(conn, other)?.is_some()),
+        _ => Ok(false),
     }
 }
 
@@ -156,11 +174,29 @@ fn allow(path: &Path) -> io::Result<()> {
     if atomic::allowed(path) { Ok(()) } else { Err(io::Error::new(io::ErrorKind::PermissionDenied, "refused by the write guard")) }
 }
 
+/// `folder` is in `root` with no symbolic link (or junction) on the way: one leads out of the
+/// download folder, where nothing is written or deleted. `root` itself may be reached by one.
+fn inside(folder: &Path, root: &Path) -> io::Result<()> {
+    let refused = |why: String| Err(io::Error::new(io::ErrorKind::PermissionDenied, why));
+    if !within(folder, root) {
+        return refused(format!("{} is outside the download folder", folder.display()));
+    }
+    for at in folder.ancestors().take_while(|d| !within(root, d)) {
+        match fs::symlink_metadata(at) {
+            Ok(m) if m.file_type().is_symlink() => return refused(format!("{} is a symbolic link", at.display())),
+            Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
 /// `folder` made under `root`, which is not: gone, it is a drive that is away. As the disk spells
 /// it (`library::scan::as_on_disk`).
 fn create_folders(root: &Path, folder: &Path) -> io::Result<PathBuf> {
     let mut at = root.to_path_buf();
     fs::read_dir(&at)?;
+    inside(folder, root)?;
     for name in folder.strip_prefix(root).map_err(io::Error::other)? {
         at.push(name);
         if at.is_dir() {
@@ -260,10 +296,10 @@ fn listed(folder: &Path) -> io::Result<Vec<PathBuf>> {
 
 /// Give `part` its name: `want`, or the next free one, looked for again when it was taken
 /// meanwhile. The flag as `vacant`'s: the song is there by now, and `part` is not needed.
-fn place(part: &Part, want: &Path, size: u64) -> io::Result<(PathBuf, bool)> {
+fn place(part: &Part, want: &Path, size: u64, claimed: &dyn Fn(&Path) -> io::Result<bool>) -> io::Result<(PathBuf, bool)> {
     let mut tries = 0;
     loop {
-        let (to, there) = vacant(want, size)?;
+        let (to, there) = vacant(want, size, claimed)?;
         if there {
             return Ok((to, true));
         }
@@ -428,13 +464,18 @@ fn one(w: &Work, s: &Arc<Streamer>, conn: &mut rusqlite::Connection, id: i64) ->
     let size = info.size.max(0) as u64;
     let missing = |conn: &rusqlite::Connection| if away(conn, &w.root) { Err(Fault::Here(tr!("The download folder is not there: {}", w.root.display()))) } else { Ok(()) };
     missing(conn)?;
+    let want = w.root.join(to);
+    let folder = want.parent().unwrap_or(&w.root);
+    inside(folder, &w.root).map_err(|e| unwritten(&e))?;
+    let others = |conn: &rusqlite::Connection, at: &Path| -> io::Result<bool> {
+        claimed(conn, &*w.record.files()?, &w.root, &info.song_id, server.as_deref(), at).map_err(io::Error::other)
+    };
     // Downloaded before and still here (signed out since), its tags edited or not.
     let ours = w.record.files().map_err(|e| unrecorded(&e))?;
     let before = ours.iter().find(|e| e.song.as_ref() == Some(&info.song_id) && e.server == server && within(&e.path, &w.root) && matches!(e.now(), Ok(Now::Ours)));
-    let want = w.root.join(to);
     let (mut to, mut there) = match before {
-        Some(e) => (e.path.clone(), true),
-        None => vacant(&want, size).map_err(|e| unwritten(&e))?,
+        Some(e) if !others(conn, &e.path).map_err(|e| unwritten(&e))? => (e.path.clone(), true),
+        _ => vacant(&want, size, &|at| others(conn, at)).map_err(|e| unwritten(&e))?,
     };
     let mut part = None;
     if !there {
@@ -446,7 +487,7 @@ fn one(w: &Work, s: &Arc<Streamer>, conn: &mut rusqlite::Connection, id: i64) ->
         };
         // The drive may have gone meanwhile.
         missing(conn)?;
-        let folder = create_folders(&w.root, want.parent().unwrap_or(&w.root)).map_err(|e| unwritten(&e))?;
+        let folder = create_folders(&w.root, folder).map_err(|e| unwritten(&e))?;
         clean(&folder);
         to = folder.join(want.file_name().unwrap_or_default());
         part = Part::bring(&staged, &folder, &w.cancel).map_err(|e| unwritten(&e))?;
@@ -456,23 +497,31 @@ fn one(w: &Work, s: &Arc<Streamer>, conn: &mut rusqlite::Connection, id: i64) ->
     }
     // No scan while the file appears and its row changes: one that found the file first would
     // add a row for it.
-    let _writer = super::sync::writer();
+    let writer = super::sync::writer();
     // Stopped meanwhile: the folder may have left the library.
     if w.stopped() {
         return Ok(None);
     }
     if let Some(part) = part {
         let m = fs::symlink_metadata(&part.0).map_err(|e| unwritten(&e))?;
-        (to, there) = place(&part, &to, size).map_err(|e| unwritten(&e))?;
+        (to, there) = place(&part, &to, size, &|at| others(conn, at)).map_err(|e| unwritten(&e))?;
+        to = library::scan::as_on_disk(&to, &w.root);
         if !there {
-            to = library::scan::as_on_disk(&to, &w.root);
-            let entry = Entry { song: Some(info.song_id.clone()), server, ..Entry::new(to.clone(), &w.root, &m) };
+            let entry = Entry { song: Some(info.song_id.clone()), server: server.clone(), ..Entry::new(to.clone(), &w.root, &m) };
             if let Err(e) = w.record.change(|files| files.insert(entry)) {
                 // It could not be removed again: not kept.
                 let _ = fs::remove_file(&to);
                 return Err(unrecorded(&e));
             }
         }
+    } else {
+        // Another song's since it was looked at (a scan or sync meanwhile): looked for again.
+        if others(conn, &to).map_err(|e| unwritten(&e))? {
+            drop(writer);
+            return one(w, s, conn, id);
+        }
+        // The library may have it already, as the disk spells it.
+        to = library::scan::as_on_disk(&to, &w.root);
     }
     if !remote::adopt(conn, &info.song_id, &to).map_err(db)? {
         // The library has the file as a track of its own: one row with this one at the next
@@ -487,7 +536,7 @@ fn one(w: &Work, s: &Arc<Streamer>, conn: &mut rusqlite::Connection, id: i64) ->
 /// their own would lose the cover the album had from the server. Not where other music is too: it
 /// would be that music's cover as well.
 fn save_cover(w: &Work, client: &Client, cover: &str, files: &[PathBuf]) {
-    let wanted = |d: &Path| within(d, &w.root) && !within(&w.root, d) && !has_picture(d) && !has_other_music(d, files);
+    let wanted = |d: &Path| inside(d, &w.root).is_ok() && !within(&w.root, d) && !has_picture(d) && !has_other_music(d, files);
     let folders: BTreeSet<PathBuf> = files.iter().map(|f| library::scan::album_folder(f)).filter(|d| wanted(d)).collect();
     // Signed out, say: the server is not asked.
     if folders.is_empty() || w.stopped() {
@@ -516,7 +565,9 @@ fn save_cover(w: &Work, client: &Client, cover: &str, files: &[PathBuf]) {
 }
 
 fn write_cover(w: &Work, file: &Path, bytes: &[u8]) -> io::Result<()> {
-    let (part, mut f) = Part::create(file.parent().unwrap_or(&w.root))?;
+    let folder = file.parent().unwrap_or(&w.root);
+    inside(folder, &w.root)?;
+    let (part, mut f) = Part::create(folder)?;
     f.write_all(bytes)?;
     f.sync_all()?;
     drop(f);
@@ -558,7 +609,7 @@ fn remove(db: &Path, record: &Record, roots: &[PathBuf], files: &[(i64, PathBuf)
         let Some(e) = ours.get(f) else { continue };
         // Each folder it is in: the library's, and the download folder inside that.
         let there = || std::iter::once(&e.root).chain(roots).filter(|r| within(f, r)).all(|r| still_there(r, true).is_ok());
-        let now = if roots.iter().any(|r| within(f, r)) && there() { allow(f).and_then(|()| e.now()) } else { Err(io::Error::other("its folder is not there")) };
+        let now = if roots.iter().any(|r| within(f, r)) && there() { allow(f).and_then(|()| inside(f.parent().unwrap_or(f), &e.root)).and_then(|()| e.now()) } else { Err(io::Error::other("its folder is not there")) };
         let deleted = match now {
             Ok(Now::Ours) => match fs::remove_file(&e.path) {
                 Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
