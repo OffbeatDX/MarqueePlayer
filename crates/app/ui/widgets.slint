@@ -86,6 +86,9 @@ export global Icons {
     // Material Symbols "download" (outlined): a newer version is out (the navigation pill,
     // `updates.rs`). It spans 4 to 20 like Back and Forward, so it sits on their centre line.
     out property <string> download: "M12 16l-5-5 1.4-1.45 2.6 2.6V4h2v8.15l2.6-2.6L17 11l-5 5zM6 20c-.55 0-1.02-.2-1.41-.59C4.2 19.02 4 18.55 4 18v-3h2v3h12v-3h2v3c0 .55-.2 1.02-.59 1.41-.39.39-.86.59-1.41.59H6z";
+    // `download` in its two parts, the arrow moving into the tray (TextButton's `falling`).
+    out property <string> download-arrow: "M12 16l-5-5 1.4-1.45 2.6 2.6V4h2v8.15l2.6-2.6L17 11l-5 5z";
+    out property <string> download-tray: "M6 20c-.55 0-1.02-.2-1.41-.59C4.2 19.02 4 18.55 4 18v-3h2v3h12v-3h2v3c0 .55-.2 1.02-.59 1.41-.39.39-.86.59-1.41.59H6z";
     out property <string> cloud: "M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96z";
 }
 
@@ -277,6 +280,9 @@ export component RemoteMark inherits Rectangle {
 export component TextButton inherits Rectangle {
     in property <string> text;
     in property <string> glyph;
+    // Drawn over the glyph, falling into place again and again: work under way. Still under
+    // reduced motion.
+    in property <string> falling;
     in property <bool> primary;
     // Let buttons with variable labels shrink to the available space.
     in property <bool> elide;
@@ -314,12 +320,27 @@ export component TextButton inherits Rectangle {
         padding-right: 18px;
         spacing: 6px;
         alignment: center;
-        if root.glyph != "": Icon {
+        if root.glyph != "": Rectangle {
             y: (parent.height - self.height) / 2;
-            glyph: root.glyph;
             width: 18px;
             height: 18px;
-            color: root.primary ? Theme.accent-text : Theme.text;
+            Icon {
+                glyph: root.glyph;
+                width: 100%;
+                height: 100%;
+                color: root.primary ? Theme.accent-text : Theme.text;
+            }
+            if root.falling != "": Icon {
+                // Falls and shows in the first half, rests, then fades out.
+                private property <float> phase: Theme.reduced-motion ? 0.6 : mod(animation-tick() / 1300ms, 1);
+                private property <float> left: 1 - min(self.phase / 0.5, 1);
+                y: -6px * self.left * self.left;
+                width: 100%;
+                height: 100%;
+                opacity: min(self.phase / 0.25, (1 - self.phase) / 0.15, 1);
+                glyph: root.falling;
+                color: root.primary ? Theme.accent-text : Theme.text;
+            }
         }
         Text {
             text: root.text;
