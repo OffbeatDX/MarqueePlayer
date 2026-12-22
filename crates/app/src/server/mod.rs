@@ -563,6 +563,7 @@ fn finished(st: &Rc<State>, generation: u64, outcome: Outcome) {
                 });
             }
             refresh_library(st);
+            downloads::restore(st);
             sync::covers_kick();
         }
         Outcome::OtherServer(e) => {
@@ -571,6 +572,7 @@ fn finished(st: &Rc<State>, generation: u64, outcome: Outcome) {
                 c.held = Some(Hold::Other(e));
                 c.problem = None;
             });
+            downloads::stop_all(st);
             if reason.told() {
                 pill = Some(tr!("Another server's music is in the library: see Settings"));
             }
@@ -632,6 +634,7 @@ fn lost_sign_in(st: &Rc<State>) {
     let account = with(|c| c.signed_in.take().map(|s| s.account));
     libraries::restore(st);
     update_catalog_clients(st);
+    downloads::stop_all(st);
     account::remove(&account::path(&st.paths.data));
     with(|c| {
         c.pending = None;
@@ -694,7 +697,7 @@ pub fn sign_out(st: &Rc<State>) {
     }
     // The stream cache goes with the sign-in.
     libraries::restore(st);
-    downloads::stop_all();
+    downloads::stop_all(st);
     crate::server::streaming::clear_cache();
     log::info!("server: signed out; removing its music from the library");
     show(st);

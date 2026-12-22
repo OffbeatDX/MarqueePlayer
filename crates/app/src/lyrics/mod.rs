@@ -130,7 +130,7 @@ pub fn track_changed(st: &Rc<State>, track: Option<&Track>) {
         }
     });
     TRACK.with(|c| *c.borrow_mut() = track.cloned());
-    OFFSET.with(|o| o.set(OFFSETS.with(|s| s.borrow().as_ref().map_or(0, |s| track.map_or(0, |t| s.of(t))))));
+    OFFSET.with(|o| o.set(OFFSETS.with(|s| s.borrow_mut().as_mut().map_or(0, |s| track.map_or(0, |t| s.resolve(t))))));
     show(st, None);
     set_state(st, "", "");
     crate::lyrics::save::clear_notice(st);
@@ -400,13 +400,23 @@ pub fn set_offset(st: &Rc<State>, ms: i64) {
         if let Some(t) = t.borrow().as_ref() {
             OFFSETS.with(|o| {
                 if let Some(o) = o.borrow_mut().as_mut() {
-                    o.keep(t, ms);
+                    let _ = o.keep(t, ms);
                 }
             });
         }
     });
     sync_offset(st);
     tick(st, st.player.status().position);
+}
+
+/// Songs of the server downloaded, each with its file: their offsets are the files' too, and so
+/// stay when the server goes.
+pub fn downloaded<'a>(files: impl Iterator<Item = (&'a String, &'a PathBuf)>) {
+    OFFSETS.with(|o| {
+        if let Some(o) = o.borrow_mut().as_mut() {
+            let _ = o.mirror(files.map(|(song, file)| (library::remote::song_path(song), file.to_string_lossy().into_owned())));
+        }
+    });
 }
 
 fn sync_offset(st: &Rc<State>) {
@@ -471,11 +481,24 @@ impl Offsets {
         Self::keys(t).iter().map(|k| self.get(k)).find(|ms| *ms != 0).unwrap_or(0)
     }
 
-    /// Keep `ms` for `t`, under each of its names.
-    fn keep(&mut self, t: &Track, ms: i64) {
-        for k in Self::keys(t) {
-            let _ = self.set(&k, ms);
+    /// `of`, kept for its file too when only the server's song had it.
+    fn resolve(&mut self, t: &Track) -> i64 {
+        if let (false, Some(song)) = (t.is_remote(), &t.remote_id) {
+            let _ = self.mirror([(library::remote::song_path(song), t.path.clone())]);
         }
+        self.of(t)
+    }
+
+    /// The offsets of songs (the first of each pair) as their files' (the second), for files
+    /// without one. The write, as `set`'s.
+    fn mirror(&mut self, pairs: impl IntoIterator<Item = (String, String)>) -> Option<std::thread::JoinHandle<()>> {
+        let new: Vec<(String, i64)> = pairs.into_iter().map(|(song, file)| (file, self.get(&song))).filter(|(file, ms)| *ms != 0 && self.get(file) == 0).collect();
+        self.set(new)
+    }
+
+    /// Keep `ms` for `t`, under each of its names. The write, as `set`'s.
+    fn keep(&mut self, t: &Track, ms: i64) -> Option<std::thread::JoinHandle<()>> {
+        self.set(Self::keys(t).into_iter().map(|k| (k, ms)))
     }
 
     /// The names of `t`: its path, and the server's song's.
@@ -484,9 +507,12 @@ impl Offsets {
         std::iter::once(t.path.clone()).chain(song).collect()
     }
 
-    /// The write, for a test to wait on (the app does not wait).
-    fn set(&mut self, path: &str, ms: i64) -> Option<std::thread::JoinHandle<()>> {
-        let changed = if ms == 0 { self.map.remove(path).is_some() } else { self.map.insert(path.to_owned(), ms) != Some(ms) };
+    /// The write (one, however many change), for a test to wait on (the app does not wait).
+    fn set(&mut self, offsets: impl IntoIterator<Item = (String, i64)>) -> Option<std::thread::JoinHandle<()>> {
+        let mut changed = false;
+        for (path, ms) in offsets {
+            changed |= if ms == 0 { self.map.remove(&path).is_some() } else { self.map.insert(path, ms) != Some(ms) };
+        }
         if !changed {
             return None;
         }
@@ -598,18 +624,27 @@ mod tests {
         let server = Track { path: library::remote::song_path("s1"), remote_id: Some("s1".into()), ..Default::default() };
         let file = Track { path: "/music/1.flac".into(), ..server.clone() };
         let own = Track { path: "/music/2.flac".into(), ..Default::default() };
-        o.keep(&server, 500);
+        let _ = o.keep(&server, 500);
         assert_eq!((o.of(&server), o.of(&file), o.of(&own)), (500, 500, 0), "downloaded");
-        o.keep(&file, -300);
+        let _ = o.keep(&file, -300);
         assert_eq!(o.of(&server), -300, "the download removed");
-        o.keep(&file, 0);
+        let _ = o.keep(&file, 0);
         assert_eq!((o.of(&server), o.of(&file)), (0, 0));
-        o.keep(&own, 100);
+        let _ = o.keep(&own, 100);
         assert_eq!((o.of(&own), o.map.len()), (100, 1));
-        // The writes are done before the folder goes.
-        while std::fs::read(dir.join(OFFSETS_FILE)).ok().is_none_or(|b| !String::from_utf8_lossy(&b).contains("2.flac")) {
-            std::thread::sleep(std::time::Duration::from_millis(5));
-        }
+        // Set before the download: the file has it too, so it stays without the server.
+        let signed_out = Track { remote_id: None, ..file.clone() };
+        let _ = o.keep(&server, 700);
+        assert_eq!(o.of(&signed_out), 0);
+        assert_eq!(o.resolve(&file), 700);
+        assert_eq!(o.of(&signed_out), 700);
+        assert!(o.mirror([(server.path.clone(), own.path.clone())]).is_none(), "the file's own stays");
+        // One write has every name.
+        let before = OFFSETS_SEQ.load(Ordering::SeqCst);
+        o.keep(&file, 900).expect("a write").join().unwrap();
+        assert_eq!(OFFSETS_SEQ.load(Ordering::SeqCst), before + 1);
+        let written = Offsets::open(dir.join(OFFSETS_FILE));
+        assert_eq!((written.get(&file.path), written.get(&server.path), written.get(&own.path)), (900, 900, 100));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

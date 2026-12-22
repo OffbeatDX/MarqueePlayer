@@ -358,6 +358,7 @@ pub fn save(st: &Rc<State>, edits: Vec<FileEdit>, label: String, undoes: Option<
     let cancel = Arc::new(AtomicBool::new(false));
     CANCEL.with(|c| *c.borrow_mut() = Some(cancel.clone()));
     let j = journal(st);
+    let data = st.paths.data.clone();
     let total = edits.len();
     let undo = undoes.is_some();
     HANDLER.with(|h| *h.borrow_mut() = Some(Rc::new(on)));
@@ -368,7 +369,11 @@ pub fn save(st: &Rc<State>, edits: Vec<FileEdit>, label: String, undoes: Option<
             let msg = Saving::Progress { done: p.done, total: p.total, name };
             state::post(move |st| deliver(st, msg));
         };
+        // A download edited here is still one ("Remove download" deletes only what it knows).
+        let mut downloads = crate::server::downloads::unedited(&data, edits.iter().map(|e| &e.path));
         let report = edit::save_all(&edits, &j, &label, undoes, &cancel, &progress);
+        downloads.retain(|p| report.saved.iter().any(|s| s.path == *p));
+        crate::server::downloads::edited(&data, &downloads);
         let rid = report.id.clone();
         let msg = Saving::Done(Box::new(Outcome { report, total, id: rid, undo }));
         state::post(move |st| deliver(st, msg));

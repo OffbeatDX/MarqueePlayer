@@ -117,6 +117,14 @@ pub fn words(e: &subsonic::Error) -> String {
     }
 }
 
+/// Why `Streamer::fetch` has no file.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Unfetched {
+    pub why: String,
+    /// Something here (the cache cannot be written), not the server.
+    pub local: bool,
+}
+
 pub const SIGNED_OUT: &str = "signed out of the server";
 
 /// How a [`Streamer`] is set up.
@@ -317,6 +325,10 @@ impl Disk {
         let mut total = None;
         let mut validator = None;
         let path = &file.path;
+        // The caches may be deleted while the app runs.
+        if let Some(dir) = path.parent() {
+            fs::create_dir_all(dir)?;
+        }
         let kept = fs::read(sidecar).ok().and_then(|b| serde_json::from_slice::<Sidecar>(&b).ok());
         match kept {
             Some(s) if file.bitrate.is_none() && s.size > 0 && (file.expected == 0 || s.size == file.expected) => {
@@ -406,6 +418,8 @@ struct Download {
     woken: Condvar,
     /// The thread has returned (whole, failed or stopped): a new request starts another.
     ended: AtomicBool,
+    /// It failed for something here, not for the server (`Unfetched::local`).
+    local: AtomicBool,
     thread: Mutex<Option<JoinHandle<()>>>,
 }
 
@@ -424,6 +438,12 @@ enum Stop {
 }
 
 impl Download {
+    /// The feed fails: the file cannot be written.
+    fn unwritten(&self, e: &io::Error) {
+        self.local.store(true, Ordering::Release);
+        self.feed.fail(tr!("the stream cache cannot be written ({})", e));
+    }
+
     fn stopping(&self) -> bool {
         self.cancellation.lock().unwrap_or_else(|e| e.into_inner()).reason.is_some()
     }
@@ -490,7 +510,7 @@ struct Inner {
     requested: HashMap<String, CachedFile>,
     quality: Option<u32>,
     /// The words of the last failed download of each song (for the pill).
-    failures: HashMap<String, String>,
+    failures: HashMap<String, Unfetched>,
     cap: u64,
     /// Goes up when the account changes (`set_client`) and when the cache is cleared (`clear`):
     /// a clear that waited for its downloads sees by it that another session began meanwhile.
@@ -638,7 +658,7 @@ impl Streamer {
     /// Fetch the whole original file and wait for it (`downloads`, on its own thread and streamer;
     /// nothing plays from that one). `None`: `cancel` was set; what is written stays, for the
     /// next call to go on from.
-    pub fn fetch(self: &Arc<Self>, info: &StreamInfo, cancel: &AtomicBool) -> Result<Option<PathBuf>, String> {
+    pub fn fetch(self: &Arc<Self>, info: &StreamInfo, cancel: &AtomicBool) -> Result<Option<PathBuf>, Unfetched> {
         let file = CachedFile::new(&self.cfg.dir, info, None);
         self.keep(std::slice::from_ref(info), None);
         while self.lock().downloads.contains_key(&file.key) {
@@ -647,18 +667,18 @@ impl Streamer {
             }
             std::thread::sleep(Duration::from_millis(50));
         }
-        if file.whole() {
-            return Ok(Some(file.path));
-        }
         if cancel.load(Ordering::Relaxed) {
             return Ok(None);
+        }
+        if file.whole() {
+            return Ok(Some(file.path));
         }
         let g = self.lock();
         Err(match g.failures.get(&info.song_id) {
             Some(why) => why.clone(),
-            None if g.client.is_none() => Refusal::NoClient.to_string(),
+            None if g.client.is_none() => Unfetched { why: Refusal::NoClient.to_string(), local: false },
             // Whole, but not of the size listed: `whole` deleted it.
-            None => words(&subsonic::Error::NotFound(String::new())),
+            None => Unfetched { why: words(&subsonic::Error::NotFound(String::new())), local: false },
         })
     }
 
@@ -690,6 +710,7 @@ impl Streamer {
             cancellation: Mutex::default(),
             woken: Condvar::new(),
             ended: AtomicBool::new(false),
+            local: AtomicBool::new(false),
             thread: Mutex::new(None),
         });
         let (sw, dw) = (Arc::downgrade(self), Arc::downgrade(&d));
@@ -722,7 +743,7 @@ impl Streamer {
                 let why = tr!("the download could not start ({})", e);
                 // No thread will take it out (`finished`), and `fetch` waits for that.
                 g.downloads.remove(&d.file.key);
-                g.failures.insert(d.info.song_id.clone(), why.clone());
+                g.failures.insert(d.info.song_id.clone(), Unfetched { why: why.clone(), local: true });
                 d.feed.fail(why);
                 d.ended.store(true, Ordering::Release);
                 self.running.fetch_sub(1, Ordering::SeqCst);
@@ -743,7 +764,7 @@ impl Streamer {
             if current && let Some(m) = d.feed.failure()
                 && g.requested.get(&key(&d.info)).is_none_or(|f| f.key == d.file.key)
             {
-                g.failures.insert(d.info.song_id.clone(), m);
+                g.failures.insert(d.info.song_id.clone(), Unfetched { why: m, local: d.local.load(Ordering::Acquire) });
             }
             self.start_ahead(&mut g);
         }
@@ -765,7 +786,7 @@ impl Streamer {
 
     /// Why the last download of this song failed, if it did.
     pub fn failure(&self, song_id: &str) -> Option<String> {
-        self.lock().failures.get(song_id).cloned()
+        self.lock().failures.get(song_id).map(|f| f.why.clone())
     }
 
     /// The thread of one download: see the module doc.
@@ -775,7 +796,7 @@ impl Streamer {
             Ok(disk) => disk,
             Err(e) => {
                 log::warn!("stream cache: cannot write {}: {e}", d.file.path.display());
-                d.feed.fail(tr!("the stream cache cannot be written ({})", e));
+                d.unwritten(&e);
                 return;
             }
         };
@@ -802,7 +823,7 @@ impl Streamer {
                         d.feed.complete();
                         log::info!("stream: {} whole in {:.1} s ({ranges} ranges asked)", d.file.key, started.elapsed().as_secs_f64());
                     }
-                    Err(e) => d.feed.fail(tr!("the stream cache cannot be written ({})", e)),
+                    Err(e) => d.unwritten(&e),
                 }
                 return;
             }
@@ -839,7 +860,7 @@ impl Streamer {
             }
             if let Some(e) = io_err {
                 log::warn!("stream cache: writing {}: {e}", d.file.path.display());
-                d.feed.fail(tr!("the stream cache cannot be written ({})", e));
+                d.unwritten(&e);
                 return;
             }
             if let Some(m) = ended.as_ref().and_then(|e| if let Ended::Failed(m) = e { Some(m.clone()) } else { None }) {

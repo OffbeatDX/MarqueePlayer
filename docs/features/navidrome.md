@@ -104,18 +104,24 @@ computer, whatever the streaming quality.
 
 - The first download asks for a folder (**Settings > Library > Music from the server > Download
   folder** changes it). It joins your music folders if it is not in one; files keep the
-  server's folder and file names.
+  server's folder and file names, and an album without a picture gets the server's as `cover.jpg` or
+  `cover.png`. A file that is there already is never written over: the download is named
+  "name (2)".
 - **One album, before and after.** The album loses its cloud and keeps its plays, favourites and
   places in playlists and the queue. Tracks not downloaded keep the cloud.
 - Albums download one at a time. The album's page shows how many tracks are done; **Stop
   downloading** keeps the ones that are.
 - Nothing downloads by itself. When the server adds a track, or after a stop or a restart,
   **Download** fetches what is missing.
-- **Remove download** asks, then deletes the files Marquee downloaded, never others. The album
-  plays from the server again. Deleting the files yourself does the same at the next scan. With
-  the drive away nothing is removed.
+- **Remove download** asks, then deletes the files Marquee downloaded (the cover too), never
+  others: a file you put in a download's place stays, and is yours from then on. The album plays
+  from the server again. Deleting the files yourself does the same at the next scan.
+- With the drive away (the download folder gone, or empty where the library has files) nothing is
+  removed or downloaded.
 - Removing the download folder from the library stops what is downloading into it.
-- Signed out, downloaded albums stay as ordinary local music.
+- Signed out, downloaded albums stay as ordinary local music, without **Remove download**: delete
+  the files yourself, or sign in again. Once synced with the same server they are its albums'
+  downloads again.
 
 ## Streaming
 

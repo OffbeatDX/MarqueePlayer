@@ -73,6 +73,7 @@ struct Shared {
     songs: Mutex<HashMap<String, Song>>,
     mp3s: Mutex<HashMap<(String, u32), Song>>,
     lyrics: Mutex<HashMap<String, String>>,
+    covers: Mutex<HashMap<String, Vec<u8>>>,
     behaviour: Mutex<Behaviour>,
     seen: Mutex<Vec<Seen>>,
     open: AtomicUsize,
@@ -148,6 +149,11 @@ impl Mock {
     /// The server's lyrics for a song: the `structuredLyrics` array, as JSON.
     pub fn set_lyrics(&self, id: &str, structured: &str) {
         self.shared.lyrics.lock().unwrap().insert(id.to_owned(), structured.to_owned());
+    }
+
+    #[cfg(test)]
+    pub fn set_cover(&self, id: &str, bytes: &[u8]) {
+        self.shared.covers.lock().unwrap().insert(id.to_owned(), bytes.to_vec());
     }
 
     pub fn set(&self, f: impl FnOnce(&mut Behaviour)) {
@@ -282,6 +288,13 @@ fn answer(mut conn: TcpStream, s: &Shared, n: usize) {
         "getLyricsBySongId" => {
             let l = s.lyrics.lock().unwrap().get(&id).cloned().unwrap_or_else(|| "[]".into());
             reply(&mut conn, 200, "application/json", format!(r#"{{"subsonic-response":{{{ENVELOPE},"lyricsList":{{"structuredLyrics":{l}}}}}}}"#).as_bytes())
+        }
+        "getCoverArt" => {
+            let cover = s.covers.lock().unwrap().get(&id).cloned();
+            match cover {
+                Some(c) => reply(&mut conn, 200, "image/jpeg", &c),
+                None => reply(&mut conn, 404, "text/plain", b"404 page not found"),
+            }
         }
         "stream" => {
             let bitrate = match param("format").as_deref() {

@@ -4579,6 +4579,10 @@ msgstr "De verbonden server is veranderd tijdens het vernieuwen van de adressen.
 msgid "Could not start Plex sign-in. Try again."
 msgstr "Kan het inloggen bij Plex niet starten. Probeer het opnieuw."
 
+#: crates/app/src/server/downloads.rs
+msgid "the download folder cannot be written ({})"
+msgstr "er kan niet naar de downloadmap worden geschreven ({})"
+
 #: crates/app/src/server/downloads.rs crates/app/src/server/streaming.rs
 msgid "it is no longer on the server"
 msgstr "het staat niet meer op de server"
@@ -4588,8 +4592,8 @@ msgid "this kind of file cannot be played here"
 msgstr "dit soort bestand kan hier niet worden afgespeeld"
 
 #: crates/app/src/server/downloads.rs
-msgid "the download folder cannot be written ({})"
-msgstr "er kan niet naar de downloadmap worden geschreven ({})"
+msgid "The download folder is not there: {}"
+msgstr "De downloadmap is er niet: {}"
 
 #: crates/app/src/server/downloads.rs
 msgid "Choose a folder for downloaded albums"
@@ -4598,10 +4602,6 @@ msgstr "Kies een map voor gedownloade albums"
 #: crates/app/src/server/downloads.rs
 msgid "Asked for at the first download."
 msgstr "Wordt bij de eerste download gevraagd."
-
-#: crates/app/src/server/downloads.rs
-msgid "The download folder is not there: {}"
-msgstr "De downloadmap is er niet: {}"
 
 #: crates/app/src/server/downloads.rs
 msgid "Downloading {}"
@@ -5062,12 +5062,12 @@ msgid "the server failed (error {}: {})"
 msgstr "serverfout (fout {}: {})"
 
 #: crates/app/src/server/streaming.rs
-msgid "the download could not start ({})"
-msgstr "het downloaden kon niet starten ({})"
-
-#: crates/app/src/server/streaming.rs
 msgid "the stream cache cannot be written ({})"
 msgstr "de streamcache kan niet worden geschreven ({})"
+
+#: crates/app/src/server/streaming.rs
+msgid "the download could not start ({})"
+msgstr "het downloaden kon niet starten ({})"
 
 #: crates/app/src/server/streaming.rs
 msgid "the server returned an incomplete MP3"

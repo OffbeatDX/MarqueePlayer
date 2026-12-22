@@ -2018,9 +2018,10 @@ fn refresh_open_list(st: &Rc<State>, page: Page) {
 }
 
 /// The open album has another id: a scan grouped its tracks anew (an album just downloaded, its
-/// files tagged anew). The page stays with the tracks it shows. False when they are gone.
+/// files tagged anew). The page stays with the tracks it shows, the first of them still there.
+/// False when they are gone.
 fn follow_album(st: &Rc<State>) -> bool {
-    let shown = st.lists.album.get(0).and_then(|t| query::track(&st.db, t.id).ok().flatten());
+    let shown = (0..).map_while(|i| st.lists.album.get(i)).find_map(|t| query::track(&st.db, t.id).ok().flatten());
     let Some(id) = shown.map(|t| t.album_id) else { return false };
     st.history.borrow_mut().replace(Route::Album(id));
     fill_album(st, id)

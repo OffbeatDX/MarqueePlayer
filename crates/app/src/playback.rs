@@ -51,6 +51,8 @@ thread_local! {
     static QUEUE_ACTIVE: Cell<bool> = const { Cell::new(false) };
     /// How the engine was told to go into the requested next track.
     static NEXT_VIA: Cell<Transition> = const { Cell::new(Transition::Gapless) };
+    /// The path that track had then.
+    static NEXT_PATH: RefCell<String> = const { RefCell::new(String::new()) };
     /// The queue moves on by itself (a track ended or could not be played), not by a choice.
     static ADVANCING: Cell<bool> = const { Cell::new(false) };
     /// Why the last track could not be played, until one starts: the same reason twice in a
@@ -232,7 +234,9 @@ pub fn sync_next(st: &Rc<State>) {
     let next = st.queue.borrow().peek_next().cloned();
     let wanted = next.as_ref().map(|i| i.uid);
     let via = next.as_ref().map_or(Transition::Gapless, |n| transition_to(st, n));
-    if st.requested_next.get().map(|(_, uid)| uid) == wanted && wanted.is_some() && NEXT_VIA.with(Cell::get) == via {
+    // The same track may have another file by now (downloaded, or its download removed).
+    let same_file = next.as_ref().is_some_and(|n| NEXT_PATH.with(|p| *p.borrow() == n.track.path));
+    if st.requested_next.get().map(|(_, uid)| uid) == wanted && same_file && NEXT_VIA.with(Cell::get) == via {
         return;
     }
     match next {
@@ -240,6 +244,7 @@ pub fn sync_next(st: &Rc<State>) {
             Ok(req) => {
                 st.requested_next.set(Some((req.token, item.uid)));
                 NEXT_VIA.with(|v| v.set(via));
+                NEXT_PATH.with(|p| p.replace(item.track.path.clone()));
                 st.player.set_next_with(Some(req), via);
             }
             // Not handed over: the current track ends, and the queue says why when it gets there.

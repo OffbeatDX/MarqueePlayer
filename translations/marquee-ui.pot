@@ -4577,6 +4577,10 @@ msgstr ""
 msgid "Could not start Plex sign-in. Try again."
 msgstr ""
 
+#: crates/app/src/server/downloads.rs
+msgid "the download folder cannot be written ({})"
+msgstr ""
+
 #: crates/app/src/server/downloads.rs crates/app/src/server/streaming.rs
 msgid "it is no longer on the server"
 msgstr ""
@@ -4586,7 +4590,7 @@ msgid "this kind of file cannot be played here"
 msgstr ""
 
 #: crates/app/src/server/downloads.rs
-msgid "the download folder cannot be written ({})"
+msgid "The download folder is not there: {}"
 msgstr ""
 
 #: crates/app/src/server/downloads.rs
@@ -4595,10 +4599,6 @@ msgstr ""
 
 #: crates/app/src/server/downloads.rs
 msgid "Asked for at the first download."
-msgstr ""
-
-#: crates/app/src/server/downloads.rs
-msgid "The download folder is not there: {}"
 msgstr ""
 
 #: crates/app/src/server/downloads.rs
@@ -5060,11 +5060,11 @@ msgid "the server failed (error {}: {})"
 msgstr ""
 
 #: crates/app/src/server/streaming.rs
-msgid "the download could not start ({})"
+msgid "the stream cache cannot be written ({})"
 msgstr ""
 
 #: crates/app/src/server/streaming.rs
-msgid "the stream cache cannot be written ({})"
+msgid "the download could not start ({})"
 msgstr ""
 
 #: crates/app/src/server/streaming.rs

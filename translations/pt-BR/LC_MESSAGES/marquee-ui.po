@@ -4579,6 +4579,10 @@ msgstr "O servidor conectado mudou durante a atualização dos endereços. Tente
 msgid "Could not start Plex sign-in. Try again."
 msgstr "Não foi possível iniciar o login do Plex. Tente de novo."
 
+#: crates/app/src/server/downloads.rs
+msgid "the download folder cannot be written ({})"
+msgstr "não é possível gravar na pasta de downloads ({})"
+
 #: crates/app/src/server/downloads.rs crates/app/src/server/streaming.rs
 msgid "it is no longer on the server"
 msgstr "não está mais no servidor"
@@ -4588,8 +4592,8 @@ msgid "this kind of file cannot be played here"
 msgstr "este tipo de arquivo não pode ser reproduzido aqui"
 
 #: crates/app/src/server/downloads.rs
-msgid "the download folder cannot be written ({})"
-msgstr "não é possível gravar na pasta de downloads ({})"
+msgid "The download folder is not there: {}"
+msgstr "A pasta de downloads não está disponível: {}"
 
 #: crates/app/src/server/downloads.rs
 msgid "Choose a folder for downloaded albums"
@@ -4598,10 +4602,6 @@ msgstr "Escolha uma pasta para os álbuns baixados"
 #: crates/app/src/server/downloads.rs
 msgid "Asked for at the first download."
 msgstr "Será pedida no primeiro download."
-
-#: crates/app/src/server/downloads.rs
-msgid "The download folder is not there: {}"
-msgstr "A pasta de downloads não está disponível: {}"
 
 #: crates/app/src/server/downloads.rs
 msgid "Downloading {}"
@@ -5062,12 +5062,12 @@ msgid "the server failed (error {}: {})"
 msgstr "o servidor falhou (erro {}: {})"
 
 #: crates/app/src/server/streaming.rs
-msgid "the download could not start ({})"
-msgstr "o download não conseguiu começar ({})"
-
-#: crates/app/src/server/streaming.rs
 msgid "the stream cache cannot be written ({})"
 msgstr "o cache de streaming não pode ser gravado ({})"
+
+#: crates/app/src/server/streaming.rs
+msgid "the download could not start ({})"
+msgstr "o download não conseguiu começar ({})"
 
 #: crates/app/src/server/streaming.rs
 msgid "the server returned an incomplete MP3"

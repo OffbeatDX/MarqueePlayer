@@ -47,6 +47,8 @@ fn apply(st: &Rc<State>, index: usize) -> bool {
         Some(account::save_plex(&account::path(&st.paths.data), session))
     });
     let Some(saved) = result else { return false };
+    // What is being downloaded is another library's.
+    super::downloads::stop_all(st);
     if !saved {
         crate::views::flash_long(st, &tr!("Library selected, but the choice could not be saved"));
     }

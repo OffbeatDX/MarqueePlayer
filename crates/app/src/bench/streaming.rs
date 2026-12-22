@@ -141,7 +141,9 @@ fn flash(app: &AppWindow) -> String {
     app.global::<Nav>().get_flash().to_string()
 }
 
-/// Where the album is downloaded: this run's own folder.
+const MARKER: &str = ".mp-edit-fixtures";
+
+/// Where the album is downloaded: this run's own folder, deleted at its end.
 fn download_folder() -> std::path::PathBuf {
     std::env::temp_dir().join(format!("mp-stream-downloads-{}", std::process::id()))
 }
@@ -491,6 +493,8 @@ pub fn run() {
         c.mock.set(|b| b.rate = size / 3);
         let folder = download_folder();
         std::fs::create_dir_all(&folder).expect("the download folder");
+        // The write guard (`bench::install`) lets nothing be written elsewhere.
+        std::fs::write(folder.join(MARKER), b"streaming bench: what it downloads").expect("the download folder's marker");
         downloads::set_folder(st, folder);
         views::open_album(st, c.track("s-a").album_id);
         playback::play_tracks(st, vec![c.track("s-a"), c.track("s-b")], 0);
@@ -550,9 +554,8 @@ pub fn run() {
         if !back || !app.global::<AlbumPage>().get_can_download() {
             return false;
         }
-        let empty = std::fs::read_dir(download_folder()).is_ok_and(|mut d| d.next().is_none());
+        let empty = std::fs::read_dir(download_folder()).is_ok_and(|d| d.flatten().all(|e| e.file_name() == MARKER));
         c.check("removed: the same rows, no file or folder left", empty, String::new());
-        let _ = std::fs::remove_dir_all(download_folder());
         true
     }));
 
@@ -595,6 +598,8 @@ fn start(tasks: Vec<Task>) {
                     }
                     None => {
                         t.stop();
+                        // Whatever failed on the way.
+                        let _ = std::fs::remove_dir_all(download_folder());
                         let n = crate::bench::failed();
                         c.line(format!("{n} failed checks, {:.1} s", run_started.elapsed().as_secs_f64()));
                         write_report("streaming", &c.r);

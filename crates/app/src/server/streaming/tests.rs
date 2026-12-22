@@ -848,6 +848,7 @@ fn a_request_after_a_failure_is_not_given_the_failed_feed() {
         feed: Feed::new(),
         cancellation: Mutex::default(),
         woken: Condvar::new(),
+        local: AtomicBool::new(false),
         ended: AtomicBool::new(false),
         thread: Mutex::new(None),
     });

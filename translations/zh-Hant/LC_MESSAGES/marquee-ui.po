@@ -4539,6 +4539,10 @@ msgstr "重新整理位址期間，已連線的伺服器有所變更。請重試
 msgid "Could not start Plex sign-in. Try again."
 msgstr "無法開始 Plex 登入。請重試。"
 
+#: crates/app/src/server/downloads.rs
+msgid "the download folder cannot be written ({})"
+msgstr "無法寫入下載資料夾（{}）"
+
 #: crates/app/src/server/downloads.rs crates/app/src/server/streaming.rs
 msgid "it is no longer on the server"
 msgstr "已不在伺服器上"
@@ -4548,8 +4552,8 @@ msgid "this kind of file cannot be played here"
 msgstr "無法在此播放這種檔案"
 
 #: crates/app/src/server/downloads.rs
-msgid "the download folder cannot be written ({})"
-msgstr "無法寫入下載資料夾（{}）"
+msgid "The download folder is not there: {}"
+msgstr "找不到下載資料夾：{}"
 
 #: crates/app/src/server/downloads.rs
 msgid "Choose a folder for downloaded albums"
@@ -4558,10 +4562,6 @@ msgstr "選擇存放已下載專輯的資料夾"
 #: crates/app/src/server/downloads.rs
 msgid "Asked for at the first download."
 msgstr "首次下載時詢問。"
-
-#: crates/app/src/server/downloads.rs
-msgid "The download folder is not there: {}"
-msgstr "找不到下載資料夾：{}"
 
 #: crates/app/src/server/downloads.rs
 msgid "Downloading {}"
@@ -5017,12 +5017,12 @@ msgid "the server failed (error {}: {})"
 msgstr "伺服器發生錯誤（錯誤 {}：{}）"
 
 #: crates/app/src/server/streaming.rs
-msgid "the download could not start ({})"
-msgstr "下載無法開始（{}）"
-
-#: crates/app/src/server/streaming.rs
 msgid "the stream cache cannot be written ({})"
 msgstr "無法寫入串流快取（{}）"
+
+#: crates/app/src/server/streaming.rs
+msgid "the download could not start ({})"
+msgstr "下載無法開始（{}）"
 
 #: crates/app/src/server/streaming.rs
 msgid "the server returned an incomplete MP3"

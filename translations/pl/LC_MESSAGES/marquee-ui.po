@@ -4619,6 +4619,10 @@ msgstr "Połączony serwer zmienił się podczas odświeżania adresów. Spróbu
 msgid "Could not start Plex sign-in. Try again."
 msgstr "Nie udało się rozpocząć logowania do Plex. Spróbuj ponownie."
 
+#: crates/app/src/server/downloads.rs
+msgid "the download folder cannot be written ({})"
+msgstr "nie można zapisywać w folderze pobranych ({})"
+
 #: crates/app/src/server/downloads.rs crates/app/src/server/streaming.rs
 msgid "it is no longer on the server"
 msgstr "nie ma go już na serwerze"
@@ -4628,8 +4632,8 @@ msgid "this kind of file cannot be played here"
 msgstr "tego rodzaju pliku nie można tu odtworzyć"
 
 #: crates/app/src/server/downloads.rs
-msgid "the download folder cannot be written ({})"
-msgstr "nie można zapisywać w folderze pobranych ({})"
+msgid "The download folder is not there: {}"
+msgstr "Folder pobranych jest niedostępny: {}"
 
 #: crates/app/src/server/downloads.rs
 msgid "Choose a folder for downloaded albums"
@@ -4638,10 +4642,6 @@ msgstr "Wybierz folder na pobrane albumy"
 #: crates/app/src/server/downloads.rs
 msgid "Asked for at the first download."
 msgstr "Pytanie pojawi się przy pierwszym pobieraniu."
-
-#: crates/app/src/server/downloads.rs
-msgid "The download folder is not there: {}"
-msgstr "Folder pobranych jest niedostępny: {}"
 
 #: crates/app/src/server/downloads.rs
 msgid "Downloading {}"
@@ -5107,12 +5107,12 @@ msgid "the server failed (error {}: {})"
 msgstr "błąd serwera (błąd {}: {})"
 
 #: crates/app/src/server/streaming.rs
-msgid "the download could not start ({})"
-msgstr "pobieranie nie mogło się rozpocząć ({})"
-
-#: crates/app/src/server/streaming.rs
 msgid "the stream cache cannot be written ({})"
 msgstr "nie można zapisać pamięci podręcznej strumieni ({})"
+
+#: crates/app/src/server/streaming.rs
+msgid "the download could not start ({})"
+msgstr "pobieranie nie mogło się rozpocząć ({})"
 
 #: crates/app/src/server/streaming.rs
 msgid "the server returned an incomplete MP3"

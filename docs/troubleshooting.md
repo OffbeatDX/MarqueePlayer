@@ -13,6 +13,7 @@ covered by a test, a fuzz test or a bench scenario ([The bench runner](testing.m
 | The library is from a newer version | It refuses to open it and names the backup copy kept at the last update |
 | An update of the library is interrupted | Nothing is lost; it goes on at the next start |
 | `settings.json` is damaged | Only the bad settings reset (the pill names them); the old file is kept as `settings.json.bad`. `lastfm.json`, `scrobbles.json` and `navidrome.json` the same (a damaged `navidrome.json` starts signed out) |
+| `downloads.json` (the files downloaded from a server) is damaged | It is kept as `downloads.json.bad` (then `.2.bad`, ...) and a new one begun. The albums stay and play, but **Remove download** no longer knows their files: delete them yourself, or quit the app, repair the kept file and put it back as `downloads.json`. One that cannot be read is left alone, and nothing is downloaded or removed until it can be |
 | A [theme](features/theming.md#live-reload-and-troubleshooting) is damaged or missing | A bad save keeps the last good version. At startup a missing bundled copy is recreated and a broken one uses its original colours. Existing files are left alone |
 | A change cannot be written (disk full, database held) | The pill says so; a counted play is kept and written later |
 | A damaged audio file | It is reported as damaged and the queue moves on; a track cut short says "stopped early" |
