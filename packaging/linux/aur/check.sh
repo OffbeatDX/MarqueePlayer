@@ -28,6 +28,7 @@ for pkg in "${packages[@]}"; do
         appstreamcli validate --no-net "share/metainfo/$id.metainfo.xml"
         grep -Fq "<release version=\"$version\"" "share/metainfo/$id.metainfo.xml"
         test -s "share/icons/hicolor/256x256/apps/$id.png"
+        [[ share/icons/hicolor/256x256/apps/marqueeplayer.png -ef "share/icons/hicolor/256x256/apps/$id.png" ]]
         test -s share/doc/marquee-player/LICENSE.txt
         grep -Fq "Marquee Player $version: third-party notices" share/doc/marquee-player/THIRD-PARTY-NOTICES.txt
         find . -type f -o -type l | sort > "$work/$pkg.files"

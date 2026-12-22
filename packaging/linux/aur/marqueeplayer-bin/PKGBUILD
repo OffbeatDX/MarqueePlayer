@@ -41,6 +41,9 @@ package() {
                 share/icons/hicolor/*/apps/"$_id.png" share/doc/marquee-player/{README.md,LICENSE.txt,THIRD-PARTY-NOTICES.txt}; do
         install -Dm644 "$file" "$pkgdir/usr/$file"
     done
+    for file in "$pkgdir"/usr/share/icons/hicolor/*/apps/"$_id.png"; do
+        ln -s "$_id.png" "${file%/*}/marqueeplayer.png"
+    done
     if [[ $pkgver == 2026.12.19.1 ]]; then
         sed -i "/<project_license>/a\\  <url type=\"homepage\">$url</url>" "$pkgdir/usr/share/metainfo/$_id.metainfo.xml"
     fi

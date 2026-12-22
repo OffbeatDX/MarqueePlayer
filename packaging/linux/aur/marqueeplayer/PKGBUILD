@@ -66,6 +66,7 @@ package() {
     install -Dm644 "$_id.desktop" -t "$share/applications"
     for icon in icons/hicolor/*/apps/"$_id.png"; do
         install -Dm644 "$icon" "$share/$icon"
+        ln -s "$_id.png" "$share/${icon%/*}/marqueeplayer.png"
     done
     install -Dm644 "$_id.metainfo.xml" -t "$share/metainfo"
     sed -i "s|<release .*/>|<release version=\"$pkgver\" date=\"$day\" type=\"stable\"/>|" \
