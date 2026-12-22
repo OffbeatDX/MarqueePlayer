@@ -406,6 +406,10 @@ pub struct Settings {
     /// Target bitrate for new server streams. An absent value plays the original file.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub stream_bitrate_kbps: Option<u32>,
+    /// Settings > Library > Music from the server: where albums are downloaded to, in one of
+    /// `folders` (`server/downloads.rs`). None until the first download asks.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub download_folder: Option<PathBuf>,
     /// Settings > Library > Server: favourites of the server's tracks kept in step
     /// with the server, both ways (`server/write.rs`). On unless turned off.
     pub server_marks: bool,
@@ -544,6 +548,7 @@ impl Default for Settings {
             discord: DiscordSettings::default(),
             stream_cache_mb: crate::server::streaming::DEFAULT_CAP_MB,
             stream_bitrate_kbps: None,
+            download_folder: None,
             server_marks: true,
             plex_marks: false,
             plex_plays: false,

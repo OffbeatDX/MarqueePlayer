@@ -527,7 +527,7 @@ msgstr "라이브러리에서 {}을(를) 제거할까요?"
 msgid "Its tracks leave the library with their plays, favourites and playlist entries. The files stay on the disk."
 msgstr "이 폴더의 곡이 라이브러리와 플레이리스트에서 제거되고 해당 곡의 재생 기록과 즐겨찾기도 사라집니다. 파일은 디스크에 남습니다."
 
-#: crates/app/src/deletion.rs
+#: crates/app/src/deletion.rs crates/app/src/server/downloads.rs
 msgid "Remove"
 msgstr "제거"
 
@@ -548,8 +548,8 @@ msgid "Remove the server's music from the library?"
 msgstr "라이브러리에서 서버의 음악을 제거할까요?"
 
 #: crates/app/src/deletion.rs
-msgid "This removes server-only tracks and their plays, favourites and playlist entries. It also deletes downloaded tracks and plays not yet sent. Your folders' music stays."
-msgstr "서버에만 있는 곡이 라이브러리와 플레이리스트에서 제거되고 해당 곡의 재생 기록과 즐겨찾기도 사라집니다. 다운로드한 곡과 아직 보내지 않은 재생 기록도 삭제됩니다. 폴더에 있는 음악은 그대로 남습니다."
+msgid "This removes server-only tracks and their plays, favourites and playlist entries. It also clears the streaming cache and plays not yet sent. Your folders' music and downloaded albums stay."
+msgstr "서버에만 있는 곡이 라이브러리와 플레이리스트에서 제거되고 해당 곡의 재생 기록과 즐겨찾기도 사라집니다. 스트리밍 캐시와 아직 보내지 않은 재생 기록도 삭제됩니다. 폴더에 있는 음악과 다운로드한 앨범은 그대로 남습니다."
 
 #: crates/app/src/deletion.rs crates/app/ui/pages/settings/library.slint
 msgid "Sign out"
@@ -1692,6 +1692,18 @@ msgstr "대기열에 추가"
 msgid "Add to playlist"
 msgstr "플레이리스트에 추가"
 
+#: crates/app/src/menus.rs crates/app/ui/pages/album.slint
+msgid "Download"
+msgstr "다운로드"
+
+#: crates/app/src/menus.rs crates/app/ui/pages/album.slint
+msgid "Stop downloading"
+msgstr "다운로드 멈춤"
+
+#: crates/app/src/menus.rs
+msgid "Remove download…"
+msgstr "다운로드 제거…"
+
 #: crates/app/src/menus.rs
 msgid "View metadata"
 msgstr "메타데이터 보기"
@@ -2374,7 +2386,7 @@ msgstr "저장하면 이 파일은 재생 횟수, 즐겨찾기와 함께 다른 
 msgid "By its tags now, this file belongs to another album; the next scan moves it"
 msgstr "태그상 이 파일은 이제 다른 앨범에 속합니다. 다음 스캔에서 옮깁니다"
 
-#: crates/app/src/metadata/view.rs crates/app/ui/chrome.slint crates/app/ui/mini.slint
+#: crates/app/src/metadata/view.rs crates/app/src/server/downloads.rs crates/app/ui/chrome.slint crates/app/ui/mini.slint
 msgid "{} of {}"
 msgstr "{}/{}"
 
@@ -4357,7 +4369,7 @@ msgstr[0] "{}의 {n}곡을 확인할 수 없었습니다({}). 다시 읽을 수 
 msgid "No library folders."
 msgstr "라이브러리 폴더가 없습니다."
 
-#: crates/app/src/scanning.rs crates/app/src/server/mod.rs
+#: crates/app/src/scanning.rs crates/app/src/server/downloads.rs crates/app/src/server/mod.rs
 msgid "internal error ({})"
 msgstr "내부 오류({})"
 
@@ -4526,6 +4538,72 @@ msgstr "주소를 새로 고치는 동안 연결된 서버가 바뀌었습니다
 #: crates/app/src/server/browser.rs
 msgid "Could not start Plex sign-in. Try again."
 msgstr "Plex 로그인을 시작할 수 없습니다. 다시 시도하세요."
+
+#: crates/app/src/server/downloads.rs crates/app/src/server/streaming.rs
+msgid "it is no longer on the server"
+msgstr "더 이상 서버에 없음"
+
+#: crates/app/src/server/downloads.rs
+msgid "this kind of file cannot be played here"
+msgstr "이 종류의 파일은 여기서 재생할 수 없음"
+
+#: crates/app/src/server/downloads.rs
+msgid "the download folder cannot be written ({})"
+msgstr "다운로드 폴더에 쓸 수 없음({})"
+
+#: crates/app/src/server/downloads.rs
+msgid "Choose a folder for downloaded albums"
+msgstr "다운로드한 앨범을 저장할 폴더 선택"
+
+#: crates/app/src/server/downloads.rs
+msgid "Asked for at the first download."
+msgstr "처음 다운로드할 때 묻습니다."
+
+#: crates/app/src/server/downloads.rs
+msgid "The download folder is not there: {}"
+msgstr "다운로드 폴더를 찾을 수 없습니다: {}"
+
+#: crates/app/src/server/downloads.rs
+msgid "Downloading {}"
+msgstr "{} 다운로드 중"
+
+#: crates/app/src/server/downloads.rs
+msgid "not signed in to the server"
+msgstr "서버에 로그인하지 않음"
+
+#: crates/app/src/server/downloads.rs
+msgid "Download stopped"
+msgstr "다운로드를 멈췄습니다"
+
+#: crates/app/src/server/downloads.rs
+msgid "{}: {} of {} downloaded ({})"
+msgstr "{}: {}/{}곡 다운로드함({})"
+
+#: crates/app/src/server/downloads.rs
+msgid "Downloaded {}"
+msgstr "{} 다운로드 완료"
+
+#: crates/app/src/server/downloads.rs
+msgid "Remove the download of {}?"
+msgstr "{}의 다운로드를 제거할까요?"
+
+#: crates/app/src/server/downloads.rs
+msgid "This deletes {n} downloaded file. The album stays in the library and plays from the server."
+msgid_plural "This deletes {n} downloaded files. The album stays in the library and plays from the server."
+msgstr[0] "다운로드한 파일 {n}개를 삭제합니다. 앨범은 라이브러리에 남고 서버에서 재생됩니다."
+
+#: crates/app/src/server/downloads.rs
+msgid "Download removed"
+msgstr "다운로드를 제거했습니다"
+
+#: crates/app/src/server/downloads.rs
+msgid "{n} file could not be deleted"
+msgid_plural "{n} files could not be deleted"
+msgstr[0] "파일 {n}개를 삭제할 수 없습니다"
+
+#: crates/app/src/server/downloads.rs
+msgid "The download could not be removed ({})"
+msgstr "다운로드를 제거할 수 없습니다({})"
 
 #: crates/app/src/server/libraries.rs
 msgid "Could not select that library. Try again."
@@ -4959,10 +5037,6 @@ msgid "the file changed on the server while it downloaded: play it again"
 msgstr "다운로드 중에 서버의 파일이 바뀌었습니다: 다시 재생하세요"
 
 #: crates/app/src/server/streaming.rs
-msgid "it is no longer on the server"
-msgstr "더 이상 서버에 없음"
-
-#: crates/app/src/server/streaming.rs
 msgid "Less than 1 MB used"
 msgstr "1 MB 미만 사용"
 
@@ -5099,12 +5173,16 @@ msgid "Streaming quality"
 msgstr "스트리밍 품질"
 
 #: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/library.slint
-msgid "Keep downloaded tracks"
-msgstr "다운로드한 곡 보관"
+msgid "Download folder"
+msgstr "다운로드 폴더"
 
 #: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/library.slint
-msgid "Downloaded tracks"
-msgstr "다운로드한 곡"
+msgid "Streaming cache"
+msgstr "스트리밍 캐시"
+
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/library.slint
+msgid "Cached tracks"
+msgstr "캐시된 곡"
 
 #: crates/app/src/settings/nav.rs crates/app/ui/eq.slint
 msgid "Equalizer preamp"
@@ -7023,6 +7101,10 @@ msgstr "앨범을 즐겨찾기에서 제거"
 msgid "Add the album to favourites"
 msgstr "앨범을 즐겨찾기에 추가"
 
+#: crates/app/ui/pages/album.slint
+msgid "Download the album"
+msgstr "앨범 다운로드"
+
 #: crates/app/ui/pages/album.slint crates/app/ui/pages/listening.slint crates/app/ui/smart.slint crates/app/ui/widgets.slint
 msgid "More"
 msgstr "더 보기"
@@ -8292,16 +8374,24 @@ msgid "Applies to the next track."
 msgstr "다음 곡부터 적용됩니다."
 
 #: crates/app/ui/pages/settings/library.slint
-msgid "Space for tracks from the server."
-msgstr "서버 곡에 쓸 공간."
+msgid "Change"
+msgstr "변경"
+
+#: crates/app/ui/pages/settings/library.slint
+msgid "Change the folder for downloaded albums"
+msgstr "다운로드한 앨범 폴더 변경"
+
+#: crates/app/ui/pages/settings/library.slint
+msgid "Space for tracks played from the server."
+msgstr "서버에서 재생한 곡에 쓸 공간."
 
 #: crates/app/ui/pages/settings/library.slint
 msgid "Clear"
 msgstr "비우기"
 
 #: crates/app/ui/pages/settings/library.slint
-msgid "Clear the tracks downloaded from the server"
-msgstr "서버에서 내려받은 곡 지우기"
+msgid "Clear the streaming cache"
+msgstr "스트리밍 캐시 지우기"
 
 #: crates/app/ui/pages/settings/library.slint
 msgid "Lets View metadata write tags and covers to your files."
@@ -9926,6 +10016,21 @@ msgstr "밝게"
 #: crates/player-core/src/eq/presets.rs
 msgid "Spoken word"
 msgstr "말소리"
+
+#~ msgid "This removes server-only tracks and their plays, favourites and playlist entries. It also deletes downloaded tracks and plays not yet sent. Your folders' music stays."
+#~ msgstr "서버에만 있는 곡이 라이브러리와 플레이리스트에서 제거되고 해당 곡의 재생 기록과 즐겨찾기도 사라집니다. 다운로드한 곡과 아직 보내지 않은 재생 기록도 삭제됩니다. 폴더에 있는 음악은 그대로 남습니다."
+
+#~ msgid "Keep downloaded tracks"
+#~ msgstr "다운로드한 곡 보관"
+
+#~ msgid "Downloaded tracks"
+#~ msgstr "다운로드한 곡"
+
+#~ msgid "Space for tracks from the server."
+#~ msgstr "서버 곡에 쓸 공간."
+
+#~ msgid "Clear the tracks downloaded from the server"
+#~ msgstr "서버에서 내려받은 곡 지우기"
 
 #~ msgid "Click again to delete"
 #~ msgstr "다시 클릭하면 삭제"

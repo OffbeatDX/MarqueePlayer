@@ -62,8 +62,9 @@ const SETTINGS: &[(&str, usize, &str)] = &[
     (tr_noop!("Keep albums gapless"), PLAYBACK, "gapless album live mix continuous cross fade"),
     (tr_noop!("Crossfade when skipping"), PLAYBACK, "skip next previous manual cross fade"),
     (tr_noop!("Streaming quality"), LIBRARY, "playback plex navidrome subsonic server music bitrate kbps mp3 bandwidth remote mobile data hotspot"),
-    (tr_noop!("Keep downloaded tracks"), LIBRARY, "playback plex navidrome subsonic server music from the server streaming stream cache downloads downloaded offline disk space size limit cap"),
-    (tr_noop!("Downloaded tracks"), LIBRARY, "playback plex navidrome subsonic server music from the server streaming stream cache downloads clear delete free disk space size"),
+    (tr_noop!("Download folder"), LIBRARY, "playback plex navidrome subsonic server music from the server downloads downloaded albums offline location directory path"),
+    (tr_noop!("Streaming cache"), LIBRARY, "playback plex navidrome subsonic server music from the server streaming stream cache keep downloads downloaded tracks offline disk space size limit cap"),
+    (tr_noop!("Cached tracks"), LIBRARY, "playback plex navidrome subsonic server music from the server streaming stream cache downloads downloaded clear delete free disk space size"),
     (tr_noop!("Equalizer"), EQUALIZER, "eq equaliser equalization equalisation sound tone bass treble presets graphic parametric sliders bands autoeq headphones correction"),
     (tr_noop!("Equalizer preamp"), EQUALIZER, "eq equaliser headroom clipping gain auto"),
     (tr_noop!("Separate setting for this device"), EQUALIZER, "eq equaliser headphones speakers per device output device own preset"),
@@ -153,7 +154,7 @@ fn offered(label: &str) -> bool {
         })
         .unwrap_or(false),
         // Settings > Library > Music from the server, shown once there is a server or a cache.
-        "Streaming quality" | "Keep downloaded tracks" | "Downloaded tracks" => crate::server::streaming::settings_shown(),
+        "Streaming quality" | "Download folder" | "Streaming cache" | "Cached tracks" => crate::server::streaming::settings_shown(),
         _ => true,
     }
 }

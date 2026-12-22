@@ -177,6 +177,10 @@ pub fn follow_drive(settings: &mut Settings, db: &mut rusqlite::Connection) -> b
                     *f = to.clone();
                 }
             }
+            if let Some(f) = settings.download_folder.as_mut() {
+                *f = crate::server::downloads::moved(f, &moves);
+            }
+            crate::server::downloads::follow(&p.dirs.data, &moves);
         }
         changed = true;
     }

@@ -79,6 +79,11 @@ impl Paths {
         self.cache.join("stream")
     }
 
+    /// Files of albums being downloaded, until they are whole (`server::downloads`).
+    pub fn downloads(&self) -> PathBuf {
+        self.cache.join("downloads")
+    }
+
     pub fn log(&self) -> PathBuf {
         self.state.join("marquee-player.log")
     }

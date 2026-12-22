@@ -19,7 +19,10 @@
 //!   the second, with one reason; a track chosen is not skipped;
 //! - the cap: eviction leaves the track playing;
 //! - a skip from a download under way: its thread and connection gone within a moment; Settings >
-//!   Playback's card (`st-settings.png`); quit with nothing left running.
+//!   Playback's card (`st-settings.png`); quit with nothing left running;
+//! - an album downloaded into the library from its open page while it plays (`st-download*.png`):
+//!   the same rows, the page still open on it, the files played, a sync that adds nothing; then
+//!   its download removed: the server's again, its files and folders gone.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -37,7 +40,8 @@ use crate::bench::{count_fail, snapshot, write_report};
 use crate::state::State;
 use crate::server::streammock::{self, Mock};
 use crate::server::streaming::{self, Streamer};
-use crate::{AppWindow, Lyrics, Nav, Player, playback, views};
+use crate::server::downloads;
+use crate::{Actions, AlbumPage, AppWindow, Lyrics, Nav, Page, Player, playback, views};
 
 struct Song {
     id: &'static str,
@@ -135,6 +139,18 @@ fn current_id(st: &State) -> Option<String> {
 
 fn flash(app: &AppWindow) -> String {
     app.global::<Nav>().get_flash().to_string()
+}
+
+/// Where the album is downloaded: this run's own folder.
+fn download_folder() -> std::path::PathBuf {
+    std::env::temp_dir().join(format!("mp-stream-downloads-{}", std::process::id()))
+}
+
+/// These songs have files, which a scan has read.
+fn scanned(st: &State, songs: &[&str], c: &Ctx) -> bool {
+    songs.iter().all(|id| {
+        st.db.query_row("SELECT mtime != 0 AND path NOT LIKE 'navidrome:%' FROM tracks WHERE id = ?1", [c.track(id).id], |r| r.get(0)).unwrap_or(false)
+    })
 }
 
 /// A task: polled every 20 ms until it returns true, or for at most its limit (a failure).
@@ -469,6 +485,77 @@ pub fn run() {
         snapshot(app, "st-settings");
     }));
 
+    // ---- an album downloaded, from its page, while it plays ----
+    tasks.push(once("download: the album's page", |st, _, c| {
+        let size = c.sizes["s-a"] + c.sizes["s-b"];
+        c.mock.set(|b| b.rate = size / 3);
+        let folder = download_folder();
+        std::fs::create_dir_all(&folder).expect("the download folder");
+        downloads::set_folder(st, folder);
+        views::open_album(st, c.track("s-a").album_id);
+        playback::play_tracks(st, vec![c.track("s-a"), c.track("s-b")], 0);
+    }));
+    tasks.push(wait(900));
+    tasks.push(once("download: offered", |st, app, c| {
+        let p = app.global::<AlbumPage>();
+        c.check("the album's page offers its download", p.get_can_download() && p.get_downloading().is_empty(), format!("{:?}", downloads::offer(st, c.track("s-a").album_id)));
+        snapshot(app, "st-download");
+        app.global::<Actions>().invoke_download_album(p.get_album().id);
+    }));
+    tasks.push(task("download: under way", 5, |_, app, _| !app.global::<AlbumPage>().get_downloading().is_empty()));
+    tasks.push(wait(400));
+    tasks.push(once("download: snapshot under way", |_, app, _| {
+        snapshot(app, "st-download-under-way");
+    }));
+    tasks.push(task("download: through, and scanned", 30, |st, app, c| app.global::<AlbumPage>().get_downloading().is_empty() && !st.scanning.get() && scanned(st, &["s-a", "s-b"], c)));
+    tasks.push(wait(600));
+    tasks.push(once("download: one album, its files", |st, app, c| {
+        let now: Vec<Track> = ["s-a", "s-b"].iter().map(|id| query::track_by_remote(&st.db, id).ok().flatten().unwrap_or_default()).collect();
+        let same = now[0].id == c.track("s-a").id && now[1].id == c.track("s-b").id;
+        let files = now.iter().all(|t| !t.is_remote() && std::path::Path::new(&t.path).starts_with(download_folder()));
+        c.check("the same rows, each its file", same && files, format!("{:?}", now.iter().map(|t| (t.id, &t.path)).collect::<Vec<_>>()));
+        let n: i64 = st.db.query_row("SELECT COUNT(*) FROM tracks WHERE title LIKE '%Half %'", [], |r| r.get(0)).unwrap_or(-1);
+        c.check("no second entry", n == 2 && now[0].album_id == now[1].album_id, format!("{n} rows"));
+        let p = app.global::<AlbumPage>();
+        c.check("its page still open on it", app.global::<Nav>().get_page() == Page::Album && i64::from(p.get_album().id) == now[0].album_id && p.get_tracks().row_count() == 2, format!("album {} (was {}), {} tracks", p.get_album().id, c.track("s-a").album_id, p.get_tracks().row_count()));
+        c.check("nothing more to download", !p.get_can_download() && downloads::offer(st, now[0].album_id).remove, String::new());
+        snapshot(app, "st-download-done");
+        c.count = c.mock.streams().len();
+        playback::play_tracks(st, now, 1);
+    }));
+    tasks.push(task("download: its file plays", 5, |st, _, c| {
+        if !(heard(st) && status_is_current(st)) {
+            return false;
+        }
+        c.check("played without the server", c.mock.streams().len() == c.count, String::new());
+        true
+    }));
+    tasks.push(once("download: synced again", |st, _, c| {
+        let mut conn = library::db::open(&st.paths.database()).expect("the library");
+        let r = library::remote::sync(&mut conn, &format!("{} as {}", c.mock.url, streammock::USER), &setup::catalog(&c.sizes), &SyncOptions::default());
+        let n: i64 = st.db.query_row("SELECT COUNT(*) FROM tracks WHERE title LIKE '%Half %'", [], |r| r.get(0)).unwrap_or(-1);
+        let local = ["s-a", "s-b"].iter().all(|id| query::track_by_remote(&st.db, id).ok().flatten().is_some_and(|t| !t.is_remote()));
+        c.check("a sync afterwards adds nothing", r.is_ok() && n == 2 && local, format!("{n} rows"));
+        st.player.stop();
+        downloads::ask_remove(st, query::track_by_remote(&st.db, "s-a").ok().flatten().unwrap_or_default().album_id);
+        c.check("removing it is asked", crate::deletion::waiting(), String::new());
+    }));
+    tasks.push(wait(400));
+    tasks.push(once("download: removed", |st, app, _| {
+        snapshot(app, "st-download-remove");
+        crate::deletion::answer(st, true);
+    }));
+    tasks.push(task("download: the server's again", 10, |st, app, c| {
+        let back = ["s-a", "s-b"].iter().all(|id| query::track_by_remote(&st.db, id).ok().flatten().is_some_and(|t| t.is_remote() && t.id == c.track(id).id));
+        if !back || !app.global::<AlbumPage>().get_can_download() {
+            return false;
+        }
+        let empty = std::fs::read_dir(download_folder()).is_ok_and(|mut d| d.next().is_none());
+        c.check("removed: the same rows, no file or folder left", empty, String::new());
+        let _ = std::fs::remove_dir_all(download_folder());
+        true
+    }));
+
     // ---- quit ----
     tasks.push(once("quit: nothing left behind", |st, _, c| {
         st.player.stop();
@@ -534,25 +621,8 @@ fn start(tasks: Vec<Task>) {
 mod setup {
     use super::*;
 
-    /// Make the fixtures, start the mock with them, write the catalog into the library (a
-    /// connection of its own: `sync` writes in transactions), sign the app's streamer in.
-    pub fn make() -> Option<Ctx> {
-        if !streammock::have_ffmpeg() {
-            return None;
-        }
-        let files = streammock::fixtures(&std::env::temp_dir().join("mp-stream-fixtures"), 20);
-        let halves = streammock::fixtures(&std::env::temp_dir().join("mp-stream-fixtures"), 8);
-        let mock = Mock::start();
-        let mut sizes = HashMap::new();
-        for s in SONGS {
-            let path = if s.album == 1 { &halves[s.file] } else { &files[s.file] };
-            let bytes = std::fs::read(path).ok()?;
-            sizes.insert(s.id, bytes.len() as u64);
-            if s.id != "s-gone" {
-                mock.add(s.id, bytes, s.content_type);
-            }
-        }
-        mock.set_lyrics("s-flac", LYRICS);
+    /// The mock's albums, as a sync reads them.
+    pub fn catalog(sizes: &HashMap<&'static str, u64>) -> Catalog {
         let albums = ALBUMS
             .iter()
             .enumerate()
@@ -585,7 +655,29 @@ mod setup {
                 ..Default::default()
             })
             .collect();
-        let catalog = Catalog { albums, complete: true, server_scan: None };
+        Catalog { albums, complete: true, server_scan: None }
+    }
+
+    /// Make the fixtures, start the mock with them, write the catalog into the library (a
+    /// connection of its own: `sync` writes in transactions), sign the app's streamer in.
+    pub fn make() -> Option<Ctx> {
+        if !streammock::have_ffmpeg() {
+            return None;
+        }
+        let files = streammock::fixtures(&std::env::temp_dir().join("mp-stream-fixtures"), 20);
+        let halves = streammock::fixtures(&std::env::temp_dir().join("mp-stream-fixtures"), 8);
+        let mock = Mock::start();
+        let mut sizes = HashMap::new();
+        for s in SONGS {
+            let path = if s.album == 1 { &halves[s.file] } else { &files[s.file] };
+            let bytes = std::fs::read(path).ok()?;
+            sizes.insert(s.id, bytes.len() as u64);
+            if s.id != "s-gone" {
+                mock.add(s.id, bytes, s.content_type);
+            }
+        }
+        mock.set_lyrics("s-flac", LYRICS);
+        let catalog = catalog(&sizes);
         let tracks = crate::state::with(|st| -> Option<HashMap<&'static str, Track>> {
             let mut conn = library::db::open(&st.paths.database()).ok()?;
             let rep = library::remote::sync(&mut conn, &format!("{} as {}", mock.url, streammock::USER), &catalog, &SyncOptions::default()).ok()?;

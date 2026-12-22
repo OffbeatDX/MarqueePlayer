@@ -14,11 +14,13 @@ advisory is published with it, crediting you unless you would rather not be name
 
 The apps handle things that must stay private: a Navidrome server's address, user name and
 token, the Plex token, the Last.fm and ListenBrainz keys, and the user's music files, which
-only the tag editor may write. The tokens and keys are encrypted on disk on Windows (DPAPI) and
-Android (a Keystore key); on Linux and macOS they are in files only their user can read (mode
+only the tag editor may write. The app adds and deletes files in a music folder only for albums
+the user downloads from a server, and deletes only what it downloaded. The tokens and keys are
+encrypted on disk on Windows (DPAPI) and Android (a Keystore key); on Linux and macOS they are in files only their user can read (mode
 0600). A way to read those secrets, to get them into a log or Copy
-diagnostics, to make the app write to music files without tag editing turned on, or to make it
-reach the network for a service the user has not set up is a vulnerability. So is a file (a track, a playlist, a cover, a theme or a preset) that makes
-the app run code or write outside its own folders.
+diagnostics, to make the app write to music files without tag editing turned on, to make it
+delete a music file it did not download, or to make it reach the network for a service the user
+has not set up is a vulnerability. So is a file (a track, a playlist, a cover, a theme or a preset) that makes
+the app run code or write outside its own folders and the chosen download folder.
 
 Only the latest release is supported.

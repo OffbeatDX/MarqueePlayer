@@ -112,7 +112,7 @@ fn sign_out_question(host: &str, signed_in: bool) -> Ask {
     };
     Ask {
         title,
-        text: tr!("This removes server-only tracks and their plays, favourites and playlist entries. It also deletes downloaded tracks and plays not yet sent. Your folders' music stays."),
+        text: tr!("This removes server-only tracks and their plays, favourites and playlist entries. It also clears the streaming cache and plays not yet sent. Your folders' music and downloaded albums stay."),
         note: String::new(),
         confirm: if signed_in { tr!("Sign out") } else { tr!("Remove") },
     }

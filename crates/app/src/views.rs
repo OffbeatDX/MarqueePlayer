@@ -1580,6 +1580,7 @@ fn fill_album(st: &Rc<State>, id: i64) -> bool {
     page.set_full(Default::default());
     load_album_cover(st, id, crate::server::album_cover(&album).as_deref());
     st.open_album.set(Some(id));
+    crate::server::downloads::show(st);
     true
 }
 
@@ -2008,12 +2009,21 @@ fn refresh_open_list(st: &Rc<State>, page: Page) {
     let current = st.history.borrow().current.clone();
     let there = match current {
         Route::Playlist(id) if page == Page::Playlist => fill_playlist(st, id),
-        Route::Album(id) if page == Page::Album => fill_album(st, id),
+        Route::Album(id) if page == Page::Album => fill_album(st, id) || follow_album(st),
         _ => return,
     };
     if !there && !(st.history.borrow().can_back() && back(st)) {
         go(st, if page == Page::Album { Page::Albums } else { Page::Playlists });
     }
+}
+
+/// The open album has another id: a scan grouped its tracks anew (an album just downloaded, its
+/// files tagged anew). The page stays with the tracks it shows. False when they are gone.
+fn follow_album(st: &Rc<State>) -> bool {
+    let shown = st.lists.album.get(0).and_then(|t| query::track(&st.db, t.id).ok().flatten());
+    let Some(id) = shown.map(|t| t.album_id) else { return false };
+    st.history.borrow_mut().replace(Route::Album(id));
+    fill_album(st, id)
 }
 
 #[cfg(test)]

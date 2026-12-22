@@ -635,6 +635,33 @@ impl Streamer {
         self.start_ahead(&mut g);
     }
 
+    /// Fetch the whole original file and wait for it (`downloads`, on its own thread and streamer;
+    /// nothing plays from that one). `None`: `cancel` was set; what is written stays, for the
+    /// next call to go on from.
+    pub fn fetch(self: &Arc<Self>, info: &StreamInfo, cancel: &AtomicBool) -> Result<Option<PathBuf>, String> {
+        let file = CachedFile::new(&self.cfg.dir, info, None);
+        self.keep(std::slice::from_ref(info), None);
+        while self.lock().downloads.contains_key(&file.key) {
+            if cancel.load(Ordering::Relaxed) {
+                self.keep(&[], None);
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        if file.whole() {
+            return Ok(Some(file.path));
+        }
+        if cancel.load(Ordering::Relaxed) {
+            return Ok(None);
+        }
+        let g = self.lock();
+        Err(match g.failures.get(&info.song_id) {
+            Some(why) => why.clone(),
+            None if g.client.is_none() => Refusal::NoClient.to_string(),
+            // Whole, but not of the size listed: `whole` deleted it.
+            None => words(&subsonic::Error::NotFound(String::new())),
+        })
+    }
+
     /// The track ahead, when nothing else is being fetched.
     fn start_ahead(self: &Arc<Self>, g: &mut Inner) {
         let idle = g.downloads.values().all(|d| d.ended.load(Ordering::Acquire) || d.stopping());
@@ -692,7 +719,11 @@ impl Streamer {
         match spawned {
             Ok(h) => *d.thread.lock().unwrap_or_else(|e| e.into_inner()) = Some(h),
             Err(e) => {
-                d.feed.fail(tr!("the download could not start ({})", e));
+                let why = tr!("the download could not start ({})", e);
+                // No thread will take it out (`finished`), and `fetch` waits for that.
+                g.downloads.remove(&d.file.key);
+                g.failures.insert(d.info.song_id.clone(), why.clone());
+                d.feed.fail(why);
                 d.ended.store(true, Ordering::Release);
                 self.running.fetch_sub(1, Ordering::SeqCst);
             }
@@ -1214,12 +1245,14 @@ impl StreamSink for Sink<'_> {
 
 struct Hub {
     streamer: Option<Arc<Streamer>>,
+    /// Albums downloaded into the library (`downloads`): apart from what plays.
+    downloader: Option<Arc<Streamer>>,
     /// Set before `install` (a sign-in that came first): handed over then.
     client: Option<Client>,
     quality: Option<u32>,
 }
 
-static HUB: Mutex<Hub> = Mutex::new(Hub { streamer: None, client: None, quality: None });
+static HUB: Mutex<Hub> = Mutex::new(Hub { streamer: None, downloader: None, client: None, quality: None });
 
 fn hub() -> MutexGuard<'static, Hub> {
     HUB.lock().unwrap_or_else(|e| e.into_inner())
@@ -1229,14 +1262,22 @@ fn streamer() -> Option<Arc<Streamer>> {
     hub().streamer.clone()
 }
 
+pub fn downloader() -> Option<Arc<Streamer>> {
+    hub().downloader.clone()
+}
+
 /// Start the app's streamer on its cache folder with the cap set (main.rs, once). `changed` runs
 /// (on a worker thread) with the bytes used when they may have changed.
-pub fn install(dir: PathBuf, cap: u64, changed: Arc<dyn Fn(u64) + Send + Sync>) {
+pub fn install(dir: PathBuf, downloads: PathBuf, cap: u64, changed: Arc<dyn Fn(u64) + Send + Sync>) {
     let mut cfg = Config::new(dir, cap);
     cfg.changed = Some(changed);
     let s = Streamer::new(cfg);
     let mut h = hub();
-    s.set_client(h.client.take());
+    let client = h.client.take();
+    let d = Streamer::new(Config::new(downloads, u64::MAX));
+    d.set_client(client.clone());
+    h.downloader = Some(d);
+    s.set_client(client);
     s.set_quality(h.quality);
     h.streamer = Some(s.clone());
     drop(h);
@@ -1257,6 +1298,9 @@ pub fn install(dir: PathBuf, cap: u64, changed: Arc<dyn Fn(u64) + Send + Sync>) 
 pub fn set_client(client: Option<Client>) {
     {
         let mut h = hub();
+        if let Some(d) = &h.downloader {
+            d.set_client(client.clone());
+        }
         match &h.streamer {
             Some(s) => s.set_client(client),
             None => h.client = client,
@@ -1284,9 +1328,10 @@ pub fn client() -> Option<Client> {
     }
 }
 
-/// Delete the whole stream cache, every download stopped (sign-out). Off the calling thread.
+/// Delete the whole stream cache and what was fetched of an album not yet in the library, every
+/// download stopped (sign-out). Off the calling thread.
 pub fn clear_cache() {
-    if let Some(s) = streamer() {
+    for s in [streamer(), downloader()].into_iter().flatten() {
         std::thread::Builder::new().name("mp-stream-clear".into()).spawn(move || s.clear(true)).ok();
     }
 }
@@ -1320,7 +1365,7 @@ pub fn stop_queue() {
 
 /// The app is quitting: every download stops (what is written stays).
 pub fn shutdown() {
-    if let Some(s) = streamer() {
+    for s in [streamer(), downloader()].into_iter().flatten() {
         s.shutdown();
     }
 }
@@ -1421,7 +1466,7 @@ pub fn used_text(bytes: u64) -> String {
 /// Start the app's streamer (main.rs, once, with the settings loaded).
 pub fn install_app(st: &std::rc::Rc<crate::state::State>) {
     let mb = st.settings.borrow().stream_cache_mb.max(1);
-    install(st.paths.stream(), mb * MB, Arc::new(|bytes| crate::state::post(move |st| show(st, bytes))));
+    install(st.paths.stream(), st.paths.downloads(), mb * MB, Arc::new(|bytes| crate::state::post(move |st| show(st, bytes))));
     set_quality(quality_step(st.settings.borrow().stream_bitrate_kbps, 0));
     refresh_ui(st);
 }
@@ -1471,6 +1516,7 @@ fn show(st: &std::rc::Rc<crate::state::State>, used: u64) {
     p.set_stream_used(used_text(used).into());
     p.set_stream_cap(cap_text(st.settings.borrow().stream_cache_mb).into());
     let quality = quality_step(st.settings.borrow().stream_bitrate_kbps, 0);
+    super::downloads::show_folder(st);
     p.set_stream_quality(quality.map_or_else(|| tr!("Original").into(), |rate| format!("{} kbps", rate).into()));
 }
 

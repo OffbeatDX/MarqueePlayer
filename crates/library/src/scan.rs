@@ -1487,17 +1487,43 @@ pub fn forget_root(conn: &mut Connection, root: &Path, keep: &[PathBuf]) -> rusq
             .collect::<rusqlite::Result<_>>()?
     };
     under.retain(|(_, _, path, _)| !keep.iter().any(|k| within(Path::new(path), k)));
+    let under: Vec<(i64, i64, bool)> = under.into_iter().map(|(id, album, _, shared)| (id, album, shared)).collect();
+    let n = forget(&tx, &under)?;
+    tx.commit()?;
+    Ok(n)
+}
+
+/// Drop these tracks from the library, their files having been deleted on purpose (a download
+/// removed), as `forget_root` does a folder's: one the server also has stays, as the server's.
+/// Not left to a scan, whose missing-tracks guard could hold a large album back.
+pub fn forget_tracks(conn: &mut Connection, ids: &[i64]) -> rusqlite::Result<usize> {
+    let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let mut tracks = Vec::with_capacity(ids.len());
+    {
+        let mut st = tx.prepare("SELECT id, album_id, remote_id IS NOT NULL FROM tracks WHERE id = ?1 AND path NOT LIKE 'navidrome:%'")?;
+        for id in ids {
+            tracks.extend(st.query_row([id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).optional()?);
+        }
+    }
+    let n = forget(&tx, &tracks)?;
+    tx.commit()?;
+    Ok(n)
+}
+
+/// Tracks with files (id, album, whether the server has it) leave the library, or become the
+/// server's again; their albums, artists and genres are worked out again.
+fn forget(tx: &Connection, under: &[(i64, i64, bool)]) -> rusqlite::Result<usize> {
     let mut touched = Touched::default();
     let mut albums: Vec<i64> = Vec::new();
     let mut n = 0;
     {
         let mut delete = tx.prepare("DELETE FROM tracks WHERE id = ?1 AND path NOT LIKE 'navidrome:%'")?;
-        for (id, album, _, shared) in &under {
-            if *shared && crate::remote::to_server_only(&tx, *id, &mut touched)? {
+        for (id, album, shared) in under {
+            if *shared && crate::remote::to_server_only(tx, *id, &mut touched)? {
                 albums.push(*album);
                 n += 1;
             } else {
-                relations::forget_track(&tx, *id, &mut touched)?;
+                relations::forget_track(tx, *id, &mut touched)?;
                 n += delete.execute([id])?;
             }
         }
@@ -1509,7 +1535,7 @@ pub fn forget_root(conn: &mut Connection, root: &Path, keep: &[PathBuf]) -> rusq
             .collect::<rusqlite::Result<_>>()?;
         let mut delete_album = tx.prepare("DELETE FROM albums WHERE id = ?1")?;
         for id in empty_albums {
-            relations::forget_album(&tx, id, &mut touched)?;
+            relations::forget_album(tx, id, &mut touched)?;
             delete_album.execute([id])?;
         }
     }
@@ -1520,19 +1546,18 @@ pub fn forget_root(conn: &mut Connection, root: &Path, keep: &[PathBuf]) -> rusq
     values.sort_unstable();
     values.dedup();
     for &album in &values {
-        if album_exists(&tx, album) {
-            album_values(&tx, album, &mut touched)?;
+        if album_exists(tx, album) {
+            album_values(tx, album, &mut touched)?;
         }
     }
     albums.sort_unstable();
     albums.dedup();
     if !albums.is_empty() {
-        crate::remote::mark_pending(&tx, albums)?;
+        crate::remote::mark_pending(tx, albums)?;
     }
     if !touched.is_empty() {
-        relations::resolve(&tx, &mut touched)?;
+        relations::resolve(tx, &mut touched)?;
     }
-    tx.commit()?;
     Ok(n)
 }
 

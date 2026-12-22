@@ -27,11 +27,13 @@
 //! stored sign-in and (with streaming) the stream cache. Nothing of the folders' music changes.
 //!
 //! The area's files: `sync` (the work on threads), `write` (the writes the switches allow),
-//! `account` (the sign-in kept between runs), `streaming` (tracks played as they download)
+//! `account` (the sign-in kept between runs), `streaming` (tracks played as they download),
+//! `downloads` (albums downloaded into the library)
 //! and `streammock` (a stand-in server for the tests and the bench).
 
 pub(crate) mod account;
 pub(crate) mod browser;
+pub(crate) mod downloads;
 pub(crate) mod libraries;
 pub(crate) mod plex;
 pub(crate) mod provider;
@@ -692,6 +694,7 @@ pub fn sign_out(st: &Rc<State>) {
     }
     // The stream cache goes with the sign-in.
     libraries::restore(st);
+    downloads::stop_all();
     crate::server::streaming::clear_cache();
     log::info!("server: signed out; removing its music from the library");
     show(st);

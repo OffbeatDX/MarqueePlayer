@@ -416,6 +416,7 @@ fn run() {
     session::autosave(&st, true);
     server::timeline::stop();
     // Downloads stop; what they wrote stays for the next start to go on from.
+    server::downloads::stop_all();
     server::streaming::shutdown();
     server::write::wait_for_timeline(Duration::from_secs(1));
     st.settings_dirty.set(true);
@@ -1370,6 +1371,15 @@ fn wire(app: &AppWindow) {
     });
     a.on_stream_cap_step(|d| {
         state::with(|st| server::streaming::step_cap(st, d));
+    });
+    a.on_download_folder(|| {
+        state::with(server::downloads::choose_folder);
+    });
+    a.on_download_album(|id| {
+        state::with(|st| server::downloads::start(st, i64::from(id)));
+    });
+    a.on_stop_download(|id| {
+        state::with(|st| server::downloads::stop(st, i64::from(id)));
     });
     a.on_stream_clear(|| {
         server::streaming::clear_unused();

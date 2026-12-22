@@ -676,7 +676,7 @@ thread_local! {
 }
 
 /// The library folder that `folder` is (or is inside), if any: its music is there already.
-fn covered_by<'a>(folders: &'a [PathBuf], folder: &Path) -> Option<&'a PathBuf> {
+pub fn covered_by<'a>(folders: &'a [PathBuf], folder: &Path) -> Option<&'a PathBuf> {
     folders.iter().find(|f| library::scan::outermost(&[(*f).clone(), folder.to_path_buf()]) == [(*f).clone()])
 }
 
@@ -715,6 +715,7 @@ pub fn remove_folder(st: &Rc<State>, index: usize) {
     };
     let Some(root) = removed else { return };
     st.save_settings_soon();
+    crate::server::downloads::folder_removed(st);
     views::refresh_folders(st);
     restart_watch(st);
     // Removing a folder removes its albums from the library (never from disk), in the
