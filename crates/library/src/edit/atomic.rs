@@ -208,6 +208,95 @@ fn wide(p: &Path) -> Vec<u16> {
     os.encode_wide().chain([0]).collect()
 }
 
+// ---- A new file ----------------------------------------------------------------------------
+
+/// Give the finished file `from` the name `to`, on the same volume, only if nothing has that name:
+/// `AlreadyExists` for a file, a folder or a symbolic link there (never written over, never
+/// followed), with `from` left where it is. `CrossesDevices`: `to` is on another volume.
+/// The name appears at once with the whole file, except on a file system that can do neither a
+/// rename that refuses to replace nor a hard link (`claim`).
+pub fn publish(from: &Path, to: &Path) -> std::io::Result<()> {
+    guarded(to).map_err(|e| std::io::Error::new(std::io::ErrorKind::PermissionDenied, e.to_string()))?;
+    match rename_new(from, to) {
+        Err(e) if unsupported(&e) => link_new(from, to)?,
+        r => r?,
+    }
+    // The new name survives a power cut.
+    #[cfg(unix)]
+    if let Some(d) = to.parent().and_then(|d| std::fs::File::open(d).ok()) {
+        let _ = d.sync_all();
+    }
+    Ok(())
+}
+
+/// The system or the file system has no such call (exFAT and some network shares).
+fn unsupported(e: &std::io::Error) -> bool {
+    use std::io::ErrorKind;
+    #[cfg(unix)]
+    if matches!(e.raw_os_error(), Some(n) if n == libc::EINVAL || n == libc::ENOSYS || n == libc::ENOTSUP || n == libc::EOPNOTSUPP) {
+        return true;
+    }
+    matches!(e.kind(), ErrorKind::Unsupported | ErrorKind::InvalidInput)
+}
+
+/// A rename that fails when the new name is taken.
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+fn rename_new(from: &Path, to: &Path) -> std::io::Result<()> {
+    use std::os::unix::ffi::OsStrExt;
+    let c = |p: &Path| std::ffi::CString::new(p.as_os_str().as_bytes()).map_err(|_| std::io::Error::other("a NUL in the path"));
+    let (f, t) = (c(from)?, c(to)?);
+    // SAFETY: NUL-terminated paths that outlive the call.
+    #[cfg(target_os = "linux")]
+    let r = unsafe { libc::syscall(libc::SYS_renameat2, libc::AT_FDCWD, f.as_ptr(), libc::AT_FDCWD, t.as_ptr(), libc::RENAME_NOREPLACE) };
+    // SAFETY: as above.
+    #[cfg(target_os = "macos")]
+    let r = unsafe { libc::renamex_np(f.as_ptr(), t.as_ptr(), libc::RENAME_EXCL) };
+    if r == 0 { Ok(()) } else { Err(std::io::Error::last_os_error()) }
+}
+
+#[cfg(windows)]
+fn rename_new(from: &Path, to: &Path) -> std::io::Result<()> {
+    use windows_sys::Win32::Storage::FileSystem::{MOVEFILE_WRITE_THROUGH, MoveFileExW};
+    let (f, t) = (wide(from), wide(to));
+    // SAFETY: NUL-terminated paths that outlive the call.
+    if unsafe { MoveFileExW(f.as_ptr(), t.as_ptr(), MOVEFILE_WRITE_THROUGH) } != 0 { Ok(()) } else { Err(std::io::Error::last_os_error()) }
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
+fn rename_new(_from: &Path, _to: &Path) -> std::io::Result<()> {
+    Err(std::io::ErrorKind::Unsupported.into())
+}
+
+/// `rename_new` by a second name for the file, which also fails when the name is taken.
+fn link_new(from: &Path, to: &Path) -> std::io::Result<()> {
+    use std::io::ErrorKind;
+    match std::fs::hard_link(from, to) {
+        Ok(()) => {
+            if let Err(e) = std::fs::remove_file(from) {
+                log::warn!("edit: {} is in place, but its temporary name stays ({e})", to.display());
+            }
+            Ok(())
+        }
+        Err(e) if matches!(e.kind(), ErrorKind::AlreadyExists | ErrorKind::CrossesDevices | ErrorKind::NotFound) => Err(e),
+        Err(_) => claim(from, to),
+    }
+}
+
+/// `rename_new` with no hard links either: the name is taken with an empty file, made only if
+/// nothing has it, and the file renamed over that.
+fn claim(from: &Path, to: &Path) -> std::io::Result<()> {
+    std::fs::OpenOptions::new().write(true).create_new(true).open(to)?;
+    let empty = || std::fs::symlink_metadata(to).is_ok_and(|m| m.is_file() && m.len() == 0);
+    if !empty() {
+        return Err(std::io::ErrorKind::AlreadyExists.into());
+    }
+    let r = std::fs::rename(from, to);
+    if r.is_err() && empty() {
+        let _ = std::fs::remove_file(to);
+    }
+    r
+}
+
 // ---- Checks before writing ----------------------------------------------------------------
 
 /// The file can be replaced: it is there, a file, not read-only.
@@ -602,6 +691,39 @@ pub fn recover(inflight: &Path) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Each way `publish` has gives a file its name, and never one that is taken: by a file, or a
+    /// link that leads nowhere.
+    #[test]
+    fn a_name_that_is_taken_is_never_written_over() {
+        type Way = fn(&Path, &Path) -> std::io::Result<()>;
+        let ways: [(&str, Way); 3] = [("publish", publish), ("link", link_new), ("claim", claim)];
+        for (name, way) in ways {
+            let dir = crate::testdir::TestDir::new(&format!("publish-{name}"));
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            let (from, to) = (dir.join("part"), dir.join("song"));
+            std::fs::write(&from, "new").unwrap();
+            for taken in ["the user's", ""] {
+                std::fs::write(&to, taken).unwrap();
+                assert_eq!(way(&from, &to).unwrap_err().kind(), std::io::ErrorKind::AlreadyExists, "{name}");
+                assert_eq!((std::fs::read_to_string(&from).unwrap().as_str(), std::fs::read_to_string(&to).unwrap().as_str()), ("new", taken), "{name}");
+                std::fs::remove_file(&to).unwrap();
+            }
+            #[cfg(unix)]
+            {
+                std::os::unix::fs::symlink(dir.join("nowhere"), &to).unwrap();
+                assert_eq!(way(&from, &to).unwrap_err().kind(), std::io::ErrorKind::AlreadyExists, "{name}");
+                assert!(std::fs::symlink_metadata(&to).unwrap().is_symlink() && !dir.join("nowhere").exists());
+                std::fs::remove_file(&to).unwrap();
+            }
+            way(&from, &to).unwrap();
+            assert_eq!(std::fs::read_to_string(&to).unwrap(), "new", "{name}");
+            assert!(!from.exists(), "{name}");
+            assert_eq!(way(&from, &dir.join("other")).unwrap_err().kind(), std::io::ErrorKind::NotFound, "{name}");
+            assert!(!dir.join("other").exists(), "{name}: no empty file stays");
+        }
+    }
 
     #[cfg(windows)]
     #[test]

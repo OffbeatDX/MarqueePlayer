@@ -914,6 +914,70 @@ fn a_file_downloaded_is_one_songs() {
     }
 }
 
+/// The file a song is remembered to be downloaded to.
+fn downloaded(lib: &Lib, song: &str) -> Option<String> {
+    remote::song(&lib.conn, song).unwrap().unwrap().downloaded
+}
+
+/// A file the library has as a track of its own already: not a download by that alone, but the two
+/// albums are matched again. `relink` says it is one, and they are one row.
+#[test]
+fn a_file_the_library_has_is_adopted_by_relinking() {
+    let mut lib = Lib::new("adopt-held");
+    let a = al("Band", "Kept", Some("2001"), None, tracks("K", 2));
+    let odd = al("Nobody", "Rip", Some("1990"), None, tracks("Zzz", 2));
+    let kept = || {
+        let mut s = server("kept", &a, None);
+        s.songs.iter_mut().for_each(|s| s.path = None);
+        s
+    };
+    lib.sync(vec![kept()]);
+    lib.files("X", &odd, None);
+    lib.scan();
+    lib.reconcile();
+    assert_eq!(lib.one("SELECT COUNT(*) FROM tracks"), 4, "nothing says they are the same");
+    let file = |i: usize| lib.music().join("X").join(format!("{i:02} Zzz {i}.wav"));
+    let (first, second) = (file(1), file(2));
+    assert!(!remote::adopt(&mut lib.conn, "kept-1-1", &first).unwrap());
+    assert_eq!(downloaded(&lib, "kept-1-1"), None, "its row is not that file's");
+    let links = [("kept-1-1", first.as_path()), ("kept-1-2", second.as_path()), ("not-there", second.as_path())];
+    assert_eq!(remote::relink(&mut lib.conn, links).unwrap(), 1);
+    lib.reconcile();
+    assert_eq!((lib.one("SELECT COUNT(*) FROM tracks"), lib.one("SELECT COUNT(*) FROM albums")), (2, 1));
+    assert_eq!(lib.one("SELECT COUNT(*) FROM tracks WHERE remote_id IS NOT NULL AND path NOT LIKE 'navidrome:%'"), 2);
+    assert_eq!(remote::relink(&mut lib.conn, links).unwrap(), 0, "one by now");
+    // Another song's file is not taken from it.
+    remote::relink(&mut lib.conn, [("kept-1-2", first.as_path())]).unwrap();
+    assert_eq!(downloaded(&lib, "kept-1-2").as_deref(), second.to_str());
+}
+
+/// A download removed is forgotten: another file put at its place later is not taken for the song.
+/// One only missing (a drive away) is remembered.
+#[test]
+fn a_download_removed_is_forgotten() {
+    let mut lib = Lib::new("adopt-forget");
+    let a = al("Band", "Kept", Some("2001"), None, tracks("K", 1));
+    let odd = al("Nobody", "Rip", Some("1990"), None, tracks("Zzz", 1));
+    let mut s = server("kept", &a, None);
+    s.songs[0].path = None;
+    lib.sync(vec![s]);
+    lib.files("X", &odd, None);
+    let file = lib.music().join("X").join("01 Zzz 1.wav");
+    assert!(remote::adopt(&mut lib.conn, "kept-1-1", &file).unwrap());
+    lib.scan();
+    assert_eq!(downloaded(&lib, "kept-1-1").as_deref(), file.to_str());
+    assert!(library::scan::has_files_under(&lib.conn, &lib.music()).unwrap());
+    let id = lib.one("SELECT id FROM tracks");
+    std::fs::remove_file(&file).unwrap();
+    library::scan::forget_tracks(&mut lib.conn, &[id]).unwrap();
+    assert_eq!(downloaded(&lib, "kept-1-1"), None);
+    assert!(!library::scan::has_files_under(&lib.conn, &lib.music()).unwrap());
+    lib.files("X", &odd, None);
+    lib.scan();
+    lib.reconcile();
+    assert_eq!(lib.one("SELECT COUNT(*) FROM tracks"), 2, "the user's own, a track of its own");
+}
+
 /// 50,000 server tracks (5,000 albums, a few hundred artists, a local library of 1,000 files
 /// merged in): the sync writes in bounded transactions, in reasonable time; a second one writes
 /// nothing.

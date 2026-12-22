@@ -782,7 +782,7 @@ fn is_there(path: &Path) -> std::io::Result<bool> {
 /// Whether the root `root` is still there at the end of a scan, as a folder that lists; with
 /// `found` (the walk found some of its tracks), one that lists empty is not either: the drive
 /// went from under it (a mount point left behind). Why not, when not.
-fn still_there(root: &Path, found: bool) -> Result<(), String> {
+pub fn still_there(root: &Path, found: bool) -> Result<(), String> {
     match std::fs::metadata(root) {
         Ok(m) if m.is_dir() => {}
         Ok(_) | Err(_) => return Err("the folder is not there any more".to_owned()),

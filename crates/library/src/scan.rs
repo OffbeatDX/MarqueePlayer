@@ -61,6 +61,8 @@
 mod batch;
 mod walk;
 
+pub use batch::still_there;
+
 // What a library is to its user, as text, for the batch tests (shared with tests/progressive.rs).
 #[cfg(test)]
 #[path = "../tests/support/scan_dump.rs"]
@@ -213,22 +215,29 @@ pub fn scopes(changed: &[PathBuf], roots: &[PathBuf]) -> Option<Vec<PathBuf>> {
         // which it was when it is audio or an image; otherwise it is taken as a folder
         // (scanning a folder that does not exist finds only what went missing in it).
         let dir = if is_audio(p) || art::is_image(p) || p.is_file() { p.parent()?.to_path_buf() } else { p.clone() };
-        let Some(root) = roots.iter().find(|r| dir.starts_with(r)) else { continue };
-        if dir == *root {
+        let Some(root) = roots.iter().find(|r| within(&dir, r)) else { continue };
+        if within(root, &dir) {
             return None;
         }
         dirs.push(dir);
     }
-    // Sorted, a folder comes before everything inside it.
+    // Sorted, a folder comes before everything inside it (whatever their letter case, where the
+    // system ignores it).
     dirs.sort();
     dirs.dedup();
+    if FOLDS_CASE {
+        dirs.sort_by_cached_key(|d| PathBuf::from(path_key(d)));
+    }
     let mut out: Vec<PathBuf> = Vec::new();
     for d in dirs {
-        if !out.iter().any(|o| d.starts_with(o)) {
+        if !out.iter().any(|o| within(&d, o)) {
+            if out.len() == MAX_SCOPES {
+                return None;
+            }
             out.push(d);
         }
     }
-    (out.len() <= MAX_SCOPES).then_some(out)
+    Some(out)
 }
 
 /// The mass-removal guard holds a root's missing tracks when at least this many are
@@ -432,14 +441,45 @@ fn root_of(path: &str, live_roots: &[PathBuf]) -> Option<usize> {
 /// case-sensitive volume on macOS (an option when formatting) is taken as the others are.
 pub(crate) const FOLDS_CASE: bool = cfg!(any(windows, target_os = "macos"));
 
-/// Whether `path` is `folder` or under it, by whole names (letter case aside on Windows).
-fn within(path: &Path, folder: &Path) -> bool {
-    if cfg!(windows) {
-        let low = |p: &Path| PathBuf::from(p.to_string_lossy().to_lowercase());
-        low(path).starts_with(low(folder))
-    } else {
-        path.starts_with(folder)
+/// What tells one path from another: letter case and Unicode form aside where the file system
+/// ignores them (`FOLDS_CASE`), with either slash on Windows; elsewhere the path as it is.
+pub fn path_key(path: &Path) -> String {
+    let s = path.to_string_lossy();
+    if !FOLDS_CASE {
+        return s.into_owned();
     }
+    let s = names::nfc(&s).to_lowercase();
+    if cfg!(windows) { s.replace('/', "\\") } else { s }
+}
+
+/// Whether `path` is `folder` or under it, by whole names (as `path_key` compares them).
+pub fn within(path: &Path, folder: &Path) -> bool {
+    if FOLDS_CASE { Path::new(&path_key(path)).starts_with(path_key(folder)) } else { path.starts_with(folder) }
+}
+
+/// `path` (there, under `folder`) spelled as the disk has it, as a scan of `folder` finds it:
+/// "ann/night" where the folder "Ann" was there already. As given when a symbolic link leads
+/// elsewhere on the way.
+pub fn as_on_disk(path: &Path, folder: &Path) -> PathBuf {
+    let real = || -> Option<PathBuf> {
+        let (p, f) = (std::fs::canonicalize(path).ok()?, std::fs::canonicalize(folder).ok()?);
+        let (found, given) = (p.strip_prefix(&f).ok()?, path.strip_prefix(folder).ok()?);
+        let names = |p: &Path| p.iter().map(|n| names::norm(&n.to_string_lossy())).collect::<Vec<_>>();
+        (names(found) == names(given)).then(|| folder.join(found))
+    };
+    real().unwrap_or_else(|| path.to_path_buf())
+}
+
+/// Whether the library has a track whose file is under `folder`.
+pub fn has_files_under(conn: &Connection, folder: &Path) -> rusqlite::Result<bool> {
+    let mut st = conn.prepare("SELECT path FROM tracks WHERE path NOT LIKE 'navidrome:%'")?;
+    let mut rows = st.query([])?;
+    while let Some(r) = rows.next()? {
+        if within(Path::new(&r.get::<_, String>(0)?), folder) {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 /// The library folders without the ones inside another (or the same twice): a folder inside
@@ -1495,7 +1535,9 @@ pub fn forget_root(conn: &mut Connection, root: &Path, keep: &[PathBuf]) -> rusq
 
 /// Drop these tracks from the library, their files having been deleted on purpose (a download
 /// removed), as `forget_root` does a folder's: one the server also has stays, as the server's.
-/// Not left to a scan, whose missing-tracks guard could hold a large album back.
+/// Not left to a scan, whose missing-tracks guard could hold a large album back. Their songs
+/// forget the files they were downloaded to (a file that only went missing is remembered: it may
+/// come back, `remote::adopt`).
 pub fn forget_tracks(conn: &mut Connection, ids: &[i64]) -> rusqlite::Result<usize> {
     let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
     let mut tracks = Vec::with_capacity(ids.len());
@@ -1503,6 +1545,10 @@ pub fn forget_tracks(conn: &mut Connection, ids: &[i64]) -> rusqlite::Result<usi
         let mut st = tx.prepare("SELECT id, album_id, remote_id IS NOT NULL FROM tracks WHERE id = ?1 AND path NOT LIKE 'navidrome:%'")?;
         for id in ids {
             tracks.extend(st.query_row([id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).optional()?);
+        }
+        let mut undo = tx.prepare("UPDATE remote_songs SET data = json_remove(data, '$.downloaded') WHERE id = (SELECT remote_id FROM tracks WHERE id = ?1)")?;
+        for (id, ..) in &tracks {
+            undo.execute([id])?;
         }
     }
     let n = forget(&tx, &tracks)?;
@@ -1607,6 +1653,40 @@ fn album_art_on(cache: &ArtCache, folder: &Path, first_track: &Path, disk: &walk
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn paths_are_compared_as_the_file_system_does() {
+        let p = Path::new;
+        assert!(within(p("/m/Ann/1.flac"), p("/m/Ann")) && within(p("/m"), p("/m")));
+        assert!(!within(p("/m/Anna"), p("/m/Ann")) && !within(p("/m"), p("/m/Ann")));
+        assert_eq!(within(p("/M/ann/1.flac"), p("/m/Ann")), FOLDS_CASE);
+        assert_eq!(path_key(p("/m/E\u{301}")) == path_key(p("/m/\u{e9}")), FOLDS_CASE);
+        // A changed file's folder, the ones inside another left out; the library folder itself is
+        // all of it.
+        let roots = [PathBuf::from("/m")];
+        let got = scopes(&["/m/b/1.flac".into(), "/m/b/c/2.flac".into(), "/m/B/3.flac".into(), "/x/4.flac".into()], &roots).unwrap();
+        assert_eq!(got.len(), if FOLDS_CASE { 1 } else { 2 }, "{got:?}");
+        assert_eq!(scopes(&["/m/1.flac".into()], &roots), None);
+    }
+
+    #[test]
+    fn a_path_is_spelled_as_the_disk_has_it() {
+        let dir = crate::testdir::TestDir::new("spelled");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("Ann/Night")).unwrap();
+        let file = dir.join("Ann/Night/1.flac");
+        std::fs::write(&file, "x").unwrap();
+        assert_eq!(as_on_disk(&file, &dir), file);
+        let other = dir.join("ann/NIGHT/1.flac");
+        // Where the disk ignores case, one file; elsewhere nothing is there, and nothing changes.
+        assert_eq!(as_on_disk(&other, &dir), if other.exists() { file } else { other });
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(dir.join("Ann"), dir.join("Link")).unwrap();
+            let linked = dir.join("Link/Night/1.flac");
+            assert_eq!(as_on_disk(&linked, &dir), linked);
+        }
+    }
 
     /// Files named `panics-here*` make the tag reader panic, as a malformed file might
     /// inside lofty.

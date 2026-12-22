@@ -7,7 +7,8 @@
 //!
 //! What holds a path: `tracks.path`, `albums.folder`, `track_tags.group_folder` (lower
 //! case, `scan::group_folder`) and the folder part of an untagged album's key (`t:...|<folder>`,
-//! lower case). Art is cached by content and lyrics by track, so neither needs to change.
+//! lower case), and the file a server's song was downloaded to (`$.downloaded` in
+//! `remote_songs.data`). Art is cached by content and lyrics by track, so neither needs to change.
 //!
 //! The app decides which folders moved (`plan`, with the file system's answers); `apply`
 //! only rewrites.
@@ -165,6 +166,16 @@ pub fn apply(conn: &mut Connection, moves: &[(PathBuf, PathBuf)]) -> rusqlite::R
                 out.albums += 1;
             }
         }
+        let rows: Vec<(String, String)> = tx
+            .prepare("SELECT id, json_extract(data, '$.downloaded') FROM remote_songs WHERE json_extract(data, '$.downloaded') IS NOT NULL")?
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<rusqlite::Result<_>>()?;
+        let mut set = tx.prepare("UPDATE remote_songs SET data = json_set(data, '$.downloaded', ?2) WHERE id = ?1")?;
+        for (id, path) in rows {
+            if let Some(p) = first(&path, false) {
+                set.execute(params![id, p])?;
+            }
+        }
     }
     tx.commit()?;
     Ok(out)
@@ -261,6 +272,9 @@ mod tests {
              INSERT INTO tracks (id, path, album_id, title, artist, duration, mtime, size, added_at) VALUES
                (10, '{folder}{sep}01.flac', 1, 'One', 'Artist', 1.0, 0, 0, 0),
                (11, '{other}{sep}01.flac', 3, 'X', 'X', 1.0, 0, 0, 0);
+             INSERT INTO remote_songs (id, album_id, hash, size, data) VALUES
+               ('s1', 'a', 7, 0, json_object('id', 's1', 'downloaded', '{folder}{sep}01.flac')),
+               ('s2', 'a', 7, 0, json_object('id', 's2'));
              INSERT INTO track_tags (track_id, group_folder) VALUES (10, '{lower}'), (11, '{olower}');
              INSERT INTO plays (track_id, played_at) VALUES (10, 5);",
             olower = other.to_lowercase(),
@@ -277,6 +291,8 @@ mod tests {
         assert_eq!(s("SELECT key FROM albums WHERE id = 2"), "mb:abc");
         assert_eq!(s("SELECT folder FROM albums WHERE id = 2"), nfolder);
         assert_eq!(s("SELECT group_folder FROM track_tags WHERE track_id = 10"), nfolder.to_lowercase());
+        assert_eq!(s("SELECT json_extract(data, '$.downloaded') FROM remote_songs WHERE id = 's1'"), format!("{nfolder}{}01.flac", std::path::MAIN_SEPARATOR));
+        assert_eq!(s("SELECT data FROM remote_songs WHERE id = 's2'"), r#"{"id":"s2"}"#);
         // Outside the moved folder: untouched.
         assert_eq!(s("SELECT path FROM tracks WHERE id = 11"), format!("{other}{}01.flac", std::path::MAIN_SEPARATOR));
         assert_eq!(s("SELECT folder FROM albums WHERE id = 3"), other);

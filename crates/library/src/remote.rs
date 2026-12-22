@@ -28,7 +28,8 @@
 //!
 //! **A download** (`adopt`) is its song whatever its tags, name and place say, now or later:
 //! nothing here is a guess (`downloads`). An album no rule below finds is the one its downloads
-//! are in.
+//! are in. A file that goes missing stays the song's, for when it comes back; a download removed on
+//! purpose does not (`scan::forget_tracks`).
 //!
 //! **Matching a server album to a local one** (`find_local_album`):
 //! 1. By MusicBrainz release id: a local album keyed `mb:<id>` is the same album.
@@ -75,6 +76,7 @@
 //! second sync of the same catalog changes nothing.
 
 use std::collections::{HashMap, HashSet};
+use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
@@ -609,19 +611,25 @@ impl LocalFiles {
     }
 }
 
-/// Server songs by `file_key`, each with its server album (`reconcile`'s candidates).
+/// Server songs by `file_key` and by the file they were downloaded to (`scan::path_key`), each
+/// with its server album (`reconcile`'s candidates).
 #[derive(Default)]
 struct RemoteFiles {
     by_key: HashMap<(i64, String), Vec<String>>,
+    by_download: HashMap<String, Vec<String>>,
 }
 
 impl RemoteFiles {
     fn load(tx: &Connection) -> rusqlite::Result<Self> {
         let mut out = RemoteFiles::default();
-        let mut st = tx.prepare_cached("SELECT album_id, data FROM remote_songs WHERE size > 0")?;
+        let mut st = tx.prepare_cached("SELECT album_id, data FROM remote_songs")?;
         for row in st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))? {
             let (rid, data) = row?;
-            if let Some(k) = serde_json::from_str::<RemoteSong>(&data).ok().as_ref().and_then(song_file) {
+            let Ok(song) = serde_json::from_str::<RemoteSong>(&data) else { continue };
+            if let Some(path) = &song.downloaded {
+                out.by_download.entry(scan::path_key(Path::new(path))).or_default().push(rid.clone());
+            }
+            if let Some(k) = song_file(&song) {
                 out.by_key.entry(k).or_default().push(rid);
             }
         }
@@ -1532,18 +1540,19 @@ fn candidates(tx: &Connection, id: i64, out: &mut Vec<String>, files: &mut Optio
     out.extend(st.query_map([id], |r| r.get::<_, String>(0))?.collect::<rusqlite::Result<Vec<_>>>()?);
     let Some((key, artist, title, rid)) = row else { return Ok(()) };
     out.extend(rid);
-    // The server albums its files are songs of.
-    let mine: Vec<(i64, String)> = {
-        let mut st = tx.prepare_cached(&format!("SELECT t.path, t.size FROM tracks t WHERE t.album_id = ?1 AND t.size > 0 AND {LOCAL_T}"))?;
-        st.query_map([id], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))?.filter_map(|r| r.ok()).filter_map(|(p, s)| file_key(&p, s)).collect()
+    // The server albums its files are songs of, by name and size or as downloaded.
+    let mine: Vec<(String, i64)> = {
+        let mut st = tx.prepare_cached(&format!("SELECT t.path, t.size FROM tracks t WHERE t.album_id = ?1 AND {LOCAL_T}"))?;
+        st.query_map([id], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))?.collect::<rusqlite::Result<_>>()?
     };
     if !mine.is_empty() {
         let index = match files {
             Some(f) => f,
             None => files.insert(RemoteFiles::load(tx)?),
         };
-        for k in &mine {
-            out.extend(index.by_key.get(k).into_iter().flatten().cloned());
+        for (path, size) in &mine {
+            out.extend(file_key(path, *size).and_then(|k| index.by_key.get(&k)).into_iter().flatten().cloned());
+            out.extend(index.by_download.get(&scan::path_key(Path::new(path))).into_iter().flatten().cloned());
         }
     }
     if let Some(mb) = key.strip_prefix("mb:") {
@@ -1633,22 +1642,50 @@ pub(crate) fn to_server_only(tx: &Connection, id: i64, touched: &mut Touched) ->
 /// file's, with its id and so its plays, favourite, playlist and queue places. The next scan of
 /// the folder reads the file's tags into it (`mtime` 0 is no file's) and groups its album.
 /// The song remembers its file, so the two stay one whatever those tags are (`downloads`).
-/// `false`: no server-only track has that song, or a scan has listed the file already (then
-/// `reconcile` makes the two rows one).
-pub fn adopt(conn: &mut Connection, song: &str, path: &std::path::Path) -> rusqlite::Result<bool> {
+/// `false`: no server-only track has that song, or the library has a track of that file already;
+/// the two albums are then matched again by the next `reconcile` (see `relink`).
+pub fn adopt(conn: &mut Connection, song: &str, path: &Path) -> rusqlite::Result<bool> {
     let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
-    let id: Option<i64> = tx.query_row("SELECT id FROM tracks WHERE remote_id = ?1 AND path LIKE 'navidrome:%'", [song], |r| r.get(0)).optional()?;
-    let Some(id) = id else { return Ok(false) };
+    let row: Option<(i64, i64)> =
+        tx.query_row("SELECT id, album_id FROM tracks WHERE remote_id = ?1 AND path LIKE 'navidrome:%'", [song], |r| Ok((r.get(0)?, r.get(1)?))).optional()?;
+    let Some((id, album)) = row else { return Ok(false) };
     let file = path.to_string_lossy();
-    tx.execute("UPDATE remote_songs SET data = json_set(data, '$.downloaded', ?2), placed = NULL WHERE id = ?1", params![song, file])?;
     if tx.execute("UPDATE OR IGNORE tracks SET path = ?2, mtime = 0 WHERE id = ?1", params![id, file])? == 0 {
+        let holder: Option<i64> = tx.query_row("SELECT album_id FROM tracks WHERE path = ?1", [&file], |r| r.get(0)).optional()?;
+        mark_pending(&tx, holder.into_iter().chain([album]))?;
         tx.commit()?;
         return Ok(false);
     }
+    tx.execute("UPDATE remote_songs SET data = json_set(data, '$.downloaded', ?2), placed = NULL WHERE id = ?1", params![song, file])?;
     // As the scan stores it, so the album's tracks still on the server are not regrouped with it.
     tx.execute("UPDATE track_tags SET group_folder = ?2 WHERE track_id = ?1", params![id, scan::group_folder(path).to_string_lossy().to_lowercase()])?;
     tx.commit()?;
     Ok(true)
+}
+
+/// Songs (`links`: each with its file) whose files the library has as tracks of its own: signed
+/// out since they were downloaded, and in again. Each remembers its file again, and what is still
+/// two rows is made one by the next `reconcile`. Not a file that is another song's by now. How
+/// many albums are to be matched again.
+pub fn relink<'a>(conn: &mut Connection, links: impl IntoIterator<Item = (&'a str, &'a Path)>) -> rusqlite::Result<usize> {
+    let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let mut albums: HashSet<i64> = HashSet::new();
+    for (song, path) in links {
+        let file = path.to_string_lossy();
+        let holder: Option<(i64, bool)> = tx
+            .prepare_cached("SELECT album_id, remote_id IS NULL FROM tracks WHERE path = ?1 AND (remote_id IS NULL OR remote_id = ?2)")?
+            .query_row(params![file, song], |r| Ok((r.get(0)?, r.get(1)?)))
+            .optional()?;
+        let Some((album, apart)) = holder else { continue };
+        let known = tx.prepare_cached("UPDATE remote_songs SET data = json_set(data, '$.downloaded', ?2) WHERE id = ?1")?.execute(params![song, file])?;
+        if known > 0 && apart {
+            albums.insert(album);
+        }
+    }
+    let n = albums.len();
+    mark_pending(&tx, albums)?;
+    tx.commit()?;
+    Ok(n)
 }
 
 // ---- the same server under another name ------------------------------------------
