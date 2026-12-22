@@ -3,7 +3,7 @@
 import { Theme } from "../theme.slint";
 import { Nav, AlbumPage, Player, Actions } from "../stores.slint";
 import { AutoFlickable } from "../autoscroll.slint";
-import { Icons, IconButton, TextButton, Cover, RemoteMark, ArtistLinks } from "../widgets.slint";
+import { TipBubble, Icons, IconButton, TextButton, Cover, RemoteMark, ArtistLinks } from "../widgets.slint";
 import { TrackList } from "../lists.slint";
 
 // ---- Album ---------------------------------------------------------------------
@@ -78,6 +78,22 @@ export component AlbumPageView inherits Rectangle {
                             active: AlbumPage.favourite;
                             label: AlbumPage.favourite ? @tr("Remove the album from favourites") : @tr("Add the album to favourites");
                             clicked => { Actions.toggle-favourite-album(AlbumPage.album.id); }
+                        }
+                        if AlbumPage.can-download: IconButton {
+                            glyph: Icons.download;
+                            tooltip: @tr("Download");
+                            label: @tr("Download the album");
+                            clicked => { Actions.download-album(AlbumPage.album.id); }
+                        }
+                        // The cross, for what a click does, once pointed at.
+                        if AlbumPage.downloading != "": TextButton {
+                            text: AlbumPage.downloading;
+                            private property <bool> pointed: self.has-hover || self.focused;
+                            glyph: self.pointed ? Icons.close : Icons.download-tray;
+                            falling: self.pointed ? "" : Icons.download-arrow;
+                            label: @tr("Stop downloading") + ", " + AlbumPage.downloading;
+                            clicked => { Actions.stop-download(AlbumPage.album.id); }
+                            Tooltip { TipBubble { text: @tr("Stop downloading"); } }
                         }
                         // The album's menu (Add to playlist, Show in Explorer, View metadata).
                         IconButton {

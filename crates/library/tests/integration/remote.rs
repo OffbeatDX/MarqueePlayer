@@ -773,6 +773,147 @@ fn removing_a_folder_and_disconnecting() {
     assert!(matches!(e, remote::SyncError::OtherServer { .. }), "{e}");
 }
 
+/// Albums of the server downloaded, whole and in part: one album throughout, each track the row
+/// it was (its plays, favourite and playlist place), whether the release id ties the two copies
+/// or only their tags do. A sync after changes nothing; a song the server adds later joins the
+/// album; the download removed, the tracks are the server's again, a large album included.
+#[test]
+fn a_downloaded_album_keeps_its_rows() {
+    for (name, mb) in [("ids", Some("11111111-2222-3333-4444-555555555555")), ("tags", None)] {
+        let mut lib = Lib::new(&format!("adopt-{name}"));
+        let a = al("Band", "Kept", Some("2001"), mb, tracks("K", 30));
+        let first: Vec<usize> = (1..=29).collect();
+        lib.sync(vec![server("kept", &a, Some(&first)), server("other", &al("Band", "Other", Some("2003"), None, tracks("O", 2)), None)]);
+        let rows = |lib: &Lib| -> Vec<(String, i64)> {
+            let mut st = lib.conn.prepare("SELECT remote_id, id FROM tracks WHERE remote_id LIKE 'kept-%' ORDER BY track_no").unwrap();
+            st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(Result::unwrap).collect()
+        };
+        let before = rows(&lib);
+        query::record_play(&lib.conn, before[0].1).unwrap();
+        lib.conn.execute("INSERT INTO favourite_tracks (track_id, added_at) VALUES (?1, 5)", [before[1].1]).unwrap();
+        lib.conn.execute("INSERT INTO playlists (id, name, created_at) VALUES (1, 'P', 5)", []).unwrap();
+        lib.conn.execute("INSERT INTO playlist_items (playlist_id, position, track_id) VALUES (1, 0, ?1)", [before[2].1]).unwrap();
+        let download = |lib: &mut Lib, range: std::ops::RangeInclusive<usize>| {
+            for i in range {
+                lib.files("Band/Kept", &a, Some(&[i]));
+                let file = lib.music().join("Band").join("Kept").join(format!("{i:02} K {i}.wav"));
+                assert!(file.is_file());
+                assert!(remote::adopt(&mut lib.conn, &format!("kept-1-{i}"), &file).unwrap());
+            }
+        };
+        let after = |lib: &mut Lib, files: i64, all: i64, what: &str| {
+            lib.scan();
+            lib.reconcile();
+            assert_eq!(lib.albums(), [("Kept".to_owned(), "Band".to_owned(), all, files), ("Other".into(), "Band".into(), 2, 0)], "{name}: {what}");
+            assert_eq!(rows(lib)[..29], before[..], "{name}: {what}: the same rows");
+            assert_eq!(query::play_count(&lib.conn, before[0].1).unwrap(), 1);
+            assert_eq!(lib.one("SELECT COUNT(*) FROM favourite_tracks f JOIN tracks t ON t.id = f.track_id"), 1);
+            assert_eq!(lib.one("SELECT COUNT(*) FROM playlist_items i JOIN tracks t ON t.id = i.track_id"), 1);
+        };
+        // Stopped after a few, then the rest.
+        download(&mut lib, 1..=3);
+        let again = lib.music().join("again.wav");
+        assert!(!remote::adopt(&mut lib.conn, "kept-1-1", &again).unwrap(), "it has its file");
+        after(&mut lib, 3, 29, "in part");
+        download(&mut lib, 4..=29);
+        after(&mut lib, 29, 29, "whole");
+        assert_eq!(lib.one("SELECT COUNT(*) FROM tracks WHERE mtime = 0 AND path NOT LIKE 'navidrome:%'"), 0, "their tags were read");
+        // The server's next sync, with one song more.
+        let two = || server("other", &al("Band", "Other", Some("2003"), None, tracks("O", 2)), None);
+        lib.sync(vec![server("kept", &a, Some(&first)), two()]);
+        after(&mut lib, 29, 29, "synced again");
+        lib.sync(vec![server("kept", &a, None), two()]);
+        after(&mut lib, 29, 30, "a song added on the server");
+        // Removed: more tracks than the missing-tracks guard lets a scan remove.
+        std::fs::remove_dir_all(lib.music().join("Band")).unwrap();
+        let ids: Vec<i64> = before.iter().map(|(_, id)| *id).collect();
+        assert_eq!(library::scan::forget_tracks(&mut lib.conn, &ids).unwrap(), 29);
+        lib.reconcile();
+        after(&mut lib, 0, 30, "removed");
+        // Downloaded again, then signed out: the files stay.
+        download(&mut lib, 1..=29);
+        after(&mut lib, 29, 30, "downloaded again");
+        remote::disconnect(&mut lib.conn).unwrap();
+        assert_eq!(lib.albums(), [("Kept".to_owned(), "Band".to_owned(), 29, 29)]);
+        assert_eq!(query::play_count(&lib.conn, before[0].1).unwrap(), 1);
+    }
+}
+
+/// Downloads whose tags say something else, from a server that gives no path: still one row each,
+/// through scans, syncs that change the songs and files gone and back.
+#[test]
+fn a_download_is_its_song_whatever_its_tags() {
+    let mut lib = Lib::new("adopt-odd");
+    let a = al("Band", "Kept", Some("2001"), None, tracks("K", 4));
+    let odd = al("Nobody", "Rip", Some("1990"), None, tracks("Zzz", 4));
+    let kept = |plays: i64| {
+        let mut s = server("kept", &a, None);
+        for (i, s) in s.songs.iter_mut().enumerate() {
+            (s.path, s.duration, s.play_count) = (None, 500.0 + 10.0 * i as f64, Some(plays));
+        }
+        s
+    };
+    lib.sync(vec![kept(0)]);
+    let rows = |lib: &Lib| -> Vec<(String, i64)> {
+        let mut st = lib.conn.prepare("SELECT remote_id, id FROM tracks ORDER BY id").unwrap();
+        st.query_map([], |r| Ok((r.get::<_, Option<String>>(0)?.unwrap_or_default(), r.get(1)?))).unwrap().map(Result::unwrap).collect()
+    };
+    let before = rows(&lib);
+    let file = |lib: &Lib, i: usize| lib.music().join("X").join(format!("{i:02} Zzz {i}.wav"));
+    let check = |lib: &mut Lib, files: i64, what: &str| {
+        lib.scan();
+        lib.reconcile();
+        assert_eq!(rows(lib), before, "{what}");
+        assert_eq!(lib.one("SELECT COUNT(*) FROM albums"), 1, "{what}");
+        assert_eq!(lib.one("SELECT COUNT(*) FROM tracks WHERE path NOT LIKE 'navidrome:%'"), files, "{what}");
+    };
+    for i in 1..=4 {
+        lib.files("X", &odd, Some(&[i]));
+        let f = file(&lib, i);
+        assert!(remote::adopt(&mut lib.conn, &format!("kept-1-{i}"), &f).unwrap());
+        check(&mut lib, i as i64, "one more");
+    }
+    lib.sync(vec![kept(0)]);
+    check(&mut lib, 4, "synced");
+    lib.sync(vec![kept(7)]);
+    check(&mut lib, 4, "synced with every song changed");
+    // Away, and back at the same place.
+    let away = lib.music().with_file_name("away");
+    std::fs::rename(lib.music().join("X"), &away).unwrap();
+    check(&mut lib, 0, "files gone");
+    std::fs::rename(&away, lib.music().join("X")).unwrap();
+    lib.scan();
+    lib.reconcile();
+    assert_eq!(lib.one("SELECT COUNT(*) FROM tracks"), 4, "files back");
+    assert_eq!(lib.one("SELECT COUNT(*) FROM albums"), 1, "files back");
+}
+
+/// Two songs of the server that lead to one file (the same album in two of its folders): the first
+/// has the file, the other stays the server's, however often they are looked at.
+#[test]
+fn a_file_downloaded_is_one_songs() {
+    let mut lib = Lib::new("adopt-twice");
+    let a = al("Band", "Kept", Some("2001"), None, tracks("K", 1));
+    let b = al("Nobody", "Rip", Some("1990"), None, tracks("Zzz", 1));
+    let pathless = |id: &str, a: &Al, plays: i64| {
+        let mut s = server(id, a, None);
+        (s.songs[0].path, s.songs[0].play_count) = (None, Some(plays));
+        s
+    };
+    lib.sync(vec![pathless("one", &a, 0), pathless("two", &b, 0)]);
+    lib.files("Band/Kept", &a, None);
+    let file = lib.music().join("Band").join("Kept").join("01 K 1.wav");
+    assert!(remote::adopt(&mut lib.conn, "one-1-1", &file).unwrap());
+    assert!(!remote::adopt(&mut lib.conn, "two-1-1", &file).unwrap());
+    for plays in 1..=3 {
+        lib.scan();
+        lib.reconcile();
+        assert_eq!(lib.one("SELECT COUNT(*) FROM tracks WHERE remote_id = 'one-1-1' AND path NOT LIKE 'navidrome:%'"), 1, "{plays}");
+        assert_eq!(lib.one("SELECT COUNT(*) FROM tracks WHERE remote_id = 'two-1-1' AND path LIKE 'navidrome:%'"), 1, "{plays}");
+        lib.sync(vec![pathless("one", &a, plays), pathless("two", &b, plays)]);
+    }
+}
+
 /// 50,000 server tracks (5,000 albums, a few hundred artists, a local library of 1,000 files
 /// merged in): the sync writes in bounded transactions, in reasonable time; a second one writes
 /// nothing.

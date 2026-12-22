@@ -87,6 +87,7 @@ Plays Opus, Vorbis, FLAC, MP3, WAV, AIFF, AAC and ALAC. Details in the [docs](do
 
 Download the installers and standalone builds from [GitHub Releases](https://github.com/OffbeatDX/MarqueePlayer/releases/latest).
 On first start, add a folder or a server. Your files are only read, unless you turn on tag editing.
+Albums you [download from a server](docs/features/navidrome.md#downloading-albums) go in a folder you choose.
 
 > macOS is new and less tested than Windows and Linux: [what to expect](docs/macos.md).
 

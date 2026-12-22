@@ -11,7 +11,8 @@ Now playing's **Lyrics** tab (`Y`). Lyrics come from, in order:
 Synced lyrics light up the line being sung; click a line to play from there.
 
 **Timing.** For synced lyrics, **Timing − +** (or `G` / `H`) moves them 0.1 s at a time for the
-track playing, up to 60 s. Kept per track in `lyrics-offsets.json`.
+track playing, up to 60 s. Kept per track in `lyrics-offsets.json`; a server's track
+keeps it when its album is downloaded, or the download removed.
 
 **The offer.** With the lookup off, the first track without lyrics offers to look them up: "This
 sends the artist, title, album and length to LRCLIB (lrclib.net)." Nothing is sent before you

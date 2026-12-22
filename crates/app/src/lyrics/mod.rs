@@ -130,7 +130,7 @@ pub fn track_changed(st: &Rc<State>, track: Option<&Track>) {
         }
     });
     TRACK.with(|c| *c.borrow_mut() = track.cloned());
-    OFFSET.with(|o| o.set(OFFSETS.with(|s| s.borrow().as_ref().map_or(0, |s| s.get(&path)))));
+    OFFSET.with(|o| o.set(OFFSETS.with(|s| s.borrow().as_ref().map_or(0, |s| track.map_or(0, |t| s.of(t))))));
     show(st, None);
     set_state(st, "", "");
     crate::lyrics::save::clear_notice(st);
@@ -396,14 +396,15 @@ pub fn nudge(st: &Rc<State>, steps: i32, say: bool) {
 /// The playing track's offset, kept for it and applied at once.
 pub fn set_offset(st: &Rc<State>, ms: i64) {
     OFFSET.with(|o| o.set(ms));
-    let path = FOR.with(|f| f.borrow().clone());
-    if !path.is_empty() {
-        OFFSETS.with(|o| {
-            if let Some(o) = o.borrow_mut().as_mut() {
-                let _ = o.set(&path, ms);
-            }
-        });
-    }
+    TRACK.with(|t| {
+        if let Some(t) = t.borrow().as_ref() {
+            OFFSETS.with(|o| {
+                if let Some(o) = o.borrow_mut().as_mut() {
+                    o.keep(t, ms);
+                }
+            });
+        }
+    });
     sync_offset(st);
     tick(st, st.player.status().position);
 }
@@ -440,9 +441,10 @@ pub fn bench_pretend(st: &Rc<State>, track: Track, l: lyrics::Lyrics) {
 /// Where the offsets are kept, in the data folder.
 const OFFSETS_FILE: &str = "lyrics-offsets.json";
 
-/// Each track's timing offset by its path (none: 0), as `lyrics-offsets.json` keeps it: a
-/// JSON object of paths and milliseconds. Read once at start; written on a thread of its own
-/// after every change (the last change written last), replacing the file whole.
+/// Each track's timing offset by its path and, for a server's track, its song (none: 0), as
+/// `lyrics-offsets.json` keeps it: a JSON object of paths and milliseconds. Read once at start;
+/// written on a thread of its own after every change (the last change written last), replacing the
+/// file whole.
 struct Offsets {
     file: PathBuf,
     map: BTreeMap<String, i64>,
@@ -461,6 +463,25 @@ impl Offsets {
 
     fn get(&self, path: &str) -> i64 {
         self.map.get(path).copied().unwrap_or(0)
+    }
+
+    /// The offset of `t`: by its path, else as the server's song it is (its file downloaded, or the
+    /// download removed, since the offset was set).
+    fn of(&self, t: &Track) -> i64 {
+        Self::keys(t).iter().map(|k| self.get(k)).find(|ms| *ms != 0).unwrap_or(0)
+    }
+
+    /// Keep `ms` for `t`, under each of its names.
+    fn keep(&mut self, t: &Track, ms: i64) {
+        for k in Self::keys(t) {
+            let _ = self.set(&k, ms);
+        }
+    }
+
+    /// The names of `t`: its path, and the server's song's.
+    fn keys(t: &Track) -> Vec<String> {
+        let song = t.remote_id.as_deref().map(library::remote::song_path).filter(|s| *s != t.path);
+        std::iter::once(t.path.clone()).chain(song).collect()
     }
 
     /// The write, for a test to wait on (the app does not wait).
@@ -564,4 +585,31 @@ fn pick_server(list: &[subsonic::StructuredLyrics]) -> Option<lyrics::Lyrics> {
     let offset = e.offset.unwrap_or(0).clamp(-SERVER_OFFSET_MAX_MS, SERVER_OFFSET_MAX_MS);
     let lines = e.line.iter().map(|x| Line { time_ms: if synced { x.start.map(|t| t.saturating_sub(offset).max(0) as u64) } else { None }, text: x.value.clone() }).collect();
     Some(lyrics::Lyrics { synced, lines, source: "server" })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_servers_track_keeps_its_timing_as_its_file_comes_and_goes() {
+        let dir = std::env::temp_dir().join(format!("mp-lyrics-offsets-{}", std::process::id()));
+        let mut o = Offsets::open(dir.join(OFFSETS_FILE));
+        let server = Track { path: library::remote::song_path("s1"), remote_id: Some("s1".into()), ..Default::default() };
+        let file = Track { path: "/music/1.flac".into(), ..server.clone() };
+        let own = Track { path: "/music/2.flac".into(), ..Default::default() };
+        o.keep(&server, 500);
+        assert_eq!((o.of(&server), o.of(&file), o.of(&own)), (500, 500, 0), "downloaded");
+        o.keep(&file, -300);
+        assert_eq!(o.of(&server), -300, "the download removed");
+        o.keep(&file, 0);
+        assert_eq!((o.of(&server), o.of(&file)), (0, 0));
+        o.keep(&own, 100);
+        assert_eq!((o.of(&own), o.map.len()), (100, 1));
+        // The writes are done before the folder goes.
+        while std::fs::read(dir.join(OFFSETS_FILE)).ok().is_none_or(|b| !String::from_utf8_lossy(&b).contains("2.flac")) {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

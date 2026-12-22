@@ -26,6 +26,10 @@
 //! to its music folder, the local one absolute) is that file. It decides before any tag does, but
 //! never against MusicBrainz ids that both have and that differ.
 //!
+//! **A download** (`adopt`) is its song whatever its tags, name and place say, now or later:
+//! nothing here is a guess (`downloads`). An album no rule below finds is the one its downloads
+//! are in.
+//!
 //! **Matching a server album to a local one** (`find_local_album`):
 //! 1. By MusicBrainz release id: a local album keyed `mb:<id>` is the same album.
 //! 2. Else by its files (`by_files`): when the server album's songs that are local files are all
@@ -245,6 +249,9 @@ pub struct RemoteSong {
     /// Original media endpoint from the catalog, when the server exposes one (Plex Part.key).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub part_key: Option<String>,
+    /// Not the server's: the file it was downloaded to (`adopt`), kept across syncs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub downloaded: Option<String>,
 }
 
 /// What a sync is given.
@@ -420,6 +427,13 @@ pub fn musicbrainz_ids(conn: &Connection, song_id: &str) -> rusqlite::Result<cra
     })
 }
 
+/// `song`, with its album (without its songs).
+pub fn song_with_album(conn: &Connection, song_id: &str) -> rusqlite::Result<Option<(RemoteAlbum, RemoteSong)>> {
+    let row: Option<(String, String)> =
+        conn.query_row("SELECT a.data, s.data FROM remote_songs s JOIN remote_albums a ON a.id = s.album_id WHERE s.id = ?1", [song_id], |r| Ok((r.get(0)?, r.get(1)?))).optional()?;
+    Ok(row.and_then(|(a, s)| Some((serde_json::from_str(&a).ok()?, serde_json::from_str(&s).ok()?))))
+}
+
 /// An album as the last sync saw it (without its songs).
 pub fn album(conn: &Connection, album_id: &str) -> rusqlite::Result<Option<RemoteAlbum>> {
     let data: Option<String> = conn.query_row("SELECT data FROM remote_albums WHERE id = ?1", [album_id], |r| r.get(0)).optional()?;
@@ -518,7 +532,7 @@ struct KeptSong {
 /// server's user data (which is kept, not shown: a play counted on the server rewrites nothing).
 fn placement(a: &RemoteAlbum, s: &RemoteSong) -> i64 {
     let a = RemoteAlbum { starred: None, rating: None, play_count: None, ..a.clone() };
-    let s = RemoteSong { starred: None, rating: None, play_count: None, ..s.clone() };
+    let s = RemoteSong { starred: None, rating: None, play_count: None, downloaded: None, ..s.clone() };
     hash_of(&[&serde_json::to_string(&a).unwrap_or_default(), &serde_json::to_string(&s).unwrap_or_default()])
 }
 
@@ -1060,6 +1074,38 @@ fn own_album(tx: &Connection, rid: &str, a: &RemoteAlbum, current: Option<i64>) 
     Ok(tx.last_insert_rowid())
 }
 
+/// The songs of `k` that were downloaded and have their file: by the song's place in `k`, the
+/// track and its album. The track is the one that has the song, wherever its file moved; else the
+/// one at the path downloaded to (a drive that was away and is back), unless it is another song's.
+fn downloads(tx: &Connection, k: &Kept) -> rusqlite::Result<Vec<(usize, i64, i64)>> {
+    let mut out = Vec::new();
+    for (si, ks) in k.songs.iter().enumerate() {
+        let Some(path) = &ks.song.downloaded else { continue };
+        let found = tx
+            .prepare_cached(&format!("SELECT t.id, t.album_id FROM tracks t WHERE (t.remote_id = ?1 OR (t.path = ?2 AND t.remote_id IS NULL)) AND {LOCAL_T} ORDER BY t.remote_id IS NOT ?1 LIMIT 1"))?
+            .query_row(params![ks.song.id, path], |r| Ok((r.get(0)?, r.get(1)?)))
+            .optional()?;
+        out.extend(found.map(|(id, album)| (si, id, album)));
+    }
+    Ok(out)
+}
+
+/// The album most of these downloads are in, unless another server album has it.
+fn album_of_downloads(tx: &Connection, rid: &str, found: &[(usize, i64, i64)]) -> rusqlite::Result<Option<i64>> {
+    let mut count: HashMap<i64, usize> = HashMap::new();
+    for (_, _, album) in found {
+        *count.entry(*album).or_default() += 1;
+    }
+    let mut albums: Vec<(usize, i64)> = count.into_iter().map(|(a, n)| (n, a)).collect();
+    albums.sort_by_key(|&(n, a)| (std::cmp::Reverse(n), a));
+    for (_, a) in albums {
+        if !held_by_other(tx, a, rid)? {
+            return Ok(Some(a));
+        }
+    }
+    Ok(None)
+}
+
 /// Show server album `rid` in the library as its catalog says (`remote_albums`): in the local
 /// album it is, if one plainly is (its songs matched to the local tracks, the rest server-only
 /// tracks of that album), else as an album of its own. Idempotent: nothing is written for what
@@ -1081,7 +1127,11 @@ fn place(tx: &Connection, rid: &str, w: &mut Work) -> rusqlite::Result<()> {
         }
         return Ok(());
     }
-    let target = find_local_album(tx, rid, &k, &mut w.files)?;
+    let downloaded = downloads(tx, &k)?;
+    let target = match find_local_album(tx, rid, &k, &mut w.files)? {
+        Some(l) => Some(l),
+        None => album_of_downloads(tx, rid, &downloaded)?,
+    };
     let album = match target {
         Some(l) => l,
         None => own_album(tx, rid, &k.album, current)?,
@@ -1118,7 +1168,9 @@ fn place(tx: &Connection, rid: &str, w: &mut Work) -> rusqlite::Result<()> {
     }
     let songs: Vec<&RemoteSong> = k.songs.iter().map(|s| &s.song).collect();
     let local = if target.is_some() { local_tracks(tx, album)? } else { Vec::new() };
-    let pairs: HashMap<usize, i64> = match_tracks(&local, &songs).pairs.into_iter().map(|(si, li)| (si, local[li].id)).collect();
+    let mut pairs: HashMap<usize, i64> = match_tracks(&local, &songs).pairs.into_iter().map(|(si, li)| (si, local[li].id)).collect();
+    pairs.retain(|_, tid| !downloaded.iter().any(|(_, d, _)| d == tid));
+    pairs.extend(downloaded.iter().map(|&(si, tid, _)| (si, tid)));
     for (si, ks) in k.songs.iter().enumerate() {
         let holder: Option<(i64, String, i64)> = tx
             .prepare_cached("SELECT id, path, album_id FROM tracks WHERE remote_id = ?1")?
@@ -1357,7 +1409,9 @@ fn keep(tx: &Connection, a: &RemoteAlbum, first: &HashMap<&str, &str>) -> rusqli
             tx.prepare_cached(
                 "INSERT INTO remote_songs (id, album_id, hash, placed, suffix, content_type, size, data) VALUES (?1, ?2, ?3, NULL, ?4, ?5, ?6, ?7)
                  ON CONFLICT(id) DO UPDATE SET album_id = excluded.album_id, hash = excluded.hash, suffix = excluded.suffix,
-                     content_type = excluded.content_type, size = excluded.size, data = excluded.data",
+                     content_type = excluded.content_type, size = excluded.size,
+                     data = CASE WHEN json_extract(data, '$.downloaded') IS NULL THEN excluded.data
+                                 ELSE json_set(excluded.data, '$.downloaded', json_extract(data, '$.downloaded')) END",
             )?
             .execute(params![s.id, a.id, hash, s.suffix, s.content_type, s.size, data])?;
             changed += 1;
@@ -1572,6 +1626,28 @@ pub(crate) fn to_server_only(tx: &Connection, id: i64, touched: &mut Touched) ->
     touched.norms.extend(w.touched.norms);
     touched.artists.extend(w.touched.artists);
     touched.genres.extend(w.touched.genres);
+    Ok(true)
+}
+
+/// The server-only track of `song` now has a file here (`path`: a download): its row becomes that
+/// file's, with its id and so its plays, favourite, playlist and queue places. The next scan of
+/// the folder reads the file's tags into it (`mtime` 0 is no file's) and groups its album.
+/// The song remembers its file, so the two stay one whatever those tags are (`downloads`).
+/// `false`: no server-only track has that song, or a scan has listed the file already (then
+/// `reconcile` makes the two rows one).
+pub fn adopt(conn: &mut Connection, song: &str, path: &std::path::Path) -> rusqlite::Result<bool> {
+    let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let id: Option<i64> = tx.query_row("SELECT id FROM tracks WHERE remote_id = ?1 AND path LIKE 'navidrome:%'", [song], |r| r.get(0)).optional()?;
+    let Some(id) = id else { return Ok(false) };
+    let file = path.to_string_lossy();
+    tx.execute("UPDATE remote_songs SET data = json_set(data, '$.downloaded', ?2), placed = NULL WHERE id = ?1", params![song, file])?;
+    if tx.execute("UPDATE OR IGNORE tracks SET path = ?2, mtime = 0 WHERE id = ?1", params![id, file])? == 0 {
+        tx.commit()?;
+        return Ok(false);
+    }
+    // As the scan stores it, so the album's tracks still on the server are not regrouped with it.
+    tx.execute("UPDATE track_tags SET group_folder = ?2 WHERE track_id = ?1", params![id, scan::group_folder(path).to_string_lossy().to_lowercase()])?;
+    tx.commit()?;
     Ok(true)
 }
 

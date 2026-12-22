@@ -36,7 +36,7 @@ Each folder is one area; its `mod.rs` says what each file does.
 | `menus.rs`, `explorer.rs`, `opener.rs`, `media.rs` | Context menus, Show in Explorer, files from outside, media keys and controls |
 | `edition.rs`, `paths.rs`, `placement.rs`, `sidebar.rs`, `about.rs` | The edition running, where files are kept, the window's placement, the sidebar's entries, Settings > About |
 | `crash.rs`, `logging.rs`, `wakes.rs` | Fatal errors, the log, wake-up counts (`MP_LOG=debug`) |
-| `server/` | Plex and Subsonic servers: sign-in, sync, write-back, streaming |
+| `server/` | Plex and Subsonic servers: sign-in, sync, write-back, streaming, album downloads |
 | `playlists/`, `metadata/`, `lyrics/`, `radio/`, `visualizer/` | Those features |
 | `connections/` | Last.fm, ListenBrainz, Discord |
 | `keys/`, `settings/`, `theme/`, `tray/` | Key bindings, settings.json, the [theme catalogue](features/theming.md), the tray icon (and the app icon's art) |
@@ -64,8 +64,8 @@ compiles `app.slint`.
 | Log (`marquee-player.log`, and the previous run's `marquee-player.previous.log`) | `%APPDATA%\MarqueePlayer` | `~/.local/state/marquee-player` |
 | Tag editing's undo journal and writes under way (`edits`) | `%APPDATA%\MarqueePlayer` | `~/.local/share/marquee-player` |
 | Last.fm (`lastfm.json`, `scrobbles.json`), ListenBrainz (`listenbrainz.json`, `listens.json`), the server sign-in (`navidrome.json`, also for Plex); secrets sealed with DPAPI on Windows, mode 0600 elsewhere | `%APPDATA%\MarqueePlayer` | `~/.local/share/marquee-player` |
-| Lyrics timing (`lyrics-offsets.json`), radio stations (`stations.json`) | `%APPDATA%\MarqueePlayer` | `~/.local/share/marquee-player` |
-| Caches, safe to delete: covers (`art`), lyrics (`lyrics`), station logos (`stations`), server tracks (`stream`, cleared on sign-out) | `%LOCALAPPDATA%\MarqueePlayer` | `~/.cache/marquee-player` |
+| Lyrics timing (`lyrics-offsets.json`), radio stations (`stations.json`), the files downloaded from a server (`downloads.json`) | `%APPDATA%\MarqueePlayer` | `~/.local/share/marquee-player` |
+| Caches, safe to delete: covers (`art`), lyrics (`lyrics`), station logos (`stations`), server tracks (`stream`, cleared on sign-out), albums being downloaded (`downloads`, cleared on sign-out) | `%LOCALAPPDATA%\MarqueePlayer` | `~/.cache/marquee-player` |
 
 - Linux follows the XDG base directories (`$XDG_CONFIG_HOME` and the rest, when absolute).
 - macOS: `~/Library/Application Support/MarqueePlayer`, caches in `~/Library/Caches/MarqueePlayer`.

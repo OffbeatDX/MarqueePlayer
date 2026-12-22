@@ -193,18 +193,23 @@ export component LibrarySection inherits VerticalLayout {
             }
         }
         SettingRow {
-            label: @tr("Keep downloaded tracks");
-            hint: @tr("Space for tracks from the server.");
+            label: @tr("Download folder");
+            hint: Player.download-folder;
+            TextButton { text: @tr("Change"); label: @tr("Change the folder for downloaded albums"); clicked => { Actions.download-folder(); } }
+        }
+        SettingRow {
+            label: @tr("Streaming cache");
+            hint: @tr("Space for tracks played from the server.");
             Stepper {
-                label: @tr("Keep downloaded tracks");
+                label: @tr("Streaming cache");
                 value: Player.stream-cap;
                 step(d) => { Actions.stream-cap-step(d); }
             }
         }
         SettingRow {
-            label: @tr("Downloaded tracks");
+            label: @tr("Cached tracks");
             hint: Player.stream-used;
-            TextButton { text: @tr("Clear"); label: @tr("Clear the tracks downloaded from the server"); clicked => { Actions.stream-clear(); } }
+            TextButton { text: @tr("Clear"); label: @tr("Clear the streaming cache"); clicked => { Actions.stream-clear(); } }
         }
     }
     SettingCard {

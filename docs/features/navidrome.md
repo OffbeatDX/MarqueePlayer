@@ -43,8 +43,8 @@ and plays with the server. Playlists stay in Marquee, and the server's music fil
   Windows, mode 0600 on Linux and macOS). For a server you own it may open your whole Plex
   account: treat the file like a password.
 - The token goes only to that server, in a header, never to the log.
-- **Sign out** deletes the token, downloaded tracks and server-only entries. It does not tell
-  Plex: remove "Marquee Player" under Plex's **Settings > Authorized devices** to revoke it.
+- **Sign out** deletes the token, the streaming cache and server-only entries. Downloaded albums
+  stay. It does not tell Plex: remove "Marquee Player" under Plex's **Settings > Authorized devices** to revoke it.
 
 ## Navidrome
 
@@ -90,12 +90,32 @@ tags are never sent.
 
 **Signing out** asks first ([Deleting and undoing](navigation.md#deleting-and-undoing)). It
 removes the server's music (server-only tracks with their plays, favourites and playlist
-entries), deletes `navidrome.json`, unsent plays and the stream cache. Your folders' music is
-unchanged.
+entries), deletes `navidrome.json`, unsent plays and the stream cache. Your folders' music,
+downloaded albums included, is unchanged.
 
 **Signing in under another address or user** keeps everything when the catalog is recognised as
 the same server. A different server's catalog is kept until you choose **Remove it from the
 library**.
+
+## Downloading albums
+
+**Download**, in an album's menu and on its page, keeps the server's original files on this
+computer, whatever the streaming quality.
+
+- The first download asks for a folder (**Settings > Library > Music from the server > Download
+  folder** changes it). It joins your music folders if it is not in one; files keep the
+  server's folder and file names.
+- **One album, before and after.** The album loses its cloud and keeps its plays, favourites and
+  places in playlists and the queue. Tracks not downloaded keep the cloud.
+- Albums download one at a time. The album's page shows how many tracks are done; **Stop
+  downloading** keeps the ones that are.
+- Nothing downloads by itself. When the server adds a track, or after a stop or a restart,
+  **Download** fetches what is missing.
+- **Remove download** asks, then deletes the files Marquee downloaded, never others. The album
+  plays from the server again. Deleting the files yourself does the same at the next scan. With
+  the drive away nothing is removed.
+- Removing the download folder from the library stops what is downloading into it.
+- Signed out, downloaded albums stay as ordinary local music.
 
 ## Streaming
 
@@ -111,7 +131,7 @@ A server-only track plays as it downloads into the stream cache.
 - The next track in the queue downloads in advance, so gapless and crossfade work.
 - A lost connection is retried after 0.5, 1, 2, 4 and 8 s; then the pill says why and the queue
   moves on. Two failures in a row stop playback.
-- **The cache** keeps 2 GB by default (512 MB to 64 GB), least recently played out first.
+- **The streaming cache** keeps 2 GB by default (512 MB to 64 GB), least recently played out first.
   Cached tracks play offline; signed out, only they play. **Clear** empties it; signing out
   clears it.
 - After upgrading, the first Plex catalog sync records file versions. A track cached by an

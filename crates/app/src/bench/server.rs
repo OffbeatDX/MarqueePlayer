@@ -481,7 +481,7 @@ pub fn run() {
         let labels = |v: Vec<crate::menus::Entry>| -> Vec<String> {
             v.into_iter().filter_map(|e| if let crate::menus::Entry::Item { label, .. } = e { Some(label) } else { None }).collect()
         };
-        let a = labels(crate::menus::build("album", "", 0, album as i32, None, Some(crate::menus::AlbumInfo { artists: vec![], folder }), None));
+        let a = labels(crate::menus::build("album", "", 0, album as i32, None, Some(crate::menus::AlbumInfo { folder, ..Default::default() }), None));
         let show = crate::platform::system::words().show_in;
         check(r, "a server album's menu has no Show in Explorer", !a.iter().any(|l| l == show) && a.iter().any(|l| l == "View metadata"), format!("{a:?}"));
         let t = library::query::album_tracks(&st.db, album).unwrap_or_default();

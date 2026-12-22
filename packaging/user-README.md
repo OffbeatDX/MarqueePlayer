@@ -68,7 +68,8 @@ folder**. Albums appear within seconds and play while the rest is read. You can 
 **Stop**, at any time: the next start reads only the rest.
 
 Your music folders are only read. Marquee Player never moves, renames or deletes your music
-files, and writes into them only if you turn on tag editing.
+files, and writes into them only if you turn on tag editing. Albums you download from a server
+are added to the folder you choose, and **Remove download** deletes only those.
 
 Closing the window keeps the music playing from the tray (**Settings > System > Closing the
 window** can make it quit). **Settings > System** also has **Start with Windows** (Linux: Start

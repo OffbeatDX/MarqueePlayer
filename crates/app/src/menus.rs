@@ -51,6 +51,10 @@ pub enum Act {
     Metadata(String, i32),
     QueueMetadata(i32),
     AlbumMetadata(i32),
+    /// An album of the server (server/downloads.rs).
+    DownloadAlbum(i32),
+    StopDownload(i32),
+    RemoveDownload(i32),
     /// Settings > Equalizer's preset menu (eq.rs): a preset by name, and what can be done.
     EqPreset(String),
     EqSave,
@@ -156,6 +160,7 @@ pub struct AlbumInfo {
     /// Its album artists (key, name).
     pub artists: Vec<(String, String)>,
     pub folder: String,
+    pub offer: crate::server::downloads::Offer,
 }
 
 /// What a queue menu needs to know about its item (filled in `open_menu`).
@@ -323,6 +328,15 @@ pub fn build(kind: &str, ctx: &str, index: i32, id: i32, track: Option<TrackInfo
                 Entry::Playlists { label: tr!("Add to playlist") },
                 Entry::Separator,
             ];
+            if a.offer.download {
+                v.push(item(&tr!("Download"), Act::DownloadAlbum(id)));
+            }
+            if a.offer.under_way.is_some() {
+                v.push(item(&tr!("Stop downloading"), Act::StopDownload(id)));
+            }
+            if a.offer.remove {
+                v.push(item(&tr!("Remove download\u{2026}"), Act::RemoveDownload(id)));
+            }
             v.extend(go_to_artists(&a.artists));
             // An album only the server has has no folder here to show.
             if !library::remote::is_remote(&a.folder) {
@@ -542,6 +556,7 @@ fn open_menu(st: &Rc<State>, kind: &str, ctx: &str, index: i32, id: i32, x: f32,
     let album = (kind == "album").then(|| AlbumInfo {
         artists: query::album_artist_refs(&st.db, i64::from(id)).unwrap_or_default().into_iter().map(|a| (a.key, a.name)).collect(),
         folder: query::album_folder(&st.db, i64::from(id)).ok().flatten().unwrap_or_default(),
+        offer: crate::server::downloads::offer(st, i64::from(id)),
     });
     let ctx = if kind == "playlist" && crate::playlists::smart::is_smart(st, i64::from(id)) { "smart" } else { ctx };
     let anchor = match kind {
@@ -756,6 +771,9 @@ pub fn activate(st: &Rc<State>, i: i32, sub: i32) {
                 crate::metadata::view::open_track(st, t);
             }
         }
+        Act::DownloadAlbum(id) => crate::server::downloads::start(st, i64::from(id)),
+        Act::StopDownload(id) => crate::server::downloads::stop(st, i64::from(id)),
+        Act::RemoveDownload(id) => crate::server::downloads::ask_remove(st, i64::from(id)),
         Act::AlbumMetadata(id) => crate::metadata::view::open_album(st, i64::from(id)),
         Act::EqPreset(name) => crate::eq::choose(st, &name),
         Act::EqSave => crate::eq::save_prompt(st),
@@ -875,5 +893,29 @@ pub fn key(st: &Rc<State>, key: &str) {
             }
         }
         _ => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::server::downloads::Offer;
+
+    #[test]
+    fn an_album_offers_what_its_download_allows() {
+        let of = |offer: Offer| -> Vec<Act> {
+            build("album", "", 0, 7, None, Some(AlbumInfo { offer, ..Default::default() }), None)
+                .into_iter()
+                .filter_map(|e| match e {
+                    Entry::Item { act, .. } if matches!(act, Act::DownloadAlbum(_) | Act::StopDownload(_) | Act::RemoveDownload(_)) => Some(act),
+                    _ => None,
+                })
+                .collect()
+        };
+        assert_eq!(of(Offer::default()), [], "local music, or signed out");
+        assert_eq!(of(Offer { download: true, ..Default::default() }), [Act::DownloadAlbum(7)]);
+        assert_eq!(of(Offer { under_way: Some((0, 3)), ..Default::default() }), [Act::StopDownload(7)]);
+        // In part: the rest, or none of it.
+        assert_eq!(of(Offer { download: true, remove: true, ..Default::default() }), [Act::DownloadAlbum(7), Act::RemoveDownload(7)]);
     }
 }

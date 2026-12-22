@@ -527,7 +527,7 @@ msgstr "{} をライブラリから削除しますか？"
 msgid "Its tracks leave the library with their plays, favourites and playlist entries. The files stay on the disk."
 msgstr "このフォルダの曲はライブラリとプレイリストから削除され、再生回数とお気に入りの登録も失われます。ファイルはディスクに残ります。"
 
-#: crates/app/src/deletion.rs
+#: crates/app/src/deletion.rs crates/app/src/server/downloads.rs
 msgid "Remove"
 msgstr "削除"
 
@@ -548,8 +548,8 @@ msgid "Remove the server's music from the library?"
 msgstr "サーバーの音楽をライブラリから削除しますか？"
 
 #: crates/app/src/deletion.rs
-msgid "This removes server-only tracks and their plays, favourites and playlist entries. It also deletes downloaded tracks and plays not yet sent. Your folders' music stays."
-msgstr "サーバーにしかない曲はライブラリとプレイリストから削除され、再生回数とお気に入りの登録も失われます。ダウンロードした曲と未送信の再生履歴も削除されます。フォルダ内の音楽は残ります。"
+msgid "This removes server-only tracks and their plays, favourites and playlist entries. It also clears the streaming cache and plays not yet sent. Your folders' music and downloaded albums stay."
+msgstr "サーバーにしかない曲はライブラリとプレイリストから削除され、再生回数とお気に入りの登録も失われます。ストリーミングのキャッシュと未送信の再生履歴も削除されます。フォルダ内の音楽とダウンロードしたアルバムは残ります。"
 
 #: crates/app/src/deletion.rs crates/app/ui/pages/settings/library.slint
 msgid "Sign out"
@@ -1692,6 +1692,18 @@ msgstr "キューに追加"
 msgid "Add to playlist"
 msgstr "プレイリストに追加"
 
+#: crates/app/src/menus.rs crates/app/ui/pages/album.slint
+msgid "Download"
+msgstr "ダウンロード"
+
+#: crates/app/src/menus.rs crates/app/ui/pages/album.slint
+msgid "Stop downloading"
+msgstr "ダウンロードを停止"
+
+#: crates/app/src/menus.rs
+msgid "Remove download…"
+msgstr "ダウンロードを削除…"
+
 #: crates/app/src/menus.rs
 msgid "View metadata"
 msgstr "メタデータを表示"
@@ -2374,7 +2386,7 @@ msgstr "保存すると、このファイルは再生回数とお気に入りご
 msgid "By its tags now, this file belongs to another album; the next scan moves it"
 msgstr "タグによると、このファイルは別のアルバムに属します。次のスキャンで移動します"
 
-#: crates/app/src/metadata/view.rs crates/app/ui/chrome.slint crates/app/ui/mini.slint
+#: crates/app/src/metadata/view.rs crates/app/src/server/downloads.rs crates/app/ui/chrome.slint crates/app/ui/mini.slint
 msgid "{} of {}"
 msgstr "{} / {}"
 
@@ -4357,7 +4369,7 @@ msgstr[0] "{} の {n} 曲を確認できませんでした（{}）。再び読�
 msgid "No library folders."
 msgstr "ライブラリのフォルダがありません。"
 
-#: crates/app/src/scanning.rs crates/app/src/server/mod.rs
+#: crates/app/src/scanning.rs crates/app/src/server/downloads.rs crates/app/src/server/mod.rs
 msgid "internal error ({})"
 msgstr "内部エラー（{}）"
 
@@ -4526,6 +4538,72 @@ msgstr "アドレスの更新中に接続先のサーバーが変わりました
 #: crates/app/src/server/browser.rs
 msgid "Could not start Plex sign-in. Try again."
 msgstr "Plex のサインインを開始できませんでした。もう一度お試しください。"
+
+#: crates/app/src/server/downloads.rs crates/app/src/server/streaming.rs
+msgid "it is no longer on the server"
+msgstr "もうサーバーにありません"
+
+#: crates/app/src/server/downloads.rs
+msgid "this kind of file cannot be played here"
+msgstr "この種類のファイルはここでは再生できません"
+
+#: crates/app/src/server/downloads.rs
+msgid "the download folder cannot be written ({})"
+msgstr "ダウンロードフォルダに書き込めません（{}）"
+
+#: crates/app/src/server/downloads.rs
+msgid "Choose a folder for downloaded albums"
+msgstr "ダウンロードしたアルバムのフォルダを選択"
+
+#: crates/app/src/server/downloads.rs
+msgid "Asked for at the first download."
+msgstr "最初のダウンロード時に確認します。"
+
+#: crates/app/src/server/downloads.rs
+msgid "The download folder is not there: {}"
+msgstr "ダウンロードフォルダが見つかりません: {}"
+
+#: crates/app/src/server/downloads.rs
+msgid "Downloading {}"
+msgstr "{} をダウンロード中"
+
+#: crates/app/src/server/downloads.rs
+msgid "not signed in to the server"
+msgstr "サーバーにサインインしていません"
+
+#: crates/app/src/server/downloads.rs
+msgid "Download stopped"
+msgstr "ダウンロードを停止しました"
+
+#: crates/app/src/server/downloads.rs
+msgid "{}: {} of {} downloaded ({})"
+msgstr "{}: {} / {} 曲をダウンロードしました（{}）"
+
+#: crates/app/src/server/downloads.rs
+msgid "Downloaded {}"
+msgstr "{} をダウンロードしました"
+
+#: crates/app/src/server/downloads.rs
+msgid "Remove the download of {}?"
+msgstr "{} のダウンロードを削除しますか？"
+
+#: crates/app/src/server/downloads.rs
+msgid "This deletes {n} downloaded file. The album stays in the library and plays from the server."
+msgid_plural "This deletes {n} downloaded files. The album stays in the library and plays from the server."
+msgstr[0] "ダウンロードした {n} 個のファイルを削除します。アルバムはライブラリに残り、サーバーから再生されます。"
+
+#: crates/app/src/server/downloads.rs
+msgid "Download removed"
+msgstr "ダウンロードを削除しました"
+
+#: crates/app/src/server/downloads.rs
+msgid "{n} file could not be deleted"
+msgid_plural "{n} files could not be deleted"
+msgstr[0] "{n} 個のファイルを削除できませんでした"
+
+#: crates/app/src/server/downloads.rs
+msgid "The download could not be removed ({})"
+msgstr "ダウンロードを削除できませんでした（{}）"
 
 #: crates/app/src/server/libraries.rs
 msgid "Could not select that library. Try again."
@@ -4959,10 +5037,6 @@ msgid "the file changed on the server while it downloaded: play it again"
 msgstr "ダウンロード中にサーバー上のファイルが変わりました: もう一度再生してください"
 
 #: crates/app/src/server/streaming.rs
-msgid "it is no longer on the server"
-msgstr "もうサーバーにありません"
-
-#: crates/app/src/server/streaming.rs
 msgid "Less than 1 MB used"
 msgstr "使用量 1 MB 未満"
 
@@ -5099,12 +5173,16 @@ msgid "Streaming quality"
 msgstr "ストリーミング品質"
 
 #: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/library.slint
-msgid "Keep downloaded tracks"
-msgstr "ダウンロードした曲を保持"
+msgid "Download folder"
+msgstr "ダウンロードフォルダ"
 
 #: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/library.slint
-msgid "Downloaded tracks"
-msgstr "ダウンロードした曲"
+msgid "Streaming cache"
+msgstr "ストリーミングのキャッシュ"
+
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/library.slint
+msgid "Cached tracks"
+msgstr "キャッシュした曲"
 
 #: crates/app/src/settings/nav.rs crates/app/ui/eq.slint
 msgid "Equalizer preamp"
@@ -7023,6 +7101,10 @@ msgstr "アルバムをお気に入りから削除"
 msgid "Add the album to favourites"
 msgstr "アルバムをお気に入りに追加"
 
+#: crates/app/ui/pages/album.slint
+msgid "Download the album"
+msgstr "アルバムをダウンロード"
+
 #: crates/app/ui/pages/album.slint crates/app/ui/pages/listening.slint crates/app/ui/smart.slint crates/app/ui/widgets.slint
 msgid "More"
 msgstr "その他"
@@ -8292,16 +8374,24 @@ msgid "Applies to the next track."
 msgstr "次の曲から適用されます。"
 
 #: crates/app/ui/pages/settings/library.slint
-msgid "Space for tracks from the server."
-msgstr "サーバーの曲用の容量。"
+msgid "Change"
+msgstr "変更"
+
+#: crates/app/ui/pages/settings/library.slint
+msgid "Change the folder for downloaded albums"
+msgstr "ダウンロードしたアルバムのフォルダを変更"
+
+#: crates/app/ui/pages/settings/library.slint
+msgid "Space for tracks played from the server."
+msgstr "サーバーから再生した曲用の容量。"
 
 #: crates/app/ui/pages/settings/library.slint
 msgid "Clear"
 msgstr "空にする"
 
 #: crates/app/ui/pages/settings/library.slint
-msgid "Clear the tracks downloaded from the server"
-msgstr "サーバーからダウンロードした曲を消去"
+msgid "Clear the streaming cache"
+msgstr "ストリーミングのキャッシュを消去"
 
 #: crates/app/ui/pages/settings/library.slint
 msgid "Lets View metadata write tags and covers to your files."
@@ -9926,6 +10016,21 @@ msgstr "ブライト"
 #: crates/player-core/src/eq/presets.rs
 msgid "Spoken word"
 msgstr "話し声"
+
+#~ msgid "This removes server-only tracks and their plays, favourites and playlist entries. It also deletes downloaded tracks and plays not yet sent. Your folders' music stays."
+#~ msgstr "サーバーにしかない曲はライブラリとプレイリストから削除され、再生回数とお気に入りの登録も失われます。ダウンロードした曲と未送信の再生履歴も削除されます。フォルダ内の音楽は残ります。"
+
+#~ msgid "Keep downloaded tracks"
+#~ msgstr "ダウンロードした曲を保持"
+
+#~ msgid "Downloaded tracks"
+#~ msgstr "ダウンロードした曲"
+
+#~ msgid "Space for tracks from the server."
+#~ msgstr "サーバーの曲用の容量。"
+
+#~ msgid "Clear the tracks downloaded from the server"
+#~ msgstr "サーバーからダウンロードした曲を消去"
 
 #~ msgid "Click again to delete"
 #~ msgstr "もう一度クリックで削除"

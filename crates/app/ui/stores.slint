@@ -349,6 +349,10 @@ export global AlbumPage {
     in-out property <image> full;
     in-out property <[TrackRow]> tracks;
     in-out property <bool> favourite;
+    // Tracks of it are only on the server and can be downloaded (server/downloads.rs); while
+    // they are, how many are through ("3 of 12").
+    in-out property <bool> can-download;
+    in-out property <string> downloading;
 }
 
 export global ArtistPage {
@@ -481,6 +485,7 @@ export global Player {
     in-out property <string> stream-quality: "Original";
     in-out property <string> stream-cap: "2 GB";
     in-out property <string> stream-used;
+    in-out property <string> download-folder;
 }
 
 // Settings > Equalizer (eq.rs): the setting that plays now (the playing device's own, or
@@ -1258,6 +1263,10 @@ export global Actions {
     callback stream-quality-step(int);
     callback stream-cap-step(int);
     callback stream-clear();
+    callback download-folder();
+    // An album's page: its download begun, and stopped.
+    callback download-album(int);
+    callback stop-download(int);
     // Settings > Equalizer (eq.rs): on / off; a slider to a gain (dB); the preset menu
     // under its button; graphic (0) or parametric (1); everything flat; a band's kind, a
     // step of its frequency, gain or Q ("freq", "gain", "q"), removing it, adding one; the

@@ -104,6 +104,9 @@ modes, the fixtures and every environment variable are in [docs/testing.md](docs
 - **Music folders are read-only** unless the user turns on tag editing (Settings > Library >
   Allow tag editing). The scanner and View metadata never write to music files; the tag editor writes
   only through its checked save ([docs/features/metadata.md](docs/features/metadata.md#tag-editing)).
+  One exception: **Download** on a server's album adds its files to the folder the user chose, never
+  over a file that is there, and **Remove download** deletes those files and no others
+  ([docs/features/navidrome.md](docs/features/navidrome.md#downloading-albums)).
   Tests and bench builds may write only inside a folder marked `.mp-edit-fixtures` in the
   temporary folder (`library::edit::atomic::set_guard` refuses every other path).
 - **Nothing goes online except a service the user set up or a page they open.** The Radio page

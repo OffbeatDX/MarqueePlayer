@@ -529,7 +529,7 @@ msgstr ""
 msgid "Its tracks leave the library with their plays, favourites and playlist entries. The files stay on the disk."
 msgstr ""
 
-#: crates/app/src/deletion.rs
+#: crates/app/src/deletion.rs crates/app/src/server/downloads.rs
 msgid "Remove"
 msgstr ""
 
@@ -550,7 +550,7 @@ msgid "Remove the server's music from the library?"
 msgstr ""
 
 #: crates/app/src/deletion.rs
-msgid "This removes server-only tracks and their plays, favourites and playlist entries. It also deletes downloaded tracks and plays not yet sent. Your folders' music stays."
+msgid "This removes server-only tracks and their plays, favourites and playlist entries. It also clears the streaming cache and plays not yet sent. Your folders' music and downloaded albums stay."
 msgstr ""
 
 #: crates/app/src/deletion.rs crates/app/ui/pages/settings/library.slint
@@ -1699,6 +1699,18 @@ msgstr ""
 msgid "Add to playlist"
 msgstr ""
 
+#: crates/app/src/menus.rs crates/app/ui/pages/album.slint
+msgid "Download"
+msgstr ""
+
+#: crates/app/src/menus.rs crates/app/ui/pages/album.slint
+msgid "Stop downloading"
+msgstr ""
+
+#: crates/app/src/menus.rs
+msgid "Remove download…"
+msgstr ""
+
 #: crates/app/src/menus.rs
 msgid "View metadata"
 msgstr ""
@@ -2391,7 +2403,7 @@ msgstr ""
 msgid "By its tags now, this file belongs to another album; the next scan moves it"
 msgstr ""
 
-#: crates/app/src/metadata/view.rs crates/app/ui/chrome.slint crates/app/ui/mini.slint
+#: crates/app/src/metadata/view.rs crates/app/src/server/downloads.rs crates/app/ui/chrome.slint crates/app/ui/mini.slint
 msgid "{} of {}"
 msgstr ""
 
@@ -4393,7 +4405,7 @@ msgstr[1] ""
 msgid "No library folders."
 msgstr ""
 
-#: crates/app/src/scanning.rs crates/app/src/server/mod.rs
+#: crates/app/src/scanning.rs crates/app/src/server/downloads.rs crates/app/src/server/mod.rs
 msgid "internal error ({})"
 msgstr ""
 
@@ -4563,6 +4575,74 @@ msgstr ""
 
 #: crates/app/src/server/browser.rs
 msgid "Could not start Plex sign-in. Try again."
+msgstr ""
+
+#: crates/app/src/server/downloads.rs crates/app/src/server/streaming.rs
+msgid "it is no longer on the server"
+msgstr ""
+
+#: crates/app/src/server/downloads.rs
+msgid "this kind of file cannot be played here"
+msgstr ""
+
+#: crates/app/src/server/downloads.rs
+msgid "the download folder cannot be written ({})"
+msgstr ""
+
+#: crates/app/src/server/downloads.rs
+msgid "Choose a folder for downloaded albums"
+msgstr ""
+
+#: crates/app/src/server/downloads.rs
+msgid "Asked for at the first download."
+msgstr ""
+
+#: crates/app/src/server/downloads.rs
+msgid "The download folder is not there: {}"
+msgstr ""
+
+#: crates/app/src/server/downloads.rs
+msgid "Downloading {}"
+msgstr ""
+
+#: crates/app/src/server/downloads.rs
+msgid "not signed in to the server"
+msgstr ""
+
+#: crates/app/src/server/downloads.rs
+msgid "Download stopped"
+msgstr ""
+
+#: crates/app/src/server/downloads.rs
+msgid "{}: {} of {} downloaded ({})"
+msgstr ""
+
+#: crates/app/src/server/downloads.rs
+msgid "Downloaded {}"
+msgstr ""
+
+#: crates/app/src/server/downloads.rs
+msgid "Remove the download of {}?"
+msgstr ""
+
+#: crates/app/src/server/downloads.rs
+msgid "This deletes {n} downloaded file. The album stays in the library and plays from the server."
+msgid_plural "This deletes {n} downloaded files. The album stays in the library and plays from the server."
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/app/src/server/downloads.rs
+msgid "Download removed"
+msgstr ""
+
+#: crates/app/src/server/downloads.rs
+msgid "{n} file could not be deleted"
+msgid_plural "{n} files could not be deleted"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/app/src/server/downloads.rs
+msgid "The download could not be removed ({})"
 msgstr ""
 
 #: crates/app/src/server/libraries.rs
@@ -5000,10 +5080,6 @@ msgid "the file changed on the server while it downloaded: play it again"
 msgstr ""
 
 #: crates/app/src/server/streaming.rs
-msgid "it is no longer on the server"
-msgstr ""
-
-#: crates/app/src/server/streaming.rs
 msgid "Less than 1 MB used"
 msgstr ""
 
@@ -5140,11 +5216,15 @@ msgid "Streaming quality"
 msgstr ""
 
 #: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/library.slint
-msgid "Keep downloaded tracks"
+msgid "Download folder"
 msgstr ""
 
 #: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/library.slint
-msgid "Downloaded tracks"
+msgid "Streaming cache"
+msgstr ""
+
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/library.slint
+msgid "Cached tracks"
 msgstr ""
 
 #: crates/app/src/settings/nav.rs crates/app/ui/eq.slint
@@ -7078,6 +7158,10 @@ msgstr ""
 msgid "Add the album to favourites"
 msgstr ""
 
+#: crates/app/ui/pages/album.slint
+msgid "Download the album"
+msgstr ""
+
 #: crates/app/ui/pages/album.slint crates/app/ui/pages/listening.slint crates/app/ui/smart.slint crates/app/ui/widgets.slint
 msgid "More"
 msgstr ""
@@ -8354,7 +8438,15 @@ msgid "Applies to the next track."
 msgstr ""
 
 #: crates/app/ui/pages/settings/library.slint
-msgid "Space for tracks from the server."
+msgid "Change"
+msgstr ""
+
+#: crates/app/ui/pages/settings/library.slint
+msgid "Change the folder for downloaded albums"
+msgstr ""
+
+#: crates/app/ui/pages/settings/library.slint
+msgid "Space for tracks played from the server."
 msgstr ""
 
 #: crates/app/ui/pages/settings/library.slint
@@ -8362,7 +8454,7 @@ msgid "Clear"
 msgstr ""
 
 #: crates/app/ui/pages/settings/library.slint
-msgid "Clear the tracks downloaded from the server"
+msgid "Clear the streaming cache"
 msgstr ""
 
 #: crates/app/ui/pages/settings/library.slint

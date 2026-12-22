@@ -527,7 +527,7 @@ msgstr "从音乐库移除 {}？"
 msgid "Its tracks leave the library with their plays, favourites and playlist entries. The files stay on the disk."
 msgstr "此文件夹中的歌曲将从音乐库和播放列表中移除，相应的播放记录和收藏也会一并移除。文件仍保留在磁盘上。"
 
-#: crates/app/src/deletion.rs
+#: crates/app/src/deletion.rs crates/app/src/server/downloads.rs
 msgid "Remove"
 msgstr "移除"
 
@@ -548,8 +548,8 @@ msgid "Remove the server's music from the library?"
 msgstr "从音乐库移除服务器的音乐？"
 
 #: crates/app/src/deletion.rs
-msgid "This removes server-only tracks and their plays, favourites and playlist entries. It also deletes downloaded tracks and plays not yet sent. Your folders' music stays."
-msgstr "仅来自服务器的歌曲将从音乐库和播放列表中移除，相应的播放记录和收藏也会一并移除。已下载的歌曲和尚未发送的播放记录也会被删除。本地文件夹中的音乐会保留。"
+msgid "This removes server-only tracks and their plays, favourites and playlist entries. It also clears the streaming cache and plays not yet sent. Your folders' music and downloaded albums stay."
+msgstr "仅来自服务器的歌曲将从音乐库和播放列表中移除，相应的播放记录和收藏也会一并移除。流媒体缓存和尚未发送的播放记录也会被删除。本地文件夹中的音乐和已下载的专辑会保留。"
 
 #: crates/app/src/deletion.rs crates/app/ui/pages/settings/library.slint
 msgid "Sign out"
@@ -1692,6 +1692,18 @@ msgstr "添加到播放队列"
 msgid "Add to playlist"
 msgstr "添加到播放列表"
 
+#: crates/app/src/menus.rs crates/app/ui/pages/album.slint
+msgid "Download"
+msgstr "下载"
+
+#: crates/app/src/menus.rs crates/app/ui/pages/album.slint
+msgid "Stop downloading"
+msgstr "停止下载"
+
+#: crates/app/src/menus.rs
+msgid "Remove download…"
+msgstr "移除下载…"
+
 #: crates/app/src/menus.rs
 msgid "View metadata"
 msgstr "查看元数据"
@@ -2374,7 +2386,7 @@ msgstr "保存后，此文件会连同播放次数和收藏移到另一张专辑
 msgid "By its tags now, this file belongs to another album; the next scan moves it"
 msgstr "根据现在的标签，此文件属于另一张专辑；下次扫描时会移动"
 
-#: crates/app/src/metadata/view.rs crates/app/ui/chrome.slint crates/app/ui/mini.slint
+#: crates/app/src/metadata/view.rs crates/app/src/server/downloads.rs crates/app/ui/chrome.slint crates/app/ui/mini.slint
 msgid "{} of {}"
 msgstr "{}/{}"
 
@@ -4357,7 +4369,7 @@ msgstr[0] "{} 中的 {n} 首歌曲无法检查（{}）。在能再次读取之�
 msgid "No library folders."
 msgstr "没有音乐库文件夹。"
 
-#: crates/app/src/scanning.rs crates/app/src/server/mod.rs
+#: crates/app/src/scanning.rs crates/app/src/server/downloads.rs crates/app/src/server/mod.rs
 msgid "internal error ({})"
 msgstr "内部错误（{}）"
 
@@ -4526,6 +4538,72 @@ msgstr "刷新地址期间，已连接的服务器发生了变化。请重试。
 #: crates/app/src/server/browser.rs
 msgid "Could not start Plex sign-in. Try again."
 msgstr "无法开始 Plex 登录。请重试。"
+
+#: crates/app/src/server/downloads.rs crates/app/src/server/streaming.rs
+msgid "it is no longer on the server"
+msgstr "已不在服务器上"
+
+#: crates/app/src/server/downloads.rs
+msgid "this kind of file cannot be played here"
+msgstr "无法在此播放这种文件"
+
+#: crates/app/src/server/downloads.rs
+msgid "the download folder cannot be written ({})"
+msgstr "无法写入下载文件夹（{}）"
+
+#: crates/app/src/server/downloads.rs
+msgid "Choose a folder for downloaded albums"
+msgstr "选择存放已下载专辑的文件夹"
+
+#: crates/app/src/server/downloads.rs
+msgid "Asked for at the first download."
+msgstr "首次下载时询问。"
+
+#: crates/app/src/server/downloads.rs
+msgid "The download folder is not there: {}"
+msgstr "找不到下载文件夹：{}"
+
+#: crates/app/src/server/downloads.rs
+msgid "Downloading {}"
+msgstr "正在下载 {}"
+
+#: crates/app/src/server/downloads.rs
+msgid "not signed in to the server"
+msgstr "未登录服务器"
+
+#: crates/app/src/server/downloads.rs
+msgid "Download stopped"
+msgstr "下载已停止"
+
+#: crates/app/src/server/downloads.rs
+msgid "{}: {} of {} downloaded ({})"
+msgstr "{}：已下载 {}/{}（{}）"
+
+#: crates/app/src/server/downloads.rs
+msgid "Downloaded {}"
+msgstr "已下载 {}"
+
+#: crates/app/src/server/downloads.rs
+msgid "Remove the download of {}?"
+msgstr "移除 {} 的下载？"
+
+#: crates/app/src/server/downloads.rs
+msgid "This deletes {n} downloaded file. The album stays in the library and plays from the server."
+msgid_plural "This deletes {n} downloaded files. The album stays in the library and plays from the server."
+msgstr[0] "将删除 {n} 个已下载的文件。专辑会保留在音乐库中，并从服务器播放。"
+
+#: crates/app/src/server/downloads.rs
+msgid "Download removed"
+msgstr "下载已移除"
+
+#: crates/app/src/server/downloads.rs
+msgid "{n} file could not be deleted"
+msgid_plural "{n} files could not be deleted"
+msgstr[0] "无法删除 {n} 个文件"
+
+#: crates/app/src/server/downloads.rs
+msgid "The download could not be removed ({})"
+msgstr "无法移除下载（{}）"
 
 #: crates/app/src/server/libraries.rs
 msgid "Could not select that library. Try again."
@@ -4959,10 +5037,6 @@ msgid "the file changed on the server while it downloaded: play it again"
 msgstr "下载时服务器上的文件已更改：请重新播放"
 
 #: crates/app/src/server/streaming.rs
-msgid "it is no longer on the server"
-msgstr "已不在服务器上"
-
-#: crates/app/src/server/streaming.rs
 msgid "Less than 1 MB used"
 msgstr "已使用不到 1 MB"
 
@@ -5099,12 +5173,16 @@ msgid "Streaming quality"
 msgstr "流媒体音质"
 
 #: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/library.slint
-msgid "Keep downloaded tracks"
-msgstr "保留已下载的歌曲"
+msgid "Download folder"
+msgstr "下载文件夹"
 
 #: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/library.slint
-msgid "Downloaded tracks"
-msgstr "已下载的歌曲"
+msgid "Streaming cache"
+msgstr "流媒体缓存"
+
+#: crates/app/src/settings/nav.rs crates/app/ui/pages/settings/library.slint
+msgid "Cached tracks"
+msgstr "已缓存的歌曲"
 
 #: crates/app/src/settings/nav.rs crates/app/ui/eq.slint
 msgid "Equalizer preamp"
@@ -7023,6 +7101,10 @@ msgstr "将专辑移出收藏"
 msgid "Add the album to favourites"
 msgstr "收藏专辑"
 
+#: crates/app/ui/pages/album.slint
+msgid "Download the album"
+msgstr "下载专辑"
+
 #: crates/app/ui/pages/album.slint crates/app/ui/pages/listening.slint crates/app/ui/smart.slint crates/app/ui/widgets.slint
 msgid "More"
 msgstr "更多"
@@ -8292,16 +8374,24 @@ msgid "Applies to the next track."
 msgstr "从下一首歌曲起生效。"
 
 #: crates/app/ui/pages/settings/library.slint
-msgid "Space for tracks from the server."
-msgstr "留给服务器歌曲的空间。"
+msgid "Change"
+msgstr "更改"
+
+#: crates/app/ui/pages/settings/library.slint
+msgid "Change the folder for downloaded albums"
+msgstr "更改已下载专辑的文件夹"
+
+#: crates/app/ui/pages/settings/library.slint
+msgid "Space for tracks played from the server."
+msgstr "留给从服务器播放的歌曲的空间。"
 
 #: crates/app/ui/pages/settings/library.slint
 msgid "Clear"
 msgstr "清空"
 
 #: crates/app/ui/pages/settings/library.slint
-msgid "Clear the tracks downloaded from the server"
-msgstr "清除从服务器下载的歌曲"
+msgid "Clear the streaming cache"
+msgstr "清除流媒体缓存"
 
 #: crates/app/ui/pages/settings/library.slint
 msgid "Lets View metadata write tags and covers to your files."
@@ -9926,6 +10016,21 @@ msgstr "明亮"
 #: crates/player-core/src/eq/presets.rs
 msgid "Spoken word"
 msgstr "语音"
+
+#~ msgid "This removes server-only tracks and their plays, favourites and playlist entries. It also deletes downloaded tracks and plays not yet sent. Your folders' music stays."
+#~ msgstr "仅来自服务器的歌曲将从音乐库和播放列表中移除，相应的播放记录和收藏也会一并移除。已下载的歌曲和尚未发送的播放记录也会被删除。本地文件夹中的音乐会保留。"
+
+#~ msgid "Keep downloaded tracks"
+#~ msgstr "保留已下载的歌曲"
+
+#~ msgid "Downloaded tracks"
+#~ msgstr "已下载的歌曲"
+
+#~ msgid "Space for tracks from the server."
+#~ msgstr "留给服务器歌曲的空间。"
+
+#~ msgid "Clear the tracks downloaded from the server"
+#~ msgstr "清除从服务器下载的歌曲"
 
 #~ msgid "Click again to delete"
 #~ msgstr "再次点击以删除"
