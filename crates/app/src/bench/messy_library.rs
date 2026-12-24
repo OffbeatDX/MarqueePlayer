@@ -6,7 +6,8 @@
 //! - `MP_BENCH=library`: on the fixtures of `cargo run -p library --example messy_library`
 //!   (`MP_MUSIC`): the compilation without an album artist (one album, "Various Artists"),
 //!   an album whose featured credits used to split it, the artist pages of an artist with
-//!   albums of their own, guest spots and a compilation track, the Artists index, the
+//!   albums of their own, a single, guest spots and a compilation track, and of one with a
+//!   live album (each kind in its own section), the Artists index, the
 //!   genres, search, the disc headers of albums with disc numbers on some tracks only, the
 //!   album page's buttons at the minimum width with the sidebar pinned, "View metadata" of
 //!   an untagged file, of a compilation track and of a 5.1 AAC file, and its "Can't play"
@@ -169,6 +170,17 @@ pub fn run_library() {
         check(r, "she appears on the compilation and as a featured artist", ["Summer Hits 2003", "Low Tide"].iter().all(|t| appears.iter().any(|a| a.title == *t)), String::new());
         let page = app.global::<ArtistPage>();
         check(r, "the page names her", page.get_name() == "Mara Lind", page.get_name().to_string());
+        let sections: Vec<(String, Vec<String>)> = page.get_sections().iter().map(|s| (s.title.to_string(), s.albums.iter().map(|a| a.title.to_string()).collect())).collect();
+        line(r, format!("  sections {sections:?}"));
+        let titles: Vec<&str> = sections.iter().map(|s| s.0.as_str()).collect();
+        check(r, "her single has a section of its own, between her albums and those she appears on", titles == ["Albums", "Singles and EPs", "Appears on"] && sections[1].1 == ["Mara Lind - Single"], format!("{titles:?}"));
+    });
+    step!(300, |st, _app, _r| views::open_artist(st, "Atomic Tides"));
+    step!(1200, |_st, app, r| {
+        snapshot(app, "lib-artist-atomic-tides");
+        let sections: Vec<(String, Vec<String>)> = app.global::<ArtistPage>().get_sections().iter().map(|s| (s.title.to_string(), s.albums.iter().map(|a| a.title.to_string()).collect())).collect();
+        line(r, format!("Atomic Tides: sections {sections:?}"));
+        check(r, "a live album has a section of its own", sections.last().is_some_and(|s| s.0 == "Live albums" && s.1 == ["Live"]) && sections[0].1.contains(&"Double".to_owned()), String::new());
     });
     step!(300, |st, _app, _r| views::open_artist(st, "Kenji Arai"));
     step!(1200, |st, app, r| {

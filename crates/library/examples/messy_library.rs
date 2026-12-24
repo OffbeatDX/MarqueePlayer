@@ -381,6 +381,7 @@ fn messy(lib: &mut Lib) {
         let mut items = kv(&[(K::TrackArtist, a), (K::TrackTitle, &format!("Single by {a}")), (K::RecordingDate, &(2018 + i).to_string())]);
         if i < 3 {
             items.push((K::AlbumTitle, format!("{a} - Single")));
+            items.push((K::MusicBrainzReleaseType, "single".into()));
         }
         lib.add(format!("Messy/Singles/{a} - Single.mp3"), Fmt::Mp3v24, items);
     }

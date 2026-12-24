@@ -1689,12 +1689,23 @@ fn fill_artist(st: &Rc<State>, key: &str) {
     let favs = favourite_set(st, top.iter().map(|t| t.id));
     st.lists.artist.set(top, favs, false);
     st.lists.artist.set_playing(playing_track_id(st));
-    st.models.artist_albums.set(own);
-    st.models.artist_appears.set(appears);
+    // Their albums by kind (in order, newest first), then those they appear on.
+    let mut groups: [Vec<Album>; 5] = Default::default();
+    for a in own {
+        groups[a.kind() as usize].push(a);
+    }
+    groups[4] = appears;
+    let titles = [tr!("Albums"), tr!("Singles and EPs"), tr!("Live albums"), tr!("Compilations"), tr!("Appears on")];
+    let mut sections = Vec::new();
+    for ((m, albums), title) in st.models.artist.iter().zip(groups).zip(titles) {
+        if !albums.is_empty() {
+            sections.push(crate::AlbumSection { title: title.into(), albums: ModelRc::from(m.clone()) });
+        }
+        m.set(albums);
+    }
     let p = app.global::<ArtistPage>();
     p.set_name(artist.map_or_else(|| tr!("Not in the library"), |a| a.name).into());
-    p.set_albums(ModelRc::from(st.models.artist_albums.clone()));
-    p.set_appears(ModelRc::from(st.models.artist_appears.clone()));
+    p.set_sections(ModelRc::new(VecModel::from(sections)));
     p.set_top(ModelRc::from(st.lists.artist.clone()));
 }
 

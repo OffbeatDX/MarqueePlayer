@@ -30,6 +30,34 @@ impl Album {
     pub fn year(&self) -> Option<&str> {
         self.date.as_deref().and_then(|d| d.get(..4))
     }
+
+    /// Its section on an artist's page, by its MusicBrainz release type: the primary type
+    /// first, then any secondary ones ("single", "album; live", "album/compilation"). No
+    /// type, or any other, is an album.
+    pub fn kind(&self) -> ReleaseKind {
+        let t = self.release_type.as_deref().unwrap_or_default().to_ascii_lowercase();
+        let words: Vec<&str> = t.split(|c: char| !c.is_ascii_alphanumeric()).filter(|w| !w.is_empty()).collect();
+        if words.contains(&"compilation") {
+            ReleaseKind::Compilation
+        } else if words.contains(&"live") {
+            ReleaseKind::Live
+        } else if matches!(words.first(), Some(&"single" | &"ep")) {
+            ReleaseKind::Single
+        } else {
+            ReleaseKind::Album
+        }
+    }
+}
+
+/// The sections of an artist's page, in the page's order (docs/features/navigation.md,
+/// "Browsing").
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ReleaseKind {
+    Album,
+    /// A single or an EP.
+    Single,
+    Live,
+    Compilation,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -1504,6 +1532,20 @@ mod tests {
         let (own, appears) = artist_albums(&c, artist_id(&c, "かめりあ")).unwrap();
         assert_eq!(own.iter().map(|a| a.id).collect::<Vec<_>>(), vec![1]);
         assert_eq!(appears.iter().map(|a| a.id).collect::<Vec<_>>(), vec![3]);
+    }
+
+    #[test]
+    fn an_album_has_its_section_by_its_release_type() {
+        let kind = |t: Option<&str>| Album { release_type: t.map(str::to_owned), ..Default::default() }.kind();
+        assert_eq!(kind(None), ReleaseKind::Album);
+        assert_eq!(kind(Some("album")), ReleaseKind::Album);
+        assert_eq!(kind(Some("Soundtrack")), ReleaseKind::Album, "any other type is an album");
+        assert_eq!(kind(Some("single")), ReleaseKind::Single);
+        assert_eq!(kind(Some("EP")), ReleaseKind::Single);
+        assert_eq!(kind(Some("album; live")), ReleaseKind::Live, "Vorbis, MP4 and ID3v2.4 values, joined");
+        assert_eq!(kind(Some("ep/live")), ReleaseKind::Live, "ID3v2.3");
+        assert_eq!(kind(Some("album; compilation; live")), ReleaseKind::Compilation);
+        assert_eq!(kind(Some("album; single")), ReleaseKind::Album, "only the primary type is a single");
     }
 
     #[test]
