@@ -3105,7 +3105,7 @@ msgstr "Sezione"
 msgid "Home"
 msgstr "Home"
 
-#: crates/app/src/nav.rs crates/app/src/settings/nav.rs crates/app/src/stats.rs crates/app/ui/chrome.slint crates/app/ui/lists.slint crates/app/ui/pages/artist.slint crates/app/ui/pages/browse.slint crates/app/ui/pages/search.slint crates/app/ui/pages/settings/about.slint
+#: crates/app/src/nav.rs crates/app/src/settings/nav.rs crates/app/src/stats.rs crates/app/src/views.rs crates/app/ui/chrome.slint crates/app/ui/lists.slint crates/app/ui/pages/browse.slint crates/app/ui/pages/search.slint crates/app/ui/pages/settings/about.slint
 msgid "Albums"
 msgstr "Album"
 
@@ -5945,6 +5945,22 @@ msgid "Searching…"
 msgstr "Ricerca…"
 
 #: crates/app/src/views.rs
+msgid "Singles and EPs"
+msgstr "Singoli ed EP"
+
+#: crates/app/src/views.rs
+msgid "Live albums"
+msgstr "Album live"
+
+#: crates/app/src/views.rs
+msgid "Compilations"
+msgstr "Compilation"
+
+#: crates/app/src/views.rs
+msgid "Appears on"
+msgstr "Compare in"
+
+#: crates/app/src/views.rs
 msgid "Searched as text: {}"
 msgstr "Cercato come testo: {}"
 
@@ -7187,10 +7203,6 @@ msgstr "ARTISTA"
 #: crates/app/ui/pages/artist.slint crates/app/ui/pages/listening.slint
 msgid "Top tracks"
 msgstr "Brani principali"
-
-#: crates/app/ui/pages/artist.slint
-msgid "Appears on"
-msgstr "Compare in"
 
 #: crates/app/ui/pages/browse.slint crates/app/ui/pages/home.slint crates/app/ui/smart.slint
 msgid "Reshuffle"

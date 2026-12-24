@@ -3105,7 +3105,7 @@ msgstr "Regal"
 msgid "Home"
 msgstr "Start"
 
-#: crates/app/src/nav.rs crates/app/src/settings/nav.rs crates/app/src/stats.rs crates/app/ui/chrome.slint crates/app/ui/lists.slint crates/app/ui/pages/artist.slint crates/app/ui/pages/browse.slint crates/app/ui/pages/search.slint crates/app/ui/pages/settings/about.slint
+#: crates/app/src/nav.rs crates/app/src/settings/nav.rs crates/app/src/stats.rs crates/app/src/views.rs crates/app/ui/chrome.slint crates/app/ui/lists.slint crates/app/ui/pages/browse.slint crates/app/ui/pages/search.slint crates/app/ui/pages/settings/about.slint
 msgid "Albums"
 msgstr "Alben"
 
@@ -5945,6 +5945,22 @@ msgid "Searching…"
 msgstr "Suche …"
 
 #: crates/app/src/views.rs
+msgid "Singles and EPs"
+msgstr "Singles und EPs"
+
+#: crates/app/src/views.rs
+msgid "Live albums"
+msgstr "Live-Alben"
+
+#: crates/app/src/views.rs
+msgid "Compilations"
+msgstr "Compilations"
+
+#: crates/app/src/views.rs
+msgid "Appears on"
+msgstr "Zu hören auf"
+
+#: crates/app/src/views.rs
 msgid "Searched as text: {}"
 msgstr "Als Text gesucht: {}"
 
@@ -7187,10 +7203,6 @@ msgstr "INTERPRET"
 #: crates/app/ui/pages/artist.slint crates/app/ui/pages/listening.slint
 msgid "Top tracks"
 msgstr "Top-Titel"
-
-#: crates/app/ui/pages/artist.slint
-msgid "Appears on"
-msgstr "Zu hören auf"
 
 #: crates/app/ui/pages/browse.slint crates/app/ui/pages/home.slint crates/app/ui/smart.slint
 msgid "Reshuffle"

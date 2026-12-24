@@ -3080,7 +3080,7 @@ msgstr "セクション"
 msgid "Home"
 msgstr "ホーム"
 
-#: crates/app/src/nav.rs crates/app/src/settings/nav.rs crates/app/src/stats.rs crates/app/ui/chrome.slint crates/app/ui/lists.slint crates/app/ui/pages/artist.slint crates/app/ui/pages/browse.slint crates/app/ui/pages/search.slint crates/app/ui/pages/settings/about.slint
+#: crates/app/src/nav.rs crates/app/src/settings/nav.rs crates/app/src/stats.rs crates/app/src/views.rs crates/app/ui/chrome.slint crates/app/ui/lists.slint crates/app/ui/pages/browse.slint crates/app/ui/pages/search.slint crates/app/ui/pages/settings/about.slint
 msgid "Albums"
 msgstr "アルバム"
 
@@ -5888,6 +5888,22 @@ msgid "Searching…"
 msgstr "検索中…"
 
 #: crates/app/src/views.rs
+msgid "Singles and EPs"
+msgstr "シングル・EP"
+
+#: crates/app/src/views.rs
+msgid "Live albums"
+msgstr "ライブアルバム"
+
+#: crates/app/src/views.rs
+msgid "Compilations"
+msgstr "コンピレーション"
+
+#: crates/app/src/views.rs
+msgid "Appears on"
+msgstr "参加作品"
+
+#: crates/app/src/views.rs
 msgid "Searched as text: {}"
 msgstr "テキストとして検索: {}"
 
@@ -7128,10 +7144,6 @@ msgstr "アーティスト"
 #: crates/app/ui/pages/artist.slint crates/app/ui/pages/listening.slint
 msgid "Top tracks"
 msgstr "人気曲"
-
-#: crates/app/ui/pages/artist.slint
-msgid "Appears on"
-msgstr "参加作品"
 
 #: crates/app/ui/pages/browse.slint crates/app/ui/pages/home.slint crates/app/ui/smart.slint
 msgid "Reshuffle"

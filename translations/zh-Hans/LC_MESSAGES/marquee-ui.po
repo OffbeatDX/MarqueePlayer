@@ -3080,7 +3080,7 @@ msgstr "栏目"
 msgid "Home"
 msgstr "首页"
 
-#: crates/app/src/nav.rs crates/app/src/settings/nav.rs crates/app/src/stats.rs crates/app/ui/chrome.slint crates/app/ui/lists.slint crates/app/ui/pages/artist.slint crates/app/ui/pages/browse.slint crates/app/ui/pages/search.slint crates/app/ui/pages/settings/about.slint
+#: crates/app/src/nav.rs crates/app/src/settings/nav.rs crates/app/src/stats.rs crates/app/src/views.rs crates/app/ui/chrome.slint crates/app/ui/lists.slint crates/app/ui/pages/browse.slint crates/app/ui/pages/search.slint crates/app/ui/pages/settings/about.slint
 msgid "Albums"
 msgstr "专辑"
 
@@ -5888,6 +5888,22 @@ msgid "Searching…"
 msgstr "正在搜索…"
 
 #: crates/app/src/views.rs
+msgid "Singles and EPs"
+msgstr "单曲和 EP"
+
+#: crates/app/src/views.rs
+msgid "Live albums"
+msgstr "现场专辑"
+
+#: crates/app/src/views.rs
+msgid "Compilations"
+msgstr "合辑"
+
+#: crates/app/src/views.rs
+msgid "Appears on"
+msgstr "参与的专辑"
+
+#: crates/app/src/views.rs
 msgid "Searched as text: {}"
 msgstr "已按文本搜索：{}"
 
@@ -7128,10 +7144,6 @@ msgstr "艺人"
 #: crates/app/ui/pages/artist.slint crates/app/ui/pages/listening.slint
 msgid "Top tracks"
 msgstr "热门歌曲"
-
-#: crates/app/ui/pages/artist.slint
-msgid "Appears on"
-msgstr "参与的专辑"
 
 #: crates/app/ui/pages/browse.slint crates/app/ui/pages/home.slint crates/app/ui/smart.slint
 msgid "Reshuffle"

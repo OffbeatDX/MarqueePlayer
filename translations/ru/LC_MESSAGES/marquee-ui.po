@@ -3130,7 +3130,7 @@ msgstr "Раздел"
 msgid "Home"
 msgstr "Главная"
 
-#: crates/app/src/nav.rs crates/app/src/settings/nav.rs crates/app/src/stats.rs crates/app/ui/chrome.slint crates/app/ui/lists.slint crates/app/ui/pages/artist.slint crates/app/ui/pages/browse.slint crates/app/ui/pages/search.slint crates/app/ui/pages/settings/about.slint
+#: crates/app/src/nav.rs crates/app/src/settings/nav.rs crates/app/src/stats.rs crates/app/src/views.rs crates/app/ui/chrome.slint crates/app/ui/lists.slint crates/app/ui/pages/browse.slint crates/app/ui/pages/search.slint crates/app/ui/pages/settings/about.slint
 msgid "Albums"
 msgstr "Альбомы"
 
@@ -6002,6 +6002,22 @@ msgid "Searching…"
 msgstr "Поиск…"
 
 #: crates/app/src/views.rs
+msgid "Singles and EPs"
+msgstr "Синглы и EP"
+
+#: crates/app/src/views.rs
+msgid "Live albums"
+msgstr "Концертные альбомы"
+
+#: crates/app/src/views.rs
+msgid "Compilations"
+msgstr "Сборники"
+
+#: crates/app/src/views.rs
+msgid "Appears on"
+msgstr "Встречается на"
+
+#: crates/app/src/views.rs
 msgid "Searched as text: {}"
 msgstr "Искали как текст: {}"
 
@@ -7246,10 +7262,6 @@ msgstr "ИСПОЛНИТЕЛЬ"
 #: crates/app/ui/pages/artist.slint crates/app/ui/pages/listening.slint
 msgid "Top tracks"
 msgstr "Популярные треки"
-
-#: crates/app/ui/pages/artist.slint
-msgid "Appears on"
-msgstr "Встречается на"
 
 #: crates/app/ui/pages/browse.slint crates/app/ui/pages/home.slint crates/app/ui/smart.slint
 msgid "Reshuffle"

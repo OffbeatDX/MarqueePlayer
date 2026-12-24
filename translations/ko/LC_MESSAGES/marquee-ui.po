@@ -3080,7 +3080,7 @@ msgstr "섹션"
 msgid "Home"
 msgstr "홈"
 
-#: crates/app/src/nav.rs crates/app/src/settings/nav.rs crates/app/src/stats.rs crates/app/ui/chrome.slint crates/app/ui/lists.slint crates/app/ui/pages/artist.slint crates/app/ui/pages/browse.slint crates/app/ui/pages/search.slint crates/app/ui/pages/settings/about.slint
+#: crates/app/src/nav.rs crates/app/src/settings/nav.rs crates/app/src/stats.rs crates/app/src/views.rs crates/app/ui/chrome.slint crates/app/ui/lists.slint crates/app/ui/pages/browse.slint crates/app/ui/pages/search.slint crates/app/ui/pages/settings/about.slint
 msgid "Albums"
 msgstr "앨범"
 
@@ -5888,6 +5888,22 @@ msgid "Searching…"
 msgstr "검색 중…"
 
 #: crates/app/src/views.rs
+msgid "Singles and EPs"
+msgstr "싱글 및 EP"
+
+#: crates/app/src/views.rs
+msgid "Live albums"
+msgstr "라이브 앨범"
+
+#: crates/app/src/views.rs
+msgid "Compilations"
+msgstr "컴필레이션"
+
+#: crates/app/src/views.rs
+msgid "Appears on"
+msgstr "참여 앨범"
+
+#: crates/app/src/views.rs
 msgid "Searched as text: {}"
 msgstr "텍스트로 검색함: {}"
 
@@ -7128,10 +7144,6 @@ msgstr "아티스트"
 #: crates/app/ui/pages/artist.slint crates/app/ui/pages/listening.slint
 msgid "Top tracks"
 msgstr "인기곡"
-
-#: crates/app/ui/pages/artist.slint
-msgid "Appears on"
-msgstr "참여 앨범"
 
 #: crates/app/ui/pages/browse.slint crates/app/ui/pages/home.slint crates/app/ui/smart.slint
 msgid "Reshuffle"
