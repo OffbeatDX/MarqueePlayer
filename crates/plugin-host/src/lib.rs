@@ -14,7 +14,7 @@ mod worker;
 
 use plugin_api::{Action, HttpRequest, HttpResult};
 
-pub use module::{FUEL, Fault, Instance, LOG_LINES, MAX_MODULE, MEMORY, TABLE};
+pub use module::{FUEL, Fault, Instance, LOG_LINES, Lines, MAX_MODULE, MEMORY, TABLE};
 pub use worker::{MAX_IN_FLIGHT, MAX_QUEUED, MAX_QUEUED_BODIES, MAX_TIMERS, MAX_TOLD, Setup, Worker};
 
 /// Given a request's answer, once, from any thread.

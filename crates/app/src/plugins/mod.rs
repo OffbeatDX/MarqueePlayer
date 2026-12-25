@@ -92,6 +92,20 @@ thread_local! {
     static PLAYING: Cell<bool> = const { Cell::new(false) };
     /// The last run started, of any plugin.
     static RUNS: Cell<u64> = const { Cell::new(0) };
+    /// The lines each plugin's actions left out have had this minute.
+    static LEFT_OUT: RefCell<std::collections::BTreeMap<String, plugin_host::Lines>> = const { RefCell::new(std::collections::BTreeMap::new()) };
+}
+
+/// Logged, at info: what `plugin` asked for left out, and why; within the lines a minute its
+/// own log may have, so a plugin asking again and again does not fill the log.
+fn left_out(plugin: &str, what: &str, why: &str) {
+    LEFT_OUT.with(|l| {
+        let mut l = l.borrow_mut();
+        let lines = l.entry(plugin.into()).or_default();
+        if lines.take(|over| log::info!("plugin {plugin}: {over}")) {
+            log::info!("plugin {plugin}: {what} left out: {why}");
+        }
+    });
 }
 
 /// At start: the plugins folder read, and the plugins the user allowed started.
@@ -387,7 +401,8 @@ fn row(e: &Entry, grant: Option<&Grant>) -> PluginRow {
     let by = if m.author.is_empty() { m.version.clone() } else { format!("{} \u{b7} {}", m.version, m.author) };
     let more = if m.description.is_empty() { by } else { format!("{by} \u{b7} {}", m.description) };
     let (update, updating) = update::offered(&m.id);
-    PluginRow { id: m.id.as_str().into(), name: m.name.as_str().into(), hint: hint.into(), more: more.into(), allowed: grant.is_some_and(|g| g.covers(&m.permissions)), update: update.into(), updating }
+    let (page, page_title) = if e.worker.is_some() { pages::unlisted(m).unwrap_or_default() } else { Default::default() };
+    PluginRow { id: m.id.as_str().into(), name: m.name.as_str().into(), hint: hint.into(), more: more.into(), allowed: grant.is_some_and(|g| g.covers(&m.permissions)), update: update.into(), updating, page: page.into(), page_title: page_title.into() }
 }
 
 /// The list in Settings: each row changed in place when the plugins are the same, so the
@@ -502,6 +517,7 @@ fn output(id: &str, run: u64, o: Output) {
                         Action::ShowPage { page, children } => pages::shown(st, &id, page, children),
                         Action::ArrangeArtist { artist, sections } => artist::arranged(st, &id, artist, sections),
                         Action::ShowSearch { query, children } => search::shown(st, &id, query, children),
+                        Action::OpenPage { page } => pages::open_page(st, &id, &page),
                         _ => {}
                     }
                 }
