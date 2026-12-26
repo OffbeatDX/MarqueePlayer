@@ -15,6 +15,7 @@
 //! misses those after them until it catches up.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::thread::JoinHandle;
@@ -24,7 +25,7 @@ use crossbeam_channel::{Receiver, RecvTimeoutError, Sender};
 use plugin_api::{API, Action, Event, HttpRequest, HttpResult, Network, Permissions, Reply, ServerInfo, label, valid_key};
 
 use crate::module::Lines;
-use crate::{Instance, Net, Output, Storage, policy};
+use crate::{Fault, Instance, Net, Output, Storage, policy};
 
 pub const MIN_TIMER_MS: u64 = 250;
 pub const MAX_TIMERS: usize = 32;
@@ -116,7 +117,17 @@ impl Worker {
         let stop = Arc::new(AtomicBool::new(false));
         let (stopped, behind) = (stop.clone(), Arc::new((AtomicUsize::new(0), AtomicUsize::new(0))));
         let (waiting, granted) = (behind.clone(), setup.granted.clone());
-        let thread = std::thread::Builder::new().name(format!("mp-plugin-{}", setup.id)).spawn(move || run(setup, rx, own, out, stopped, waiting))?;
+        let thread = std::thread::Builder::new().name(format!("mp-plugin-{}", setup.id)).spawn(move || {
+            // A fault of the app's own on this thread (the panic is logged as any is) still
+            // ends the run as the app expects: failed, then stopped.
+            let told = out.clone();
+            if catch_unwind(AssertUnwindSafe(|| run(setup, rx, own, out, stopped, waiting))).is_err() {
+                let _ = catch_unwind(AssertUnwindSafe(|| {
+                    told(Output::Failed(Fault::Crashed("the app's plugin host failed".into())));
+                    told(Output::Stopped);
+                }));
+            }
+        })?;
         Ok(Worker { tx, behind, stop, thread: Some(thread), granted })
     }
 
@@ -186,6 +197,8 @@ fn run(setup: Setup, rx: Receiver<Msg>, tx: Sender<Msg>, out: Out, stop: Arc<Ato
         let next = run.timers.values().map(|t| t.next).chain(run.answers.front().map(|a| a.0)).chain(run.instance.storage_due()).min();
         let msg = match next {
             None => rx.recv().map_err(|_| RecvTimeoutError::Disconnected),
+            // Events coming without a pause would keep the deadline from ever passing.
+            Some(at) if at <= Instant::now() => Err(RecvTimeoutError::Timeout),
             Some(at) => rx.recv_deadline(at),
         };
         if run.stopped() {
@@ -243,8 +256,8 @@ fn run(setup: Setup, rx: Receiver<Msg>, tx: Sender<Msg>, out: Out, stop: Arc<Ato
 }
 
 /// Of what is for the app, the last of each that replaces what was shown before: a page's, an
-/// artist's sections, Search's section; and one notice, one page to open and one `queue_add` at
-/// most. The rest keep their order.
+/// artist's sections, Search's section; and one notice, one page to open, one `queue_add` and
+/// one `queue_play` at most. The rest keep their order.
 pub fn keep_last(actions: &mut Vec<Action>) {
     let mut seen = BTreeSet::new();
     actions.reverse();
@@ -255,6 +268,7 @@ pub fn keep_last(actions: &mut Vec<Action>) {
             Action::ShowSearch { .. } => (2, String::new()),
             Action::OpenPage { .. } => (4, String::new()),
             Action::QueueAdd { .. } => (5, String::new()),
+            Action::QueuePlay { .. } => (6, String::new()),
             _ => (3, String::new()),
         })
     });
@@ -316,7 +330,7 @@ impl Run {
     }
 
     /// `answering`: the reply is to a press or Enter of the user's in this plugin, the only
-    /// answer that may open one of its pages.
+    /// answer that may open one of its pages or play songs.
     fn act(&mut self, actions: Vec<Action>, answering: bool) {
         let mut for_app = Vec::new();
         for action in actions {
@@ -358,6 +372,12 @@ impl Run {
                         for_app.push(Action::QueueAdd { queue, remote_ids });
                     }
                     Err(why) => self.refuse("queue_add", why),
+                },
+                Action::QueuePlay { .. } if !self.granted.queue => self.refuse("queue_play", "not allowed the queue".into()),
+                Action::QueuePlay { .. } if !answering => self.refuse("queue_play", "only in answer to a press or Enter on one of its pages".into()),
+                Action::QueuePlay { mut remote_ids } => match plugin_api::message::prepare_remote_ids(&mut remote_ids) {
+                    Ok(()) => for_app.push(Action::QueuePlay { remote_ids }),
+                    Err(why) => self.refuse("queue_play", why),
                 },
             }
         }

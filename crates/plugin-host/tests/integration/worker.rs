@@ -561,6 +561,33 @@ fn a_plugin_adds_to_the_queue_only_when_allowed_and_one_at_a_time() {
 }
 
 #[test]
+fn a_plugin_plays_songs_only_when_allowed_the_queue_and_at_a_press() {
+    let play = r#"{"actions": [{"type": "queue_play", "remote_ids": ["a1", "a1", "b2"]}]}"#;
+    let refused = |seen: &[Output]| seen.iter().filter_map(|o| if let Output::Refused { action, why } = o { (action == "queue_play").then(|| why.clone()) } else { None }).collect::<Vec<_>>();
+    for queue in [false, true] {
+        let (tx, rx) = crossbeam_channel::unbounded();
+        let granted = Permissions { queue, ..Default::default() };
+        let setup = Setup { id: "test".into(), wasm: echo(play), storage: Box::new(Values::default()), granted, net: Arc::new(FakeNet::default()), pages: vec!["picks".into()] };
+        let w = Worker::start(setup, move |o| {
+            let _ = tx.send(o);
+        }).unwrap();
+        // Not a press: `started`, a timer, a switch turned, and its own answer.
+        w.send(Event::Toggled { page: "picks".into(), id: "s".into(), on: true });
+        w.send(Event::QueueAdded { queue: 1, added: 1, missing: vec![] });
+        w.send(Event::Pressed { page: "picks".into(), id: "radio".into() });
+        w.send(Event::Timer { id: "end".into() });
+        let seen = until(&rx, logged("end"));
+        let played: Vec<_> = seen.iter().filter_map(|o| if let Output::Actions(a) = o { Some(a.clone()) } else { None }).flatten().collect();
+        if queue {
+            assert_eq!(played, [Action::QueuePlay { remote_ids: vec!["a1".into(), "b2".into()] }], "{seen:?}");
+            assert!(refused(&seen).iter().filter(|w| w.contains("only in answer to a press")).count() >= 3, "{seen:?}");
+        } else {
+            assert!(played.is_empty() && refused(&seen).iter().all(|w| w == "not allowed the queue"), "{seen:?}");
+        }
+    }
+}
+
+#[test]
 fn events_a_plugin_is_not_allowed_take_no_room() {
     let (w, rx) = start(echo(r#"{"actions": []}"#));
     until(&rx, logged("started"));
@@ -570,6 +597,40 @@ fn events_a_plugin_is_not_allowed_take_no_room() {
     w.send(Event::Pressed { page: "p".into(), id: "go".into() });
     let seen = until(&rx, logged(r#""type":"pressed""#));
     assert!(logs(&seen).iter().all(|l| !l.contains("left out")), "{:?}", logs(&seen));
+}
+
+#[test]
+fn a_fault_of_the_app_s_own_on_the_thread_still_ends_the_run() {
+    let (tx, rx) = crossbeam_channel::unbounded();
+    let setup = Setup { id: "test".into(), wasm: echo(r#"{"actions": [{"type": "notify", "text": "Hi"}]}"#), storage: Box::new(Values::default()), granted: Permissions::default(), net: Arc::new(FakeNet::default()), pages: vec![] };
+    let _w = Worker::start(setup, move |o| {
+        assert!(!matches!(o, Output::Actions(_)), "the app's fault");
+        let _ = tx.send(o);
+    }).unwrap();
+    let seen = until(&rx, |o| matches!(o, Output::Stopped));
+    assert!(seen.iter().any(|o| matches!(o, Output::Failed(Fault::Crashed(_)))), "{seen:?}");
+}
+
+#[test]
+fn timers_fire_while_events_keep_coming() {
+    // Sets its timer at `started` (the message's tenth byte is its type's first letter); takes a
+    // while over each other event, so they come faster than it answers them.
+    let slow = r#"(local $i i32)
+        (call $log (i32.const 3) (local.get $ptr) (local.get $len))
+        (if (i32.ne (i32.load8_u (i32.add (local.get $ptr) (i32.const 9))) (i32.const 115)) (then
+            (local.set $i (i32.const 300000))
+            (loop $l (local.set $i (i32.sub (local.get $i) (i32.const 1))) (br_if $l (local.get $i)))
+            (return (i64.const 0))))"#;
+    let (w, rx) = start(guest(LOG, slow, r#"{"actions": [{"type": "set_timer", "id": "tick", "after": 250, "every": 250}]}"#));
+    until(&rx, logged("started"));
+    let t = Instant::now();
+    while t.elapsed() < Duration::from_millis(1500) {
+        w.send(Event::PageOpened { page: "p".into() });
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    // About five on a fast machine; none at all if the events kept the timer from its turn.
+    let fired = logs(&rx.try_iter().collect::<Vec<_>>()).iter().filter(|l| l.contains(r#""id":"tick""#)).count();
+    assert!(fired >= 1, "{fired} timer events in 1.5 s");
 }
 
 #[test]
