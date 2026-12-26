@@ -3,7 +3,7 @@ use std::time::{Duration, Instant};
 
 use crossbeam_channel::Receiver;
 use plugin_api::{Action, Event, HttpRequest, HttpResult, Network, Permissions, ServerInfo};
-use plugin_host::{Done, Fault, LOG_LINES, MAX_IN_FLIGHT, MAX_QUEUED, MAX_QUEUED_BODIES, MAX_TIMERS, MAX_TOLD, Net, Output, Setup, Worker};
+use plugin_host::{Done, Fault, LOG_LINES, MAX_BEHIND, MAX_HELD_BODIES, MAX_IN_FLIGHT, MAX_QUEUED, MAX_QUEUED_BODIES, MAX_TIMERS, MAX_TOLD, Net, Output, Setup, Worker};
 
 use crate::guests::{LOG, echo, guest};
 use crate::module::Values;
@@ -95,6 +95,19 @@ fn stopping_leaves_what_is_queued() {
     assert_eq!(logs(&rest).last(), Some(&r#"{"type":"stopping"}"#));
     drop(w);
     assert!(t.elapsed() < Duration::from_secs(5), "stopped in {:?}", t.elapsed());
+}
+
+#[test]
+fn a_plugin_too_far_behind_misses_the_events_after() {
+    let body = r#"(local $i i32)
+        (loop $l (local.set $i (i32.add (local.get $i) (i32.const 1))) (br_if $l (i32.lt_u (local.get $i) (i32.const 1000000))))"#;
+    let (w, rx) = start(guest(LOG, body, ""));
+    for _ in 0..1000 {
+        w.send(Event::Timer { id: "x".into() });
+    }
+    let seen = until(&rx, logged("of the app's events left out"));
+    let n: usize = logs(&seen).last().and_then(|l| l.split(' ').next()?.parse().ok()).unwrap();
+    assert!((1000 - MAX_BEHIND - 8..=1000 - MAX_BEHIND).contains(&n), "{n} left out");
 }
 
 #[test]
@@ -320,6 +333,36 @@ fn no_more_requests_wait_than_the_queue_allows_nor_answers_to_refused_ones() {
     assert!(logs(&seen).iter().all(|l| !l.contains("http_done")), "{:?}", logs(&seen));
 }
 
+/// Answers each request at once with a body of this many bytes, counting them.
+struct Answers(usize, std::sync::atomic::AtomicUsize);
+
+impl Net for Answers {
+    fn request(&self, _: HttpRequest, done: Done) {
+        self.1.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let body = "x".repeat(self.0);
+        std::thread::spawn(move || done(HttpResult::Ok { status: 200, headers: Default::default(), body }));
+    }
+}
+
+#[test]
+fn answers_not_yet_told_count_as_waiting_and_their_bodies_are_capped() {
+    // Each event is answered with 8 requests, answered at once; none of the answers may be told
+    // for a quarter of a second, so with 100 events in that time they would pile up.
+    let requests: Vec<String> = (0..8).map(|i| format!(r#"{{"type": "http", "id": "r{i}", "method": "GET", "url": "https://api.example.com/{i}"}}"#)).collect();
+    let reply = format!(r#"{{"actions": [{}]}}"#, requests.join(","));
+    for (body, most) in [(16, MAX_QUEUED + MAX_IN_FLIGHT), (256 << 10, MAX_HELD_BODIES / (256 << 10) + 1 + MAX_IN_FLIGHT)] {
+        let net = Arc::new(Answers(body, Default::default()));
+        let (w, rx) = start_with(echo(&reply), net.clone());
+        until(&rx, logged("started"));
+        for _ in 0..100 {
+            w.send(Event::Timer { id: "go".into() });
+        }
+        std::thread::sleep(Duration::from_millis(120));
+        let sent = net.1.load(std::sync::atomic::Ordering::Relaxed);
+        assert!(sent <= most, "{body} bytes each: {sent} sent, at most {most} may wait");
+    }
+}
+
 #[test]
 fn the_bodies_of_requests_waiting_are_capped() {
     // Answers each event with a POST of 3 MiB, built in its memory.
@@ -515,6 +558,18 @@ fn a_plugin_adds_to_the_queue_only_when_allowed_and_one_at_a_time() {
         let seen = until(&rx, logged("end"));
         assert_eq!(adds(&seen).len(), 1, "{seen:?}");
     }
+}
+
+#[test]
+fn events_a_plugin_is_not_allowed_take_no_room() {
+    let (w, rx) = start(echo(r#"{"actions": []}"#));
+    until(&rx, logged("started"));
+    for _ in 0..4 * MAX_BEHIND {
+        w.send(Event::Paused);
+    }
+    w.send(Event::Pressed { page: "p".into(), id: "go".into() });
+    let seen = until(&rx, logged(r#""type":"pressed""#));
+    assert!(logs(&seen).iter().all(|l| !l.contains("left out")), "{:?}", logs(&seen));
 }
 
 #[test]

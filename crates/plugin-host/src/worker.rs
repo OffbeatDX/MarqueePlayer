@@ -11,11 +11,12 @@
 //! answering each answer with another request.
 //! Every other action is checked and handed to the app through
 //! [`Output::Actions`]. A module that faults is not called again; the app hears
-//! [`Output::Failed`] once.
+//! [`Output::Failed`] once. A plugin that falls [`MAX_BEHIND`] of the app's events behind
+//! misses those after them until it catches up.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -33,10 +34,15 @@ pub const MAX_IN_FLIGHT: usize = 8;
 pub const MAX_QUEUED: usize = 256;
 /// The bodies of the requests waiting their turn, at most, in bytes; more are refused.
 pub const MAX_QUEUED_BODIES: usize = 8 * 1024 * 1024;
+/// No request is sent while the answers not yet told hold more than this, in bytes.
+pub const MAX_HELD_BODIES: usize = 32 * 1024 * 1024;
 /// The `refused` events sent for one reply, at most: each is a call of its own.
 pub const MAX_TOLD: usize = 8;
 /// One `queue_add` at most this often, and none while the last is not answered.
 pub const MIN_ADD_MS: u64 = 1000;
+/// The app's events waiting for a plugin, at most: one that is slower than they come misses
+/// what comes after, but for the answers to what it did (`queue_added`, `refused`).
+pub const MAX_BEHIND: usize = 256;
 
 enum Msg {
     Event(Event),
@@ -60,8 +66,11 @@ pub struct Setup {
 
 pub struct Worker {
     tx: Sender<Msg>,
+    /// The app's events waiting (`MAX_BEHIND`), and those left out since the worker last said so.
+    behind: Arc<(AtomicUsize, AtomicUsize)>,
     stop: Arc<AtomicBool>,
     thread: Option<JoinHandle<()>>,
+    granted: Permissions,
 }
 
 struct Timer {
@@ -84,6 +93,8 @@ struct Run {
     /// Answers held back, in order of when each is to be told: of requests refused before they
     /// were sent, and of those answered sooner than [`MIN_TIMER_MS`] after they were.
     answers: VecDeque<(Instant, String, HttpResult)>,
+    /// The bytes of their bodies.
+    held_bodies: usize,
     tx: Sender<Msg>,
     /// Set by [`Worker::stop`]: what is under way ends, and nothing more is begun.
     stop: Arc<AtomicBool>,
@@ -103,9 +114,10 @@ impl Worker {
         let (tx, rx) = crossbeam_channel::unbounded();
         let (out, own): (Out, _) = (Arc::new(out), tx.clone());
         let stop = Arc::new(AtomicBool::new(false));
-        let stopped = stop.clone();
-        let thread = std::thread::Builder::new().name(format!("mp-plugin-{}", setup.id)).spawn(move || run(setup, rx, own, out, stopped))?;
-        Ok(Worker { tx, stop, thread: Some(thread) })
+        let (stopped, behind) = (stop.clone(), Arc::new((AtomicUsize::new(0), AtomicUsize::new(0))));
+        let (waiting, granted) = (behind.clone(), setup.granted.clone());
+        let thread = std::thread::Builder::new().name(format!("mp-plugin-{}", setup.id)).spawn(move || run(setup, rx, own, out, stopped, waiting))?;
+        Ok(Worker { tx, behind, stop, thread: Some(thread), granted })
     }
 
     /// Tells the worker to stop without waiting for it: what is still queued is left, as are
@@ -118,6 +130,16 @@ impl Worker {
     }
 
     pub fn send(&self, event: Event) {
+        // What the plugin is not allowed is left out here, so it takes none of the room the
+        // user's presses need.
+        if !allowed(&event, &self.granted) {
+            return;
+        }
+        if counted(&event) && self.behind.0.fetch_add(1, Ordering::Relaxed) >= MAX_BEHIND {
+            self.behind.0.fetch_sub(1, Ordering::Relaxed);
+            self.behind.1.fetch_add(1, Ordering::Relaxed);
+            return;
+        }
         let _ = self.tx.send(Msg::Event(event));
     }
 
@@ -138,7 +160,18 @@ impl Drop for Worker {
     }
 }
 
-fn run(setup: Setup, rx: Receiver<Msg>, tx: Sender<Msg>, out: Out, stop: Arc<AtomicBool>) {
+/// Whether `e` counts towards `MAX_BEHIND`: not an answer to what the plugin did, which it may
+/// be waiting for.
+/// Whether a plugin allowed `granted` is told `e`.
+fn allowed(e: &Event, granted: &Permissions) -> bool {
+    !(e.is_listening() && !granted.listening || e.is_library() && !granted.library || e.is_search() && !granted.search || e.is_queue() && !granted.queue)
+}
+
+fn counted(e: &Event) -> bool {
+    !matches!(e, Event::QueueAdded { .. } | Event::Refused { .. })
+}
+
+fn run(setup: Setup, rx: Receiver<Msg>, tx: Sender<Msg>, out: Out, stop: Arc<AtomicBool>, behind: Arc<(AtomicUsize, AtomicUsize)>) {
     let log = out.clone();
     let instance = match Instance::load(&setup.wasm, setup.storage, move |level, text| log(Output::Log { level, text })) {
         Ok(i) => i,
@@ -147,7 +180,7 @@ fn run(setup: Setup, rx: Receiver<Msg>, tx: Sender<Msg>, out: Out, stop: Arc<Ato
             return out(Output::Stopped);
         }
     };
-    let mut run = Run { instance, timers: BTreeMap::new(), granted: setup.granted, server: None, net: setup.net, in_flight: 0, queued: VecDeque::new(), queued_bodies: 0, answers: VecDeque::new(), tx, stop, out, pages: setup.pages, refusals: Vec::new(), lines: Lines::default(), added: None };
+    let mut run = Run { instance, timers: BTreeMap::new(), granted: setup.granted, server: None, net: setup.net, in_flight: 0, queued: VecDeque::new(), queued_bodies: 0, answers: VecDeque::new(), held_bodies: 0, tx, stop, out, pages: setup.pages, refusals: Vec::new(), lines: Lines::default(), added: None };
     let mut ok = run.event(&Event::Started { api: API });
     while ok {
         let next = run.timers.values().map(|t| t.next).chain(run.answers.front().map(|a| a.0)).chain(run.instance.storage_due()).min();
@@ -158,11 +191,17 @@ fn run(setup: Setup, rx: Receiver<Msg>, tx: Sender<Msg>, out: Out, stop: Arc<Ato
         if run.stopped() {
             break;
         }
+        if let Ok(Msg::Event(e)) = &msg
+            && counted(e)
+        {
+            behind.0.fetch_sub(1, Ordering::Relaxed);
+            let left_out = behind.1.swap(0, Ordering::Relaxed);
+            if left_out > 0 {
+                (run.out)(Output::Log { level: log::Level::Warn, text: format!("{left_out} of the app's events left out: it was {MAX_BEHIND} behind") });
+            }
+        }
         ok = match msg {
-            Ok(Msg::Event(e)) if e.is_listening() && !run.granted.listening => true,
-            Ok(Msg::Event(e)) if e.is_library() && !run.granted.library => true,
-            Ok(Msg::Event(e)) if e.is_search() && !run.granted.search => true,
-            Ok(Msg::Event(e)) if e.is_queue() && !run.granted.queue => true,
+            Ok(Msg::Event(e)) if !allowed(&e, &run.granted) => true,
             Ok(Msg::Event(e)) => {
                 // The app's answer to its `queue_add`: another may follow.
                 let answer = match &e {
@@ -183,14 +222,17 @@ fn run(setup: Setup, rx: Receiver<Msg>, tx: Sender<Msg>, out: Out, stop: Arc<Ato
             }
             Ok(Msg::HttpDone(id, result, sent)) => {
                 run.in_flight -= 1;
-                run.send_queued();
                 run.hold(sent + Duration::from_millis(MIN_TIMER_MS), id, result);
-                run.answer_held()
+                let ok = run.answer_held();
+                run.send_queued();
+                ok
             }
             Ok(Msg::Stop) | Err(RecvTimeoutError::Disconnected) => break,
             Err(RecvTimeoutError::Timeout) => {
                 run.instance.flush_storage();
-                run.answer_held() && run.fire_timers()
+                let ok = run.answer_held();
+                run.send_queued();
+                ok && run.fire_timers()
             }
         };
     }
@@ -217,6 +259,11 @@ pub fn keep_last(actions: &mut Vec<Action>) {
         })
     });
     actions.reverse();
+}
+
+/// The bytes an answer held back keeps.
+fn held(result: &HttpResult) -> usize {
+    if let HttpResult::Ok { body, .. } = result { body.len() } else { 0 }
 }
 
 fn body_len(req: &HttpRequest) -> usize {
@@ -323,9 +370,11 @@ impl Run {
     fn http(&mut self, req: HttpRequest) {
         let id = req.id.clone();
         let waiting = self.queued.len() + self.answers.len();
+        // The answers not yet told count as waiting, so one sent at once does not pass them.
         let refused = match policy::check(req, &self.granted, self.server.as_deref()) {
-            Ok(req) if self.in_flight < MAX_IN_FLIGHT => return self.send(req),
             Ok(_) if waiting >= MAX_QUEUED => format!("more than {MAX_QUEUED} requests waiting"),
+            Ok(_) if self.held_bodies > MAX_HELD_BODIES => format!("more than {} MiB of answers waiting to be told", MAX_HELD_BODIES / (1024 * 1024)),
+            Ok(req) if self.in_flight < MAX_IN_FLIGHT => return self.send(req),
             Ok(req) if self.queued_bodies + body_len(&req) > MAX_QUEUED_BODIES => format!("more than {} MiB of requests waiting", MAX_QUEUED_BODIES / (1024 * 1024)),
             Ok(req) => {
                 self.queued_bodies += body_len(&req);
@@ -362,6 +411,7 @@ impl Run {
 
     /// An answer to tell at `due`, after those due sooner.
     fn hold(&mut self, due: Instant, id: String, result: HttpResult) {
+        self.held_bodies += held(&result);
         let at = self.answers.partition_point(|a| a.0 <= due);
         self.answers.insert(at, (due, id, result));
     }
@@ -374,6 +424,7 @@ impl Run {
                 return true;
             }
             let (_, id, result) = self.answers.pop_front().expect("one is due");
+            self.held_bodies -= held(&result);
             if !self.event(&Event::HttpDone { id, result }) {
                 return false;
             }
@@ -393,8 +444,11 @@ impl Run {
         }));
     }
 
+    /// Those waiting their turn sent, while fewer are out than may be, and the answers not yet
+    /// told hold no more than [`MAX_HELD_BODIES`].
     fn send_queued(&mut self) {
         while self.in_flight < MAX_IN_FLIGHT
+            && self.held_bodies <= MAX_HELD_BODIES
             && let Some(req) = self.queued.pop_front()
         {
             self.queued_bodies -= body_len(&req);

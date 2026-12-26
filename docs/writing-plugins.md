@@ -174,7 +174,9 @@ JSON, is larger than 4 MiB or holds more than 256 actions. An empty reply is not
 ## Events and actions
 
 The app sends a plugin one event at a time, each a JSON object with a `type`, and the plugin
-answers each with a list of actions:
+answers each with a list of actions. A plugin slower than the events come, 256 of them behind,
+misses those after until it catches up (the log says how many), but for `queue_added` and
+`refused`:
 
 ```json
 {"type": "timer", "id": "poll"}
@@ -263,11 +265,12 @@ seconds, 30 when left out; it is rounded up to 5, 10, 15, 30, 60, 120 or 300. A 
 - its body is over 8 MiB, or it has one with `GET` or `DELETE`.
 
 At most 8 requests are out at once, and up to 256 more wait their turn, counting the answers
-not yet told; past that a request is refused and not answered. A request is answered a
-quarter of a second after it was made at the soonest (one refused or failing at once is held
-until then), and at most 8 held answers each quarter of a second, so answering each answer
-with another request keeps a plugin no busier than a timer would. A request whose
-body would make those waiting hold more than 8 MiB is refused. Refusals are logged, at most
+not yet told; past that a request is refused and not answered. A request is refused too while
+the answers not yet told hold more than 32 MiB. A request is answered a quarter of a second
+after it was made at the soonest (one refused or failing at once is held until then), and at
+most 8 held answers each quarter of a second, so answering each answer with another request
+keeps a plugin no busier than a timer would. A request whose body would make those waiting
+hold more than 8 MiB is refused. Refusals are logged, at most
 120 a minute. The `result` of `http_done` is `ok`, `refused` or `failed`; another kind would
 come only with a later plugin API.
 
