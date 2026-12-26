@@ -97,6 +97,9 @@ pub enum Act {
     PluginQueue(i32, String, String),
     /// A plugin's entry in the menu of an album or a playlist (its kind and ID).
     PluginOn(String, i32, String, String),
+    /// A plugin's entry in the menu of an artist's tile: the artist's key, as the tile's place
+    /// in the list may change while the menu is open.
+    PluginArtist(String, String, String),
 }
 
 /// What an entry of the "Add to playlist" submenu is.
@@ -421,15 +424,20 @@ pub fn build(kind: &str, ctx: &str, index: i32, id: i32, track: Option<TrackInfo
 }
 
 /// The running plugins' entries for the menu of one song (a list's row, or the queue's), an
-/// album or a playlist (`id`), each plugin's under its name, after the app's own.
+/// album, an artist tile or a playlist (`id`), each plugin's under its name, after the app's own.
 fn plugin_entries(kind: &str, ctx: &str, index: i32, id: i32) -> Vec<Entry> {
     use plugin_api::Place;
     let place = match kind {
         "track" | "queue" => Place::Song,
         "album" => Place::Album,
+        "artist" => Place::Artist,
         "playlist" => Place::Playlist,
         _ => return Vec::new(),
     };
+    let artist = if kind == "artist" { crate::views::artist_at(id.max(0) as usize) } else { None };
+    if kind == "artist" && artist.is_none() {
+        return Vec::new();
+    }
     let mut v = Vec::new();
     for crate::plugins::controls::MenuEntries { plugin, name, entries } in crate::plugins::controls::menu_entries(place) {
         v.extend([Entry::Separator, Entry::Heading { label: name }]);
@@ -437,6 +445,7 @@ fn plugin_entries(kind: &str, ctx: &str, index: i32, id: i32) -> Vec<Entry> {
             let act = match kind {
                 "queue" => Act::PluginQueue(index, plugin.clone(), entry),
                 "track" => Act::PluginIn(ctx.into(), index, plugin.clone(), entry),
+                "artist" => Act::PluginArtist(artist.clone().unwrap_or_default(), plugin.clone(), entry),
                 _ => Act::PluginOn(kind.into(), id, plugin.clone(), entry),
             };
             item(&label, act)
@@ -528,7 +537,8 @@ pub fn row_y(entries: &[Entry], i: usize) -> f32 {
     6.0 + entries[..i].iter().map(entry_height).sum::<f32>()
 }
 
-/// A menu for what was right-clicked (`kind`: "album", "track", "queue", "playlist").
+/// A menu for what was right-clicked (`kind`: "album", "track", "queue", "playlist", "artist":
+/// a tile of Artists, which has only plugins' entries).
 pub fn request(st: &Rc<State>, kind: &str, ctx: &str, index: i32, id: i32, x: f32, y: f32) {
     open_menu(st, kind, ctx, index, id, x, y, false);
 }
@@ -598,7 +608,12 @@ fn open_menu(st: &Rc<State>, kind: &str, ctx: &str, index: i32, id: i32, x: f32,
         _ => None,
     };
     let mut entries = build(kind, ctx, index, id, track, album, queue);
-    entries.extend(plugin_entries(kind, ctx, index, id));
+    let plugins = plugin_entries(kind, ctx, index, id);
+    // An artist's menu has only plugins' entries: none without them, and no line above.
+    entries.extend(plugins.into_iter().skip(usize::from(entries.is_empty())));
+    if entries.is_empty() {
+        return;
+    }
     show(st, entries, x, y, from_keys);
     ANCHOR.with(|a| *a.borrow_mut() = anchor);
 }
@@ -869,6 +884,7 @@ pub fn activate(st: &Rc<State>, i: i32, sub: i32) {
             }
         }
         Act::PluginOn(kind, of, plugin, id) => crate::plugins::controls::chosen_in(st, &kind, i64::from(of), &plugin, &id),
+        Act::PluginArtist(key, plugin, id) => crate::plugins::controls::chosen_artist(st, &key, &plugin, &id),
     }
 }
 

@@ -1,6 +1,6 @@
 //! What a running plugin adds to the app's own places (docs/writing-plugins.md, "Controls"):
-//! entries in the menu of a song, an album or a playlist, under its name, and a button in the
-//! queue panel's header and on the player bar.
+//! entries in the menu of a song, an album, an artist or a playlist, under its name, and a
+//! button in the queue panel's header and on the player bar.
 //! Choosing one tells the plugin, as a press on one of its pages would.
 
 use std::cell::RefCell;
@@ -34,8 +34,8 @@ pub struct MenuEntries {
     pub entries: Vec<(String, String)>,
 }
 
-/// The running plugins' entries for the menus of `place` (a song, an album, a playlist), by
-/// plugin in order.
+/// The running plugins' entries for the menus of `place` (a song, an album, an artist, a
+/// playlist), by plugin in order.
 pub fn menu_entries(place: Place) -> Vec<MenuEntries> {
     let mut out = Vec::new();
     super::each_running(|m| {
@@ -54,7 +54,8 @@ pub fn chosen(plugin: &str, id: &str, track: &library::Track) {
 }
 
 /// The entry `id` of `plugin` chosen in the menu of album or playlist `of` (`place`: "album",
-/// "playlist"); a smart playlist's songs are worked out first.
+/// "playlist"); a smart playlist's songs are worked out first. Nothing is sent for one gone
+/// since its menu opened.
 pub fn chosen_in(st: &Rc<State>, place: &str, of: i64, plugin: &str, id: &str) {
     let (name, remote_id, tracks) = match place {
         "album" => {
@@ -65,9 +66,20 @@ pub fn chosen_in(st: &Rc<State>, place: &str, of: i64, plugin: &str, id: &str) {
             let act = crate::playlists::smart::Act::Plugin { plugin: plugin.into(), id: id.into() };
             return crate::playlists::smart::act(st, of, act);
         }
-        _ => (query::playlist_name(&st.db, of).ok().flatten().unwrap_or_default(), None, query::playlist_tracks(&st.db, of)),
+        _ => {
+            let Ok(Some(name)) = query::playlist_name(&st.db, of) else { return };
+            (name, None, query::playlist_tracks(&st.db, of))
+        }
     };
     songs(plugin, id, place, name, remote_id, &tracks.unwrap_or_default());
+}
+
+/// The entry `id` of `plugin` chosen in the menu of the artist `key`'s tile: their most
+/// played songs.
+pub fn chosen_artist(st: &Rc<State>, key: &str, plugin: &str, id: &str) {
+    let Ok(Some(a)) = query::find_artist(&st.db, key) else { return };
+    let tracks = query::artist_top_tracks(&st.db, a.id, MAX_CHOSEN).unwrap_or_default();
+    songs(plugin, id, "artist", a.name, None, &tracks);
 }
 
 /// Tells `plugin` its entry `id` was chosen for `name`'s songs, the first [`MAX_CHOSEN`].
