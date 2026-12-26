@@ -41,8 +41,8 @@
 //! - one playing songs at a press on its page: the queue replaced, the first playing, a song
 //!   the library lacks left out; one adding to the menu of a song: its row says so, its entry
 //!   last under its name, chosen: told the song, and its answer played; one with a button in
-//!   the queue panel: named by its plugin, pressed and told, shown on as it answered, gone once
-//!   it is off;
+//!   the queue panel: named by its plugin, pressed and told, shown on in place as it answered,
+//!   gone once it is off; and one on the player bar, the same;
 //! - one updated to ask for more: not started, marked, until allowed again;
 //! - turned off and on again at once: started again once the last worker has stopped;
 //! - turned off: out of settings.json, stopped, told nothing more, its page gone.
@@ -623,17 +623,22 @@ pub fn run() {
         app.global::<Nav>().set_sidebar_forced(true);
     });
     // Another language while a plugin's entries are in the sidebar: the app's own follow it.
-    step!(300, |st, app, _r| {
+    let said: Rc<RefCell<String>> = Rc::default();
+    let s = said.clone();
+    step!(300, move |st, app, _r| {
         let home = home_entry(app);
         let was = st.settings.borrow().language.clone();
         let other = if marquee_i18n::current().code == "de" { "fr" } else { "de" };
         LANG.with(|l| *l.borrow_mut() = (was, home));
+        *s.borrow_mut() = row(app, "bench-account").map(|r| r.1 + &r.2).unwrap_or_default();
         crate::language::choose(st, other.into());
     });
-    step!(500, |st, app, r| {
+    step!(500, move |st, app, r| {
         let (was, before) = LANG.with(|l| l.borrow().clone());
         let now = home_entry(app);
         check(r, "with its entries in the sidebar, the app's own follow a change of language", !now.is_empty() && now != before && sidebar_has(app, "plugin:bench-account/main"), format!("{before:?} then {now:?}"));
+        let row_now = row(app, "bench-account").map(|r| r.1 + &r.2).unwrap_or_default();
+        check(r, "and so does its row in Settings", !row_now.is_empty() && row_now != *said.borrow(), format!("{:?} then {row_now:?}", said.borrow()));
         crate::language::choose(st, was);
     });
     step!(800, |st, app, _r| {
@@ -858,23 +863,48 @@ pub fn run() {
         crate::plugins::install(st);
         app.global::<Actions>().invoke_plugin_allow("bench-switch".into(), true);
     });
-    step!(800, |_st, app, r| {
+    let model: Rc<RefCell<Option<slint::ModelRc<crate::PluginControl>>>> = Rc::default();
+    let m = model.clone();
+    step!(800, move |_st, app, r| {
         let b: Vec<_> = app.global::<Plugins>().get_queue_buttons().iter().collect();
+        *m.borrow_mut() = Some(app.global::<Plugins>().get_queue_buttons());
         let hint = row(app, "bench-switch").map(|r| r.1).unwrap_or_default();
         let radio = app.global::<crate::Icons>().get_radio();
         check(r, "one with a button in the queue panel: shown, named by its plugin, off, its row says so", b.len() == 1 && b[0].tip == "bench-switch: Keep going" && b[0].glyph == radio && !b[0].on && hint.contains("Adds the button \u{201c}Keep going\u{201d} to the queue."), format!("{} {hint}", b.len()));
         app.global::<Nav>().set_queue_open(true);
         app.global::<Actions>().invoke_plugin_control_pressed("bench-switch".into(), "$queue".into(), "keep".into());
     });
-    step!(1000, |st, app, r| {
+    step!(1000, move |st, app, r| {
         let told = std::fs::read_to_string(st.paths.plugin_data().join("bench-switch.json")).unwrap_or_default();
-        let on = app.global::<Plugins>().get_queue_buttons().row_data(0).is_some_and(|b| b.on);
-        check(r, "its button pressed: told so, as the queue's, and shown on as it answered", told.contains(r#"\"page\":\"$queue\",\"id\":\"keep\""#) && on, told);
+        let on = app.global::<Plugins>().get_queue_buttons().row_data(0).is_some_and(|b| b.on && b.switch);
+        check(r, "its button pressed: told so, as the queue's, and shown on as it answered, a switch to a screen reader", told.contains(r#"\"page\":\"$queue\",\"id\":\"keep\""#) && on, told);
+        // Changed in place, so a button pressed with the keyboard keeps it.
+        let same = model.borrow().as_ref() == Some(&app.global::<Plugins>().get_queue_buttons());
+        check(r, "shown on in place: the same buttons, not new ones", same, String::new());
         snapshot(app, "plugins-08-queue-button");
         app.global::<Nav>().set_queue_open(false);
         app.global::<Actions>().invoke_plugin_allow("bench-switch".into(), false);
     });
     step!(600, |_st, app, r| check(r, "turned off: its button gone", app.global::<Plugins>().get_queue_buttons().row_count() == 0, String::new()));
+    // bench-bar puts a button on the player bar.
+    step!(500, |st, app, _r| {
+        install(&st.paths.plugins(), "bench-bar", "[[controls]]\nid = \"radio\"\nlabel = \"Radio\"\nplace = \"player\"\nicon = \"radio\"", &answering(b'z', b'z', ""));
+        crate::plugins::install(st);
+        app.global::<Actions>().invoke_plugin_allow("bench-bar".into(), true);
+    });
+    step!(800, |_st, app, r| {
+        let b: Vec<_> = app.global::<Plugins>().get_player_buttons().iter().collect();
+        let hint = row(app, "bench-bar").map(|r| r.1).unwrap_or_default();
+        check(r, "one with a button on the player bar: shown, named by its plugin, its row says so", b.len() == 1 && b[0].tip == "bench-bar: Radio" && hint.contains("Adds the button \u{201c}Radio\u{201d} to the player bar."), format!("{} {hint}", b.len()));
+        snapshot(app, "plugins-09-player-button");
+        app.global::<Actions>().invoke_plugin_control_pressed("bench-bar".into(), "$player".into(), "radio".into());
+    });
+    step!(800, |st, app, r| {
+        let told = std::fs::read_to_string(st.paths.plugin_data().join("bench-bar.json")).unwrap_or_default();
+        check(r, "its button pressed: told so, as the player bar's", told.contains(r#"\"page\":\"$player\",\"id\":\"radio\""#), told);
+        app.global::<Actions>().invoke_plugin_allow("bench-bar".into(), false);
+    });
+    step!(600, |_st, app, r| check(r, "turned off: the bar's button gone", app.global::<Plugins>().get_player_buttons().row_count() == 0, String::new()));
     let i = ids.clone();
     step!(500, move |st, app, _r| {
         app.global::<Actions>().invoke_plugin_allow("bench-menus".into(), false);

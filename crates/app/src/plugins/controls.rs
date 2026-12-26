@@ -1,12 +1,13 @@
 //! What a running plugin adds to the app's own places (docs/writing-plugins.md, "Controls"):
-//! entries in the menu of a song, under its name, and a button in the queue panel's header.
+//! entries in the menu of a song, under its name, and a button in the queue panel's header and
+//! on the player bar.
 //! Choosing one tells the plugin, as a press on one of its pages would.
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
-use plugin_api::{Event, Place, QUEUE};
+use plugin_api::{Event, PLAYER, Place, QUEUE};
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
 
 use crate::state::State;
@@ -14,9 +15,9 @@ use crate::{PluginControl, Plugins};
 
 /// Where `open_page` in answer to an entry chosen in a menu was asked from (`pages::open_page`).
 pub(super) const MENU: &str = "$menu";
-/// Buttons in the queue panel's header, of all the plugins together, at most: the first
-/// plugins' in the list.
-const MAX_QUEUE_BUTTONS: usize = 2;
+/// Buttons in the queue panel's header, and on the player bar, of all the plugins together, at
+/// most: the first plugins' in the list.
+const MAX_BUTTONS: usize = 2;
 
 thread_local! {
     /// The buttons a plugin showed on (`set_control`), by plugin and button.
@@ -53,26 +54,44 @@ pub fn chosen(plugin: &str, id: &str, track: &library::Track) {
 /// shown on or off); the model is left as it is when they are the same.
 pub fn show(st: &Rc<State>) {
     let Some(app) = st.app.upgrade() else { return };
-    let mut queue = Vec::new();
+    let (mut queue, mut player) = (Vec::new(), Vec::new());
     super::each_running(|m| {
-        for c in m.controls.iter().filter(|c| c.place == Place::Queue) {
-            let on = ON.with(|o| o.borrow().get(&(m.id.clone(), c.id.clone())).copied().unwrap_or(false));
+        for c in m.controls.iter().filter(|c| c.place != Place::Song) {
+            let set = ON.with(|o| o.borrow().get(&(m.id.clone(), c.id.clone())).copied());
             // Named by its plugin, so it is not taken for the app's own.
             let tip = tr!("{}: {}", m.name, c.label);
-            queue.push(PluginControl { plugin: m.id.as_str().into(), id: c.id.as_str().into(), tip: tip.into(), glyph: super::pages::glyph(&app, &c.icon), on });
+            let b = PluginControl { plugin: m.id.as_str().into(), id: c.id.as_str().into(), tip: tip.into(), glyph: super::pages::glyph(&app, &c.icon), on: set == Some(true), switch: set.is_some() };
+            if c.place == Place::Queue { queue.push(b) } else { player.push(b) }
         }
     });
-    queue.truncate(MAX_QUEUE_BUTTONS);
+    queue.truncate(MAX_BUTTONS);
+    player.truncate(MAX_BUTTONS);
     let g = app.global::<Plugins>();
-    let was = g.get_queue_buttons();
-    if was.row_count() != queue.len() || was.iter().zip(&queue).any(|(a, b)| a != *b) {
-        g.set_queue_buttons(ModelRc::new(VecModel::from(queue)));
+    if let Some(new) = changed(&g.get_queue_buttons(), queue) {
+        g.set_queue_buttons(new);
+    }
+    if let Some(new) = changed(&g.get_player_buttons(), player) {
+        g.set_player_buttons(new);
     }
 }
 
-/// Its button `id` was pressed where `page` says (`$queue`).
+/// The buttons `was` shows changed in place to `now` when they are the same buttons, so one
+/// shown on or off keeps the keyboard; a new model when they are not.
+fn changed(was: &ModelRc<PluginControl>, now: Vec<PluginControl>) -> Option<ModelRc<PluginControl>> {
+    if was.row_count() != now.len() || was.iter().zip(&now).any(|(a, b)| a.plugin != b.plugin || a.id != b.id) {
+        return Some(ModelRc::new(VecModel::from(now)));
+    }
+    for (i, b) in now.into_iter().enumerate() {
+        if was.row_data(i).as_ref() != Some(&b) {
+            was.set_row_data(i, b);
+        }
+    }
+    None
+}
+
+/// Its button `id` was pressed where `page` says (`$queue`, `$player`).
 pub fn pressed(plugin: &str, page: &str, id: &str) {
-    if page == QUEUE {
+    if page == QUEUE || page == PLAYER {
         super::pages::pressed_in(plugin, page);
         super::send(plugin, Event::Pressed { page: page.into(), id: id.into() });
     }

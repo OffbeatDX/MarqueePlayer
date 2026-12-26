@@ -5,7 +5,7 @@
 //! - `artist.rs`: artist pages a plugin arranges.
 //! - `catalog.rs`: what is in the plugins folder.
 //! - `controls.rs`: what a plugin adds to the app's own places: entries in the menu of a song,
-//!   a button in the queue panel.
+//!   a button in the queue panel and on the player bar.
 //! - `images.rs`: the pictures of a plugin's tiles.
 //! - `net.rs`: a plugin's requests, through `crates/http`.
 //! - `pages.rs`: a plugin's pages, in the sidebar and on screen.
@@ -267,11 +267,12 @@ fn started(st: &Rc<State>, id: &str, run: u64, wasm: std::io::Result<Vec<u8>>, s
             }
         };
         let pages = m.pages.iter().map(|p| p.id.clone()).collect();
+        let controls = m.controls.iter().filter(|c| matches!(c.place, Place::Queue | Place::Player)).map(|c| c.id.clone()).collect();
         let grant = st.settings.borrow().plugins.get(id).cloned().unwrap_or_default();
         let typed = grant.typed(&m.permissions).to_vec();
         e.granted = grant.granted(&m.permissions);
         net::set_chosen(id, e.granted.network.contains(&Network::SignedInServer), typed.clone());
-        let setup = Setup { id: id.into(), wasm, storage: Box::new(storage), granted: e.granted.clone(), net: Arc::new(net::HttpNet { plugin: id.into() }), pages };
+        let setup = Setup { id: id.into(), wasm, storage: Box::new(storage), granted: e.granted.clone(), net: Arc::new(net::HttpNet { plugin: id.into() }), pages, controls };
         let of = id.to_string();
         match Worker::start(setup, move |o| output(&of, run, o)) {
             Ok(w) => {
@@ -494,14 +495,21 @@ fn asks(m: &Manifest) -> String {
     if p.user_network.is_some() {
         parts.push(tr!("Reaches the hosts you type for it."));
     }
-    let named = |place: Place| m.controls.iter().filter(|c| c.place == place).map(|c| format!("\u{201c}{}\u{201d}", c.label)).collect::<Vec<_>>().join(", ");
+    // Quoted by the words around them, as each language quotes; between two, the closing and
+    // opening quotes of the language too.
+    let between = tr!("\u{201d}, \u{201c}");
+    let named = |place: Place| m.controls.iter().filter(|c| c.place == place).map(|c| c.label.as_str()).collect::<Vec<_>>().join(&between);
     let songs = named(Place::Song);
     if !songs.is_empty() {
-        parts.push(tr!("Adds {} to the menus of songs.", songs));
+        parts.push(tr!("Adds \u{201c}{}\u{201d} to the menus of songs.", songs));
     }
     let queue = named(Place::Queue);
     if !queue.is_empty() {
-        parts.push(tr!("Adds the button {} to the queue.", queue));
+        parts.push(tr!("Adds the button \u{201c}{}\u{201d} to the queue.", queue));
+    }
+    let player = named(Place::Player);
+    if !player.is_empty() {
+        parts.push(tr!("Adds the button \u{201c}{}\u{201d} to the player bar.", player));
     }
     if parts.is_empty() {
         parts.push(tr!("Asks for nothing more."));
@@ -579,9 +587,11 @@ fn language() -> Event {
     Event::LanguageChanged { language: marquee_i18n::current().code.into() }
 }
 
-/// The app's language changed (`language::choose`): each plugin told, to write its own text in it.
-pub fn language_changed() {
+/// The app's language changed (`language::choose`): each plugin told, to write its own text in
+/// it, and its rows in Settings and the tips of its buttons written again in the app's.
+pub fn language_changed(st: &Rc<State>) {
     workers(|w| w.send(language()));
+    show(st);
 }
 
 /// Signed in, to another server, or out: each plugin told, once per change.
